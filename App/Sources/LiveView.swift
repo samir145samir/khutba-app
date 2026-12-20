@@ -47,6 +47,7 @@ struct LiveView: View {
                     }
                     ForEach(session.items) { item in
                         ItemCard(item: item, showArabic: showArabic, scale: textScale)
+                            .environment(\.readingLanguage, Languages.currentTarget)
                             .id(item.id)
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
@@ -178,25 +179,45 @@ struct LiveView: View {
 
 // MARK: - Cards
 
+struct ReadingLanguageKey: EnvironmentKey {
+    static let defaultValue = "en"
+}
+
+extension EnvironmentValues {
+    /// Language the translation is shown in (decides text direction and
+    /// which verified Quran translation is used).
+    var readingLanguage: String {
+        get { self[ReadingLanguageKey.self] }
+        set { self[ReadingLanguageKey.self] = newValue }
+    }
+}
+
+/// True when the text is written in Arabic script (Arabic, Urdu, Persian...).
+func isArabicScript(_ text: String) -> Bool {
+    text.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+}
+
 struct ItemCard: View {
     let item: TranscriptItem
     let showArabic: Bool
     let scale: Double
+    @Environment(\.readingLanguage) private var lang
+
+    private var rtl: Bool { Languages.target(lang).isRTL }
 
     var body: some View {
         switch item {
         case .speech(_, let ar, let en):
             card {
-                Text(en)
-                    .font(.system(size: 19 * scale))
-                    .foregroundStyle(Theme.text)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if showArabic { arabic(ar) }
+                translated(en, size: 19)
+                if showArabic { original(ar) }
             }
         case .quran(_, let verses):
+            let first = QuranIndex.shared.translation(of: verses[0], in: lang)
             quranCard(title: verses.count == 1 ? verses[0].reference : rangeTitle(verses),
-                      verified: true) {
+                      label: first.translator) {
                 ForEach(verses) { v in
+                    let t = QuranIndex.shared.translation(of: v, in: lang)
                     VStack(alignment: .leading, spacing: 8) {
                         Text(v.arabic)
                             .font(.system(size: 22 * scale))
@@ -204,20 +225,27 @@ struct ItemCard: View {
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .environment(\.layoutDirection, .rightToLeft)
-                        Text("\(v.english) (\(v.ayah))")
-                            .font(.system(size: 18 * scale, design: .serif))
-                            .foregroundStyle(Theme.text)
+                        translated("\(t.text) (\(v.ayah))", size: 18, serif: true,
+                                   rtl: t.isRequestedLanguage ? rtl : false)
                     }
                 }
             }
         case .unverifiedQuran(_, let ar, let en):
-            quranCard(title: "Quran recitation", verified: false) {
-                Text(en)
-                    .font(.system(size: 18 * scale, design: .serif))
-                    .foregroundStyle(Theme.text)
-                if showArabic { arabic(ar) }
+            quranCard(title: "Quran recitation", label: "AI translation") {
+                translated(en, size: 18, serif: true)
+                if showArabic { original(ar) }
             }
         }
+    }
+
+    private func translated(_ text: String, size: CGFloat, serif: Bool = false, rtl: Bool? = nil) -> some View {
+        let right = rtl ?? self.rtl
+        return Text(text)
+            .font(.system(size: size * scale, design: serif ? .serif : .default))
+            .foregroundStyle(Theme.text)
+            .multilineTextAlignment(right ? .trailing : .leading)
+            .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
+            .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
     }
 
     private func rangeTitle(_ vs: [QuranVerse]) -> String {
@@ -225,13 +253,15 @@ struct ItemCard: View {
         return f.surah == l.surah ? "\(f.surahName) \(f.surah):\(f.ayah)–\(l.ayah)" : f.reference
     }
 
-    private func arabic(_ text: String) -> some View {
-        Text(text)
+    /// The words as spoken (Arabic script right to left, other scripts left to right).
+    private func original(_ text: String) -> some View {
+        let right = isArabicScript(text)
+        return Text(text)
             .font(.system(size: 16 * scale))
             .foregroundStyle(Theme.secondary)
-            .multilineTextAlignment(.trailing)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .environment(\.layoutDirection, .rightToLeft)
+            .multilineTextAlignment(right ? .trailing : .leading)
+            .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
+            .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
     }
 
     private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
@@ -241,14 +271,15 @@ struct ItemCard: View {
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.hairline))
     }
 
-    private func quranCard<C: View>(title: String, verified: Bool,
+    private func quranCard<C: View>(title: String, label: String,
                                     @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
                 Image(systemName: "book.closed.fill")
                 Text(title).font(.footnote.weight(.semibold))
                 Spacer()
-                Text(verified ? "Saheeh International" : "AI translation")
+                Text(label)
+                    .lineLimit(1)
                     .font(.caption2)
                     .foregroundStyle(Theme.secondary)
             }

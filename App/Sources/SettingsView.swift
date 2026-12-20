@@ -7,10 +7,24 @@ struct SettingsView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("demoMode") private var demoMode = false
     @AppStorage("backendURL") private var backendURL = ""
+    @AppStorage("targetLang") private var targetLang = Languages.currentTarget
+    @AppStorage("sourceLang") private var sourceLang = "auto"
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Translate into", selection: $targetLang) {
+                        ForEach(Languages.targets) { Text($0.label).tag($0.code) }
+                    }
+                    Picker("Khutbah language", selection: $sourceLang) {
+                        ForEach(Languages.sources) { Text($0.label).tag($0.code) }
+                    }
+                } header: {
+                    Text("Languages")
+                } footer: {
+                    Text("Everyone in the mosque can read in their own language. The khutbah language is used when your phone records; “Detect automatically” works for most khutbahs.")
+                }
                 Section("Display") {
                     Toggle("Show Arabic text", isOn: $showArabic)
                     VStack(alignment: .leading) {
@@ -30,7 +44,7 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                 }
                 Section("About") {
-                    Text("Quran text and the Saheeh International translation come from QuranEnc and are stored on your phone. Translations of the khutbah itself are made by AI and can contain mistakes.")
+                    Text("Quran text and the verified Quran translations come from QuranEnc (Russian: Elmir Kuliev via Tanzil) and are stored on your phone. Translations of the khutbah itself are made by AI and can contain mistakes.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")

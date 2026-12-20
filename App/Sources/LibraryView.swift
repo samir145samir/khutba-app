@@ -77,8 +77,9 @@ struct ManuscriptView: View {
                             .padding(.top, 6)
                         ForEach(m.items) { item in
                             ItemCard(item: item, showArabic: showArabic, scale: textScale)
+                                .environment(\.readingLanguage, m.lang ?? "en")
                         }
-                        Text("Khutbah translations are made by AI and can contain mistakes. Quran verses: Saheeh International.")
+                        Text("Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc.")
                             .font(.caption2).foregroundStyle(Theme.secondary).padding(.top, 8)
                     }
                     .padding(16)

@@ -28,6 +28,12 @@ http.createServer(async (req, res) => {
       return;
     }
     const msg = JSON.parse(req.messages[1].content);
+    if (Array.isArray(msg)) { // translation into another language
+      const lang = (req.messages[0].content.match(/into ([A-Za-z ()]+?) for/) ?? [])[1] ?? "?";
+      const content = JSON.stringify({ t: msg.map((x) => `[${lang}] ${x.en}`) });
+      res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+      return;
+    }
     if (Array.isArray(msg.sentences)) { // Arabic-script clean-up request
       const sentences = msg.sentences.map((t) => t.replace(/[\u0600-\u06FF]+/g, "").trim());
       res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sentences }) } }] }));

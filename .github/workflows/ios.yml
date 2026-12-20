@@ -92,6 +92,11 @@ jobs:
           sleep 14
           xcrun simctl io "$UDID" screenshot screenshots/06-e2e-live.png
           cat /tmp/host.log
+          # Same khutbah, read in German (server translates the backlog once).
+          xcrun simctl terminate "$UDID" "$BID" || true
+          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -targetLang de
+          sleep 9
+          xcrun simctl io "$UDID" screenshot screenshots/06b-e2e-german.png
 
           # A phone stays "live" at the mosque so the map shows a live pin.
           node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5209,13.4096 synth 1 1000 90000 > /tmp/host2.log 2>&1 &

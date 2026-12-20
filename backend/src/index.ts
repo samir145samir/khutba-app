@@ -41,10 +41,10 @@ export default {
     }
 
     if (url.pathname === "/v1/summarize" && request.method === "POST") {
-      const body = (await request.json().catch(() => null)) as { segments?: Segment[] } | null;
+      const body = (await request.json().catch(() => null)) as { segments?: Segment[]; lang?: string } | null;
       const segs = Array.isArray(body?.segments) ? body!.segments.slice(0, 1500) : [];
       if (segs.length < 3) return json({ error: "too short" }, 400);
-      try { return json(await summarize(env, segs)); } catch (e) { return json({ error: String(e) }, 502); }
+      try { return json(await summarize(env, segs, body?.lang ?? "en")); } catch (e) { return json({ error: String(e) }, 502); }
     }
 
     const m = url.pathname.match(SESSION_PATH);

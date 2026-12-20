@@ -19,6 +19,8 @@ struct Manuscript: Codable, Identifiable, Hashable {
     var summary: KhutbaSummary?
     /// Number of segments the summary was made from.
     var summarizedCount: Int?
+    /// Language of the translation (and the summary).
+    var lang: String?
 
     var title: String {
         if let t = summary?.title, !t.isEmpty { return t }
@@ -72,6 +74,7 @@ final class ManuscriptStore: ObservableObject {
         var m = manuscript(sessionID)
             ?? Manuscript(id: sessionID, date: Date(), updated: Date(), place: place, segments: [], summary: nil)
         m.segments = segments
+        m.lang = Languages.currentTarget
         m.updated = Date()
         if m.place == nil { m.place = place }
         save(m)
@@ -98,7 +101,8 @@ final class ManuscriptStore: ObservableObject {
         guard let base = config.baseURL else { throw URLError(.badURL) }
 
         func post(_ path: String, body: Data?) async throws -> KhutbaSummary? {
-            var req = URLRequest(url: base.appendingPathComponent(path))
+            guard let url = URL(string: path, relativeTo: base) else { throw URLError(.badURL) }
+            var req = URLRequest(url: url)
             req.httpMethod = "POST"
             req.timeoutInterval = 60
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -110,9 +114,11 @@ final class ManuscriptStore: ObservableObject {
             return try JSONDecoder().decode(KhutbaSummary.self, from: data)
         }
 
-        var summary = try? await post("v1/session/\(id)/summary", body: nil)
+        let lang = m.lang ?? "en"
+        var summary = try? await post("v1/session/\(id)/summary?lang=\(lang)", body: nil)
         if summary == nil {
-            let body = try JSONEncoder().encode(["segments": m.segments])
+            struct Body: Encodable { let segments: [TranslatedSegment]; let lang: String }
+            let body = try JSONEncoder().encode(Body(segments: m.segments, lang: lang))
             summary = try await post("v1/summarize", body: body)
         }
         guard let summary else { throw URLError(.badServerResponse) }
@@ -125,6 +131,11 @@ final class ManuscriptStore: ObservableObject {
 // MARK: - Export (PDF and plain text)
 
 enum ManuscriptExport {
+
+    private static func verseText(_ v: QuranVerse, _ m: Manuscript) -> (String, String) {
+        let t = QuranIndex.shared.translation(of: v, in: m.lang ?? "en")
+        return (t.text, t.translator)
+    }
 
     static func text(_ m: Manuscript) -> String {
         var out = "\(m.title)\n\(m.date.formatted(date: .long, time: .shortened))"
@@ -140,10 +151,10 @@ enum ManuscriptExport {
             case .speech(_, let ar, let en): out += "\(en)\n\(ar)\n\n"
             case .unverifiedQuran(_, let ar, let en): out += "[Quran] \(en)\n\(ar)\n\n"
             case .quran(_, let vs):
-                for v in vs { out += "[\(v.reference)] \(v.english)\n\(v.arabic)\n\n" }
+                for v in vs { out += "[\(v.reference)] \(verseText(v, m).0)\n\(v.arabic)\n\n" }
             }
         }
-        out += "Translated live with Khutba Live. Khutbah translations are made by AI and can contain mistakes; Quran translations: Saheeh International."
+        out += "Translated live with Khutba Live. Khutbah translations are made by AI and can contain mistakes."
         return out
     }
 
@@ -153,6 +164,8 @@ enum ManuscriptExport {
     }
 
     static func html(_ m: Manuscript) -> String {
+        let tdir = Languages.target(m.lang ?? "en").isRTL ? "rtl" : "ltr"
+        func odir(_ t: String) -> String { isArabicScript(t) ? "rtl" : "ltr" }
         var body = "<h1>\(esc(m.title))</h1><p class='meta'>\(esc(m.date.formatted(date: .long, time: .shortened)))"
         if let p = m.place { body += " · \(esc(p))" }
         body += "</p>"
@@ -167,13 +180,14 @@ enum ManuscriptExport {
         for item in m.items {
             switch item {
             case .speech(_, let ar, let en):
-                body += "<div class='seg'><p class='en'>\(esc(en))</p><p class='ar' dir='rtl'>\(esc(ar))</p></div>"
+                body += "<div class='seg'><p class='en' dir='\(tdir)'>\(esc(en))</p><p class='ar' dir='\(odir(ar))'>\(esc(ar))</p></div>"
             case .unverifiedQuran(_, let ar, let en):
-                body += "<div class='quran'><p class='ref'>Quran recitation (AI translation)</p><p class='ar' dir='rtl'>\(esc(ar))</p><p class='en'>\(esc(en))</p></div>"
+                body += "<div class='quran'><p class='ref'>Quran recitation (AI translation)</p><p class='ar' dir='\(odir(ar))'>\(esc(ar))</p><p class='en' dir='\(tdir)'>\(esc(en))</p></div>"
             case .quran(_, let vs):
                 body += "<div class='quran'>"
                 for v in vs {
-                    body += "<p class='ref'>\(esc(v.reference)) · Saheeh International</p><p class='ar q' dir='rtl'>\(esc(v.arabic))</p><p class='en'>\(esc(v.english))</p>"
+                    let (t, who) = verseText(v, m)
+                    body += "<p class='ref'>\(esc(v.reference)) · \(esc(who))</p><p class='ar q' dir='rtl'>\(esc(v.arabic))</p><p class='en' dir='\(tdir)'>\(esc(t))</p>"
                 }
                 body += "</div>"
             }
@@ -188,7 +202,8 @@ enum ManuscriptExport {
         .summary { background: #FBF5E8; padding: 10pt 14pt; border-radius: 8pt; }
         .seg { margin-bottom: 10pt; }
         .en { margin: 0 0 3pt 0; }
-        .ar { margin: 0; color: #6B6458; text-align: right; font-size: 11pt; }
+        .ar { margin: 0; color: #6B6458; font-size: 11pt; }
+        [dir=rtl] { text-align: right; }
         .ar.q { color: #1E2430; font-size: 14pt; }
         .quran { border-left: 3pt solid #A9782C; padding: 4pt 10pt; margin: 10pt 0; background: #FBF5E8; }
         .ref { color: #A9782C; font-weight: 600; font-size: 9pt; margin: 4pt 0; }

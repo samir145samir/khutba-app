@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { transcribe, translate, summarize, removeOverlap, json, type Env, type Segment, type ContextPair, type Summary } from "./providers";
+import { transcribe, translate, translateBatch, summarize, removeOverlap, json, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
@@ -10,7 +10,8 @@ import { transcribe, translate, summarize, removeOverlap, json, type Env, type S
 
 interface Attachment {
   device: string;
-  lang: string;
+  lang: string;      // language this phone reads in
+  src: string;       // language of the khutbah, as set on this phone (for when it records)
   canHost: boolean;
   level: number;
   joined: number;
@@ -19,7 +20,8 @@ interface Attachment {
 interface State {
   pending: string;
   pendingSince: number;
-  history: Segment[]; // primary language (English) for now
+  history: Segment[]; // English (the pivot language)
+  tr?: Record<string, string[]>; // other languages, same order as history
   updated: number;
 }
 
@@ -41,7 +43,7 @@ export class Session extends DurableObject<Env> {
     if (action === "ws") return this.join(url);
     if (action === "audio" && request.method === "POST") return this.audio(request);
     if (action === "end" && request.method === "POST") return this.end(request);
-    if (action === "summary" && request.method === "POST") return this.summary();
+    if (action === "summary" && request.method === "POST") return this.summary(url.searchParams.get("lang") ?? "en");
     if (action === "state") return json({ host: await this.hostDevice(), listeners: this.ctx.getWebSockets().length });
     return json({ error: "not found" }, 404);
   }
@@ -53,6 +55,7 @@ export class Session extends DurableObject<Env> {
     const att: Attachment = {
       device,
       lang: url.searchParams.get("lang") ?? "en",
+      src: url.searchParams.get("src") ?? "auto",
       canHost: url.searchParams.get("canHost") === "1",
       level: 0,
       joined: Date.now(),
@@ -66,8 +69,7 @@ export class Session extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(att);
 
-    const st = await this.state();
-    server.send(JSON.stringify({ type: "backlog", segments: st.history, pending: st.pending }));
+    await this.sendBacklog(server, att.lang);
     await this.electHost();
     this.broadcastStats();
     await this.touchDirectory(true);
@@ -90,6 +92,18 @@ export class Session extends DurableObject<Env> {
       }
       await this.electHost();
       await this.touchDirectory(true);
+      return;
+    }
+    if (msg.type === "lang" && typeof msg.value === "string") {
+      att.lang = msg.value;
+      ws.serializeAttachment(att);
+      await this.sendBacklog(ws, att.lang);
+      return;
+    }
+    if (msg.type === "src" && typeof msg.value === "string") {
+      att.src = msg.value;
+      ws.serializeAttachment(att);
+      if (att.device === (await this.hostDevice())) await this.ctx.storage.put("src", att.src);
       return;
     }
     if (msg.type === "heartbeat") {
@@ -155,7 +169,10 @@ export class Session extends DurableObject<Env> {
         .filter((a): a is Attachment => !!a && a.canHost)
         .sort((a, b) => b.level - a.level || a.joined - b.joined);
       host = candidates[0]?.device ?? null;
-      if (host) await this.ctx.storage.put("host", host);
+      if (host) {
+        await this.ctx.storage.put("host", host);
+        await this.ctx.storage.put("src", candidates[0].src ?? "auto");
+      }
       else await this.ctx.storage.delete("host");
     }
     for (const w of sockets) {
@@ -194,7 +211,8 @@ export class Session extends DurableObject<Env> {
     await this.ctx.storage.put("lastAudio", Date.now());
     await this.touchDirectory(false);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
-    let text = await transcribe(this.env, wav);
+    const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
+    let text = await transcribe(this.env, wav, src);
     // After a host change the new phone resends its last seconds: drop the repeat.
     const device = request.headers.get("x-device-id") ?? "";
     const lastUploader = await this.ctx.storage.get<string>("lastUploader");
@@ -228,7 +246,8 @@ export class Session extends DurableObject<Env> {
 
     const flush = final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
     const context: ContextPair[] = st.history.slice(-3).map((s) => ({ arabic: s.arabic, english: s.english }));
-    const res = await translate(this.env, { pending: st.pending, context, target: "en", flush });
+    const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
+    const res = await translate(this.env, { pending: st.pending, context, target: "en", flush, source: src });
 
     const remainder = flush ? "" : res.remainder;
     // If the model returned nothing usable, keep everything pending (unless forced).
@@ -237,26 +256,87 @@ export class Session extends DurableObject<Env> {
       this.broadcast({ type: "pending", arabic: st.pending });
       return [];
     }
+    const start = st.history.length;
     st.history.push(...res.segments);
-    if (st.history.length > MAX_HISTORY) st.history = st.history.slice(-MAX_HISTORY);
+    // Every other language someone here reads: translate the new sentences once.
+    st.tr = st.tr ?? {};
+    for (const lang of this.readerLanguages()) {
+      const arr = (st.tr[lang] = st.tr[lang] ?? []);
+      while (arr.length < start) arr.push(""); // gaps are filled on demand
+      try {
+        arr.push(...(await translateBatch(this.env, res.segments, lang)));
+      } catch {
+        arr.push(...res.segments.map((x) => x.english));
+      }
+    }
+    if (st.history.length > MAX_HISTORY) {
+      const cut = st.history.length - MAX_HISTORY;
+      st.history = st.history.slice(cut);
+      for (const k of Object.keys(st.tr)) st.tr[k] = st.tr[k].slice(cut);
+    }
     st.pending = remainder;
     st.pendingSince = remainder ? now : 0;
     st.updated = now;
     await this.save(st);
-    if (res.segments.length) this.broadcast({ type: "segments", segments: res.segments });
+    if (res.segments.length) {
+      const from = st.history.length - res.segments.length;
+      for (const w of this.openSockets()) {
+        const lang = this.att(w)?.lang ?? "en";
+        this.safeSend(w, { type: "segments", segments: this.segmentsIn(st, lang).slice(from) });
+      }
+    }
     this.broadcast({ type: "pending", arabic: st.pending });
     return res.segments;
   }
 
+  /** Languages (other than English) that connected phones read in. */
+  private readerLanguages(): string[] {
+    const set = new Set<string>();
+    for (const w of this.openSockets()) {
+      const l = this.att(w)?.lang;
+      if (l && l !== "en") set.add(l);
+    }
+    return [...set];
+  }
+
+  /** History in one language (English text replaced by the translation). */
+  private segmentsIn(st: State, lang: string): Segment[] {
+    if (lang === "en") return st.history;
+    const tr = st.tr?.[lang] ?? [];
+    return st.history.map((s, i) => ({ ...s, english: tr[i] || s.english }));
+  }
+
+  /** Sends everything so far in the phone's language, translating what is
+   *  missing first (someone joins late or switches language). */
+  private async sendBacklog(ws: WebSocket, lang: string) {
+    const st = await this.state();
+    if (lang !== "en" && st.history.length) {
+      st.tr = st.tr ?? {};
+      const arr = (st.tr[lang] = st.tr[lang] ?? []);
+      while (arr.length < st.history.length) arr.push("");
+      const missing = arr.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0);
+      for (let i = 0; i < missing.length; i += 40) {
+        const idx = missing.slice(i, i + 40);
+        try {
+          const out = await translateBatch(this.env, idx.map((k) => st.history[k]), lang);
+          idx.forEach((k, j) => (arr[k] = out[j]));
+        } catch { break; }
+      }
+      await this.save(st);
+    }
+    this.safeSend(ws, { type: "backlog", segments: this.segmentsIn(st, lang), pending: st.pending });
+  }
+
   /** One AI summary per khutbah, shared by everyone who was there.
    *  Regenerated only when the text has grown noticeably since. */
-  private async summary(): Promise<Response> {
+  private async summary(lang: string): Promise<Response> {
     const st = await this.state();
     if (st.history.length < 3) return json({ error: "too short" }, 404);
-    const cached = await this.ctx.storage.get<{ count: number; data: Summary }>("summary");
+    const key = `summary:${lang}`;
+    const cached = await this.ctx.storage.get<{ count: number; data: Summary }>(key);
     if (cached && st.history.length - cached.count < 5) return json(cached.data);
-    const data = await summarize(this.env, st.history);
-    await this.ctx.storage.put("summary", { count: st.history.length, data });
+    const data = await summarize(this.env, st.history, lang);
+    await this.ctx.storage.put(key, { count: st.history.length, data });
     return json(data);
   }
 
@@ -273,7 +353,7 @@ export class Session extends DurableObject<Env> {
     const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
     const idle = Date.now() - last;
     if (idle >= EXPIRE_MS) {
-      await this.ctx.storage.delete(["state", "lastAudio", "summary", "lastUploader"]);
+      await this.ctx.storage.deleteAll();
       this.broadcast({ type: "reset" });
       return;
     }

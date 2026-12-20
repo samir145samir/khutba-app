@@ -11,6 +11,17 @@ final class QuranMatchTests: XCTestCase {
         XCTAssertEqual(q.verse(surah: 112, ayah: 1)?.surahName, "Al-Ikhlas")
     }
 
+    func testBundledTranslations() {
+        let v = q.verse(surah: 112, ayah: 1)!
+        let de = q.translation(of: v, in: "de")
+        XCTAssertTrue(de.isRequestedLanguage)
+        XCTAssertTrue(de.text.contains("Allah"))
+        XCTAssertTrue(q.translation(of: v, in: "tr").isRequestedLanguage)
+        let fallback = q.translation(of: v, in: "it")
+        XCTAssertFalse(fallback.isRequestedLanguage)
+        XCTAssertEqual(fallback.text, v.english)
+    }
+
     func testAyatAlKursi() {
         XCTAssertEqual(ids("الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض"), ["2:255"])
     }

@@ -99,7 +99,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         comps.scheme = comps.scheme == "https" ? "wss" : "ws"
         comps.queryItems = [
             URLQueryItem(name: "device", value: config.deviceID),
-            URLQueryItem(name: "lang", value: "en"),
+            URLQueryItem(name: "lang", value: Languages.currentTarget),
+            URLQueryItem(name: "src", value: Languages.currentSource),
             URLQueryItem(name: "canHost", value: wantsToHost ? "1" : "0"),
         ]
         guard let url = comps.url else { return }

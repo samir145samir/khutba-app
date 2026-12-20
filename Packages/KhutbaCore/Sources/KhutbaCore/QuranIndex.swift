@@ -64,6 +64,48 @@ public final class QuranIndex: @unchecked Sendable {
         return s
     }
 
+    // MARK: Verified translations in other languages (bundled, compressed)
+
+    public struct VerseTranslation: Hashable, Sendable {
+        public let text: String
+        public let translator: String
+        /// False when no verified translation exists for the language and
+        /// the English one is shown instead.
+        public let isRequestedLanguage: Bool
+    }
+
+    /// Who translated each bundled language (QuranEnc unless noted).
+    public static let translators: [String: String] = [
+        "en": "Saheeh International", "de": "Frank Bubenheim", "tr": "Rowwad Translation Center",
+        "fa": "Rowwad Translation Center", "ps": "Rowwad Translation Center", "ur": "Muhammad Junagarhi",
+        "bs": "Muhammad Mahanovic", "sq": "Hassan Nahi", "nl": "Rowwad Translation Center", "so": "Abdullah Hasan Yaqoub",
+        "id": "Ministry of Religious Affairs", "bn": "Rowwad Translation Center", "fr": "Noor International Center",
+        "es": "Noor International Center", "sw": "Ali Mohsin Al-Barwani", "ha": "Abu Bakr Jumi", "ku": "Muhammad Salih Bamoki",
+        "zh": "Muhammad Makeen", "ru": "Elmir Kuliev",
+    ]
+
+    private var translationCache: [String: [String]] = [:]
+    private let cacheLock = NSLock()
+
+    private func load(_ lang: String) -> [String]? {
+        cacheLock.lock(); defer { cacheLock.unlock() }
+        if let c = translationCache[lang] { return c }
+        guard let url = Bundle.module.url(forResource: lang, withExtension: "json.z", subdirectory: "translations"),
+              let packed = try? Data(contentsOf: url),
+              let data = try? (packed as NSData).decompressed(using: .zlib) as Data,
+              let obj = try? JSONDecoder().decode([String: [String]].self, from: data),
+              let verses = obj["verses"], verses.count == self.verses.count else { return nil }
+        translationCache[lang] = verses
+        return verses
+    }
+
+    public func translation(of verse: QuranVerse, in lang: String) -> VerseTranslation {
+        if lang != "en", let arr = load(lang) {
+            return VerseTranslation(text: arr[verse.number], translator: Self.translators[lang] ?? "", isRequestedLanguage: true)
+        }
+        return VerseTranslation(text: verse.english, translator: "Saheeh International", isRequestedLanguage: lang == "en")
+    }
+
     public func verse(surah: Int, ayah: Int) -> QuranVerse? {
         verses.first { $0.surah == surah && $0.ayah == ayah }
     }

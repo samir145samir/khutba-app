@@ -17,7 +17,7 @@ export interface Env {
 }
 
 export interface ContextPair { arabic: string; english: string }
-export interface TranslateRequest { pending: string; context: ContextPair[]; target: string; flush: boolean }
+export interface TranslateRequest { pending: string; context: ContextPair[]; target: string; flush: boolean; source?: string }
 export interface Segment { arabic: string; english: string; isQuran: boolean }
 export interface TranslateResponse { segments: Segment[]; remainder: string }
 
@@ -29,20 +29,27 @@ export const WHISPER_PROMPT =
   "وأشهد أن لا إله إلا الله وأشهد أن محمدا عبده ورسوله صلى الله عليه وسلم. " +
   "أما بعد، فاتقوا الله عباد الله. قال الله تعالى: يا أيها الذين آمنوا اتقوا الله حق تقاته.";
 
-const LANGUAGE_NAMES: Record<string, string> = { en: "English", de: "German", fr: "French", tr: "Turkish", ur: "Urdu" };
+export const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English", de: "German", tr: "Turkish", ar: "Arabic", fa: "Persian (Dari)", ps: "Pashto", ur: "Urdu",
+  bs: "Bosnian", sq: "Albanian", nl: "Dutch", fr: "French", es: "Spanish", it: "Italian", ru: "Russian",
+  id: "Indonesian", ms: "Malay", bn: "Bengali", so: "Somali", sw: "Swahili", ha: "Hausa", ku: "Kurdish",
+  zh: "Chinese (Simplified)", uz: "Uzbek", az: "Azerbaijani", ta: "Tamil", hi: "Hindi",
+};
+export const languageName = (code: string) => LANGUAGE_NAMES[code] ?? "English";
 
-export function systemPrompt(target: string): string {
-  const lang = LANGUAGE_NAMES[target] ?? "English";
-  return `You translate a live Arabic Friday sermon (khutbah) into ${lang} for the congregation, sentence by sentence.
+export function systemPrompt(target: string, source = "ar"): string {
+  const lang = languageName(target);
+  const spoken = source === "auto" ? "any language (often Arabic)" : languageName(source);
+  return `You translate a live Friday sermon (khutbah) spoken in ${spoken} into ${lang} for the congregation, sentence by sentence. Quran verses and supplications are recited in Arabic even when the sermon is in another language.
 
-Input (JSON): "pending" is newly transcribed Arabic from speech recognition. It can contain recognition errors and has little punctuation. "context" holds the last translated sentences. "flush" says whether to finish everything now.
+Input (JSON): "pending" is newly transcribed speech from speech recognition. It can contain recognition errors and has little punctuation. "context" holds the last translated sentences. "flush" says whether to finish everything now.
 
 Do this:
 1. Split "pending" into complete sentences or complete thoughts. Translate only complete ones. Return the trailing unfinished words unchanged in "remainder". If "flush" is true, translate everything and return an empty "remainder".
 2. Translate faithfully into natural, fluent ${lang} that ordinary listeners understand. Do not add commentary, explanations or anything the imam did not say. Use the context to fix obvious recognition errors and to keep the flow.
 3. The "english" text must not contain any Arabic script. Islamic terms: write "Allah" (never "God"). Keep well-known terms in transliteration with a short meaning in brackets the first time they appear, e.g. "taqwa (God-consciousness)", "dunya (this world)", "akhirah (the Hereafter)", "sunnah", "jannah (Paradise)". After the Prophet's name or "the Messenger of Allah" write "ﷺ" for صلى الله عليه وسلم. Translate "أما بعد" as "To proceed:". Use common English spellings for names of prophets and companions. Write other Arabic words in Latin letters (e.g. "nafs (self)", "darajat (ranks)", "ta'ala" → "the Exalted"), never in Arabic script.
 4. Quran: when the imam recites Quran verses, put the recited verses in their own segment with "isQuran": true ("arabic" = the recited words, "english" = your translation). An introduction such as "قال الله تعالى" stays in the preceding speech segment. Hadith and supplications are not Quran.
-5. "arabic" of each segment must be the Arabic span you translated, copied from "pending". Fix obvious recognition errors. Recognition often garbles recited Quran verses: if a span is clearly a known verse (or the continuation of the verse in the context), write the correct verse text in "arabic", mark it "isQuran": true and translate the correct verse.
+5. "arabic" of each segment must be the original-language span you translated (whatever language was spoken), copied from "pending". Fix obvious recognition errors. Recognition often garbles recited Quran verses: if a span is clearly a known verse (or the continuation of the verse in the context), write the correct verse text in "arabic", mark it "isQuran": true and translate the correct verse.
 6. Never invent content. If a few words are unintelligible, translate what is clear and leave the rest out; do not guess meanings from garbled words.
 
 Reply with JSON only:
@@ -53,14 +60,17 @@ export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 }
 
-export async function transcribe(env: Env, wav: ArrayBuffer): Promise<string> {
+/** Speech-recognition language codes (Dari is Persian for the recognizer). */
+const STT_LANG: Record<string, string> = { fa: "fa", ps: "ps", ku: "ku" };
+
+export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar"): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([wav], { type: "audio/wav" }), "chunk.wav");
   form.append("model", env.STT_MODEL ?? "whisper-large-v3-turbo");
-  form.append("language", "ar");
+  if (source !== "auto") form.append("language", STT_LANG[source] ?? source);
   form.append("temperature", "0");
   form.append("response_format", "json");
-  form.append("prompt", WHISPER_PROMPT);
+  if (source === "ar") form.append("prompt", WHISPER_PROMPT);
   const res = await fetch(`${env.STT_BASE_URL ?? GROQ}/audio/transcriptions`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.STT_API_KEY}` },
@@ -105,7 +115,7 @@ export async function translate(env: Env, req: TranslateRequest): Promise<Transl
     model,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: systemPrompt(req.target) },
+      { role: "system", content: systemPrompt(req.target, req.source ?? "ar") },
       { role: "user", content: JSON.stringify({ context: req.context.slice(-3), pending: req.pending, flush: req.flush }) },
     ],
   };
@@ -163,7 +173,8 @@ function normWords(text: string): string[] {
   return text
     .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
     .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
-    .replace(/[^\u0621-\u064A\s]/g, " ")
+    .toLowerCase()
+    .replace(/[^\p{L}\s]/gu, " ")
     .split(/\s+/).filter(Boolean);
 }
 
@@ -189,14 +200,14 @@ export function removeOverlap(prev: string, next: string): string {
 
 export interface Summary { title: string; summary: string; keyPoints: string[] }
 
-export async function summarize(env: Env, segments: Segment[]): Promise<Summary> {
+export async function summarize(env: Env, segments: Segment[], lang = "en"): Promise<Summary> {
   const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
   const lines = segments.map((s) => (s.isQuran ? `[Quran] ${s.english || s.arabic}` : s.english)).filter(Boolean);
   const body: Record<string, unknown> = {
     model,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: `You summarize a Friday khutbah (sermon) for the people who heard it, from its English translation. Be faithful: only what the imam said, no opinions or additions. Use "Allah" and keep the imam's tone respectful.
+      { role: "system", content: `You summarize a Friday khutbah (sermon) for the people who heard it, from its translation. Write the summary in ${languageName(lang)}. Be faithful: only what the imam said, no opinions or additions. Use "Allah" and keep the imam's tone respectful.
 Reply with JSON only: {"title":"at most 8 words","summary":"3 to 5 sentences","keyPoints":["4 to 7 short points, the main lessons and calls to action"]}` },
       { role: "user", content: lines.join("\n").slice(0, 60_000) },
     ],
@@ -217,3 +228,36 @@ Reply with JSON only: {"title":"at most 8 words","summary":"3 to 5 sentences","k
     keyPoints: Array.isArray(obj.keyPoints) ? obj.keyPoints.map((p: unknown) => String(p).trim()).filter(Boolean) : [],
   };
 }
+
+// MARK: More languages: the sentences are split and translated to English
+// once; every other language translates those finished sentences.
+
+const RTL_OR_ARABIC_SCRIPT = new Set(["ar", "fa", "ps", "ur", "ku"]);
+
+export async function translateBatch(env: Env, segments: Segment[], lang: string): Promise<string[]> {
+  if (segments.length === 0) return [];
+  const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
+  const body: Record<string, unknown> = {
+    model,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: `You translate sentences of a Friday sermon (khutbah) into ${languageName(lang)} for the congregation. Each item has the original words ("o") and an English translation ("en") for reference. Translate faithfully and naturally, with no additions. Write "Allah" in the usual form of ${languageName(lang)}. Keep well-known Islamic terms as Muslims who speak ${languageName(lang)} say them. Reply with JSON only: {"t":["..."]}, one translation per item, same order.` },
+      { role: "user", content: JSON.stringify(segments.map((s) => ({ o: s.arabic, en: s.english }))) },
+    ],
+  };
+  if (model.includes("gpt-oss")) body.reasoning_effort = "low";
+  const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`batch ${res.status}: ${await res.text()}`);
+  const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const raw = out.choices?.[0]?.message?.content ?? "";
+  const arr = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)).t;
+  if (!Array.isArray(arr)) throw new Error("batch: bad reply");
+  // Fall back to English for any missing line rather than dropping it.
+  return segments.map((s, i) => (typeof arr[i] === "string" && arr[i].trim() ? arr[i].trim() : s.english));
+}
+
+export const usesArabicScript = (lang: string) => RTL_OR_ARABIC_SCRIPT.has(lang);
