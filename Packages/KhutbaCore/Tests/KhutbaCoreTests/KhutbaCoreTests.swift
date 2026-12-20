@@ -1,0 +1,117 @@
+import XCTest
+@testable import KhutbaCore
+
+final class QuranMatchTests: XCTestCase {
+    let q = QuranIndex.shared
+
+    func ids(_ text: String) -> [String] { q.match(text).map(\.id) }
+
+    func testDatabaseComplete() {
+        XCTAssertEqual(q.verses.count, 6236)
+        XCTAssertEqual(q.verse(surah: 112, ayah: 1)?.surahName, "Al-Ikhlas")
+    }
+
+    func testAyatAlKursi() {
+        XCTAssertEqual(ids("الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض"), ["2:255"])
+    }
+
+    func testIkhlasTwoVerses() {
+        XCTAssertEqual(ids("قل هو الله أحد الله الصمد"), ["112:1", "112:2"])
+    }
+
+    func testKhutbahOpeningVerse() {
+        XCTAssertEqual(ids("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون"), ["3:102"])
+    }
+
+    func testSalawatVerse() {
+        XCTAssertEqual(ids("إن الله وملائكته يصلون على النبي يا أيها الذين آمنوا صلوا عليه وسلموا تسليما"), ["33:56"])
+    }
+
+    func testFatihaSequence() {
+        XCTAssertEqual(ids("الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين"), ["1:2", "1:3", "1:4"])
+    }
+
+    func testOrdinarySpeechNoMatch() {
+        XCTAssertEqual(ids("أيها الناس اتقوا الله في السر والعلن واعلموا أن الدنيا دار ممر وليست دار مقر"), [])
+        XCTAssertEqual(ids("إن الحمد لله نحمده ونستعينه ونستغفره"), [])
+    }
+}
+
+final class AssemblerTests: XCTestCase {
+
+    func testRemainderStaysPending() {
+        let a = TranscriptAssembler(quran: .shared)
+        let req = a.add(transcript: "أيها الناس اتقوا الله. واعلموا أن")!
+        XCTAssertFalse(req.flush)
+        a.apply(TranslateResponse(segments: [TranslatedSegment(arabic: "أيها الناس اتقوا الله.",
+                                                               english: "O people, fear Allah.",
+                                                               isQuran: false)],
+                                  remainder: "واعلموا أن"), for: req)
+        XCTAssertEqual(a.items.count, 1)
+        XCTAssertEqual(a.pending, "واعلموا أن")
+    }
+
+    func testTextArrivingDuringRequestIsKept() {
+        let a = TranscriptAssembler(quran: .shared)
+        let req = a.add(transcript: "جملة أولى")!
+        _ = a.add(transcript: "جملة ثانية")
+        a.apply(TranslateResponse(segments: [TranslatedSegment(arabic: "جملة أولى", english: "First.", isQuran: false)],
+                                  remainder: ""), for: req)
+        XCTAssertEqual(a.pending, "جملة ثانية")
+    }
+
+    func testQuranSegmentBecomesVerifiedCard() {
+        let a = TranscriptAssembler(quran: .shared)
+        let req = a.add(transcript: "قل هو الله أحد")!
+        let new = a.apply(TranslateResponse(segments: [TranslatedSegment(arabic: "قل هو الله أحد",
+                                                                         english: "Say he is God, one",
+                                                                         isQuran: true)],
+                                            remainder: ""), for: req)
+        guard case .quran(_, let verses) = new.first else { return XCTFail("expected Quran card") }
+        XCTAssertEqual(verses.first?.id, "112:1")
+    }
+
+    func testOldPendingForcesFlush() {
+        let a = TranscriptAssembler(quran: .shared)
+        let t0 = Date()
+        _ = a.add(transcript: "بداية", now: t0)
+        let req = a.add(transcript: "جملة طويلة لم تنته", now: t0.addingTimeInterval(40))!
+        XCTAssertTrue(req.flush)
+    }
+}
+
+final class ChunkerTests: XCTestCase {
+
+    func tone(_ seconds: Double, amp: Float = 0.2) -> [Float] {
+        (0..<Int(seconds * 16_000)).map { amp * sin(Float($0) * 0.05) }
+    }
+    func silence(_ seconds: Double) -> [Float] { [Float](repeating: 0, count: Int(seconds * 16_000)) }
+
+    func testCutsAtPauseAfterMinimum() {
+        let c = SpeechChunker()
+        var chunks = c.append(silence(0.5) + tone(11))
+        XCTAssertTrue(chunks.isEmpty)
+        chunks = c.append(silence(1))
+        XCTAssertEqual(chunks.count, 1)
+        let len = Double(chunks[0].count) / 16_000
+        XCTAssertGreaterThan(len, 10)
+    }
+
+    func testHardCutAtMaximum() {
+        let c = SpeechChunker()
+        let chunks = c.append(tone(30))
+        XCTAssertEqual(chunks.count, 1)
+    }
+
+    func testSilenceIsNotSent() {
+        let c = SpeechChunker()
+        XCTAssertTrue(c.append(silence(30)).isEmpty)
+        XCTAssertNil(c.flush())
+    }
+
+    func testWavHeader() {
+        let d = WAVEncoder.encode([0, 0.5, -0.5])
+        XCTAssertEqual(d.count, 44 + 6)
+        XCTAssertEqual(String(data: d.prefix(4), encoding: .ascii), "RIFF")
+    }
+}

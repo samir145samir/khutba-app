@@ -1,0 +1,164 @@
+import Foundation
+
+// MARK: - Wire format shared with the backend
+
+public struct ContextPair: Codable, Hashable, Sendable {
+    public let arabic: String
+    public let english: String
+    public init(arabic: String, english: String) { self.arabic = arabic; self.english = english }
+}
+
+public struct TranslateRequest: Codable, Sendable {
+    public let pending: String
+    public let context: [ContextPair]
+    public let target: String
+    /// When true the backend translates everything, even an unfinished sentence.
+    public let flush: Bool
+}
+
+public struct TranslatedSegment: Codable, Hashable, Sendable {
+    public let arabic: String
+    public let english: String
+    public let isQuran: Bool
+}
+
+public struct TranslateResponse: Codable, Sendable {
+    public let segments: [TranslatedSegment]
+    public let remainder: String
+}
+
+// MARK: - What the screen shows
+
+public enum TranscriptItem: Identifiable, Hashable, Sendable {
+    case speech(id: UUID, arabic: String, english: String)
+    case quran(id: UUID, verses: [QuranVerse])
+    /// Quran recitation that could not be found in the local database.
+    case unverifiedQuran(id: UUID, arabic: String, english: String)
+
+    public var id: UUID {
+        switch self {
+        case .speech(let id, _, _), .quran(let id, _), .unverifiedQuran(let id, _, _): return id
+        }
+    }
+}
+
+/// Collects transcribed text until it forms complete sentences, then turns the
+/// backend's sentence translations into screen items, swapping in the verified
+/// Quran translation wherever a verse is recognized.
+public final class TranscriptAssembler {
+
+    public private(set) var items: [TranscriptItem] = []
+    public private(set) var pending: String = ""
+    private var pendingSince: Date?
+    private let quran: QuranIndex
+    private let target: String
+
+    /// Unfinished text older than this is translated anyway.
+    public var maxPendingAge: TimeInterval = 30
+    public var maxPendingCharacters = 600
+
+    public init(quran: QuranIndex, target: String = "en") {
+        self.quran = quran
+        self.target = target
+    }
+
+    /// Adds newly transcribed Arabic. Returns the request to send, or nil when
+    /// there is nothing to translate.
+    public func add(transcript: String, now: Date = Date()) -> TranslateRequest? {
+        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty {
+            pending = pending.isEmpty ? text : pending + " " + text
+            if pendingSince == nil { pendingSince = now }
+        }
+        return makeRequest(now: now, forceFlush: false)
+    }
+
+    /// Request that translates everything left (used when recording stops).
+    public func flushRequest() -> TranslateRequest? {
+        makeRequest(now: Date(), forceFlush: true)
+    }
+
+    private func makeRequest(now: Date, forceFlush: Bool) -> TranslateRequest? {
+        guard !pending.isEmpty else { return nil }
+        let tooOld = pendingSince.map { now.timeIntervalSince($0) > maxPendingAge } ?? false
+        let tooLong = pending.count > maxPendingCharacters
+        return TranslateRequest(pending: pending, context: recentContext(),
+                                target: target, flush: forceFlush || tooOld || tooLong)
+    }
+
+    /// Applies a backend response for the `request` that was sent. Text that
+    /// arrived while the request was running is kept.
+    @discardableResult
+    public func apply(_ response: TranslateResponse, for request: TranslateRequest,
+                      now: Date = Date()) -> [TranscriptItem] {
+        var newItems: [TranscriptItem] = []
+        for seg in response.segments {
+            newItems.append(contentsOf: items(for: seg))
+        }
+        items.append(contentsOf: newItems)
+
+        // Text appended after the request was built stays pending.
+        let arrivedLater: String
+        if pending.hasPrefix(request.pending) {
+            arrivedLater = String(pending.dropFirst(request.pending.count))
+                .trimmingCharacters(in: .whitespaces)
+        } else {
+            arrivedLater = ""
+        }
+        let remainder = request.flush ? "" : response.remainder
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        pending = [remainder, arrivedLater].filter { !$0.isEmpty }.joined(separator: " ")
+        pendingSince = pending.isEmpty ? nil : (remainder.isEmpty ? now : pendingSince)
+        return newItems
+    }
+
+    func items(for seg: TranslatedSegment) -> [TranscriptItem] {
+        let verses = quran.match(seg.arabic)
+        if !verses.isEmpty {
+            let matchedWords = verses.reduce(0) { $0 + ArabicNormalizer.words($1.arabic).count }
+            let segWords = max(ArabicNormalizer.words(seg.arabic).count, 1)
+            // A short verse quoted inside a long sentence: keep the sentence too.
+            if !seg.isQuran && Double(matchedWords) / Double(segWords) < 0.5 {
+                return [.speech(id: UUID(), arabic: seg.arabic, english: seg.english),
+                        .quran(id: UUID(), verses: verses)]
+            }
+            return [.quran(id: UUID(), verses: verses)]
+        }
+        if seg.isQuran {
+            return [.unverifiedQuran(id: UUID(), arabic: seg.arabic, english: seg.english)]
+        }
+        return [.speech(id: UUID(), arabic: seg.arabic, english: seg.english)]
+    }
+
+    private func recentContext() -> [ContextPair] {
+        var pairs: [ContextPair] = []
+        for item in items.reversed() {
+            switch item {
+            case .speech(_, let ar, let en), .unverifiedQuran(_, let ar, let en):
+                pairs.append(ContextPair(arabic: ar, english: en))
+            case .quran(_, let vs):
+                for v in vs.reversed() { pairs.append(ContextPair(arabic: v.arabic, english: v.english)) }
+            }
+            if pairs.count >= 3 { break }
+        }
+        return Array(pairs.prefix(3).reversed())
+    }
+
+    public func reset() {
+        items = []
+        pending = ""
+        pendingSince = nil
+    }
+
+    /// Plain-text export of the whole session.
+    public func exportText() -> String {
+        items.map { item -> String in
+            switch item {
+            case .speech(_, let ar, let en): return "\(en)\n\(ar)"
+            case .unverifiedQuran(_, let ar, let en): return "[Quran] \(en)\n\(ar)"
+            case .quran(_, let vs):
+                return vs.map { "[\($0.reference)] \($0.english)\n\($0.arabic)" }.joined(separator: "\n")
+            }
+        }.joined(separator: "\n\n")
+    }
+}

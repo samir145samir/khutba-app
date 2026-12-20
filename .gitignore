@@ -1,0 +1,11 @@
+.DS_Store
+*.xcodeproj/
+build/
+DerivedData/
+.build/
+.swiftpm/
+backend/node_modules/
+backend/.wrangler/
+backend/.dev.vars
+*.ipa
+testaudio/

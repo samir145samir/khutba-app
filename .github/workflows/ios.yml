@@ -1,0 +1,101 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "backend/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Core tests (Quran matcher, sentence assembler, audio chunker)
+        run: |
+          set -o pipefail
+          swift test --package-path Packages/KhutbaCore 2>&1 | tail -60
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project KhutbaLive.xcodeproj -scheme KhutbaLive \
+            -sdk iphonesimulator -configuration Debug -derivedDataPath build/sim \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -60
+
+      - name: Screenshots in the simulator
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          echo "Simulator: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          APP=build/sim/Build/Products/Debug-iphonesimulator/KhutbaLive.app
+          BID=app.khutbalive.ios
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p screenshots
+
+          shoot () {  # name, appearance, launch args...
+            local name=$1 look=$2; shift 2
+            xcrun simctl ui "$UDID" appearance "$look"
+            xcrun simctl terminate "$UDID" "$BID" || true
+            xcrun simctl launch "$UDID" "$BID" "$@"
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
+          }
+          shoot 01-empty-light light
+          shoot 02-live-light light -screenshotDemo
+          shoot 03-live-dark dark -screenshotDemo
+          shoot 04-empty-dark dark
+
+      - name: Build unsigned device app (.ipa for Sideloadly)
+        run: |
+          set -o pipefail
+          xcodebuild -project KhutbaLive.xcodeproj -scheme KhutbaLive \
+            -sdk iphoneos -configuration Release -derivedDataPath build/device \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -30
+          mkdir -p ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/KhutbaLive.app ipa/Payload/
+          (cd ipa && zip -qry ../KhutbaLive-unsigned.ipa Payload)
+          ls -la KhutbaLive-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KhutbaLive-unsigned-ipa
+          path: KhutbaLive-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+
+      - name: Publish screenshots and IPA to the ci-output branch
+        run: |
+          mkdir -p /tmp/out && cp screenshots/*.png KhutbaLive-unsigned.ipa /tmp/out/
+          echo "${GITHUB_SHA}" > /tmp/out/COMMIT
+          cd /tmp/out
+          git init -q -b ci-output
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "CI output for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ci-output
