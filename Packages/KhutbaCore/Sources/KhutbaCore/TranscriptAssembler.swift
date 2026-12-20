@@ -14,17 +14,26 @@ public struct TranslateRequest: Codable, Sendable {
     public let target: String
     /// When true the backend translates everything, even an unfinished sentence.
     public let flush: Bool
+    public init(pending: String, context: [ContextPair], target: String, flush: Bool) {
+        self.pending = pending; self.context = context; self.target = target; self.flush = flush
+    }
 }
 
 public struct TranslatedSegment: Codable, Hashable, Sendable {
     public let arabic: String
     public let english: String
     public let isQuran: Bool
+    public init(arabic: String, english: String, isQuran: Bool) {
+        self.arabic = arabic; self.english = english; self.isQuran = isQuran
+    }
 }
 
 public struct TranslateResponse: Codable, Sendable {
     public let segments: [TranslatedSegment]
     public let remainder: String
+    public init(segments: [TranslatedSegment], remainder: String) {
+        self.segments = segments; self.remainder = remainder
+    }
 }
 
 // MARK: - What the screen shows
