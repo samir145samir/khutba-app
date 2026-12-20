@@ -118,6 +118,39 @@ export async function translate(env: Env, req: TranslateRequest): Promise<Transl
   });
   if (!res.ok) throw new Error(`translate ${res.status}: ${await res.text()}`);
   const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return parseTranslation(out.choices?.[0]?.message?.content ?? "", req);
+  const parsed = parseTranslation(out.choices?.[0]?.message?.content ?? "", req);
+  await removeArabicScript(env, model, parsed.segments);
+  return parsed;
+}
+
+const ARABIC = /[\u0600-\u06FF]/;
+
+/** The model sometimes leaves Arabic words in the English text (about 1 in
+ *  20 sentences). Those few sentences get one small follow-up request. */
+export async function removeArabicScript(env: Env, model: string, segments: Segment[]): Promise<void> {
+  const bad = segments.filter((s) => ARABIC.test(s.english));
+  if (bad.length === 0) return;
+  const body: Record<string, unknown> = {
+    model,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: 'Rewrite each English sentence so it contains no Arabic script: replace every Arabic word with its common English form or a Latin transliteration (e.g. "تعالى" -> "the Exalted", "درجات" -> "ranks"). Change nothing else. Reply as JSON: {"sentences":["..."]} in the same order.' },
+      { role: "user", content: JSON.stringify({ sentences: bad.map((s) => s.english) }) },
+    ],
+  };
+  if (model.includes("gpt-oss")) body.reasoning_effort = "low";
+  try {
+    const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return;
+    const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const raw = out.choices?.[0]?.message?.content ?? "";
+    const fixed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)).sentences;
+    if (!Array.isArray(fixed) || fixed.length !== bad.length) return;
+    bad.forEach((s, i) => { if (typeof fixed[i] === "string" && !ARABIC.test(fixed[i])) s.english = fixed[i].trim(); });
+  } catch { /* keep the original text */ }
 }
 

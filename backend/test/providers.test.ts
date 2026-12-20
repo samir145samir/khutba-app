@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTranscript, parseTranslation, translate, WHISPER_PROMPT, type Env } from "../src/providers.ts";
+import { cleanTranscript, parseTranslation, translate, removeArabicScript, WHISPER_PROMPT, type Env } from "../src/providers.ts";
 
 const req = { pending: "a b", context: [], target: "en", flush: false };
 
@@ -42,6 +42,24 @@ test("translate with a mocked provider", async () => {
     assert.equal(out.segments[0].english, "Fear Allah.");
     assert.equal(out.remainder, "و");
     assert.equal(sent.reasoning_effort, "low");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("rewrites English that still contains Arabic script", async () => {
+  const orig = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls++;
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"sentences":["And He, the Exalted, said:"]}' } }] }));
+  }) as any;
+  try {
+    const segs = [{ arabic: "a", english: "And He تعالى said:", isQuran: false }, { arabic: "b", english: "Fine.", isQuran: false }];
+    await removeArabicScript(env, "gpt-5.4-mini", segs);
+    assert.equal(segs[0].english, "And He, the Exalted, said:");
+    assert.equal(segs[1].english, "Fine.");
+    assert.equal(calls, 1);
   } finally {
     globalThis.fetch = orig;
   }
