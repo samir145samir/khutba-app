@@ -23,7 +23,7 @@ struct MapScreen: View {
                         .tint(Theme.gold)
                 }
                 ForEach(live) { spot in
-                    Annotation("Live khutbah", coordinate: spot.coordinate, anchor: .bottom) {
+                    Annotation("", coordinate: spot.coordinate, anchor: .bottom) {
                         LiveBadge(listeners: spot.listeners)
                             .onTapGesture { selected = spot }
                     }
