@@ -308,7 +308,7 @@ struct EmptyStateView: View {
             Text("Understand every khutbah")
                 .font(.system(.title2, design: .serif).weight(.semibold))
                 .foregroundStyle(Theme.text)
-            Text("Open the app in the mosque and the translation starts by itself. The Arabic is translated into English sentence by sentence, and Quran verses appear with their verified translation.")
+            Text("In the mosque, the live translation appears here by itself when someone is recording. If nobody is, tap Start recording. Quran verses appear with their verified translation.")
                 .font(.callout)
                 .foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center)

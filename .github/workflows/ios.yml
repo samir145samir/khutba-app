@@ -45,7 +45,7 @@ jobs:
         run: |
           cd backend
           npm ci --no-audit --no-fund
-          printf 'APP_TOKEN=dev\nSTT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:8788\nTRANSLATE_BASE_URL=http://127.0.0.1:8788\n' > .dev.vars
+          printf 'STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:8788\nTRANSLATE_BASE_URL=http://127.0.0.1:8788\n' > .dev.vars
           nohup node e2e/mock-provider.mjs > /tmp/mock.log 2>&1 &
           nohup npx wrangler dev --port 8787 --ip 127.0.0.1 > /tmp/wrangler.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/health && break; sleep 2; done
