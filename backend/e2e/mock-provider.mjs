@@ -21,7 +21,13 @@ http.createServer(async (req, res) => {
     res.end(JSON.stringify({ text: chunks[n++ % chunks.length] }));
   } else if (req.url.endsWith("/chat/completions")) {
     calls.llm++;
-    const msg = JSON.parse(JSON.parse(body).messages[1].content);
+    const req = JSON.parse(body);
+    if (req.messages[0].content.startsWith("You summarize")) { // khutbah summary
+      const content = JSON.stringify({ title: "Fear Allah in Every State", summary: "The imam praised Allah and urged the believers to fear Him as He deserves, reminding them that this world is only a passage and the Hereafter is the lasting home.", keyPoints: ["Begin every matter with praise of Allah", "Fear Allah as He deserves to be feared (3:102)", "This world is a place of passing", "Prepare provisions for the Hereafter"] });
+      res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+      return;
+    }
+    const msg = JSON.parse(req.messages[1].content);
     if (Array.isArray(msg.sentences)) { // Arabic-script clean-up request
       const sentences = msg.sentences.map((t) => t.replace(/[\u0600-\u06FF]+/g, "").trim());
       res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sentences }) } }] }));

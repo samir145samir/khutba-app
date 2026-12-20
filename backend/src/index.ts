@@ -4,18 +4,20 @@
  *
  *   POST /v1/locate              { lat, lon, create } -> nearest session (or new one)
  *   GET  /v1/nearby?lat&lon&km   live sessions around a point (map)
+ *   POST /v1/summarize           { segments } -> summary (khutbahs whose session expired)
  *   GET  /v1/session/:id/ws      WebSocket: live text for everyone
  *   POST /v1/session/:id/audio   audio/wav chunk from the current host
  *   POST /v1/session/:id/end     host stopped: translate what is left
+ *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
  *
  * Every request carries X-App-Token and X-Device-ID headers.
  */
-import { json, type Env } from "./providers";
+import { json, summarize, type Env, type Segment } from "./providers";
 
 export { Session } from "./session";
 export { Directory } from "./directory";
 
-const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state)$/;
+const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|summary)$/;
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -36,6 +38,13 @@ export default {
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/nearby")) {
       const dir = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
       return dir.fetch(request);
+    }
+
+    if (url.pathname === "/v1/summarize" && request.method === "POST") {
+      const body = (await request.json().catch(() => null)) as { segments?: Segment[] } | null;
+      const segs = Array.isArray(body?.segments) ? body!.segments.slice(0, 1500) : [];
+      if (segs.length < 3) return json({ error: "too short" }, 400);
+      try { return json(await summarize(env, segs)); } catch (e) { return json({ error: String(e) }, 502); }
     }
 
     const m = url.pathname.match(SESSION_PATH);

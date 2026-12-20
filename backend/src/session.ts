@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { transcribe, translate, json, type Env, type Segment, type ContextPair } from "./providers";
+import { transcribe, translate, summarize, removeOverlap, json, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
@@ -23,7 +23,7 @@ interface State {
   updated: number;
 }
 
-const MAX_HISTORY = 400;
+const MAX_HISTORY = 1500;
 const MAX_PENDING_AGE_MS = 30_000;
 const MAX_PENDING_CHARS = 600;
 /** Unfinished text is translated anyway once audio stops this long. */
@@ -41,6 +41,7 @@ export class Session extends DurableObject<Env> {
     if (action === "ws") return this.join(url);
     if (action === "audio" && request.method === "POST") return this.audio(request);
     if (action === "end" && request.method === "POST") return this.end(request);
+    if (action === "summary" && request.method === "POST") return this.summary();
     if (action === "state") return json({ host: await this.hostDevice(), listeners: this.ctx.getWebSockets().length });
     return json({ error: "not found" }, 404);
   }
@@ -193,7 +194,16 @@ export class Session extends DurableObject<Env> {
     await this.ctx.storage.put("lastAudio", Date.now());
     await this.touchDirectory(false);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
-    const text = await transcribe(this.env, wav);
+    let text = await transcribe(this.env, wav);
+    // After a host change the new phone resends its last seconds: drop the repeat.
+    const device = request.headers.get("x-device-id") ?? "";
+    const lastUploader = await this.ctx.storage.get<string>("lastUploader");
+    if (lastUploader && lastUploader !== device) {
+      const st = await this.state();
+      const tail = [...st.history.slice(-3).map((s) => s.arabic), st.pending].join(" ");
+      text = removeOverlap(tail, text);
+    }
+    await this.ctx.storage.put("lastUploader", device);
     const added = await this.process(text, false);
     return json({ text, segments: added });
   }
@@ -238,6 +248,18 @@ export class Session extends DurableObject<Env> {
     return res.segments;
   }
 
+  /** One AI summary per khutbah, shared by everyone who was there.
+   *  Regenerated only when the text has grown noticeably since. */
+  private async summary(): Promise<Response> {
+    const st = await this.state();
+    if (st.history.length < 3) return json({ error: "too short" }, 404);
+    const cached = await this.ctx.storage.get<{ count: number; data: Summary }>("summary");
+    if (cached && st.history.length - cached.count < 5) return json(cached.data);
+    const data = await summarize(this.env, st.history);
+    await this.ctx.storage.put("summary", { count: st.history.length, data });
+    return json(data);
+  }
+
   private async state(): Promise<State> {
     return (await this.ctx.storage.get<State>("state")) ?? { pending: "", pendingSince: 0, history: [], updated: 0 };
   }
@@ -251,7 +273,7 @@ export class Session extends DurableObject<Env> {
     const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
     const idle = Date.now() - last;
     if (idle >= EXPIRE_MS) {
-      await this.ctx.storage.delete(["state", "lastAudio"]);
+      await this.ctx.storage.delete(["state", "lastAudio", "summary", "lastUploader"]);
       this.broadcast({ type: "reset" });
       return;
     }

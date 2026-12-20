@@ -1,6 +1,7 @@
 import Foundation
 import KhutbaCore
 import UIKit
+import MapKit
 
 /// Finds the live khutbah where the phone is (by location) and shows its
 /// text. Recording only starts when the person taps "Start recording"; the
@@ -31,6 +32,8 @@ final class LiveSession: ObservableObject {
     private var demoTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
     private let levelBox = LevelBox()
+    private var sessionID: String?
+    private var placeName: String?
 
     // MARK: Finding the session
 
@@ -55,6 +58,7 @@ final class LiveSession: ObservableObject {
         do {
             let here = try await location.currentLocation()
             locationDenied = false
+            if placeName == nil { Task { self.placeName = await Self.namePlace(here) } }
             let res = try await Directory.locate(config, lat: here.coordinate.latitude,
                                                  lon: here.coordinate.longitude, create: create)
             if let sid = res.session {
@@ -89,6 +93,11 @@ final class LiveSession: ObservableObject {
     }
 
     private func connect(to sessionID: String) {
+        if self.sessionID != sessionID {
+            assembler.reset()
+            publish()
+        }
+        self.sessionID = sessionID
         pollTask?.cancel()
         client?.disconnect()
         var cfg = ServerConfig.current()
@@ -120,6 +129,7 @@ final class LiveSession: ObservableObject {
         wantsToHost = true
         if let client {
             client.setCanHost(true)
+            capture(uploading: isHost)
             return
         }
         let config = ServerConfig.current()
@@ -134,6 +144,8 @@ final class LiveSession: ObservableObject {
     }
 
     func leave() {
+        sessionID = nil
+        placeName = nil
         demoTask?.cancel(); demoTask = nil
         pollTask?.cancel(); pollTask = nil
         endCapture()
@@ -155,17 +167,20 @@ final class LiveSession: ObservableObject {
         switch msg {
         case .role(let host):
             isHost = host
-            if host && wantsToHost { beginCapture() }
+            if host && wantsToHost { capture(uploading: true) }
             else if host { client?.setCanHost(false) }
+            else if wantsToHost { capture(uploading: false) }   // backup phone
             else { endCapture() }
             if status == .connecting { status = items.isEmpty ? .waiting : .live }
         case .backlog(let segs, let pending):
             assembler.replaceAll(with: segs, pending: pending)
             publish()
+            saveManuscript()
             status = items.isEmpty && pending.isEmpty ? .waiting : .live
         case .segments(let segs):
             assembler.ingest(segs)
             publish()
+            saveManuscript()
             status = .live
         case .pending(let text):
             assembler.setPending(text)
@@ -180,15 +195,55 @@ final class LiveSession: ObservableObject {
         }
     }
 
+    /// Every khutbah followed is kept in the library (updated as it grows).
+    private func saveManuscript() {
+        guard !isDemo, let sessionID else { return }
+        ManuscriptStore.shared.record(sessionID: sessionID, place: placeName, segments: assembler.segments)
+    }
+
+    /// Read along with a live khutbah chosen on the map (no microphone).
+    func readAlong(sessionID: String, place: String?) async {
+        guard sessionID != self.sessionID else { return }
+        leave()
+        placeName = place
+        connect(to: sessionID)
+    }
+
+    /// Name of the mosque at this position (Apple Maps), else the street.
+    static func namePlace(_ loc: CLLocation) async -> String? {
+        let req = MKLocalSearch.Request()
+        req.naturalLanguageQuery = "mosque"
+        req.resultTypes = .pointOfInterest
+        req.region = MKCoordinateRegion(center: loc.coordinate, latitudinalMeters: 600, longitudinalMeters: 600)
+        if let res = try? await MKLocalSearch(request: req).start() {
+            let near = res.mapItems
+                .map { ($0, loc.distance(from: CLLocation(latitude: $0.placemark.coordinate.latitude,
+                                                          longitude: $0.placemark.coordinate.longitude))) }
+                .filter { $0.1 < 250 }
+                .min { $0.1 < $1.1 }
+            if let name = near?.0.name { return name }
+        }
+        if let pm = try? await CLGeocoder().reverseGeocodeLocation(loc).first {
+            return [pm.thoroughfare, pm.locality].compactMap { $0 }.joined(separator: ", ")
+        }
+        return nil
+    }
+
     private func publish() {
         items = assembler.items
         pendingArabic = assembler.pending
     }
 
-    // MARK: Audio capture while this phone is the host
+    // MARK: Audio capture (host uploads; a backup phone only keeps the last 10 s)
 
-    private func beginCapture() {
-        guard audio == nil, let client else { return }
+    /// Starts the microphone if needed and sets whether chunks are uploaded.
+    /// A backup phone records into a 10 s ring buffer; when it becomes host
+    /// that buffer goes out first, so nothing is lost in the switch.
+    private func capture(uploading: Bool) {
+        if let pipe {
+            pipe.setUploading(uploading)
+            return
+        }
         let (stream, cont) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
         let pipe = ChunkPipe(onChunk: { cont.yield($0) },
@@ -208,15 +263,17 @@ final class LiveSession: ObservableObject {
         }
         audio = capture
         self.pipe = pipe
+        pipe.setUploading(uploading)
         UIApplication.shared.isIdleTimerDisabled = true
 
         // Uploads strictly one after another, so the text stays in order.
         uploader = Task { [weak self] in
             for await chunk in stream {
+                guard let client = self?.client else { continue }
                 let result = await client.upload(wav: WAVEncoder.encode(chunk))
                 switch result {
                 case .ok: await MainActor.run { self?.errorMessage = nil }
-                case .notHost: await MainActor.run { self?.endCapture() }
+                case .notHost: await MainActor.run { self?.pipe?.setUploading(false) }
                 case .failed(let msg): await MainActor.run { self?.errorMessage = msg }
                 }
             }
@@ -285,12 +342,16 @@ final class LevelBox: @unchecked Sendable {
 }
 
 /// Runs the chunker off the main thread, fed straight from the audio callback.
+/// While not uploading (backup phone) it only keeps the last 10 seconds.
 final class ChunkPipe: @unchecked Sendable {
     private let queue = DispatchQueue(label: "khutba.audio")
     private let chunker = SpeechChunker()
     private let onChunk: @Sendable ([Float]) -> Void
     private let onLevel: @Sendable (Float) -> Void
     private let onEnd: @Sendable () -> Void
+    private var uploading = false
+    private var ring: [Float] = []
+    private let ringLimit = 16_000 * 10
 
     init(onChunk: @escaping @Sendable ([Float]) -> Void,
          onLevel: @escaping @Sendable (Float) -> Void,
@@ -302,14 +363,45 @@ final class ChunkPipe: @unchecked Sendable {
 
     func feed(_ samples: [Float]) {
         queue.async {
-            for c in self.chunker.append(samples) { self.onChunk(c) }
-            self.onLevel(self.chunker.level)
+            if self.uploading {
+                for c in self.chunker.append(samples) { self.onChunk(c) }
+                self.onLevel(self.chunker.level)
+            } else {
+                self.ring.append(contentsOf: samples)
+                if self.ring.count > self.ringLimit { self.ring.removeFirst(self.ring.count - self.ringLimit) }
+                self.measure(samples)
+            }
+        }
+    }
+
+    /// Level while buffering (the chunker is idle then).
+    private var standbyLevel: Float = 0
+    private func measure(_ samples: [Float]) {
+        guard !samples.isEmpty else { return }
+        var sum: Float = 0
+        for x in samples { sum += x * x }
+        standbyLevel = min(1, (sum / Float(samples.count)).squareRoot() * 12)
+        onLevel(standbyLevel)
+    }
+
+    func setUploading(_ on: Bool) {
+        queue.async {
+            guard on != self.uploading else { return }
+            self.uploading = on
+            if on {
+                // Becoming host: what the backup heard comes first.
+                let buffered = self.ring
+                self.ring = []
+                for c in self.chunker.append(buffered) { self.onChunk(c) }
+            } else {
+                self.chunker.reset()
+            }
         }
     }
 
     func finish() {
         queue.async {
-            if let rest = self.chunker.flush() { self.onChunk(rest) }
+            if self.uploading, let rest = self.chunker.flush() { self.onChunk(rest) }
             self.onEnd()
         }
     }

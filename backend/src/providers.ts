@@ -155,3 +155,65 @@ export async function removeArabicScript(env: Env, model: string, segments: Segm
   } catch { /* keep the original text */ }
 }
 
+
+// MARK: Host changes: the new host sends its last ~10 s again, so the start
+// of its first chunk repeats what was already transcribed.
+
+function normWords(text: string): string[] {
+  return text
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/[^\u0621-\u064A\s]/g, " ")
+    .split(/\s+/).filter(Boolean);
+}
+
+/** Removes the beginning of `next` that repeats the end of `prev`
+ *  (fuzzy: recognition of the same audio differs a little). */
+export function removeOverlap(prev: string, next: string): string {
+  const a = normWords(prev);
+  // Keep each raw word next to its normalized form (punctuation-only tokens dropped).
+  const pairs = next.trim().split(/\s+/).map((w) => ({ raw: w, n: normWords(w).join("") })).filter((p) => p.n);
+  const rawNext = pairs.map((p) => p.raw);
+  const b = pairs.map((p) => p.n);
+  if (a.length < 3 || b.length < 3) return next;
+  const maxK = Math.min(60, a.length, b.length);
+  for (let k = maxK; k >= 3; k--) {
+    let same = 0;
+    for (let i = 0; i < k; i++) if (a[a.length - k + i] === b[i]) same++;
+    if (same / k >= 0.75) return rawNext.slice(k).join(" ");
+  }
+  return next;
+}
+
+// MARK: Summary of the whole khutbah
+
+export interface Summary { title: string; summary: string; keyPoints: string[] }
+
+export async function summarize(env: Env, segments: Segment[]): Promise<Summary> {
+  const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
+  const lines = segments.map((s) => (s.isQuran ? `[Quran] ${s.english || s.arabic}` : s.english)).filter(Boolean);
+  const body: Record<string, unknown> = {
+    model,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: `You summarize a Friday khutbah (sermon) for the people who heard it, from its English translation. Be faithful: only what the imam said, no opinions or additions. Use "Allah" and keep the imam's tone respectful.
+Reply with JSON only: {"title":"at most 8 words","summary":"3 to 5 sentences","keyPoints":["4 to 7 short points, the main lessons and calls to action"]}` },
+      { role: "user", content: lines.join("\n").slice(0, 60_000) },
+    ],
+  };
+  if (model.includes("gpt-oss")) body.reasoning_effort = "low";
+  const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`summary ${res.status}: ${await res.text()}`);
+  const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const raw = out.choices?.[0]?.message?.content ?? "";
+  const obj = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+  return {
+    title: String(obj.title ?? "").trim(),
+    summary: String(obj.summary ?? "").trim(),
+    keyPoints: Array.isArray(obj.keyPoints) ? obj.keyPoints.map((p: unknown) => String(p).trim()).filter(Boolean) : [],
+  };
+}

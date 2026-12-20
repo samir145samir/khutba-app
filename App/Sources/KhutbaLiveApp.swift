@@ -15,7 +15,7 @@ struct KhutbaLiveApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LiveView()
+            RootTabs()
                 .environmentObject(session)
                 .fullScreenCover(isPresented: Binding(get: { !onboarded && !screenshotDemo },
                                                       set: { _ in })) {
@@ -31,6 +31,31 @@ struct KhutbaLiveApp: App {
                     }
                 }
         }
+    }
+}
+
+struct RootTabs: View {
+    @State private var tab: AppTab = {
+        switch UserDefaults.standard.string(forKey: "initialTab") {
+        case "map": return .map
+        case "library": return .library
+        default: return .live
+        }
+    }()
+
+    var body: some View {
+        TabView(selection: $tab) {
+            LiveView()
+                .tabItem { Label("Live", systemImage: "waveform") }
+                .tag(AppTab.live)
+            MapScreen(tab: $tab)
+                .tabItem { Label("Mosques", systemImage: "map") }
+                .tag(AppTab.map)
+            LibraryView()
+                .tabItem { Label("Khutbahs", systemImage: "books.vertical") }
+                .tag(AppTab.library)
+        }
+        .tint(Theme.gold)
     }
 }
 

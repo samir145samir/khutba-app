@@ -57,6 +57,8 @@ public enum TranscriptItem: Identifiable, Hashable, Sendable {
 public final class TranscriptAssembler {
 
     public private(set) var items: [TranscriptItem] = []
+    /// Everything received from the server, in order (saved as the manuscript).
+    public private(set) var segments: [TranslatedSegment] = []
     public private(set) var pending: String = ""
     private var pendingSince: Date?
     private let quran: QuranIndex
@@ -168,14 +170,22 @@ public final class TranscriptAssembler {
     /// Appends segments translated by the server; returns the new screen items.
     @discardableResult
     public func ingest(_ segments: [TranslatedSegment]) -> [TranscriptItem] {
-        let new = segments.flatMap { items(for: $0) }
-        items.append(contentsOf: new)
+        self.segments.append(contentsOf: segments)
+        var new: [TranscriptItem] = []
+        for seg in segments {
+            let made = items(for: seg)
+            items.append(contentsOf: made)   // appended one by one so split verses are merged
+            new.append(contentsOf: made)
+        }
         return new
     }
 
     /// Replaces everything with the server's full history (on (re)connect).
     public func replaceAll(with segments: [TranslatedSegment], pending: String) {
-        items = segments.flatMap { items(for: $0) }
+        lastVerse = nil
+        items = []
+        self.segments = segments
+        for seg in segments { items.append(contentsOf: items(for: seg)) }
         self.pending = pending
     }
 
@@ -186,6 +196,7 @@ public final class TranscriptAssembler {
     public func reset() {
         lastVerse = nil
         items = []
+        segments = []
         pending = ""
         pendingSince = nil
     }

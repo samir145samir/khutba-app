@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTranscript, parseTranslation, translate, removeArabicScript, WHISPER_PROMPT, type Env } from "../src/providers.ts";
+import { cleanTranscript, parseTranslation, translate, removeArabicScript, removeOverlap, WHISPER_PROMPT, type Env } from "../src/providers.ts";
 
 const req = { pending: "a b", context: [], target: "en", flush: false };
 
@@ -63,4 +63,21 @@ test("rewrites English that still contains Arabic script", async () => {
   } finally {
     globalThis.fetch = orig;
   }
+});
+
+test("drops the repeated start after a host change", () => {
+  const prev = "أيها الناس اتقوا الله في السر والعلن واعلموا أن الدنيا دار ممر";
+  const next = "اتقوا الله في السر والعلن واعلموا أن الدنيا دار ممر والآخرة دار مقر";
+  assert.equal(removeOverlap(prev, next), "والآخرة دار مقر");
+});
+
+test("keeps text that does not repeat", () => {
+  const next = "والآخرة دار مقر فخذوا من ممركم لمقركم";
+  assert.equal(removeOverlap("أيها الناس اتقوا الله", next), next);
+});
+
+test("overlap tolerates small recognition differences", () => {
+  const prev = "قال رسول الله صلى الله عليه وسلم إنما الأعمال بالنيات وإنما لكل امرئ ما نوى";
+  const next = "صلى الله عليه وسلم انما الاعمال بالنية وإنما لكل امرئ ما نوى فمن كانت هجرته";
+  assert.equal(removeOverlap(prev, next), "فمن كانت هجرته");
 });

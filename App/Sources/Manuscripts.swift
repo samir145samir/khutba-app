@@ -1,0 +1,225 @@
+import Foundation
+import KhutbaCore
+import UIKit
+
+struct KhutbaSummary: Codable, Hashable {
+    var title: String
+    var summary: String
+    var keyPoints: [String]
+}
+
+/// A saved khutbah: everything that was translated, plus an AI summary.
+/// Stored on the phone as one JSON file per khutbah.
+struct Manuscript: Codable, Identifiable, Hashable {
+    let id: String              // the live session id
+    var date: Date
+    var updated: Date
+    var place: String?
+    var segments: [TranslatedSegment]
+    var summary: KhutbaSummary?
+    /// Number of segments the summary was made from.
+    var summarizedCount: Int?
+
+    var title: String {
+        if let t = summary?.title, !t.isEmpty { return t }
+        return "Khutbah of \(date.formatted(date: .abbreviated, time: .omitted))"
+    }
+
+    var summaryIsOutdated: Bool {
+        guard summary != nil, let n = summarizedCount else { return true }
+        return segments.count - n >= 5
+    }
+
+    /// Screen items with Quran verses recognised, like during the live khutbah.
+    var items: [TranscriptItem] {
+        let a = TranscriptAssembler(quran: .shared)
+        a.replaceAll(with: segments, pending: "")
+        return a.items
+    }
+}
+
+@MainActor
+final class ManuscriptStore: ObservableObject {
+
+    static let shared = ManuscriptStore()
+
+    @Published private(set) var all: [Manuscript] = []
+
+    private let folder: URL = {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = docs.appendingPathComponent("manuscripts", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }()
+
+    private init() { load() }
+
+    private func file(_ id: String) -> URL { folder.appendingPathComponent("\(id).json") }
+
+    func load() {
+        let dec = JSONDecoder()
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        all = files.filter { $0.pathExtension == "json" }
+            .compactMap { try? dec.decode(Manuscript.self, from: Data(contentsOf: $0)) }
+            .sorted { $0.date > $1.date }
+    }
+
+    func manuscript(_ id: String) -> Manuscript? { all.first { $0.id == id } }
+
+    /// Saves the live text of a session (called as it grows).
+    func record(sessionID: String, place: String?, segments: [TranslatedSegment]) {
+        guard segments.count >= 2 else { return }
+        var m = manuscript(sessionID)
+            ?? Manuscript(id: sessionID, date: Date(), updated: Date(), place: place, segments: [], summary: nil)
+        m.segments = segments
+        m.updated = Date()
+        if m.place == nil { m.place = place }
+        save(m)
+    }
+
+    func save(_ m: Manuscript) {
+        if let data = try? JSONEncoder().encode(m) {
+            try? data.write(to: file(m.id), options: .atomic)
+        }
+        if let i = all.firstIndex(where: { $0.id == m.id }) { all[i] = m } else { all.insert(m, at: 0) }
+        all.sort { $0.date > $1.date }
+    }
+
+    func delete(_ m: Manuscript) {
+        try? FileManager.default.removeItem(at: file(m.id))
+        all.removeAll { $0.id == m.id }
+    }
+
+    /// Asks the server for the AI summary. The live session caches one summary
+    /// for everyone who was there; for older khutbahs the text is sent along.
+    func summarize(_ id: String) async throws {
+        guard var m = manuscript(id) else { return }
+        let config = ServerConfig.current()
+        guard let base = config.baseURL else { throw URLError(.badURL) }
+
+        func post(_ path: String, body: Data?) async throws -> KhutbaSummary? {
+            var req = URLRequest(url: base.appendingPathComponent(path))
+            req.httpMethod = "POST"
+            req.timeoutInterval = 60
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+            req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+            req.httpBody = body
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return try JSONDecoder().decode(KhutbaSummary.self, from: data)
+        }
+
+        var summary = try? await post("v1/session/\(id)/summary", body: nil)
+        if summary == nil {
+            let body = try JSONEncoder().encode(["segments": m.segments])
+            summary = try await post("v1/summarize", body: body)
+        }
+        guard let summary else { throw URLError(.badServerResponse) }
+        m.summary = summary
+        m.summarizedCount = m.segments.count
+        save(m)
+    }
+}
+
+// MARK: - Export (PDF and plain text)
+
+enum ManuscriptExport {
+
+    static func text(_ m: Manuscript) -> String {
+        var out = "\(m.title)\n\(m.date.formatted(date: .long, time: .shortened))"
+        if let p = m.place { out += " · \(p)" }
+        out += "\n\n"
+        if let s = m.summary {
+            out += "SUMMARY\n\(s.summary)\n\n"
+            if !s.keyPoints.isEmpty { out += s.keyPoints.map { "• \($0)" }.joined(separator: "\n") + "\n\n" }
+        }
+        out += "TRANSCRIPT\n\n"
+        for item in m.items {
+            switch item {
+            case .speech(_, let ar, let en): out += "\(en)\n\(ar)\n\n"
+            case .unverifiedQuran(_, let ar, let en): out += "[Quran] \(en)\n\(ar)\n\n"
+            case .quran(_, let vs):
+                for v in vs { out += "[\(v.reference)] \(v.english)\n\(v.arabic)\n\n" }
+            }
+        }
+        out += "Translated live with Khutba Live. Khutbah translations are made by AI and can contain mistakes; Quran translations: Saheeh International."
+        return out
+    }
+
+    private static func esc(_ s: String) -> String {
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+    }
+
+    static func html(_ m: Manuscript) -> String {
+        var body = "<h1>\(esc(m.title))</h1><p class='meta'>\(esc(m.date.formatted(date: .long, time: .shortened)))"
+        if let p = m.place { body += " · \(esc(p))" }
+        body += "</p>"
+        if let s = m.summary {
+            body += "<div class='summary'><h2>Summary</h2><p>\(esc(s.summary))</p>"
+            if !s.keyPoints.isEmpty {
+                body += "<ul>" + s.keyPoints.map { "<li>\(esc($0))</li>" }.joined() + "</ul>"
+            }
+            body += "</div>"
+        }
+        body += "<h2>Transcript</h2>"
+        for item in m.items {
+            switch item {
+            case .speech(_, let ar, let en):
+                body += "<div class='seg'><p class='en'>\(esc(en))</p><p class='ar' dir='rtl'>\(esc(ar))</p></div>"
+            case .unverifiedQuran(_, let ar, let en):
+                body += "<div class='quran'><p class='ref'>Quran recitation (AI translation)</p><p class='ar' dir='rtl'>\(esc(ar))</p><p class='en'>\(esc(en))</p></div>"
+            case .quran(_, let vs):
+                body += "<div class='quran'>"
+                for v in vs {
+                    body += "<p class='ref'>\(esc(v.reference)) · Saheeh International</p><p class='ar q' dir='rtl'>\(esc(v.arabic))</p><p class='en'>\(esc(v.english))</p>"
+                }
+                body += "</div>"
+            }
+        }
+        body += "<p class='foot'>Translated live with Khutba Live. Khutbah translations are made by AI and can contain mistakes.</p>"
+        return """
+        <html><head><meta charset='utf-8'><style>
+        body { font-family: -apple-system, Helvetica; font-size: 11pt; color: #1E2430; }
+        h1 { font-family: 'New York', Georgia, serif; font-size: 22pt; margin-bottom: 2pt; }
+        h2 { font-size: 13pt; color: #A9782C; margin-top: 18pt; }
+        .meta { color: #6B6458; margin-top: 0; }
+        .summary { background: #FBF5E8; padding: 10pt 14pt; border-radius: 8pt; }
+        .seg { margin-bottom: 10pt; }
+        .en { margin: 0 0 3pt 0; }
+        .ar { margin: 0; color: #6B6458; text-align: right; font-size: 11pt; }
+        .ar.q { color: #1E2430; font-size: 14pt; }
+        .quran { border-left: 3pt solid #A9782C; padding: 4pt 10pt; margin: 10pt 0; background: #FBF5E8; }
+        .ref { color: #A9782C; font-weight: 600; font-size: 9pt; margin: 4pt 0; }
+        .foot { color: #6B6458; font-size: 8pt; margin-top: 20pt; }
+        </style></head><body>\(body)</body></html>
+        """
+    }
+
+    /// Paginated A4 PDF in a temporary file.
+    @MainActor
+    static func pdf(_ m: Manuscript) -> URL? {
+        let formatter = UIMarkupTextPrintFormatter(markupText: html(m))
+        let renderer = UIPrintPageRenderer()
+        renderer.addPrintFormatter(formatter, startingAtPageAt: 0)
+        let page = CGRect(x: 0, y: 0, width: 595.2, height: 841.8) // A4
+        let printable = page.insetBy(dx: 42, dy: 48)
+        renderer.setValue(NSValue(cgRect: page), forKey: "paperRect")
+        renderer.setValue(NSValue(cgRect: printable), forKey: "printableRect")
+
+        let data = NSMutableData()
+        UIGraphicsBeginPDFContextToData(data, page, nil)
+        renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))
+        for i in 0..<renderer.numberOfPages {
+            UIGraphicsBeginPDFPage()
+            renderer.drawPage(at: i, in: UIGraphicsGetPDFContextBounds())
+        }
+        UIGraphicsEndPDFContext()
+
+        let day = m.date.formatted(.iso8601.year().month().day())
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Khutbah \(day).pdf")
+        do { try data.write(to: url, options: .atomic) } catch { return nil }
+        return url
+    }
+}
