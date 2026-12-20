@@ -37,3 +37,26 @@ class_name = "Directory"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Directory"]
+
+# Test setup with Mistral (EU). Deployed as a separate worker "khutba-live-eu"
+# so it can be compared with the main one without affecting the app.
+[env.eu]
+name = "khutba-live-eu"
+
+[env.eu.vars]
+STT_BASE_URL = "https://api.mistral.ai/v1"
+STT_MODEL = "voxtral-mini-latest"
+TRANSLATE_BASE_URL = "https://api.mistral.ai/v1"
+TRANSLATE_MODEL = "mistral-medium-latest"
+
+[[env.eu.durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "Session"
+
+[[env.eu.durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "Directory"
+
+[[env.eu.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Session", "Directory"]
