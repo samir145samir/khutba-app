@@ -31,6 +31,26 @@ final class QuranMatchTests: XCTestCase {
         XCTAssertEqual(ids("الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين"), ["1:2", "1:3", "1:4"])
     }
 
+    func testRecitationVerseByVerse() {
+        // Al-Ghashiyah recited verse by verse; short verses need the context.
+        let a = TranscriptAssembler(quran: q)
+        for text in ["هل أتاك حديث الغاشية", "وجوه يومئذ خاشعة", "عاملة ناصبة", "تصلى نارا حامية"] {
+            a.ingest([TranslatedSegment(arabic: text, english: "x", isQuran: true)])
+        }
+        let ids = a.items.compactMap { item -> String? in
+            if case .quran(_, let vs) = item { return vs.map(\.id).joined(separator: ",") }
+            return nil
+        }
+        XCTAssertEqual(ids, ["88:1", "88:2", "88:3", "88:4"])
+    }
+
+    func testVerseInPiecesShownOnce() {
+        let a = TranscriptAssembler(quran: q)
+        a.ingest([TranslatedSegment(arabic: "ما يعمر مساجد الله من آمن بالله واليوم الآخر وأقام الصلاة وآتى الزكاة ولم يخش إلا الله", english: "x", isQuran: true)])
+        a.ingest([TranslatedSegment(arabic: "فعسى أولئك أن يكونوا من المهتدين", english: "y", isQuran: true)])
+        XCTAssertEqual(a.items.count, 1)
+    }
+
     func testOrdinarySpeechNoMatch() {
         XCTAssertEqual(ids("أيها الناس اتقوا الله في السر والعلن واعلموا أن الدنيا دار ممر وليست دار مقر"), [])
         XCTAssertEqual(ids("إن الحمد لله نحمده ونستعينه ونستغفره"), [])

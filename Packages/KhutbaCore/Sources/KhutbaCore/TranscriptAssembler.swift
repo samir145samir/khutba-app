@@ -121,19 +121,29 @@ public final class TranscriptAssembler {
         return newItems
     }
 
+    /// Number of the last Quran verse shown, to follow a recitation in order.
+    private var lastVerse: Int?
+
     func items(for seg: TranslatedSegment) -> [TranscriptItem] {
-        let verses = quran.match(seg.arabic)
+        var verses = quran.match(seg.arabic, after: lastVerse, lenient: seg.isQuran)
+        let segWords = max(ArabicNormalizer.words(seg.arabic).count, 1)
         if !verses.isEmpty {
+            lastVerse = verses.last?.number
+            // The imam often recites one verse in pieces: show each verse once.
+            if case .quran(_, let shown)? = items.last {
+                verses.removeAll { v in shown.contains { $0.number == v.number } }
+            }
             let matchedWords = verses.reduce(0) { $0 + ArabicNormalizer.words($1.arabic).count }
-            let segWords = max(ArabicNormalizer.words(seg.arabic).count, 1)
             // A short verse quoted inside a long sentence: keep the sentence too.
             if !seg.isQuran && Double(matchedWords) / Double(segWords) < 0.5 {
-                return [.speech(id: UUID(), arabic: seg.arabic, english: seg.english),
-                        .quran(id: UUID(), verses: verses)]
+                var out: [TranscriptItem] = [.speech(id: UUID(), arabic: seg.arabic, english: seg.english)]
+                if !verses.isEmpty { out.append(.quran(id: UUID(), verses: verses)) }
+                return out
             }
-            return [.quran(id: UUID(), verses: verses)]
+            return verses.isEmpty ? [] : [.quran(id: UUID(), verses: verses)]
         }
-        if seg.isQuran {
+        // Long passages flagged as Quran but not found are usually speech.
+        if seg.isQuran && segWords <= 25 {
             return [.unverifiedQuran(id: UUID(), arabic: seg.arabic, english: seg.english)]
         }
         return [.speech(id: UUID(), arabic: seg.arabic, english: seg.english)]
@@ -174,6 +184,7 @@ public final class TranscriptAssembler {
     }
 
     public func reset() {
+        lastVerse = nil
         items = []
         pending = ""
         pendingSince = nil

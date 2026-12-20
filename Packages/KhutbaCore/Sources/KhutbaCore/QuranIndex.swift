@@ -6,6 +6,8 @@ public struct QuranVerse: Identifiable, Hashable, Sendable {
     public let surahName: String
     public let arabic: String
     public let english: String
+    /// Position in the whole Quran (0...6235); neighbours differ by 1.
+    public let number: Int
     public var id: String { "\(surah):\(ayah)" }
     public var reference: String { "\(surahName) \(surah):\(ayah)" }
 }
@@ -43,7 +45,7 @@ public final class QuranIndex: @unchecked Sendable {
         for s in file.surahs {
             for (i, pair) in s.v.enumerated() where pair.count == 2 {
                 vs.append(QuranVerse(surah: s.n, ayah: i + 1, surahName: s.name,
-                                     arabic: pair[0], english: pair[1]))
+                                     arabic: pair[0], english: pair[1], number: vs.count))
             }
         }
         verses = vs
@@ -68,33 +70,41 @@ public final class QuranIndex: @unchecked Sendable {
 
     /// Returns the verses recited in `text`, in Quran order. Empty when the
     /// text is ordinary speech.
-    public func match(_ text: String) -> [QuranVerse] {
+    /// - Parameters:
+    ///   - after: number of the last verse shown; the next few verses are
+    ///     accepted on weaker evidence (recitation continues in order).
+    ///   - lenient: the text is known to be recitation (flagged by the
+    ///     translator), so short verses may be accepted on full coverage.
+    public func match(_ text: String, after hint: Int? = nil, lenient: Bool = false) -> [QuranVerse] {
         var remaining = Self.bigrams(ArabicNormalizer.skeletonWords(text))
-        var accepted: [Int] = []
+        guard !remaining.isEmpty else { return [] }
 
+        // A fragment of the verse being recited (or the next ones).
+        if lenient, let hint {
+            for k in hint...min(hint + 3, verses.count - 1) where remaining.isSubset(of: bigramSets[k]) {
+                return [verses[k]]
+            }
+        }
+
+        var accepted: [Int] = []
         while !remaining.isEmpty {
             var votes: [Int: Int] = [:]
             for b in remaining {
                 for k in index[b] ?? [] { votes[k, default: 0] += 1 }
             }
-            var best: (k: Int, adjFull: Bool, count: Int, cov: Double)?
+            var best: (key: (Int, Int, Double, Int), k: Int)?
             for (k, c) in votes {
                 let total = bigramSets[k].count
                 guard total > 0 else { continue }
                 let cov = Double(c) / Double(total)
                 let adjacent = accepted.contains { abs($0 - k) == 1 }
-                let adjFull = adjacent && cov >= 0.99
+                    || (hint.map { (0...3).contains(k - $0) } ?? false)
                 let strong = c >= 3 && (c >= 5 || cov >= 0.6)
-                guard strong || adjFull else { continue }
-                let cand = (k: k, adjFull: adjFull, count: c, cov: cov)
-                if let b = best {
-                    if (cand.adjFull ? 1 : 0, cand.count, cand.cov, -cand.k)
-                        > (b.adjFull ? 1 : 0, b.count, b.cov, -b.k) {
-                        best = cand
-                    }
-                } else {
-                    best = cand
-                }
+                let ok = strong || (adjacent && cov >= 0.99)
+                    || (lenient && cov >= 0.99) || (lenient && adjacent && cov >= 0.5)
+                guard ok else { continue }
+                let key = ((adjacent && cov >= 0.5) ? 1 : 0, c, cov, -k)
+                if best == nil || key > best!.key { best = (key, k) }
             }
             guard let chosen = best else { break }
             accepted.append(chosen.k)
