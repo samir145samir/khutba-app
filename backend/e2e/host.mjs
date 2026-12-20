@@ -2,6 +2,7 @@
 // usage: node host.mjs <baseURL> <session> <wavfile> [chunks] [gapMs]
 import fs from "node:fs";
 const [base = "http://127.0.0.1:8787", session = "ci", file = "chunk.wav", count = "3", gap = "1500"] = process.argv.slice(2);
+// Several files can be given comma-separated; they are sent in turn.
 const B = `${base}/v1/session/${session}`;
 function synthWav(seconds = 11, rate = 16000) {
   const n = seconds * rate, buf = Buffer.alloc(44 + n * 2);
@@ -12,18 +13,26 @@ function synthWav(seconds = 11, rate = 16000) {
   for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(8000 * Math.sin(i * 0.12)), 44 + i * 2);
   return buf;
 }
-const wav = file === "synth" ? synthWav() : fs.readFileSync(file);
+const files = file === "synth" ? null : file.split(",");
+const wavAt = (i) => (files ? fs.readFileSync(files[i % files.length]) : synthWav());
 const ws = new WebSocket(`${B.replace(/^http/, "ws")}/ws?token=dev&device=ci-host&lang=en&canHost=1`);
 let role = null;
-ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "role") role = m.role; };
+ws.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.type === "role") role = m.role;
+  if (m.type === "segments") for (const s of m.segments) console.log(`  ${s.isQuran ? "[QURAN] " : ""}${s.arabic}\n    -> ${s.english}`);
+  if (m.type === "pending" && m.arabic) console.log("  (pending)", m.arabic);
+};
 await new Promise((r) => (ws.onopen = r));
 await new Promise((r) => setTimeout(r, 800));
 console.log("host role:", role);
 for (let i = 0; i < Number(count); i++) {
-  const res = await fetch(`${B}/audio`, { method: "POST", headers: { "x-app-token": "dev", "x-device-id": "ci-host" }, body: wav });
-  console.log("chunk", i, res.status);
+  const res = await fetch(`${B}/audio`, { method: "POST", headers: { "x-app-token": "dev", "x-device-id": "ci-host" }, body: wavAt(i) });
+  const t0 = Date.now();
+  const out = await res.json().catch(() => ({}));
+  console.log("chunk", i, res.status, `${Date.now() - t0}ms`, "transcript:", out.text ?? JSON.stringify(out));
   await new Promise((r) => setTimeout(r, Number(gap)));
 }
 const end = await fetch(`${B}/end`, { method: "POST", headers: { "x-app-token": "dev", "x-device-id": "ci-host" } });
 console.log("end", end.status);
-setTimeout(() => process.exit(0), 300);
+setTimeout(() => process.exit(0), 1500);
