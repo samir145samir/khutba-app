@@ -102,7 +102,6 @@ export async function translate(env: Env, req: TranslateRequest): Promise<Transl
   const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
   const body: Record<string, unknown> = {
     model,
-    temperature: 0.2,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt(req.target) },
@@ -110,6 +109,8 @@ export async function translate(env: Env, req: TranslateRequest): Promise<Transl
     ],
   };
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
+  // Newer reasoning models (gpt-5.x, o-series) reject a custom temperature.
+  if (!/^(gpt-5|o\d)/.test(model)) body.temperature = 0.2;
   const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },

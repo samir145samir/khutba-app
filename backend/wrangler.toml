@@ -5,9 +5,14 @@ compatibility_date = "2026-12-01"
 # Secrets (set with `npx wrangler secret put NAME`):
 #   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY
 
+# Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
+# Groq: base URLs https://api.groq.com/openai/v1, models
+# whisper-large-v3-turbo and openai/gpt-oss-120b.
 [vars]
-STT_MODEL = "whisper-large-v3-turbo"
-TRANSLATE_MODEL = "openai/gpt-oss-120b"
+STT_BASE_URL = "https://api.openai.com/v1"
+STT_MODEL = "gpt-4o-mini-transcribe"
+TRANSLATE_BASE_URL = "https://api.openai.com/v1"
+TRANSLATE_MODEL = "gpt-5.4-mini"
 
 # Burst protection per device: 40 requests per minute.
 [[ratelimits]]
