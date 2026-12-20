@@ -95,11 +95,20 @@ final class ChunkerTests: XCTestCase {
     func tone(_ seconds: Double, amp: Float = 0.2) -> [Float] {
         (0..<Int(seconds * 16_000)).map { amp * sin(Float($0) * 0.05) }
     }
+    /// Speech-like signal: syllables with short quieter dips between them.
+    func speech(_ seconds: Double) -> [Float] {
+        var out: [Float] = []
+        while Double(out.count) < seconds * 16_000 {
+            out += tone(0.4, amp: 0.25)
+            out += tone(0.1, amp: 0.03)
+        }
+        return Array(out.prefix(Int(seconds * 16_000)))
+    }
     func silence(_ seconds: Double) -> [Float] { [Float](repeating: 0, count: Int(seconds * 16_000)) }
 
     func testCutsAtPauseAfterMinimum() {
         let c = SpeechChunker()
-        var chunks = c.append(silence(0.5) + tone(11))
+        var chunks = c.append(silence(0.5) + speech(11))
         XCTAssertTrue(chunks.isEmpty)
         chunks = c.append(silence(1))
         XCTAssertEqual(chunks.count, 1)
@@ -109,8 +118,21 @@ final class ChunkerTests: XCTestCase {
 
     func testHardCutAtMaximum() {
         let c = SpeechChunker()
-        let chunks = c.append(tone(30))
+        let chunks = c.append(speech(30))
         XCTAssertEqual(chunks.count, 1)
+    }
+
+    /// Regression: long continuous speech must not be mistaken for silence.
+    func testLongContinuousSpeechIsKept() {
+        let c = SpeechChunker()
+        var speech: [Float] = []
+        for i in 0..<120 { // 2 minutes of "words": 0.5 s loud, 0.1 s quieter dip
+            speech += tone(0.5, amp: 0.25 + 0.05 * Float(i % 3))
+            speech += tone(0.1, amp: 0.02)
+        }
+        let chunks = c.append(speech)
+        let sent = chunks.reduce(0) { $0 + $1.count }
+        XCTAssertGreaterThan(Double(sent) / Double(speech.count), 0.9)
     }
 
     func testSilenceIsNotSent() {

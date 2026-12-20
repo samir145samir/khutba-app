@@ -17,7 +17,8 @@ public final class SpeechChunker {
     private var buffer: [Float] = []
     private var silentRun = 0
     private var voicedFrames = 0
-    private var noiseFloor: Float = 0.003
+    /// Levels of the last ~3 s; the quietest tenth is the background noise.
+    private var recentLevels: [Float] = []
     private var pendingFrame: [Float] = []
 
     /// Last measured level in 0...1, for the on-screen meter.
@@ -61,13 +62,19 @@ public final class SpeechChunker {
         let rms = (sum / Float(frame.count)).squareRoot()
         level = min(1, rms * 12)
 
-        // Slowly adapting noise floor; speech is clearly above it.
-        let voiced = rms > max(noiseFloor * 2.5, 0.004)
-        if voiced {
-            noiseFloor = noiseFloor * 0.999 + rms * 0.001
+        // Background noise = quietest tenth of the last ~3 s. Speech always has
+        // short dips between words, so this never drifts up to the speech level
+        // (an adaptive average did, and then dropped minutes of real speech).
+        recentLevels.append(rms)
+        if recentLevels.count > 100 { recentLevels.removeFirst() }
+        let noise: Float
+        if recentLevels.count > 10 {
+            let sorted = recentLevels.sorted()
+            noise = sorted[sorted.count / 10]
         } else {
-            noiseFloor = noiseFloor * 0.95 + rms * 0.05
+            noise = rms
         }
+        let voiced = rms > max(noise * 2, 0.004)
 
         buffer.append(contentsOf: frame)
         if voiced { voicedFrames += 1; silentRun = 0 } else { silentRun += 1 }
