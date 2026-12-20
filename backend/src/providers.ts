@@ -4,7 +4,7 @@
  */
 
 export interface Env {
-  APP_TOKEN: string;
+  APP_TOKEN?: string;
   STT_API_KEY: string;
   STT_BASE_URL?: string; // default Groq
   STT_MODEL?: string; // default whisper-large-v3-turbo

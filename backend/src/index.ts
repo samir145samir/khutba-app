@@ -19,7 +19,9 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true });
 
-    if (!env.APP_TOKEN || (request.headers.get("x-app-token") ?? url.searchParams.get("token")) !== env.APP_TOKEN) {
+    // Optional shared token (only useful for private test servers; a token
+    // inside a public app is not a secret).
+    if (env.APP_TOKEN && (request.headers.get("x-app-token") ?? url.searchParams.get("token")) !== env.APP_TOKEN) {
       return json({ error: "unauthorized" }, 401);
     }
     const device = request.headers.get("x-device-id") ?? url.searchParams.get("device") ?? "unknown";

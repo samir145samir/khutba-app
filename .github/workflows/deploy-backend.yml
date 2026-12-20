@@ -1,0 +1,52 @@
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/deploy-backend.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        id: check
+        run: |
+          missing=""
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GROQ_API_KEY; do
+            [ -z "${!v}" ] && missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "Missing secrets:$missing (deploy skipped)"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tests
+        if: steps.check.outputs.ok == 'true'
+        working-directory: backend
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npx tsc --noEmit
+
+      - name: Deploy and store keys on Cloudflare
+        if: steps.check.outputs.ok == 'true'
+        working-directory: backend
+        run: |
+          npx wrangler deploy | tee deploy.log
+          printf '%s' "$GROQ_API_KEY" | npx wrangler secret put STT_API_KEY
+          printf '%s' "$GROQ_API_KEY" | npx wrangler secret put TRANSLATE_API_KEY
+          URL=$(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1)
+          echo "Worker URL: $URL"
+          echo "Worker URL: $URL" >> "$GITHUB_STEP_SUMMARY"
+          sleep 5
+          curl -s "$URL/health"
