@@ -22,12 +22,17 @@ http.createServer(async (req, res) => {
   } else if (req.url.endsWith("/chat/completions")) {
     calls.llm++;
     const msg = JSON.parse(JSON.parse(body).messages[1].content);
+    if (Array.isArray(msg.sentences)) { // Arabic-script clean-up request
+      const sentences = msg.sentences.map((t) => t.replace(/[\u0600-\u06FF]+/g, "").trim());
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sentences }) } }] }));
+      return;
+    }
     const parts = msg.pending.split(".").map((s) => s.trim());
     let rem = parts.pop();
     if (msg.flush && rem) { parts.push(rem); rem = ""; }
     const segs = parts.filter(Boolean).map((a) => ({
       arabic: a,
-      english: english[a] ?? `(${a})`,
+      english: english[a] ?? "(untranslated test sentence)",
       isQuran: a.startsWith("يا أيها الذين آمنوا"),
     }));
     res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ segments: segs, remainder: rem }) } }] }));
