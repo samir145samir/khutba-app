@@ -40,6 +40,8 @@ targets:
         UIBackgroundModes: [audio]
         NSMicrophoneUsageDescription: Khutba Live listens to the khutbah so it can translate it for you.
         ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         KLBackendURL: $(KL_BACKEND_URL)
         KLAppToken: $(KL_APP_TOKEN)
     settings:

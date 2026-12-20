@@ -2,124 +2,102 @@ import Foundation
 import KhutbaCore
 import UIKit
 
+/// Joins the live session automatically. If the server picks this phone as
+/// host it records and uploads audio; every phone shows the live text.
 @MainActor
 final class LiveSession: ObservableObject {
 
-    enum State: Equatable { case idle, listening, finishing }
+    enum Status: Equatable { case idle, connecting, waiting, live }
 
-    @Published private(set) var state: State = .idle
+    @Published private(set) var status: Status = .idle
+    @Published private(set) var isHost = false
+    @Published private(set) var listeners = 0
     @Published private(set) var items: [TranscriptItem] = []
     @Published private(set) var pendingArabic: String = ""
     @Published private(set) var level: Float = 0
-    @Published private(set) var elapsed: TimeInterval = 0
     @Published var errorMessage: String?
+    @Published private(set) var isDemo = false
 
     private let assembler = TranscriptAssembler(quran: .shared)
-    private let audio = AudioCapture()
+    private var client: SessionClient?
+    private var audio: AudioCapture?
     private var pipe: ChunkPipe?
-    private var chunkContinuation: AsyncStream<[Float]>.Continuation?
-    private var pipeline: Task<Void, Never>?
-    private var timer: Timer?
-    private var startDate: Date?
+    private var uploader: Task<Void, Never>?
     private var demoTask: Task<Void, Never>?
+    private var micAllowed = false
+    private let levelBox = LevelBox()
 
-    var isDemo: Bool { UserDefaults.standard.bool(forKey: "demoMode") }
-
-    // MARK: Start / stop
-
-    func toggle() {
-        switch state {
-        case .idle: Task { await start() }
-        case .listening: stop()
-        case .finishing: break
-        }
-    }
+    // MARK: Joining
 
     func start() async {
+        guard status == .idle else { return }
         errorMessage = nil
+        if UserDefaults.standard.bool(forKey: "demoMode") { startDemo(); return }
+
+        let config = ServerConfig.current()
+        guard config.isConfigured else {
+            errorMessage = "No server is set up yet. Turn on Demo mode in Settings to try the app."
+            return
+        }
+        micAllowed = config.canHost ? await AudioCapture.requestPermission() : false
+        var cfg = config
+        cfg.canHost = config.canHost && micAllowed
+
+        let c = SessionClient(config: cfg)
+        let box = levelBox
+        c.levelProvider = { box.value }
+        c.onMessage = { [weak self] msg in Task { @MainActor in self?.handle(msg) } }
+        c.onConnectionChange = { [weak self] up in
+            Task { @MainActor in
+                guard let self else { return }
+                if !up && self.status != .idle { self.status = .connecting }
+            }
+        }
+        client = c
+        status = .connecting
+        c.connect()
+    }
+
+    func leave() {
+        demoTask?.cancel(); demoTask = nil
+        stopRecording()
+        client?.disconnect(); client = nil
+        status = .idle
+        isDemo = false
+    }
+
+    func restart() async {
+        leave()
         assembler.reset()
-        items = []
-        pendingArabic = ""
-        if isDemo { startDemo(); return }
-
-        guard await AudioCapture.requestPermission() else {
-            errorMessage = "Microphone access is off. Turn it on in Settings › Khutba Live."
-            return
-        }
-        let client = BackendClient.fromSettings()
-        let (stream, cont) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
-        chunkContinuation = cont
-        pipeline = Task { [weak self] in
-            for await chunk in stream {
-                await self?.process(chunk: chunk, client: client)
-            }
-            await self?.finishTranslation(client: client)
-        }
-
-        let pipe = ChunkPipe(onChunk: { cont.yield($0) },
-                             onLevel: { [weak self] lvl in Task { @MainActor in self?.level = lvl } },
-                             onEnd: { cont.finish() })
-        self.pipe = pipe
-        audio.onSamples = pipe.feed
-        audio.onInterruption = { [weak self] in
-            Task { @MainActor in self?.stop() }
-        }
-        do {
-            try audio.start()
-        } catch {
-            errorMessage = "Could not start the microphone: \(error.localizedDescription)"
-            cont.finish()
-            return
-        }
-        UIApplication.shared.isIdleTimerDisabled = true
-        state = .listening
-        startClock()
-    }
-
-    func stop() {
-        guard state == .listening else { return }
-        UIApplication.shared.isIdleTimerDisabled = false
-        timer?.invalidate()
-        level = 0
-        if demoTask != nil {
-            demoTask?.cancel(); demoTask = nil
-            state = .idle
-            return
-        }
-        state = .finishing
-        audio.stop()
-        pipe?.finish()
-        pipe = nil
-    }
-
-    // MARK: Pipeline (runs chunks strictly in order)
-
-    private func process(chunk: [Float], client: BackendClient) async {
-        do {
-            let wav = WAVEncoder.encode(chunk)
-            let text = try await client.transcribe(wav: wav)
-            if let req = assembler.add(transcript: text) {
-                pendingArabic = assembler.pending
-                let resp = try await client.translate(req)
-                assembler.apply(resp, for: req)
-            }
-            publish()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func finishTranslation(client: BackendClient) async {
-        if let req = assembler.flushRequest() {
-            do {
-                let resp = try await client.translate(req)
-                assembler.apply(resp, for: req)
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
         publish()
-        state = .idle
+        await start()
+    }
+
+    private func handle(_ msg: ServerMessage) {
+        switch msg {
+        case .role(let host):
+            isHost = host
+            if host { startRecording() } else { stopRecording() }
+            if status == .connecting { status = items.isEmpty ? .waiting : .live }
+        case .backlog(let segs, let pending):
+            assembler.replaceAll(with: segs, pending: pending)
+            publish()
+            status = items.isEmpty && pending.isEmpty ? .waiting : .live
+        case .segments(let segs):
+            assembler.ingest(segs)
+            publish()
+            status = .live
+        case .pending(let text):
+            assembler.setPending(text)
+            pendingArabic = text
+            if !text.isEmpty { status = .live }
+        case .listeners(let n):
+            listeners = n
+        case .reset:
+            assembler.reset()
+            publish()
+            status = .waiting
+        }
     }
 
     private func publish() {
@@ -127,15 +105,53 @@ final class LiveSession: ObservableObject {
         pendingArabic = assembler.pending
     }
 
-    private func startClock() {
-        startDate = Date()
-        elapsed = 0
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, let s = self.startDate else { return }
-                self.elapsed = Date().timeIntervalSince(s)
+    // MARK: Host recording
+
+    private func startRecording() {
+        guard audio == nil, micAllowed, let client else { return }
+        let (stream, cont) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
+        let box = levelBox
+        let pipe = ChunkPipe(onChunk: { cont.yield($0) },
+                             onLevel: { [weak self] lvl in
+                                 box.value = lvl
+                                 Task { @MainActor in self?.level = lvl }
+                             },
+                             onEnd: { cont.finish() })
+        let capture = AudioCapture()
+        capture.onSamples = pipe.feed
+        capture.onInterruption = { [weak self] in Task { @MainActor in self?.stopRecording() } }
+        do {
+            try capture.start()
+        } catch {
+            errorMessage = "Could not start the microphone: \(error.localizedDescription)"
+            return
+        }
+        audio = capture
+        self.pipe = pipe
+        UIApplication.shared.isIdleTimerDisabled = true
+
+        // Uploads strictly one after another, so the text stays in order.
+        uploader = Task { [weak self] in
+            for await chunk in stream {
+                let result = await client.upload(wav: WAVEncoder.encode(chunk))
+                switch result {
+                case .ok: await MainActor.run { self?.errorMessage = nil }
+                case .notHost: await MainActor.run { self?.stopRecording() }
+                case .failed(let msg): await MainActor.run { self?.errorMessage = msg }
+                }
             }
         }
+    }
+
+    private func stopRecording() {
+        guard let audio else { return }
+        audio.stop()
+        self.audio = nil
+        pipe?.finish()
+        pipe = nil
+        level = 0
+        levelBox.value = 0
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     var exportText: String { assembler.exportText() }
@@ -143,20 +159,21 @@ final class LiveSession: ObservableObject {
     // MARK: Demo mode (no server needed; used for screenshots and App Review)
 
     private func startDemo() {
-        state = .listening
-        startClock()
-        let script = DemoScript.responses
+        isDemo = true
+        status = .waiting
         demoTask = Task { [weak self] in
-            for (arabic, response) in script {
+            for (arabic, response) in DemoScript.responses {
                 guard let self, !Task.isCancelled else { return }
                 for step in 0..<12 {
                     try? await Task.sleep(nanoseconds: 120_000_000)
                     self.level = Float.random(in: 0.25...0.8) * (step % 3 == 0 ? 0.6 : 1)
                 }
-                guard let req = self.assembler.add(transcript: arabic) else { continue }
-                self.pendingArabic = self.assembler.pending
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                self.assembler.apply(response, for: req)
+                self.assembler.setPending(arabic)
+                self.pendingArabic = arabic
+                self.status = .live
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                self.assembler.setPending("")
+                self.assembler.ingest(response.segments)
                 self.publish()
             }
         }
@@ -164,38 +181,26 @@ final class LiveSession: ObservableObject {
 
     /// Fills the screen at once; used by the screenshot job.
     func loadDemoInstantly() {
+        leave()
         assembler.reset()
-        for (arabic, response) in DemoScript.responses {
-            if let req = assembler.add(transcript: arabic) { assembler.apply(response, for: req) }
-        }
+        for (_, response) in DemoScript.responses { assembler.ingest(response.segments) }
         publish()
         pendingArabic = "واعلموا رحمكم الله أن"
-        state = .listening
+        status = .live
+        isHost = true
+        listeners = 37
         level = 0.55
-        elapsed = 754
     }
 }
 
-enum DemoScript {
-    static let responses: [(String, TranslateResponse)] = [
-        ("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
-         TranslateResponse(segments: [
-            .init(arabic: "إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
-                  english: "All praise is due to Allah. We praise Him, seek His help and His forgiveness, and we seek refuge in Allah from the evils of our own selves.",
-                  isQuran: false)], remainder: "")),
-        ("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون",
-         TranslateResponse(segments: [
-            .init(arabic: "يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون",
-                  english: "", isQuran: true)], remainder: "")),
-        ("أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
-         TranslateResponse(segments: [
-            .init(arabic: "أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
-                  english: "O people, this world (dunya) is a place of passing, and the Hereafter (akhirah) is the place of staying, so take from your passage provision for your stay.",
-                  isQuran: false)], remainder: "")),
-        ("قل هو الله أحد الله الصمد",
-         TranslateResponse(segments: [
-            .init(arabic: "قل هو الله أحد الله الصمد", english: "", isQuran: true)], remainder: ""))
-    ]
+/// Thread-safe holder for the latest microphone level.
+final class LevelBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Float = 0
+    var value: Float {
+        get { lock.lock(); defer { lock.unlock() }; return stored }
+        set { lock.lock(); stored = newValue; lock.unlock() }
+    }
 }
 
 /// Runs the chunker off the main thread, fed straight from the audio callback.
@@ -227,4 +232,26 @@ final class ChunkPipe: @unchecked Sendable {
             self.onEnd()
         }
     }
+}
+
+enum DemoScript {
+    static let responses: [(String, TranslateResponse)] = [
+        ("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
+         TranslateResponse(segments: [
+            .init(arabic: "إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
+                  english: "All praise is due to Allah. We praise Him, seek His help and His forgiveness, and we seek refuge in Allah from the evils of our own selves.",
+                  isQuran: false)], remainder: "")),
+        ("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون",
+         TranslateResponse(segments: [
+            .init(arabic: "يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون",
+                  english: "", isQuran: true)], remainder: "")),
+        ("أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
+         TranslateResponse(segments: [
+            .init(arabic: "أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
+                  english: "O people, this world (dunya) is a place of passing, and the Hereafter (akhirah) is the place of staying, so take from your passage provision for your stay.",
+                  isQuran: false)], remainder: "")),
+        ("قل هو الله أحد الله الصمد",
+         TranslateResponse(segments: [
+            .init(arabic: "قل هو الله أحد الله الصمد", english: "", isQuran: true)], remainder: ""))
+    ]
 }

@@ -1,0 +1,199 @@
+import Foundation
+import KhutbaCore
+
+/// Server address, token and session, from launch arguments (used by CI),
+/// Settings, or the build configuration, in that order.
+struct ServerConfig {
+    var baseURL: URL?
+    var token: String
+    var sessionID: String
+    var canHost: Bool
+    let deviceID: String
+
+    static func current() -> ServerConfig {
+        let args = UserDefaults.standard // launch args like -backendURL x land here too
+        let info = Bundle.main.infoDictionary ?? [:]
+        func value(_ key: String, _ infoKey: String) -> String? {
+            if let v = args.string(forKey: key), !v.isEmpty { return v }
+            if let v = info[infoKey] as? String, !v.isEmpty, !v.hasPrefix("$(") { return v }
+            return nil
+        }
+        let canHostArg = args.object(forKey: "canHost") as? String
+        return ServerConfig(
+            baseURL: value("backendURL", "KLBackendURL").flatMap(URL.init(string:)),
+            token: value("appToken", "KLAppToken") ?? "",
+            sessionID: value("sessionID", "KLSessionID") ?? "test",
+            canHost: canHostArg.map { $0 != "0" } ?? true,
+            deviceID: DeviceID.value)
+    }
+
+    var isConfigured: Bool { baseURL?.scheme?.hasPrefix("http") == true }
+
+    func url(_ action: String) -> URL? {
+        baseURL?.appendingPathComponent("v1/session/\(sessionID)/\(action)")
+    }
+}
+
+enum ServerMessage {
+    case role(isHost: Bool)
+    case backlog([TranslatedSegment], pending: String)
+    case segments([TranslatedSegment])
+    case pending(String)
+    case listeners(Int)
+    case reset
+}
+
+/// WebSocket connection to the live session, with automatic reconnect and a
+/// heartbeat that also reports how loud this phone hears the imam.
+final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+
+    var onMessage: (@Sendable (ServerMessage) -> Void)?
+    var onConnectionChange: (@Sendable (Bool) -> Void)?
+    /// Current microphone level, read for each heartbeat.
+    var levelProvider: (@Sendable () -> Float)?
+
+    private let config: ServerConfig
+    private var session: URLSession!
+    private var task: URLSessionWebSocketTask?
+    private var heartbeat: Timer?
+    private var stopped = false
+    private var retryDelay: TimeInterval = 1
+
+    init(config: ServerConfig) {
+        self.config = config
+        super.init()
+        session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+    }
+
+    func connect() {
+        stopped = false
+        guard let base = config.url("ws"),
+              var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
+        comps.scheme = comps.scheme == "https" ? "wss" : "ws"
+        comps.queryItems = [
+            URLQueryItem(name: "device", value: config.deviceID),
+            URLQueryItem(name: "lang", value: "en"),
+            URLQueryItem(name: "canHost", value: config.canHost ? "1" : "0"),
+        ]
+        guard let url = comps.url else { return }
+        var req = URLRequest(url: url)
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        let t = session.webSocketTask(with: req)
+        task = t
+        t.resume()
+        receive(on: t)
+        DispatchQueue.main.async { self.startHeartbeat() }
+    }
+
+    func disconnect() {
+        stopped = true
+        heartbeat?.invalidate()
+        task?.cancel(with: .goingAway, reason: nil)
+        task = nil
+    }
+
+    private func receive(on t: URLSessionWebSocketTask) {
+        t.receive { [weak self] result in
+            guard let self, t === self.task else { return }
+            switch result {
+            case .success(let message):
+                if case .string(let text) = message { self.handle(text) }
+                self.receive(on: t)
+            case .failure:
+                self.connectionLost()
+            }
+        }
+    }
+
+    private func handle(_ text: String) {
+        guard let data = text.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let type = obj["type"] as? String else { return }
+        func segments(_ key: String) -> [TranslatedSegment] {
+            guard let arr = obj[key],
+                  let d = try? JSONSerialization.data(withJSONObject: arr) else { return [] }
+            return (try? JSONDecoder().decode([TranslatedSegment].self, from: d)) ?? []
+        }
+        let msg: ServerMessage?
+        switch type {
+        case "role": msg = .role(isHost: (obj["role"] as? String) == "host")
+        case "backlog": msg = .backlog(segments("segments"), pending: obj["pending"] as? String ?? "")
+        case "segments": msg = .segments(segments("segments"))
+        case "pending": msg = .pending(obj["arabic"] as? String ?? "")
+        case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0)
+        case "reset": msg = .reset
+        default: msg = nil
+        }
+        if let msg { onMessage?(msg) }
+    }
+
+    private func connectionLost() {
+        onConnectionChange?(false)
+        task = nil
+        guard !stopped else { return }
+        let delay = retryDelay
+        retryDelay = min(retryDelay * 2, 15)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, !self.stopped else { return }
+            self.connect()
+        }
+    }
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask,
+                    didOpenWithProtocol protocol: String?) {
+        retryDelay = 1
+        onConnectionChange?(true)
+    }
+
+    private func startHeartbeat() {
+        heartbeat?.invalidate()
+        heartbeat = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            guard let self, let t = self.task else { return }
+            let level = self.levelProvider?() ?? 0
+            t.send(.string("{\"type\":\"heartbeat\",\"level\":\(level)}")) { _ in }
+        }
+    }
+
+    // MARK: Host uploads
+
+    enum UploadResult { case ok, notHost, failed(String) }
+
+    func upload(wav: Data) async -> UploadResult {
+        await post("audio", body: wav, contentType: "audio/wav")
+    }
+
+    func end() async -> UploadResult {
+        await post("end", body: Data(), contentType: "application/json")
+    }
+
+    private func post(_ action: String, body: Data, contentType: String) async -> UploadResult {
+        guard let url = config.url(action) else { return .failed("no server") }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 45
+        req.httpBody = body
+        req.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 409 { return .notHost }
+            if (200..<300).contains(code) { return .ok }
+            return .failed("Server \(code): \(String(data: data, encoding: .utf8) ?? "")")
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+}
+
+enum DeviceID {
+    static var value: String {
+        let key = "deviceID"
+        if let v = UserDefaults.standard.string(forKey: key) { return v }
+        let v = UUID().uuidString.lowercased()
+        UserDefaults.standard.set(v, forKey: key)
+        return v
+    }
+}

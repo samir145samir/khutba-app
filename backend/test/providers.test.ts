@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { cleanTranscript, parseTranslation, WHISPER_PROMPT, type Env } from "../src/index.ts";
+import { cleanTranscript, parseTranslation, translate, WHISPER_PROMPT, type Env } from "../src/providers.ts";
 
 const req = { pending: "a b", context: [], target: "en", flush: false };
 
@@ -30,12 +30,7 @@ test("collapses repetition loops", () => {
 
 const env: Env = { APP_TOKEN: "t", STT_API_KEY: "k", TRANSLATE_API_KEY: "k" };
 
-test("rejects requests without the app token", async () => {
-  const res = await worker.fetch(new Request("https://x/v1/translate", { method: "POST", body: "{}" }), env);
-  assert.equal(res.status, 401);
-});
-
-test("translate end to end with a mocked provider", async () => {
+test("translate with a mocked provider", async () => {
   const orig = globalThis.fetch;
   let sent: any;
   globalThis.fetch = (async (_url: string, init: any) => {
@@ -43,13 +38,9 @@ test("translate end to end with a mocked provider", async () => {
     return new Response(JSON.stringify({ choices: [{ message: { content: '{"segments":[{"arabic":"اتقوا الله","english":"Fear Allah.","isQuran":false}],"remainder":"و"}' } }] }));
   }) as any;
   try {
-    const res = await worker.fetch(new Request("https://x/v1/translate", {
-      method: "POST", headers: { "x-app-token": "t" },
-      body: JSON.stringify({ pending: "اتقوا الله و", context: [], target: "en", flush: false }),
-    }), env);
-    const body: any = await res.json();
-    assert.equal(res.status, 200);
-    assert.equal(body.segments[0].english, "Fear Allah.");
+    const out = await translate(env, { pending: "اتقوا الله و", context: [], target: "en", flush: false });
+    assert.equal(out.segments[0].english, "Fear Allah.");
+    assert.equal(out.remainder, "و");
     assert.equal(sent.reasoning_effort, "low");
   } finally {
     globalThis.fetch = orig;

@@ -71,6 +71,16 @@ final class AssemblerTests: XCTestCase {
         XCTAssertEqual(verses.first?.id, "112:1")
     }
 
+    func testServerSegmentsAndBacklog() {
+        let a = TranscriptAssembler(quran: .shared)
+        a.replaceAll(with: [TranslatedSegment(arabic: "اتقوا الله", english: "Fear Allah.", isQuran: false)],
+                     pending: "و")
+        let new = a.ingest([TranslatedSegment(arabic: "قل هو الله أحد", english: "x", isQuran: true)])
+        XCTAssertEqual(a.items.count, 2)
+        guard case .quran = new.first else { return XCTFail("expected Quran card") }
+        XCTAssertEqual(a.pending, "و")
+    }
+
     func testOldPendingForcesFlush() {
         let a = TranscriptAssembler(quran: .shared)
         let t0 = Date()

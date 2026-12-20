@@ -153,6 +153,26 @@ public final class TranscriptAssembler {
         return Array(pairs.prefix(3).reversed())
     }
 
+    // MARK: Live text from the server (translation already done there)
+
+    /// Appends segments translated by the server; returns the new screen items.
+    @discardableResult
+    public func ingest(_ segments: [TranslatedSegment]) -> [TranscriptItem] {
+        let new = segments.flatMap { items(for: $0) }
+        items.append(contentsOf: new)
+        return new
+    }
+
+    /// Replaces everything with the server's full history (on (re)connect).
+    public func replaceAll(with segments: [TranslatedSegment], pending: String) {
+        items = segments.flatMap { items(for: $0) }
+        self.pending = pending
+    }
+
+    public func setPending(_ text: String) {
+        pending = text
+    }
+
     public func reset() {
         items = []
         pending = ""

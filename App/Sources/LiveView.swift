@@ -29,7 +29,9 @@ struct LiveView: View {
                 }
             }
             .tint(Theme.gold)
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showSettings, onDismiss: {
+                Task { await session.restart() }
+            }) { SettingsView() }
         }
     }
 
@@ -39,7 +41,7 @@ struct LiveView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 14) {
-                    if session.items.isEmpty && session.state == .idle {
+                    if session.items.isEmpty && session.pendingArabic.isEmpty {
                         EmptyStateView()
                     }
                     ForEach(session.items) { item in
@@ -47,72 +49,46 @@ struct LiveView: View {
                             .id(item.id)
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
-                    if session.state != .idle {
-                        PendingRow(arabic: session.pendingArabic, finishing: session.state == .finishing)
-                            .id("pending")
+                    if session.status == .live {
+                        PendingRow(arabic: session.pendingArabic, finishing: false)
                     }
+                    Color.clear.frame(height: 1).id("bottom")
                     if let err = session.errorMessage {
                         Text(err)
                             .font(.footnote)
                             .foregroundStyle(Theme.live)
                             .padding(.horizontal)
                     }
-                    Color.clear.frame(height: 150)
+                    Color.clear.frame(height: 90)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .animation(.easeOut(duration: 0.3), value: session.items.count)
             }
             .onChange(of: session.items.count) {
-                withAnimation { proxy.scrollTo("pending", anchor: .bottom) }
+                withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
             }
         }
     }
 
-    // MARK: Controls
+    // MARK: Status bar (no buttons: everything is automatic)
 
     private var controls: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                if session.state == .listening {
-                    Circle().fill(Theme.live).frame(width: 8, height: 8)
-                    Text(session.isDemo ? "Demo" : "Listening")
-                        .font(.subheadline.weight(.semibold))
-                    Text(timeString(session.elapsed))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Theme.secondary)
-                } else if session.state == .finishing {
-                    ProgressView().controlSize(.small)
-                    Text("Finishing translation…").font(.subheadline)
-                } else {
-                    Text("Tap to start when the khutbah begins")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondary)
-                }
+        HStack(spacing: 10) {
+            statusDot
+            VStack(alignment: .leading, spacing: 2) {
+                Text(statusTitle).font(.subheadline.weight(.semibold))
+                Text(statusDetail).font(.caption).foregroundStyle(Theme.secondary)
             }
-            .foregroundStyle(Theme.text)
-
-            Button(action: session.toggle) {
-                ZStack {
-                    Circle()
-                        .stroke(Theme.gold.opacity(0.35), lineWidth: 6)
-                        .scaleEffect(1 + CGFloat(session.level) * 0.35)
-                        .animation(.easeOut(duration: 0.12), value: session.level)
-                    Circle()
-                        .fill(session.state == .listening ? Theme.live : Theme.gold)
-                    Image(systemName: session.state == .listening ? "stop.fill" : "mic.fill")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: 76, height: 76)
+            Spacer()
+            if session.isHost {
+                LevelBars(level: session.level)
             }
-            .buttonStyle(.plain)
-            .disabled(session.state == .finishing)
-            .accessibilityLabel(session.state == .listening ? "Stop" : "Start listening")
         }
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
         .background(
             Theme.background
                 .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
@@ -120,10 +96,33 @@ struct LiveView: View {
         )
     }
 
-    private func timeString(_ t: TimeInterval) -> String {
-        let s = Int(t)
-        return String(format: "%d:%02d", s / 60, s % 60)
+    @ViewBuilder private var statusDot: some View {
+        switch session.status {
+        case .connecting: ProgressView().controlSize(.small)
+        case .live: Circle().fill(Theme.live).frame(width: 10, height: 10)
+        case .waiting: Circle().fill(Theme.gold).frame(width: 10, height: 10)
+        case .idle: Circle().fill(Theme.secondary).frame(width: 10, height: 10)
+        }
     }
+
+    private var statusTitle: String {
+        if session.isDemo { return "Demo" }
+        switch session.status {
+        case .idle: return "Offline"
+        case .connecting: return "Connecting…"
+        case .waiting: return "Waiting for the khutbah"
+        case .live: return "Live translation"
+        }
+    }
+
+    private var statusDetail: String {
+        if session.isDemo { return "Sample khutbah, no microphone" }
+        var parts: [String] = []
+        if session.isHost { parts.append("Your phone is listening for everyone") }
+        if session.listeners > 1 { parts.append("\(session.listeners) people reading") }
+        return parts.isEmpty ? "Translations appear here automatically" : parts.joined(separator: " · ")
+    }
+
 }
 
 // MARK: - Cards
@@ -258,12 +257,27 @@ struct EmptyStateView: View {
             Text("Understand every khutbah")
                 .font(.system(.title2, design: .serif).weight(.semibold))
                 .foregroundStyle(Theme.text)
-            Text("Place your phone where it can hear the imam. The Arabic is translated into English sentence by sentence, and Quran verses appear with their verified translation.")
+            Text("Open the app in the mosque and the translation starts by itself. The Arabic is translated into English sentence by sentence, and Quran verses appear with their verified translation.")
                 .font(.callout)
                 .foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 24)
         .padding(.top, 90)
+    }
+}
+
+struct LevelBars: View {
+    let level: Float
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(0..<5) { i in
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(Float(i) / 5 < level ? Theme.gold : Theme.hairline)
+                    .frame(width: 4, height: CGFloat(6 + i * 4))
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: level)
+        .accessibilityHidden(true)
     }
 }

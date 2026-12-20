@@ -1,0 +1,29 @@
+// Acts as the host phone: joins the session and uploads audio chunks.
+// usage: node host.mjs <baseURL> <session> <wavfile> [chunks] [gapMs]
+import fs from "node:fs";
+const [base = "http://127.0.0.1:8787", session = "ci", file = "chunk.wav", count = "3", gap = "1500"] = process.argv.slice(2);
+const B = `${base}/v1/session/${session}`;
+function synthWav(seconds = 11, rate = 16000) {
+  const n = seconds * rate, buf = Buffer.alloc(44 + n * 2);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write("WAVEfmt ", 8);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34);
+  buf.write("data", 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(8000 * Math.sin(i * 0.12)), 44 + i * 2);
+  return buf;
+}
+const wav = file === "synth" ? synthWav() : fs.readFileSync(file);
+const ws = new WebSocket(`${B.replace(/^http/, "ws")}/ws?token=dev&device=ci-host&lang=en&canHost=1`);
+let role = null;
+ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "role") role = m.role; };
+await new Promise((r) => (ws.onopen = r));
+await new Promise((r) => setTimeout(r, 800));
+console.log("host role:", role);
+for (let i = 0; i < Number(count); i++) {
+  const res = await fetch(`${B}/audio`, { method: "POST", headers: { "x-app-token": "dev", "x-device-id": "ci-host" }, body: wav });
+  console.log("chunk", i, res.status);
+  await new Promise((r) => setTimeout(r, Number(gap)));
+}
+const end = await fetch(`${B}/end`, { method: "POST", headers: { "x-app-token": "dev", "x-device-id": "ci-host" } });
+console.log("end", end.status);
+setTimeout(() => process.exit(0), 300);
