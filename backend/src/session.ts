@@ -260,15 +260,15 @@ export class Session extends DurableObject<Env> {
     st.history.push(...res.segments);
     // Every other language someone here reads: translate the new sentences once.
     st.tr = st.tr ?? {};
-    for (const lang of this.readerLanguages()) {
-      const arr = (st.tr[lang] = st.tr[lang] ?? []);
+    // All languages at the same time, so more languages add no delay.
+    const langs = this.readerLanguages();
+    const results = await Promise.all(langs.map((lang) =>
+      translateBatch(this.env, res.segments, lang).catch(() => res.segments.map((x) => x.english))));
+    langs.forEach((lang, i) => {
+      const arr = (st.tr![lang] = st.tr![lang] ?? []);
       while (arr.length < start) arr.push(""); // gaps are filled on demand
-      try {
-        arr.push(...(await translateBatch(this.env, res.segments, lang)));
-      } catch {
-        arr.push(...res.segments.map((x) => x.english));
-      }
-    }
+      arr.push(...results[i]);
+    });
     if (st.history.length > MAX_HISTORY) {
       const cut = st.history.length - MAX_HISTORY;
       st.history = st.history.slice(cut);
