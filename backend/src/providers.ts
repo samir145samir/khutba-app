@@ -41,7 +41,8 @@ Do this:
 2. Translate faithfully into natural, fluent ${lang} that ordinary listeners understand. Do not add commentary, explanations or anything the imam did not say. Use the context to fix obvious recognition errors and to keep the flow.
 3. Islamic terms: write "Allah" (never "God"). Keep well-known terms in transliteration with a short meaning in brackets the first time they appear, e.g. "taqwa (God-consciousness)", "dunya (this world)", "akhirah (the Hereafter)", "sunnah", "jannah (Paradise)". After the Prophet's name or "the Messenger of Allah" write "ﷺ" for صلى الله عليه وسلم. Translate "أما بعد" as "To proceed:". Use common English spellings for names of prophets and companions.
 4. Quran: when the imam recites Quran verses, put the recited verses in their own segment with "isQuran": true ("arabic" = the recited words, "english" = your translation). An introduction such as "قال الله تعالى" stays in the preceding speech segment. Hadith and supplications are not Quran.
-5. "arabic" of each segment must be the exact Arabic span you translated, copied from "pending" (you may fix obvious recognition errors).
+5. "arabic" of each segment must be the Arabic span you translated, copied from "pending". Fix obvious recognition errors. Recognition often garbles recited Quran verses: if a span is clearly a known verse (or the continuation of the verse in the context), write the correct verse text in "arabic", mark it "isQuran": true and translate the correct verse.
+6. Never invent content. If a few words are unintelligible, translate what is clear and leave the rest out; do not guess meanings from garbled words.
 
 Reply with JSON only:
 {"segments":[{"arabic":"...","english":"...","isQuran":false}],"remainder":"..."}`;
