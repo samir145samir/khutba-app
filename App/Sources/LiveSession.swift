@@ -2,47 +2,97 @@ import Foundation
 import KhutbaCore
 import UIKit
 
-/// Joins the live session automatically. If the server picks this phone as
-/// host it records and uploads audio; every phone shows the live text.
+/// Finds the live khutbah where the phone is (by location) and shows its
+/// text. Recording only starts when the person taps "Start recording"; the
+/// server then lets exactly one phone per place upload audio.
 @MainActor
 final class LiveSession: ObservableObject {
 
-    enum Status: Equatable { case idle, connecting, waiting, live }
+    enum Status: Equatable { case idle, locating, noSession, connecting, waiting, live }
 
     @Published private(set) var status: Status = .idle
     @Published private(set) var isHost = false
+    /// The person tapped "Start recording" (may still wait for another host).
+    @Published private(set) var wantsToHost = false
     @Published private(set) var listeners = 0
     @Published private(set) var items: [TranscriptItem] = []
     @Published private(set) var pendingArabic: String = ""
     @Published private(set) var level: Float = 0
     @Published var errorMessage: String?
     @Published private(set) var isDemo = false
+    @Published private(set) var locationDenied = false
 
     private let assembler = TranscriptAssembler(quran: .shared)
+    private let location = LocationProvider()
     private var client: SessionClient?
     private var audio: AudioCapture?
     private var pipe: ChunkPipe?
     private var uploader: Task<Void, Never>?
     private var demoTask: Task<Void, Never>?
-    private var micAllowed = false
+    private var pollTask: Task<Void, Never>?
     private let levelBox = LevelBox()
 
-    // MARK: Joining
+    // MARK: Finding the session
 
+    /// Called when the app comes to the foreground: read along if a khutbah
+    /// is live nearby. Never records by itself.
     func start() async {
-        guard status == .idle else { return }
+        guard status == .idle || status == .noSession else { return }
         errorMessage = nil
         if UserDefaults.standard.bool(forKey: "demoMode") { startDemo(); return }
-
         let config = ServerConfig.current()
         guard config.isConfigured else {
             errorMessage = "No server is set up yet. Turn on Demo mode in Settings to try the app."
             return
         }
-        micAllowed = config.canHost ? await AudioCapture.requestPermission() : false
-        var cfg = config
-        cfg.canHost = config.canHost && micAllowed
+        if let fixed = config.fixedSessionID { connect(to: fixed); return }
+        await findSession(create: false)
+    }
 
+    private func findSession(create: Bool) async {
+        let config = ServerConfig.current()
+        if status != .noSession { status = .locating }
+        do {
+            let here = try await location.currentLocation()
+            locationDenied = false
+            let res = try await Directory.locate(config, lat: here.coordinate.latitude,
+                                                 lon: here.coordinate.longitude, create: create)
+            if let sid = res.session {
+                connect(to: sid)
+            } else {
+                status = .noSession
+                pollForSession()
+            }
+        } catch let e as LocationProvider.LocationError {
+            locationDenied = e == .denied
+            errorMessage = e.localizedDescription
+            status = .noSession
+        } catch {
+            errorMessage = "Could not reach the server. Check your internet connection."
+            status = .noSession
+            pollForSession()
+        }
+    }
+
+    /// While nothing is live nearby, look again now and then, so the text
+    /// appears as soon as someone starts recording.
+    private func pollForSession() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard let self, !Task.isCancelled, self.status == .noSession, !self.wantsToHost else { return }
+                await self.findSession(create: false)
+                if self.status != .noSession { return }
+            }
+        }
+    }
+
+    private func connect(to sessionID: String) {
+        pollTask?.cancel()
+        client?.disconnect()
+        var cfg = ServerConfig.current()
+        cfg.sessionID = sessionID
         let c = SessionClient(config: cfg)
         let box = levelBox
         c.levelProvider = { box.value }
@@ -56,14 +106,42 @@ final class LiveSession: ObservableObject {
         client = c
         status = .connecting
         c.connect()
+        if wantsToHost { c.setCanHost(true) }
+    }
+
+    // MARK: Start / stop recording (the only button)
+
+    func startRecording() async {
+        errorMessage = nil
+        guard await AudioCapture.requestPermission() else {
+            errorMessage = "Microphone access is off. Turn it on in Settings › Khutba Live."
+            return
+        }
+        wantsToHost = true
+        if let client {
+            client.setCanHost(true)
+            return
+        }
+        let config = ServerConfig.current()
+        if let fixed = config.fixedSessionID { connect(to: fixed); return }
+        await findSession(create: true)
+    }
+
+    func stopRecording() {
+        wantsToHost = false
+        client?.setCanHost(false)
+        endCapture()
     }
 
     func leave() {
         demoTask?.cancel(); demoTask = nil
-        stopRecording()
+        pollTask?.cancel(); pollTask = nil
+        endCapture()
+        wantsToHost = false
         client?.disconnect(); client = nil
         status = .idle
         isDemo = false
+        isHost = false
     }
 
     func restart() async {
@@ -77,7 +155,9 @@ final class LiveSession: ObservableObject {
         switch msg {
         case .role(let host):
             isHost = host
-            if host { startRecording() } else { stopRecording() }
+            if host && wantsToHost { beginCapture() }
+            else if host { client?.setCanHost(false) }
+            else { endCapture() }
             if status == .connecting { status = items.isEmpty ? .waiting : .live }
         case .backlog(let segs, let pending):
             assembler.replaceAll(with: segs, pending: pending)
@@ -105,10 +185,10 @@ final class LiveSession: ObservableObject {
         pendingArabic = assembler.pending
     }
 
-    // MARK: Host recording
+    // MARK: Audio capture while this phone is the host
 
-    private func startRecording() {
-        guard audio == nil, micAllowed, let client else { return }
+    private func beginCapture() {
+        guard audio == nil, let client else { return }
         let (stream, cont) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
         let pipe = ChunkPipe(onChunk: { cont.yield($0) },
@@ -136,14 +216,14 @@ final class LiveSession: ObservableObject {
                 let result = await client.upload(wav: WAVEncoder.encode(chunk))
                 switch result {
                 case .ok: await MainActor.run { self?.errorMessage = nil }
-                case .notHost: await MainActor.run { self?.stopRecording() }
+                case .notHost: await MainActor.run { self?.endCapture() }
                 case .failed(let msg): await MainActor.run { self?.errorMessage = msg }
                 }
             }
         }
     }
 
-    private func stopRecording() {
+    private func endCapture() {
         guard let audio else { return }
         audio.stop()
         self.audio = nil
@@ -188,6 +268,7 @@ final class LiveSession: ObservableObject {
         pendingArabic = "واعلموا رحمكم الله أن"
         status = .live
         isHost = true
+        wantsToHost = true
         listeners = 37
         level = 0.55
     }

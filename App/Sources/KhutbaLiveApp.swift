@@ -51,16 +51,22 @@ struct OnboardingView: View {
                     .font(.system(.largeTitle, design: .serif).weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.text)
-                Text("Open the app in the mosque and the Arabic khutbah is translated into English live. It is free for everyone.")
+                Text("Open the app in the mosque and follow the Arabic khutbah in English, live. Free for everyone.")
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.secondary)
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "mic.fill").foregroundStyle(Theme.gold)
-                    Text("Your phone helps automatically: while the app is open in the mosque, it may listen to the khutbah and send the audio to our server so it can be translated for everyone there. Nothing is recorded at other times.")
-                        .font(.callout)
-                        .foregroundStyle(Theme.text)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "location.fill").foregroundStyle(Theme.gold).frame(width: 22)
+                        Text("Your location is used to find the khutbah in the mosque you are in. It is not stored with your name.")
+                    }
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "mic.fill").foregroundStyle(Theme.gold).frame(width: 22)
+                        Text("If you tap Start recording, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never records unless you tap.")
+                    }
                 }
+                .font(.callout)
+                .foregroundStyle(Theme.text)
                 .padding(16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 Spacer()

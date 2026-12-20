@@ -1,7 +1,15 @@
 // Acts as the host phone: joins the session and uploads audio chunks.
 // usage: node host.mjs <baseURL> <session> <wavfile> [chunks] [gapMs]
 import fs from "node:fs";
-const [base = "http://127.0.0.1:8787", session = "ci", file = "chunk.wav", count = "3", gap = "1500"] = process.argv.slice(2);
+const [base = "http://127.0.0.1:8787", sessionArg = "ci", file = "chunk.wav", count = "3", gap = "1500", delay = "0"] = process.argv.slice(2);
+// "@lat,lon" instead of a session id: find or open the session at that place.
+let session = sessionArg;
+if (sessionArg.startsWith("@")) {
+  const [lat, lon] = sessionArg.slice(1).split(",").map(Number);
+  const r = await fetch(`${base}/v1/locate`, { method: "POST", headers: { "x-device-id": "ci-host" }, body: JSON.stringify({ lat, lon, create: true }) });
+  session = (await r.json()).session;
+  console.log("session at", lat, lon, "=", session);
+}
 // Several files can be given comma-separated; they are sent in turn.
 const B = `${base}/v1/session/${session}`;
 function synthWav(seconds = 11, rate = 16000) {
@@ -26,6 +34,7 @@ ws.onmessage = (e) => {
 await new Promise((r) => (ws.onopen = r));
 await new Promise((r) => setTimeout(r, 800));
 console.log("host role:", role);
+if (Number(delay)) await new Promise((r) => setTimeout(r, Number(delay)));
 for (let i = 0; i < Number(count); i++) {
   const res = await fetch(`${B}/audio`, { method: "POST", headers: { "x-app-token": "dev", "x-device-id": "ci-host" }, body: wavAt(i) });
   const t0 = Date.now();

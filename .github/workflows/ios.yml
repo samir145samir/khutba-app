@@ -77,16 +77,21 @@ jobs:
           shoot 03-live-dark dark -screenshotDemo
           shoot 04-demo-dark dark -skipOnboarding -demoMode YES
 
-          # End to end: the app joins as a reader, a script plays the host phone.
+          # End to end: a script plays the recording phone at a mosque position;
+          # the app, placed there by the simulator, finds the session by
+          # location and reads along.
+          xcrun simctl location "$UDID" set 52.5208,13.4095
+          xcrun simctl privacy "$UDID" grant location "$BID" || true
+          node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5209,13.4096 synth 3 1500 14000 > /tmp/host.log 2>&1 &
+          sleep 3
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl terminate "$UDID" "$BID" || true
-          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 \
-            -appToken dev -sessionID ci -canHost 0
-          sleep 5
+          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787
+          sleep 8
           xcrun simctl io "$UDID" screenshot screenshots/05-e2e-waiting.png
-          node backend/e2e/host.mjs http://127.0.0.1:8787 ci synth 3 1500
-          sleep 4
+          sleep 14
           xcrun simctl io "$UDID" screenshot screenshots/06-e2e-live.png
+          cat /tmp/host.log
           curl -s http://127.0.0.1:8788/calls; echo
 
       - name: Build unsigned device app (.ipa for Sideloadly)

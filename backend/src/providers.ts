@@ -13,6 +13,7 @@ export interface Env {
   TRANSLATE_MODEL?: string;
   RATE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   SESSIONS?: any;
+  DIRECTORY?: any;
 }
 
 export interface ContextPair { arabic: string; english: string }

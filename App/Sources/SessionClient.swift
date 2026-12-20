@@ -6,7 +6,9 @@ import KhutbaCore
 struct ServerConfig {
     var baseURL: URL?
     var token: String
-    var sessionID: String
+    /// Fixed session (CI and debugging). Normally nil: the session is found by location.
+    var fixedSessionID: String?
+    var sessionID: String = ""
     var canHost: Bool
     let deviceID: String
 
@@ -22,7 +24,7 @@ struct ServerConfig {
         return ServerConfig(
             baseURL: value("backendURL", "KLBackendURL").flatMap(URL.init(string:)),
             token: value("appToken", "KLAppToken") ?? "",
-            sessionID: value("sessionID", "KLSessionID") ?? "test",
+            fixedSessionID: args.string(forKey: "sessionID").flatMap { $0.isEmpty ? nil : $0 },
             canHost: canHostArg.map { $0 != "0" } ?? true,
             deviceID: DeviceID.value)
     }
@@ -31,6 +33,29 @@ struct ServerConfig {
 
     func url(_ action: String) -> URL? {
         baseURL?.appendingPathComponent("v1/session/\(sessionID)/\(action)")
+    }
+}
+
+struct LocateResult: Decodable {
+    let session: String?
+    let live: Bool?
+}
+
+enum Directory {
+    /// Finds the live session within reach of this position; with `create`
+    /// a new one is opened when there is none (used when starting to record).
+    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool) async throws -> LocateResult {
+        guard let url = config.baseURL?.appendingPathComponent("v1/locate") else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["lat": lat, "lon": lon, "create": create])
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode(LocateResult.self, from: data)
     }
 }
 
@@ -57,6 +82,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     private var task: URLSessionWebSocketTask?
     private var heartbeat: Timer?
     private var stopped = false
+    /// The person tapped "Start recording"; resent after every reconnect.
+    private(set) var wantsToHost = false
     private var retryDelay: TimeInterval = 1
 
     init(config: ServerConfig) {
@@ -73,7 +100,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         comps.queryItems = [
             URLQueryItem(name: "device", value: config.deviceID),
             URLQueryItem(name: "lang", value: "en"),
-            URLQueryItem(name: "canHost", value: config.canHost ? "1" : "0"),
+            URLQueryItem(name: "canHost", value: wantsToHost ? "1" : "0"),
         ]
         guard let url = comps.url else { return }
         var req = URLRequest(url: url)
@@ -84,6 +111,11 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         t.resume()
         receive(on: t)
         DispatchQueue.main.async { self.startHeartbeat() }
+    }
+
+    func setCanHost(_ value: Bool) {
+        wantsToHost = value
+        task?.send(.string("{\"type\":\"canHost\",\"value\":\(value)}")) { _ in }
     }
 
     func disconnect() {
@@ -144,6 +176,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
                     didOpenWithProtocol protocol: String?) {
         retryDelay = 1
         onConnectionChange?(true)
+        if wantsToHost { setCanHost(true) }
     }
 
     private func startHeartbeat() {

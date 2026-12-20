@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import KhutbaCore
 
 struct LiveView: View {
@@ -59,7 +60,7 @@ struct LiveView: View {
                             .foregroundStyle(Theme.live)
                             .padding(.horizontal)
                     }
-                    Color.clear.frame(height: 90)
+                    Color.clear.frame(height: 150)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -71,21 +72,27 @@ struct LiveView: View {
         }
     }
 
-    // MARK: Status bar (no buttons: everything is automatic)
+    // MARK: Status bar with the one button: start / stop recording
 
     private var controls: some View {
-        HStack(spacing: 10) {
-            statusDot
-            VStack(alignment: .leading, spacing: 2) {
-                Text(statusTitle).font(.subheadline.weight(.semibold))
-                Text(statusDetail).font(.caption).foregroundStyle(Theme.secondary)
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                statusDot
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(statusTitle).font(.subheadline.weight(.semibold))
+                    Text(statusDetail).font(.caption).foregroundStyle(Theme.secondary)
+                }
+                Spacer()
+                if session.isHost {
+                    LevelBars(level: session.level)
+                }
             }
-            Spacer()
-            if session.isHost {
-                LevelBars(level: session.level)
+            .foregroundStyle(Theme.text)
+
+            if !session.isDemo {
+                recordButton
             }
         }
-        .foregroundStyle(Theme.text)
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
@@ -96,9 +103,50 @@ struct LiveView: View {
         )
     }
 
+    @ViewBuilder private var recordButton: some View {
+        if session.locationDenied {
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            } label: {
+                Label("Allow location in Settings", systemImage: "location")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.hairline))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.text)
+        } else if session.wantsToHost {
+            Button(action: session.stopRecording) {
+                Label("Stop recording", systemImage: "stop.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Theme.live, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button {
+                Task { await session.startRecording() }
+            } label: {
+                Label("Start recording", systemImage: "mic.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Theme.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            .disabled(session.status == .locating)
+        }
+    }
+
     @ViewBuilder private var statusDot: some View {
         switch session.status {
-        case .connecting: ProgressView().controlSize(.small)
+        case .connecting, .locating: ProgressView().controlSize(.small)
+        case .noSession: Circle().fill(Theme.secondary).frame(width: 10, height: 10)
         case .live: Circle().fill(Theme.live).frame(width: 10, height: 10)
         case .waiting: Circle().fill(Theme.gold).frame(width: 10, height: 10)
         case .idle: Circle().fill(Theme.secondary).frame(width: 10, height: 10)
@@ -109,6 +157,8 @@ struct LiveView: View {
         if session.isDemo { return "Demo" }
         switch session.status {
         case .idle: return "Offline"
+        case .locating: return "Finding the khutbah near you…"
+        case .noSession: return "No live khutbah here yet"
         case .connecting: return "Connecting…"
         case .waiting: return "Waiting for the khutbah"
         case .live: return "Live translation"
@@ -117,10 +167,11 @@ struct LiveView: View {
 
     private var statusDetail: String {
         if session.isDemo { return "Sample khutbah, no microphone" }
-        var parts: [String] = []
-        if session.isHost { parts.append("Your phone is listening for everyone") }
-        if session.listeners > 1 { parts.append("\(session.listeners) people reading") }
-        return parts.isEmpty ? "Translations appear here automatically" : parts.joined(separator: " · ")
+        if session.isHost { return "Your phone is recording for everyone here" }
+        if session.wantsToHost { return "Another phone is already recording · you take over if it stops" }
+        if session.status == .noSession { return "Tap Start recording when the khutbah begins" }
+        if session.listeners > 1 { return "\(session.listeners) people reading" }
+        return "Translations appear here automatically"
     }
 
 }

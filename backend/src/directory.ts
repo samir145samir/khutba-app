@@ -1,0 +1,111 @@
+import { DurableObject } from "cloudflare:workers";
+import { json, type Env } from "./providers";
+
+/**
+ * Knows where live khutbahs are happening. A phone sends its position and
+ * gets the session within reach (or a new one when it starts recording).
+ * Sessions come only from proximity, never from a mosque database.
+ */
+
+interface Entry {
+  id: string;
+  lat: number;
+  lon: number;
+  created: number;
+  last: number;        // last activity (join, audio)
+  listeners: number;
+  live: boolean;       // someone is recording right now
+}
+
+/** Phones within this distance share one session (GPS indoors is imprecise). */
+export const JOIN_RADIUS_M = 150;
+/** A session without activity for this long no longer counts. */
+const STALE_MS = 3 * 60 * 60_000;
+
+export function distanceMeters(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const R = 6_371_000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLon = toRad(bLon - aLon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function validCoord(lat: unknown, lon: unknown): lat is number {
+  return typeof lat === "number" && typeof lon === "number" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+}
+
+export class Directory extends DurableObject<Env> {
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const action = url.pathname.split("/").pop();
+    if (action === "locate" && request.method === "POST") return this.locate(await request.json());
+    if (action === "touch" && request.method === "POST") return this.touch(await request.json());
+    if (action === "nearby") {
+      return this.nearby(Number(url.searchParams.get("lat")), Number(url.searchParams.get("lon")),
+                         Number(url.searchParams.get("km") ?? "50"));
+    }
+    return json({ error: "not found" }, 404);
+  }
+
+  private async entries(): Promise<Entry[]> {
+    const now = Date.now();
+    const map = await this.ctx.storage.list<Entry>({ prefix: "s:" });
+    const out: Entry[] = [];
+    const stale: string[] = [];
+    for (const [key, e] of map) {
+      if (now - e.last > STALE_MS) stale.push(key);
+      else out.push(e);
+    }
+    if (stale.length) await this.ctx.storage.delete(stale);
+    return out;
+  }
+
+  /** Nearest active session within reach; with create=true a new one is
+   *  opened when there is none. */
+  private async locate(body: any): Promise<Response> {
+    const { lat, lon, create } = body ?? {};
+    if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
+    let best: Entry | null = null;
+    let bestDist = Infinity;
+    for (const e of await this.entries()) {
+      const d = distanceMeters(lat, lon, e.lat, e.lon);
+      if (d <= JOIN_RADIUS_M && d < bestDist) { best = e; bestDist = d; }
+    }
+    if (!best && create === true) {
+      const now = Date.now();
+      best = { id: crypto.randomUUID(), lat, lon, created: now, last: now, listeners: 0, live: false };
+      await this.ctx.storage.put(`s:${best.id}`, best);
+      bestDist = 0;
+    }
+    return json(best ? { session: best.id, distance: Math.round(bestDist), live: best.live, listeners: best.listeners }
+                     : { session: null });
+  }
+
+  /** Sessions report activity so they stay findable. */
+  private async touch(body: any): Promise<Response> {
+    const id = body?.id;
+    if (typeof id !== "string") return json({ error: "bad id" }, 400);
+    const e = await this.ctx.storage.get<Entry>(`s:${id}`);
+    if (!e) return json({ ok: false });
+    e.last = Date.now();
+    if (typeof body.listeners === "number") e.listeners = body.listeners;
+    if (typeof body.live === "boolean") e.live = body.live;
+    await this.ctx.storage.put(`s:${id}`, e);
+    return json({ ok: true });
+  }
+
+  /** Live sessions around a point, for the map. */
+  private async nearby(lat: number, lon: number, km: number): Promise<Response> {
+    if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
+    const limit = Math.min(Math.max(km, 1), 500) * 1000;
+    const sessions = (await this.entries())
+      .map((e) => ({ e, d: distanceMeters(lat, lon, e.lat, e.lon) }))
+      .filter((x) => x.d <= limit && Date.now() - x.e.last < 60 * 60_000)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 200)
+      .map(({ e, d }) => ({ id: e.id, lat: e.lat, lon: e.lon, live: e.live, listeners: e.listeners, distance: Math.round(d) }));
+    return json({ sessions });
+  }
+}

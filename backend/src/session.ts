@@ -35,6 +35,8 @@ export class Session extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    const sid = request.headers.get("x-session-id");
+    if (sid && !(await this.ctx.storage.get("id"))) await this.ctx.storage.put("id", sid);
     const action = url.pathname.split("/").pop();
     if (action === "ws") return this.join(url);
     if (action === "audio" && request.method === "POST") return this.audio(request);
@@ -67,6 +69,7 @@ export class Session extends DurableObject<Env> {
     server.send(JSON.stringify({ type: "backlog", segments: st.history, pending: st.pending }));
     await this.electHost();
     this.broadcastStats();
+    await this.touchDirectory(true);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -76,6 +79,18 @@ export class Session extends DurableObject<Env> {
     try { msg = JSON.parse(message); } catch { return; }
     const att = this.att(ws);
     if (!att) return;
+    if (msg.type === "canHost") {
+      // The person tapped "Start recording" (true) or "Stop" (false).
+      att.canHost = msg.value === true;
+      if (att.canHost) att.joined = Date.now(); // newest volunteer
+      ws.serializeAttachment(att);
+      if (!att.canHost && att.device === (await this.hostDevice())) {
+        await this.ctx.storage.delete("host");
+      }
+      await this.electHost();
+      await this.touchDirectory(true);
+      return;
+    }
     if (msg.type === "heartbeat") {
       att.level = typeof msg.level === "number" ? msg.level : att.level;
       ws.serializeAttachment(att);
@@ -93,6 +108,27 @@ export class Session extends DurableObject<Env> {
     }
     await this.electHost(ws);
     this.broadcastStats(ws);
+    await this.touchDirectory(true, ws);
+  }
+
+  /** Keeps this session findable in the directory (at most every 30 s,
+   *  unless something important changed). */
+  private async touchDirectory(force: boolean, except?: WebSocket) {
+    if (!this.env.DIRECTORY) return;
+    const id = await this.ctx.storage.get<string>("id");
+    if (!id) return;
+    const now = Date.now();
+    const last = (await this.ctx.storage.get<number>("lastTouch")) ?? 0;
+    if (!force && now - last < 30_000) return;
+    await this.ctx.storage.put("lastTouch", now);
+    const live = !!(await this.hostDevice());
+    const dir = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("global"));
+    try {
+      await dir.fetch("https://directory/touch", {
+        method: "POST",
+        body: JSON.stringify({ id, listeners: this.openSockets(except).length, live }),
+      });
+    } catch { /* not critical */ }
   }
 
   private att(ws: WebSocket): Attachment | null {
@@ -155,6 +191,7 @@ export class Session extends DurableObject<Env> {
     const wav = await request.arrayBuffer();
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
     await this.ctx.storage.put("lastAudio", Date.now());
+    await this.touchDirectory(false);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
     const text = await transcribe(this.env, wav);
     const added = await this.process(text, false);
