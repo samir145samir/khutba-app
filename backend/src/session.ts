@@ -44,6 +44,13 @@ export class Session extends DurableObject<Env> {
     if (action === "ws") return this.join(url, request);
     if (action === "audio" && request.method === "POST") return this.audio(request);
     if (action === "end" && request.method === "POST") return this.end(request);
+    if (action === "testmark" && request.method === "POST") {
+      // Test run started or stopped on the recording phone (before any speech arrives).
+      const b = (await request.json().catch(() => ({}))) as { event?: string };
+      const ev = b.event === "stop" ? "stop" : "start";
+      await this.trace({ at: Date.now(), event: ev, client: parseTrace(request.headers.get("x-test-trace")) ?? {} });
+      return json({ ok: true });
+    }
     if (action === "summary" && request.method === "POST") return this.summary(url.searchParams.get("lang") ?? "en");
     if (action === "state") return json({ host: await this.hostDevice(), listeners: this.ctx.getWebSockets().length });
     return json({ error: "not found" }, 404);

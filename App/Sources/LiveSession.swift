@@ -265,6 +265,7 @@ final class LiveSession: ObservableObject {
     private func capture(uploading: Bool) {
         if let pipe {
             pipe.setUploading(uploading)
+            markTestStart(uploading)
             return
         }
         let (stream, cont) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
@@ -290,7 +291,9 @@ final class LiveSession: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = true
         let run: TestRun? = TestRun.enabled ? TestRun() : nil
         testRun = run
+        testMarked = false
         if run != nil, let code = shareLinks?.code { testCode = code }
+        markTestStart(uploading)
 
         // Uploads strictly one after another, so the text stays in order.
         uploader = Task { [weak self] in
@@ -314,6 +317,16 @@ final class LiveSession: ObservableObject {
         }
     }
 
+    private var testMarked = false
+
+    /// Test run: tells the server as soon as this phone records for everyone.
+    private func markTestStart(_ uploading: Bool) {
+        guard uploading, !testMarked, let run = testRun, let client else { return }
+        testMarked = true
+        if let code = shareLinks?.code { testCode = code }
+        Task { await client.testMark("start", trace: run.header(chunk: [], queuedMs: 0)) }
+    }
+
     private func endCapture() {
         guard let audio else { return }
         audio.stop()
@@ -322,6 +335,7 @@ final class LiveSession: ObservableObject {
         pipe = nil
         let run = testRun
         testRun = nil
+        if let run, let client { Task { await client.testMark("stop", trace: run.header(chunk: [], queuedMs: 0)) } }
         // Let the last chunk reach the file before it is closed.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { run?.finish() }
         level = 0

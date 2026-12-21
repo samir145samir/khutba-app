@@ -204,6 +204,11 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         await post("audio", body: wav, contentType: "audio/wav", trace: trace)
     }
 
+    /// Test run: marks the start/stop on the server right away (before any speech).
+    func testMark(_ event: String, trace: String) async {
+        _ = await post("testmark", body: Data("{\"event\":\"\(event)\"}".utf8), contentType: "application/json", trace: trace)
+    }
+
     func end() async -> UploadResult {
         await post("end", body: Data(), contentType: "application/json")
     }

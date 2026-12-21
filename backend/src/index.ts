@@ -40,7 +40,7 @@ function sameSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 
-const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|summary)$/;
+const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|summary|testmark)$/;
 
 export default {
   /** Cron (wrangler.toml): Friday evening report as a push message. */

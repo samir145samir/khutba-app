@@ -330,6 +330,7 @@ async function load() {
 }
 function issues(e) {
   const out = [];
+  if (e.event) { out.push([e.event === "start" ? "Aufnahme gestartet" : "Aufnahme beendet", 0]); return out; }
   if (e.error) out.push(["Fehler: " + e.error, 1]);
   if (e.engine === "openai-fallback") out.push(["OpenAI-Ersatz", 0]);
   if (e.heard === "" ) out.push(["nichts erkannt", 1]);
@@ -342,7 +343,7 @@ function issues(e) {
   return out;
 }
 function render(d) {
-  const E = d.entries, tot = E.map(e => e.totalMs), stt = E.map(e => e.sttMs), tr = E.map(e => e.translateMs);
+  const all = d.entries, E = all.filter(e => !e.event), tot = E.map(e => e.totalMs), stt = E.map(e => e.sttMs), tr = E.map(e => e.translateMs);
   const errs = E.filter(e => e.error).length, slow = E.filter(e => e.totalMs > 8000).length, oai = E.filter(e => e.engine === "openai-fallback").length;
   const empty = E.filter(e => e.heard === "").length, audio = E.reduce((a, e) => a + (e.audioSec || 0), 0), usd = E.reduce((a, e) => a + (e.usd || 0), 0);
   const last = E[E.length - 1] || {}, c = last.client || {};
@@ -350,7 +351,7 @@ function render(d) {
     ["Median Erkennung", s1(med(stt))], ["Median Übersetzung", s1(med(tr))], ["Langsam (> 8 s)", slow], ["Fehler", errs], ["OpenAI-Ersatz", oai], ["Nichts erkannt", empty],
     ["Kosten", "$" + usd.toFixed(3)], ["Handy", (c.battery != null ? Math.round(c.battery * 100) + " %" : "–") + (c.charging ? " ⚡" : "") + (c.net ? " · " + c.net : "")]];
   document.getElementById("tiles").innerHTML = tiles.map(([l, v]) => '<div class="card tile"><div class="v" style="font-size:22px">' + esc(v) + '</div><div class="l">' + l + '</div></div>').join("");
-  document.querySelector("#rows tbody").innerHTML = E.slice().reverse().map(e => {
+  document.querySelector("#rows tbody").innerHTML = all.slice().reverse().map(e => {
     const is = issues(e), bad = is.some(x => x[1]), cl = e.client || {};
     const phone = [cl.level != null ? "Pegel " + Math.round(cl.level * 100) : "", cl.queuedMs != null ? "wartete " + s1(cl.queuedMs) : "", cl.prevRoundTripMs != null ? "vorher " + s1(cl.prevRoundTripMs) : ""].filter(Boolean).join("<br>");
     const outText = (e.out || []).map(s => (s.isQuran ? "📖 " : "") + esc(s.english)).join("<br>") + (e.pending ? '<div class="note">offen: <span dir="rtl">' + esc(e.pending.slice(-80)) + '</span></div>' : "");
