@@ -83,7 +83,7 @@ struct OnboardingView: View {
                     }
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "mic.fill").foregroundStyle(Theme.accent).frame(width: 22)
-                        Text("If you tap Start recording, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never records unless you tap.")
+                        Text("When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap.")
                     }
                 }
                 .font(.callout)

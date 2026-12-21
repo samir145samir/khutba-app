@@ -44,13 +44,12 @@ struct LiveView: View {
 
             Spacer()
             VStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    if readyIsLive { Circle().fill(Theme.accent).frame(width: 8, height: 8) }
-                    Text(readyStatus)
+                if let place = session.placeName {
+                    Text(place)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
                 }
-                .font(.subheadline)
-                .foregroundStyle(readyIsLive ? Theme.accent : Theme.secondary)
-                Text(readyTitle)
+                Text(session.locationDenied ? "Allow location to find your mosque" : "Tap when the khutbah begins")
                     .font(.title.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.text)
@@ -80,51 +79,17 @@ struct LiveView: View {
         }
     }
 
-    private var readyIsLive: Bool { session.status == .live || session.status == .waiting }
-
-    private var readyStatus: String {
-        if session.locationDenied { return String(localized: "Location is turned off") }
-        switch session.status {
-        case .live, .waiting:
-            if let place = session.placeName { return String(localized: "\(place) is live") }
-            return String(localized: "A khutbah is live here")
-        case .noSession: return String(localized: "No khutbah here yet")
-        default: return String(localized: "Looking for the khutbah near you")
-        }
-    }
-
-    private var readyTitle: String {
-        if session.locationDenied { return String(localized: "Allow location to find your mosque") }
-        switch session.status {
-        case .live: return String(localized: "The khutbah is running")
-        case .waiting: return String(localized: "The khutbah is about to start")
-        case .noSession: return String(localized: "Is the khutbah starting?")
-        default: return String(localized: "One moment…")
-        }
-    }
-
+    /// Always the same button. Behind it every phone listens: one of them
+    /// sends the audio, the others keep a backup and take over if it stops.
     @ViewBuilder private var bigButton: some View {
         if session.locationDenied {
             circle(icon: "location.fill", label: String(localized: "Allow")) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         } else {
-            switch session.status {
-            case .live, .waiting:
-                circle(icon: "captions.bubble.fill", label: String(localized: "Read along")) {
-                    reading = true
-                }
-            case .noSession:
-                circle(icon: "mic.fill", label: String(localized: "Record")) {
-                    reading = true
-                    Task { await session.startRecording() }
-                }
-            default:
-                ZStack {
-                    Circle().fill(Theme.accent.opacity(0.18))
-                    ProgressView().tint(Theme.accent)
-                }
-                .frame(width: 168, height: 168)
+            circle(icon: "captions.bubble.fill", label: String(localized: "Translate")) {
+                reading = true
+                Task { await session.startRecording() }
             }
         }
     }
@@ -161,9 +126,6 @@ struct LiveView: View {
             if let code = session.testCode { testRunBar(code).padding(.horizontal, 16).padding(.bottom, 6) }
             Rectangle().fill(Theme.hairline).frame(height: 0.5)
             transcript
-            if session.wantsToHost {
-                recordingBar
-            }
         }
     }
 
@@ -193,12 +155,12 @@ struct LiveView: View {
                     }
                 } label: { headerIcon("square.and.arrow.up") }
             }
-            if !session.wantsToHost {
-                Button { reading = false } label: { headerIcon("xmark") }
+            if !session.isDemo {
+                Button {
+                    session.stopRecording()
+                    reading = false
+                } label: { headerIcon("xmark") }
                     .accessibilityLabel(Text("Close"))
-            } else {
-                Button { showSettings = true } label: { headerIcon("gearshape") }
-                    .accessibilityLabel(Text("Settings"))
             }
         }
         .padding(.horizontal, 18)
@@ -218,8 +180,7 @@ struct LiveView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if session.items.isEmpty {
-                        (session.wantsToHost ? Text("Listening… the text appears as soon as the imam speaks.")
-                                             : Text("The text appears here as soon as the imam speaks."))
+                        Text("The text appears here as soon as the imam speaks.")
                             .font(.callout)
                             .foregroundStyle(Theme.secondary)
                             .multilineTextAlignment(.center)
@@ -249,33 +210,6 @@ struct LiveView: View {
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
         }
-    }
-
-    /// Shown on the phone that records (or stands by as backup).
-    private var recordingBar: some View {
-        HStack(spacing: 12) {
-            LevelBars(level: session.level)
-            VStack(alignment: .leading, spacing: 1) {
-                (session.isHost ? Text("Your phone is recording") : Text("Backup phone"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.text)
-                (session.isHost ? Text("for everyone in the mosque") : Text("takes over if the other phone stops"))
-                    .font(.caption)
-                    .foregroundStyle(Theme.secondary)
-            }
-            Spacer()
-            Button(action: session.stopRecording) {
-                Text("Stop")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Theme.stop.opacity(0.14), in: Capsule())
-                    .foregroundStyle(Theme.stop)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .background(Theme.card)
     }
 
     /// Test run: code for the live view on the laptop, and the recording.

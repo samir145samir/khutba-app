@@ -113,3 +113,6 @@
 "Quran recitation" = "تلاوة قرآنية";
 "AI translation" = "ترجمة بالذكاء الاصطناعي";
 "Search" = "بحث";
+"Translate" = "ترجمة";
+"Tap when the khutbah begins" = "اضغط عندما تبدأ الخطبة";
+"When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap." = "عندما تضغط على ترجمة، يستمع هاتفك إلى الخطبة ويرسل الصوت إلى خادمنا لتُترجم لكل من في المسجد. لا يستمع أبدًا ما لم تضغط.";

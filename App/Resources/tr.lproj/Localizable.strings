@@ -113,3 +113,6 @@
 "Quran recitation" = "Kur'an tilaveti";
 "AI translation" = "Yapay zekâ çevirisi";
 "Search" = "Ara";
+"Translate" = "Çevir";
+"Tap when the khutbah begins" = "Hutbe başlayınca dokun";
+"When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap." = "Çevir'e dokunduğunda telefonun hutbeyi dinler ve sesi sunucumuza gönderir, böylece oradaki herkes için çevrilir. Sen dokunmadan asla dinlemez.";

@@ -113,3 +113,6 @@
 "Quran recitation" = "Koranrezitation";
 "AI translation" = "KI-Übersetzung";
 "Search" = "Suchen";
+"Translate" = "Übersetzen";
+"Tap when the khutbah begins" = "Tippe, wenn die Khutba beginnt";
+"When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap." = "Wenn du auf Übersetzen tippst, hört dein Handy die Khutba und schickt den Ton an unseren Server, damit sie für alle dort übersetzt wird. Es hört nie zu, ohne dass du tippst.";
