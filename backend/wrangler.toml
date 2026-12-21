@@ -2,6 +2,12 @@ name = "khutba-live"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+# Own domain (the workers.dev address keeps working for older app versions).
+routes = [
+  { pattern = "openkhutbah.com", custom_domain = true },
+  { pattern = "www.openkhutbah.com", custom_domain = true },
+]
+
 # Secrets (set with `npx wrangler secret put NAME`):
 #   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password)
 
@@ -49,11 +55,6 @@ class_name = "Stats"
 tag = "v3"
 new_sqlite_classes = ["Stats"]
 
-# Own domain (the workers.dev address keeps working for older app versions).
-routes = [
-  { pattern = "openkhutbah.com", custom_domain = true },
-  { pattern = "www.openkhutbah.com", custom_domain = true },
-]
 
 # Test setup with Mistral (EU). Deployed as a separate worker "khutba-live-eu"
 # so it can be compared with the main one without affecting the app.
