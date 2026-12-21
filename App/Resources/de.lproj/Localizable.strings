@@ -85,3 +85,31 @@
 "Share last test recording" = "Letzte Testaufnahme teilen";
 "For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone." = "Zum Testen: Während du aufnimmst, wird jeder Schritt mit Zeiten protokolliert und kann live auf einem Laptop verfolgt werden. Die Aufnahme bleibt auf diesem Handy.";
 "Test run %@" = "Testlauf %@";
+
+/* Redesign: Live and Archive */
+"Archive" = "Archiv";
+"Change" = "ändern";
+"Location is turned off" = "Standort ist aus";
+"%@ is live" = "%@ ist live";
+"A khutbah is live here" = "Hier läuft eine Khutba";
+"No khutbah here yet" = "Hier noch keine Khutba";
+"Looking for the khutbah near you" = "Suche die Khutba in deiner Nähe";
+"Allow location to find your mosque" = "Erlaube den Standort, um deine Moschee zu finden";
+"The khutbah is running" = "Die Khutba läuft gerade";
+"The khutbah is about to start" = "Die Khutba beginnt gleich";
+"Is the khutbah starting?" = "Beginnt die Khutba?";
+"One moment…" = "Einen Moment…";
+"Allow" = "Erlauben";
+"Record" = "Aufnehmen";
+"Close" = "Schließen";
+"Listening… the text appears as soon as the imam speaks." = "Hört zu… der Text erscheint, sobald der Imam spricht.";
+"The text appears here as soon as the imam speaks." = "Der Text erscheint hier, sobald der Imam spricht.";
+"Your phone is recording" = "Dein Handy nimmt auf";
+"Backup phone" = "Ersatz-Handy";
+"for everyone in the mosque" = "für alle in der Moschee";
+"takes over if the other phone stops" = "übernimmt, wenn das andere Handy aufhört";
+"Stop" = "Stopp";
+"Quran · %@" = "Koran · %@";
+"Quran recitation" = "Koranrezitation";
+"AI translation" = "KI-Übersetzung";
+"Search" = "Suchen";

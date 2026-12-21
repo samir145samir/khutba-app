@@ -20,8 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Xcode version
-        run: xcodebuild -version
+      - name: Xcode version (newest installed, for Liquid Glass on iOS 26)
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios || true
 
       - name: Core tests (Quran matcher, sentence assembler, audio chunker)
         run: |
@@ -82,34 +87,42 @@ jobs:
           # location and reads along.
           xcrun simctl location "$UDID" set 52.5208,13.4095
           xcrun simctl privacy "$UDID" grant location "$BID" || true
+          # Nobody records yet: the big button says Record.
+          shoot 04b-ready-record light -skipOnboarding -backendURL http://127.0.0.1:8787
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/04c-ready-record-later.png
+          shoot 04d-ready-record-dark dark -skipOnboarding -backendURL http://127.0.0.1:8787
           PLACE="Masjid Al-Iman" node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5209,13.4096 synth 3 1500 14000 > /tmp/host.log 2>&1 &
           sleep 3
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl terminate "$UDID" "$BID" || true
           xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787
           sleep 8
-          xcrun simctl io "$UDID" screenshot screenshots/05-e2e-waiting.png
-          sleep 14
+          xcrun simctl io "$UDID" screenshot screenshots/05-e2e-ready-readalong.png
+          sleep 10
+          xcrun simctl terminate "$UDID" "$BID" || true
+          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -autoRead YES
+          sleep 9
           xcrun simctl io "$UDID" screenshot screenshots/06-e2e-live.png
+          xcrun simctl ui "$UDID" appearance dark
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/06c-e2e-live-dark.png
+          xcrun simctl ui "$UDID" appearance light
           cat /tmp/host.log
           # Same khutbah, read in German (server translates the backlog once).
           xcrun simctl terminate "$UDID" "$BID" || true
-          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -targetLang de
+          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -targetLang de -autoRead YES
           sleep 9
           xcrun simctl io "$UDID" screenshot screenshots/06b-e2e-german.png
-
-          # A phone stays "live" at the mosque so the map shows a live pin.
-          node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5209,13.4096 synth 1 1000 90000 > /tmp/host2.log 2>&1 &
-          sleep 3
-          xcrun simctl terminate "$UDID" "$BID" || true
-          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -initialTab map
-          sleep 12
-          xcrun simctl io "$UDID" screenshot screenshots/07-map.png
 
           xcrun simctl terminate "$UDID" "$BID" || true
           xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -initialTab library
           sleep 5
           xcrun simctl io "$UDID" screenshot screenshots/08-library.png
+          xcrun simctl ui "$UDID" appearance dark
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/08b-library-dark.png
+          xcrun simctl ui "$UDID" appearance light
 
           xcrun simctl terminate "$UDID" "$BID" || true
           xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -initialTab library -openFirstManuscript YES

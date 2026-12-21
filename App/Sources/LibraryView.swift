@@ -1,37 +1,51 @@
 import SwiftUI
 import KhutbaCore
 
-/// All saved khutbahs on this phone.
+/// All khutbahs followed on this phone: a plain list, newest first.
 struct LibraryView: View {
     @ObservedObject private var store = ManuscriptStore.shared
     @State private var path: [String] = []
+    @State private var query = ""
+
+    private var shown: [Manuscript] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return store.all }
+        return store.all.filter {
+            $0.title.localizedCaseInsensitiveContains(q)
+                || ($0.summary?.summary.localizedCaseInsensitiveContains(q) ?? false)
+                || ($0.place?.localizedCaseInsensitiveContains(q) ?? false)
+        }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
                 Theme.background.ignoresSafeArea()
                 if store.all.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "books.vertical").font(.system(size: 40)).foregroundStyle(Theme.gold)
-                        Text("No khutbahs yet").font(.system(.title3, design: .serif).weight(.semibold))
+                    VStack(spacing: 10) {
+                        Image(systemName: "books.vertical").font(.system(size: 36)).foregroundStyle(Theme.accent)
+                        Text("No khutbahs yet").font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
                         Text("Every khutbah you follow is saved here automatically, with an AI summary, ready to read again or share.")
                             .font(.callout).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
                     }
                     .padding(32)
                 } else {
                     List {
-                        ForEach(store.all) { m in
+                        ForEach(shown) { m in
                             NavigationLink(value: m.id) { row(m) }
-                                .listRowBackground(Theme.card)
+                                .listRowBackground(Theme.background)
+                                .listRowSeparatorTint(Theme.hairline)
                         }
-                        .onDelete { idx in idx.map { store.all[$0] }.forEach(store.delete) }
+                        .onDelete { idx in idx.map { shown[$0] }.forEach(store.delete) }
                     }
+                    .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .searchable(text: $query, prompt: Text("Search"))
                 }
             }
-            .navigationTitle("Khutbahs")
+            .navigationTitle("Archive")
             .navigationDestination(for: String.self) { ManuscriptView(id: $0) }
-            .tint(Theme.gold)
+            .tint(Theme.accent)
             .onAppear {
                 if UserDefaults.standard.bool(forKey: "openFirstManuscript"), let first = store.all.first {
                     path = [first.id]
@@ -42,14 +56,16 @@ struct LibraryView: View {
 
     private func row(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(m.title).font(.headline).foregroundStyle(Theme.text)
-            Text([m.date.formatted(date: .abbreviated, time: .shortened), m.place].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(Theme.secondary)
-            if let s = m.summary?.summary {
-                Text(s).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(2)
+            HStack(alignment: .firstTextBaseline) {
+                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(m.date.formatted(.dateTime.day().month(.twoDigits)))
+                    .font(.footnote).foregroundStyle(Theme.secondary)
             }
+            Text(m.summary?.summary ?? (m.place ?? ""))
+                .font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 }
 
@@ -73,12 +89,13 @@ struct ManuscriptView: View {
                         summaryCard(m)
                         if m.segments.count >= 5 { feedback(m) }
                         Text("Manuscript")
-                            .font(.system(.title3, design: .serif).weight(.semibold))
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(Theme.text)
                             .padding(.top, 6)
                         ForEach(m.items) { item in
                             ItemCard(item: item, showArabic: showArabic, scale: textScale)
                                 .environment(\.readingLanguage, m.lang ?? "en")
+                                .padding(.horizontal, -16)
                         }
                         Text("Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc.")
                             .font(.caption2).foregroundStyle(Theme.secondary).padding(.top, 8)
@@ -94,10 +111,6 @@ struct ManuscriptView: View {
                             }
                             ShareLink(item: ManuscriptExport.text(m)) { Label("Share as text", systemImage: "text.alignleft") }
                                 .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
-                            if let report = ServerConfig.current().baseURL?.appendingPathComponent("r/\(m.id)") {
-                                Link(destination: report) { Label("Mosque report", systemImage: "chart.bar") }
-                                    .simultaneousGesture(TapGesture().onEnded { Analytics.track(.mosqueReport) })
-                            }
                             Button {
                                 UIPasteboard.general.string = ManuscriptExport.text(m)
                             } label: { Label("Copy text", systemImage: "doc.on.doc") }
@@ -127,7 +140,7 @@ struct ManuscriptView: View {
     private func header(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(m.title)
-                .font(.system(.title, design: .serif).weight(.semibold))
+                .font(.title.weight(.bold))
                 .foregroundStyle(Theme.text)
             Text([m.date.formatted(date: .long, time: .shortened), m.place].compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(Theme.secondary)
@@ -137,7 +150,7 @@ struct ManuscriptView: View {
     @ViewBuilder private func summaryCard(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("AI summary", systemImage: "sparkles").font(.footnote.weight(.semibold)).foregroundStyle(Theme.gold)
+                Label("AI summary", systemImage: "sparkles").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                 Spacer()
                 if summarizing { ProgressView().controlSize(.small) }
             }
@@ -145,7 +158,7 @@ struct ManuscriptView: View {
                 Text(s.summary).font(.system(size: 17 * textScale)).foregroundStyle(Theme.text)
                 ForEach(s.keyPoints, id: \.self) { p in
                     HStack(alignment: .top, spacing: 8) {
-                        Circle().fill(Theme.gold).frame(width: 6, height: 6).padding(.top, 7)
+                        Circle().fill(Theme.accent).frame(width: 6, height: 6).padding(.top, 7)
                         Text(p).font(.system(size: 16 * textScale)).foregroundStyle(Theme.text)
                     }
                 }
@@ -161,7 +174,7 @@ struct ManuscriptView: View {
                     Label("Create summary", systemImage: "sparkles")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Theme.gold, in: Capsule())
+                        .background(Theme.accent, in: Capsule())
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
@@ -171,8 +184,7 @@ struct ManuscriptView: View {
             }
         }
         .padding(16)
-        .background(Theme.quranCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.gold.opacity(0.4)))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// One tap: was the translation good? Helps measure quality without reading anyone's text.
@@ -192,7 +204,7 @@ struct ManuscriptView: View {
             }
         }
         .font(.title3)
-        .tint(Theme.gold)
+        .tint(Theme.accent)
         .padding(.horizontal, 4)
     }
 

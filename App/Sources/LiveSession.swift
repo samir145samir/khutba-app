@@ -36,7 +36,8 @@ final class LiveSession: ObservableObject {
     /// Code of the running test run (Settings › Advanced › Test run).
     @Published private(set) var testCode: String?
     private var testRun: TestRun?
-    private var placeName: String?
+    /// Name of the mosque (Apple Maps) or street of the running khutbah.
+    @Published private(set) var placeName: String?
 
     // MARK: Finding the session
 

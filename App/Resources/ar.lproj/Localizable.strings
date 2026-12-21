@@ -85,3 +85,31 @@
 "Share last test recording" = "مشاركة آخر تسجيل تجريبي";
 "For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone." = "للاختبار: أثناء التسجيل يُسجَّل كل خطوة مع أوقاتها ويمكن متابعتها مباشرة على حاسوب محمول. يبقى التسجيل على هذا الهاتف.";
 "Test run %@" = "تشغيل تجريبي %@";
+
+/* Redesign: Live and Archive */
+"Archive" = "الأرشيف";
+"Change" = "تغيير";
+"Location is turned off" = "الموقع مغلق";
+"%@ is live" = "%@ مباشر الآن";
+"A khutbah is live here" = "هنا خطبة مباشرة";
+"No khutbah here yet" = "لا توجد خطبة هنا بعد";
+"Looking for the khutbah near you" = "جارٍ البحث عن الخطبة بالقرب منك";
+"Allow location to find your mosque" = "اسمح بالموقع للعثور على مسجدك";
+"The khutbah is running" = "الخطبة جارية الآن";
+"The khutbah is about to start" = "الخطبة على وشك البدء";
+"Is the khutbah starting?" = "هل تبدأ الخطبة؟";
+"One moment…" = "لحظة…";
+"Allow" = "السماح";
+"Record" = "تسجيل";
+"Close" = "إغلاق";
+"Listening… the text appears as soon as the imam speaks." = "جارٍ الاستماع… يظهر النص بمجرد أن يتكلم الإمام.";
+"The text appears here as soon as the imam speaks." = "يظهر النص هنا بمجرد أن يتكلم الإمام.";
+"Your phone is recording" = "هاتفك يسجّل";
+"Backup phone" = "هاتف احتياطي";
+"for everyone in the mosque" = "لكل من في المسجد";
+"takes over if the other phone stops" = "يتولى إذا توقف الهاتف الآخر";
+"Stop" = "إيقاف";
+"Quran · %@" = "القرآن · %@";
+"Quran recitation" = "تلاوة قرآنية";
+"AI translation" = "ترجمة بالذكاء الاصطناعي";
+"Search" = "بحث";

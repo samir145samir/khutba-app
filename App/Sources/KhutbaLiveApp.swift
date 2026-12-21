@@ -35,28 +35,23 @@ struct KhutbaLiveApp: App {
     }
 }
 
+enum AppTab: Hashable { case live, library }
+
+/// Two screens: Live and Archive. On iOS 26 the tab bar is Liquid Glass.
 struct RootTabs: View {
-    @State private var tab: AppTab = {
-        switch UserDefaults.standard.string(forKey: "initialTab") {
-        case "map": return .map
-        case "library": return .library
-        default: return .live
-        }
-    }()
+    @State private var tab: AppTab =
+        UserDefaults.standard.string(forKey: "initialTab") == "library" ? .library : .live
 
     var body: some View {
         TabView(selection: $tab) {
             LiveView()
-                .tabItem { Label("Live", systemImage: "waveform") }
+                .tabItem { Label("Live", systemImage: "dot.radiowaves.left.and.right") }
                 .tag(AppTab.live)
-            MapScreen(tab: $tab)
-                .tabItem { Label("Mosques", systemImage: "map") }
-                .tag(AppTab.map)
             LibraryView()
-                .tabItem { Label("Khutbahs", systemImage: "books.vertical") }
+                .tabItem { Label("Archive", systemImage: "books.vertical") }
                 .tag(AppTab.library)
         }
-        .tint(Theme.gold)
+        .tint(Theme.accent)
     }
 }
 
@@ -70,11 +65,11 @@ struct OnboardingView: View {
             Theme.background.ignoresSafeArea()
             VStack(spacing: 22) {
                 Spacer()
-                Image(systemName: "text.bubble.fill")
+                Image(systemName: "captions.bubble.fill")
                     .font(.system(size: 54))
-                    .foregroundStyle(Theme.gold)
+                    .foregroundStyle(Theme.accent)
                 Text("Understand every khutbah")
-                    .font(.system(.largeTitle, design: .serif).weight(.semibold))
+                    .font(.largeTitle.weight(.bold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.text)
                 Text("Open the app in the mosque and follow the khutbah live in your language. Free for everyone.")
@@ -83,25 +78,24 @@ struct OnboardingView: View {
                     .foregroundStyle(Theme.secondary)
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "location.fill").foregroundStyle(Theme.gold).frame(width: 22)
+                        Image(systemName: "location.fill").foregroundStyle(Theme.accent).frame(width: 22)
                         Text("Your location is used to find the khutbah in the mosque you are in. It is not stored with your name.")
                     }
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "mic.fill").foregroundStyle(Theme.gold).frame(width: 22)
+                        Image(systemName: "mic.fill").foregroundStyle(Theme.accent).frame(width: 22)
                         Text("If you tap Start recording, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never records unless you tap.")
                     }
                 }
                 .font(.callout)
                 .foregroundStyle(Theme.text)
-                .padding(16)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.horizontal, 4)
                 Spacer()
                 Button(action: done) {
                     Text("Continue")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(Theme.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Theme.accent, in: Capsule())
                         .foregroundStyle(.white)
                 }
             }

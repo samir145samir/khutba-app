@@ -85,3 +85,31 @@
 "Share last test recording" = "Son test kaydını paylaş";
 "For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone." = "Test için: Kayıt sırasında her adım süreleriyle kaydedilir ve bir dizüstü bilgisayarda canlı izlenebilir. Kayıt bu telefonda kalır.";
 "Test run %@" = "Test %@";
+
+/* Redesign: Live and Archive */
+"Archive" = "Arşiv";
+"Change" = "değiştir";
+"Location is turned off" = "Konum kapalı";
+"%@ is live" = "%@ canlı";
+"A khutbah is live here" = "Burada canlı bir hutbe var";
+"No khutbah here yet" = "Burada henüz hutbe yok";
+"Looking for the khutbah near you" = "Yakınındaki hutbe aranıyor";
+"Allow location to find your mosque" = "Camini bulmak için konuma izin ver";
+"The khutbah is running" = "Hutbe devam ediyor";
+"The khutbah is about to start" = "Hutbe birazdan başlıyor";
+"Is the khutbah starting?" = "Hutbe başlıyor mu?";
+"One moment…" = "Bir saniye…";
+"Allow" = "İzin ver";
+"Record" = "Kaydet";
+"Close" = "Kapat";
+"Listening… the text appears as soon as the imam speaks." = "Dinleniyor… imam konuşur konuşmaz metin burada görünür.";
+"The text appears here as soon as the imam speaks." = "İmam konuşur konuşmaz metin burada görünür.";
+"Your phone is recording" = "Telefonun kaydediyor";
+"Backup phone" = "Yedek telefon";
+"for everyone in the mosque" = "camideki herkes için";
+"takes over if the other phone stops" = "diğer telefon durursa devralır";
+"Stop" = "Durdur";
+"Quran · %@" = "Kur'an · %@";
+"Quran recitation" = "Kur'an tilaveti";
+"AI translation" = "Yapay zekâ çevirisi";
+"Search" = "Ara";

@@ -6,71 +6,230 @@ struct LiveView: View {
     @EnvironmentObject private var session: LiveSession
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
+    @AppStorage("targetLang") private var targetLang = Languages.currentTarget
+    @State private var reading = UserDefaults.standard.bool(forKey: "autoRead")
     @State private var showSettings = false
     @State private var showTV = false
 
+    /// The text is shown once someone chose to read or record.
+    private var showTranscript: Bool { reading || session.wantsToHost || session.isDemo }
+
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottom) {
-                Theme.background.ignoresSafeArea()
-                transcript
-                controls
+        ZStack {
+            Theme.background.ignoresSafeArea()
+            if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
+        }
+        .animation(.easeInOut(duration: 0.25), value: showTranscript)
+        .sheet(isPresented: $showTV) {
+            if let links = session.shareLinks { TVLinkSheet(url: links.tv, code: links.code) }
+        }
+        .sheet(isPresented: $showSettings, onDismiss: {
+            Task { await session.restart() }
+        }) { SettingsView() }
+    }
+
+    // MARK: Before the khutbah: one big button
+
+    private var readyScreen: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+                Spacer()
+                settingsButton
             }
-            .navigationTitle("Open Khutbah")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if let links = session.shareLinks {
-                        Menu {
-                            ShareLink(item: links.reader) {
-                                Label("Share live link", systemImage: "link")
-                            }
-                            .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
-                            Button { showTV = true; Analytics.track(.tvLink) } label: {
-                                Label("Show on a TV screen", systemImage: "tv")
-                            }
-                            if !session.items.isEmpty {
-                                ShareLink(item: session.exportText) {
-                                    Label("Share text so far", systemImage: "text.alignleft")
-                                }
-                                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
-                            }
-                            if let report = session.mosqueReportURL {
-                                Link(destination: report) {
-                                    Label("Mosque report", systemImage: "chart.bar")
-                                }
-                                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.mosqueReport) })
-                            }
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                    }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+
+            Spacer()
+            VStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    if readyIsLive { Circle().fill(Theme.accent).frame(width: 8, height: 8) }
+                    Text(readyStatus)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                }
+                .font(.subheadline)
+                .foregroundStyle(readyIsLive ? Theme.accent : Theme.secondary)
+                Text(readyTitle)
+                    .font(.title.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.text)
             }
-            .tint(Theme.gold)
-            .sheet(isPresented: $showTV) {
-                if let links = session.shareLinks { TVLinkSheet(url: links.tv, code: links.code) }
+            .padding(.horizontal, 28)
+
+            bigButton.padding(.top, 36)
+
+            Button { showSettings = true } label: {
+                Text("\(Languages.target(targetLang).name) · ")
+                    .foregroundStyle(Theme.secondary)
+                + Text("Change").foregroundStyle(Theme.accent)
             }
-            .sheet(isPresented: $showSettings, onDismiss: {
-                Task { await session.restart() }
-            }) { SettingsView() }
+            .font(.subheadline)
+            .padding(.top, 24)
+
+            if let err = session.errorMessage {
+                Text(err)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 14)
+            }
+            Spacer()
+            Spacer()
         }
     }
 
-    // MARK: Transcript
+    private var readyIsLive: Bool { session.status == .live || session.status == .waiting }
+
+    private var readyStatus: String {
+        if session.locationDenied { return String(localized: "Location is turned off") }
+        switch session.status {
+        case .live, .waiting:
+            if let place = session.placeName { return String(localized: "\(place) is live") }
+            return String(localized: "A khutbah is live here")
+        case .noSession: return String(localized: "No khutbah here yet")
+        default: return String(localized: "Looking for the khutbah near you")
+        }
+    }
+
+    private var readyTitle: String {
+        if session.locationDenied { return String(localized: "Allow location to find your mosque") }
+        switch session.status {
+        case .live: return String(localized: "The khutbah is running")
+        case .waiting: return String(localized: "The khutbah is about to start")
+        case .noSession: return String(localized: "Is the khutbah starting?")
+        default: return String(localized: "One moment…")
+        }
+    }
+
+    @ViewBuilder private var bigButton: some View {
+        if session.locationDenied {
+            circle(icon: "location.fill", label: String(localized: "Allow")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        } else {
+            switch session.status {
+            case .live, .waiting:
+                circle(icon: "captions.bubble.fill", label: String(localized: "Read along")) {
+                    reading = true
+                }
+            case .noSession:
+                circle(icon: "mic.fill", label: String(localized: "Record")) {
+                    reading = true
+                    Task { await session.startRecording() }
+                }
+            default:
+                ZStack {
+                    Circle().fill(Theme.accent.opacity(0.18))
+                    ProgressView().tint(Theme.accent)
+                }
+                .frame(width: 168, height: 168)
+            }
+        }
+    }
+
+    private func circle(icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 34, weight: .medium))
+                Text(label).font(.headline)
+            }
+            .foregroundStyle(.white)
+            .frame(width: 168, height: 168)
+            .background(Theme.accent, in: Circle())
+        }
+        .buttonStyle(PressScale())
+    }
+
+    private var settingsButton: some View {
+        Button { showSettings = true } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .frame(width: 36, height: 36)
+                .background(Theme.card, in: Circle())
+        }
+        .accessibilityLabel(Text("Settings"))
+    }
+
+    // MARK: During the khutbah
+
+    private var readingScreen: some View {
+        VStack(spacing: 0) {
+            readingHeader
+            if let code = session.testCode { testRunBar(code).padding(.horizontal, 16).padding(.bottom, 6) }
+            Rectangle().fill(Theme.hairline).frame(height: 0.5)
+            transcript
+            if session.wantsToHost {
+                recordingBar
+            }
+        }
+    }
+
+    private var readingHeader: some View {
+        HStack(spacing: 8) {
+            Circle().fill(session.status == .live ? Theme.accent : Theme.tertiary).frame(width: 8, height: 8)
+            Text(session.isDemo ? String(localized: "Demo") : (session.placeName ?? String(localized: "Live")))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+            if session.listeners > 1 {
+                Label("\(session.listeners)", systemImage: "person.2")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondary)
+            }
+            Spacer()
+            if let links = session.shareLinks {
+                Menu {
+                    ShareLink(item: links.reader) { Label("Share live link", systemImage: "link") }
+                        .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
+                    Button { showTV = true; Analytics.track(.tvLink) } label: {
+                        Label("Show on a TV screen", systemImage: "tv")
+                    }
+                    if !session.items.isEmpty {
+                        ShareLink(item: session.exportText) { Label("Share text so far", systemImage: "text.alignleft") }
+                            .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
+                    }
+                } label: { headerIcon("square.and.arrow.up") }
+            }
+            if !session.wantsToHost {
+                Button { reading = false } label: { headerIcon("xmark") }
+                    .accessibilityLabel(Text("Close"))
+            } else {
+                Button { showSettings = true } label: { headerIcon("gearshape") }
+                    .accessibilityLabel(Text("Settings"))
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+    }
+
+    private func headerIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Theme.secondary)
+            .frame(width: 34, height: 34)
+            .background(Theme.card, in: Circle())
+    }
 
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 14) {
-                    if session.items.isEmpty && session.pendingArabic.isEmpty {
-                        EmptyStateView()
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if session.items.isEmpty {
+                        (session.wantsToHost ? Text("Listening… the text appears as soon as the imam speaks.")
+                                             : Text("The text appears here as soon as the imam speaks."))
+                            .font(.callout)
+                            .foregroundStyle(Theme.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 120)
+                            .padding(.horizontal, 32)
                     }
-                    ForEach(session.items) { item in
-                        ItemCard(item: item, showArabic: showArabic, scale: textScale)
+                    ForEach(Array(session.items.enumerated()), id: \.element.id) { index, item in
+                        ItemCard(item: item, showArabic: showArabic, scale: textScale,
+                                 current: index == session.items.count - 1)
                             .environment(\.readingLanguage, Languages.currentTarget)
                             .id(item.id)
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -78,57 +237,45 @@ struct LiveView: View {
                     if session.status == .live {
                         PendingRow(arabic: session.pendingArabic, finishing: false)
                     }
-                    Color.clear.frame(height: 1).id("bottom")
                     if let err = session.errorMessage {
-                        Text(err)
-                            .font(.footnote)
-                            .foregroundStyle(Theme.live)
-                            .padding(.horizontal)
+                        Text(err).font(.footnote).foregroundStyle(Theme.secondary).padding(18)
                     }
-                    Color.clear.frame(height: 150)
+                    Color.clear.frame(height: 24).id("bottom")
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
                 .animation(.easeOut(duration: 0.3), value: session.items.count)
             }
             .onChange(of: session.items.count) {
                 withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
             }
+            .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
         }
     }
 
-    // MARK: Status bar with the one button: start / stop recording
-
-    private var controls: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                statusDot
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(statusTitle).font(.subheadline.weight(.semibold))
-                    Text(statusDetail).font(.caption).foregroundStyle(Theme.secondary)
-                }
-                Spacer()
-                if session.isHost {
-                    LevelBars(level: session.level)
-                }
+    /// Shown on the phone that records (or stands by as backup).
+    private var recordingBar: some View {
+        HStack(spacing: 12) {
+            LevelBars(level: session.level)
+            VStack(alignment: .leading, spacing: 1) {
+                (session.isHost ? Text("Your phone is recording") : Text("Backup phone"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+                (session.isHost ? Text("for everyone in the mosque") : Text("takes over if the other phone stops"))
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondary)
             }
-            .foregroundStyle(Theme.text)
-
-            if let code = session.testCode {
-                testRunBar(code)
+            Spacer()
+            Button(action: session.stopRecording) {
+                Text("Stop")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Theme.stop.opacity(0.14), in: Capsule())
+                    .foregroundStyle(Theme.stop)
             }
-            if !session.isDemo {
-                recordButton
-            }
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .background(
-            Theme.background
-                .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                .ignoresSafeArea()
-        )
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .background(Theme.card)
     }
 
     /// Test run: code for the live view on the laptop, and the recording.
@@ -142,82 +289,18 @@ struct LiveView: View {
                 ShareLink(item: rec) { Image(systemName: "square.and.arrow.up") }
             }
         }
-        .foregroundStyle(Theme.gold)
+        .foregroundStyle(Theme.accent)
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
+}
 
-    @ViewBuilder private var recordButton: some View {
-        if session.locationDenied {
-            Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            } label: {
-                Label("Allow location in Settings", systemImage: "location")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.hairline))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.text)
-        } else if session.wantsToHost {
-            Button(action: session.stopRecording) {
-                Label("Stop recording", systemImage: "stop.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Theme.live, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
-        } else {
-            Button {
-                Task { await session.startRecording() }
-            } label: {
-                Label("Start recording", systemImage: "mic.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Theme.gold, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
-            .disabled(session.status == .locating)
-        }
+struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
-
-    @ViewBuilder private var statusDot: some View {
-        switch session.status {
-        case .connecting, .locating: ProgressView().controlSize(.small)
-        case .noSession: Circle().fill(Theme.secondary).frame(width: 10, height: 10)
-        case .live: Circle().fill(Theme.live).frame(width: 10, height: 10)
-        case .waiting: Circle().fill(Theme.gold).frame(width: 10, height: 10)
-        case .idle: Circle().fill(Theme.secondary).frame(width: 10, height: 10)
-        }
-    }
-
-    private var statusTitle: String {
-        if session.isDemo { return String(localized: "Demo") }
-        switch session.status {
-        case .idle: return String(localized: "Offline")
-        case .locating: return String(localized: "Finding the khutbah near you…")
-        case .noSession: return String(localized: "No live khutbah here yet")
-        case .connecting: return String(localized: "Connecting…")
-        case .waiting: return String(localized: "Waiting for the khutbah")
-        case .live: return String(localized: "Live translation")
-        }
-    }
-
-    private var statusDetail: String {
-        if session.isDemo { return String(localized: "Sample khutbah, no microphone") }
-        if session.isHost { return String(localized: "Your phone is recording for everyone here") }
-        if session.wantsToHost { return String(localized: "Another phone is already recording · you take over if it stops") }
-        if session.status == .noSession { return String(localized: "Tap Start recording when the khutbah begins") }
-        if session.listeners > 1 { return String(localized: "\(session.listeners) people reading") }
-        return String(localized: "Translations appear here automatically")
-    }
-
 }
 
 // MARK: - Cards
@@ -240,10 +323,13 @@ func isArabicScript(_ text: String) -> Bool {
     text.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
 }
 
+/// One line of the khutbah: original above, translation below.
+/// The newest line is marked with a green bar; Quran verses sit in a soft box.
 struct ItemCard: View {
     let item: TranscriptItem
     let showArabic: Bool
     let scale: Double
+    var current: Bool = false
     @Environment(\.readingLanguage) private var lang
 
     private var rtl: Bool { Languages.target(lang).isRTL }
@@ -251,41 +337,49 @@ struct ItemCard: View {
     var body: some View {
         switch item {
         case .speech(_, let ar, let en):
-            card {
-                translated(en, size: 19)
-                if showArabic { original(ar) }
+            VStack(alignment: .leading, spacing: 4) {
+                if showArabic { original(ar, size: current ? 19 : 16, color: current ? Theme.secondary : Theme.tertiary) }
+                translated(en, size: current ? 19 : 15,
+                           weight: current ? .semibold : .regular,
+                           color: current ? Theme.text : Theme.secondary)
+            }
+            .padding(.vertical, 12)
+            .padding(.leading, current ? 15 : 18)
+            .padding(.trailing, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                if current { Rectangle().fill(Theme.accent).frame(width: 3) }
+            }
+            .overlay(alignment: .bottom) {
+                if !current { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.horizontal, 18) }
             }
         case .quran(_, let verses):
             let first = QuranIndex.shared.translation(of: verses[0], in: lang)
-            quranCard(title: verses.count == 1 ? verses[0].reference : rangeTitle(verses),
-                      label: first.translator) {
+            quranBox(title: verses.count == 1 ? verses[0].reference : rangeTitle(verses),
+                     label: first.translator) {
                 ForEach(verses) { v in
                     let t = QuranIndex.shared.translation(of: v, in: lang)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(v.arabic)
-                            .font(.system(size: 22 * scale))
-                            .foregroundStyle(Theme.text)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .environment(\.layoutDirection, .rightToLeft)
-                        translated("\(t.text) (\(v.ayah))", size: 18, serif: true,
+                    VStack(alignment: .leading, spacing: 4) {
+                        original(v.arabic, size: 22, color: Theme.text)
+                        translated("\(t.text) (\(v.ayah))", size: 15, weight: .regular, color: Theme.secondary,
                                    rtl: t.isRequestedLanguage ? rtl : false)
                     }
                 }
             }
         case .unverifiedQuran(_, let ar, let en):
-            quranCard(title: "Quran recitation", label: "AI translation") {
-                translated(en, size: 18, serif: true)
-                if showArabic { original(ar) }
+            quranBox(title: String(localized: "Quran recitation"), label: String(localized: "AI translation")) {
+                original(ar, size: 22, color: Theme.text)
+                translated(en, size: 15, weight: .regular, color: Theme.secondary)
             }
         }
     }
 
-    private func translated(_ text: String, size: CGFloat, serif: Bool = false, rtl: Bool? = nil) -> some View {
+    private func translated(_ text: String, size: CGFloat, weight: Font.Weight, color: Color, rtl: Bool? = nil) -> some View {
         let right = rtl ?? self.rtl
         return Text(text)
-            .font(.system(size: size * scale, design: serif ? .serif : .default))
-            .foregroundStyle(Theme.text)
+            .font(.system(size: size * scale, weight: weight))
+            .foregroundStyle(color)
+            .lineSpacing(2)
             .multilineTextAlignment(right ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
             .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
@@ -297,42 +391,33 @@ struct ItemCard: View {
     }
 
     /// The words as spoken (Arabic script right to left, other scripts left to right).
-    private func original(_ text: String) -> some View {
+    private func original(_ text: String, size: CGFloat, color: Color) -> some View {
         let right = isArabicScript(text)
         return Text(text)
-            .font(.system(size: 16 * scale))
-            .foregroundStyle(Theme.secondary)
+            .font(.system(size: size * scale))
+            .foregroundStyle(color)
+            .lineSpacing(4)
             .multilineTextAlignment(right ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
             .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
     }
 
-    private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10, content: content)
-            .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.hairline))
-    }
-
-    private func quranCard<C: View>(title: String, label: String,
-                                    @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Image(systemName: "book.closed.fill")
-                Text(title).font(.footnote.weight(.semibold))
+    private func quranBox<C: View>(title: String, label: String,
+                                   @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "book.closed")
+                Text("Quran · \(title)").font(.caption.weight(.semibold))
                 Spacer()
-                Text(label)
-                    .lineLimit(1)
-                    .font(.caption2)
-                    .foregroundStyle(Theme.secondary)
+                Text(label).lineLimit(1).font(.caption2).foregroundStyle(Theme.tertiary)
             }
-            .foregroundStyle(Theme.gold)
+            .foregroundStyle(Theme.accent)
             content()
         }
-        .padding(16)
-        .background(Theme.quranCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .stroke(Theme.gold.opacity(0.55), lineWidth: 1.2))
+        .padding(14)
+        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 }
 
@@ -345,13 +430,13 @@ struct PendingRow: View {
             TypingDots()
             Text(arabic.isEmpty ? "Listening…" : arabic)
                 .font(.callout)
-                .foregroundStyle(Theme.secondary)
+                .foregroundStyle(Theme.tertiary)
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: arabic.isEmpty ? .leading : .trailing)
                 .multilineTextAlignment(arabic.isEmpty ? .leading : .trailing)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
     }
 }
 
@@ -361,7 +446,7 @@ struct TypingDots: View {
         HStack(spacing: 4) {
             ForEach(0..<3) { i in
                 Circle()
-                    .fill(Theme.gold)
+                    .fill(Theme.accent)
                     .frame(width: 6, height: 6)
                     .opacity(0.3 + 0.7 * abs(sin(phase + Double(i) * 0.6)))
             }
@@ -373,32 +458,13 @@ struct TypingDots: View {
     }
 }
 
-struct EmptyStateView: View {
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "text.bubble")
-                .font(.system(size: 40))
-                .foregroundStyle(Theme.gold)
-            Text("Understand every khutbah")
-                .font(.system(.title2, design: .serif).weight(.semibold))
-                .foregroundStyle(Theme.text)
-            Text("In the mosque, the live translation appears here by itself when someone is recording. If nobody is, tap Start recording. Quran verses appear with their verified translation.")
-                .font(.callout)
-                .foregroundStyle(Theme.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 90)
-    }
-}
-
 struct LevelBars: View {
     let level: Float
     var body: some View {
         HStack(alignment: .bottom, spacing: 3) {
             ForEach(0..<5) { i in
                 RoundedRectangle(cornerRadius: 1.5)
-                    .fill(Float(i) / 5 < level ? Theme.gold : Theme.hairline)
+                    .fill(Float(i) / 5 < level ? Theme.accent : Theme.hairline)
                     .frame(width: 4, height: CGFloat(6 + i * 4))
             }
         }
@@ -429,7 +495,7 @@ struct TVLinkSheet: View {
                 Button { UIPasteboard.general.url = url } label: { Label("Copy", systemImage: "doc.on.doc") }
             }
             .font(.headline)
-            .tint(Theme.gold)
+            .tint(Theme.accent)
         }
         .padding(24)
         .presentationDetents([.medium])
