@@ -42,6 +42,16 @@ export class Directory extends DurableObject<Env> {
     const action = url.pathname.split("/").pop();
     if (action === "locate" && request.method === "POST") return this.locate(await request.json());
     if (action === "touch" && request.method === "POST") return this.touch(await request.json());
+    if (action === "usage" && request.method === "POST") return this.usage(await request.json());
+    if (action === "budget") return this.budget();
+    if (action === "stats") return this.stats();
+    if (action === "code") {
+      // Short code (first 6 characters of the id) -> full session id.
+      const code = (url.searchParams.get("c") ?? "").toLowerCase();
+      if (!/^[0-9a-f]{6}$/.test(code)) return json({ session: null });
+      const hit = (await this.entries()).find((e) => e.id.replace(/-/g, "").startsWith(code));
+      return json({ session: hit?.id ?? null });
+    }
     if (action === "nearby") {
       return this.nearby(Number(url.searchParams.get("lat")), Number(url.searchParams.get("lon")),
                          Number(url.searchParams.get("km") ?? "50"));
@@ -94,6 +104,45 @@ export class Directory extends DurableObject<Env> {
     if (typeof body.live === "boolean") e.live = body.live;
     await this.ctx.storage.put(`s:${id}`, e);
     return json({ ok: true });
+  }
+
+  // MARK: Costs: counted per day, with a daily budget as emergency stop.
+
+  private day(offset = 0): string {
+    return new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+  }
+
+  private async usage(m: any): Promise<Response> {
+    const key = `u:${this.day()}`;
+    const u = (await this.ctx.storage.get<any>(key)) ?? { usd: 0, inTok: 0, cachedTok: 0, outTok: 0, audioSec: 0, calls: 0 };
+    for (const k of ["usd", "inTok", "cachedTok", "outTok", "audioSec"]) u[k] += Number(m?.[k]) || 0;
+    u.calls += 1;
+    await this.ctx.storage.put(key, u);
+    return json({ ok: true });
+  }
+
+  private limit(): number {
+    const v = Number((this.env as any).DAILY_BUDGET_USD);
+    return Number.isFinite(v) && v > 0 ? v : 10;
+  }
+
+  private async budget(): Promise<Response> {
+    const u = await this.ctx.storage.get<any>(`u:${this.day()}`);
+    const usd = u?.usd ?? 0;
+    return json({ ok: usd < this.limit(), usd, limit: this.limit() });
+  }
+
+  /** Costs of the last 7 days and how many khutbahs are live (no personal data). */
+  private async stats(): Promise<Response> {
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = this.day(i);
+      const u = await this.ctx.storage.get<any>(`u:${d}`);
+      if (u) days.push({ day: d, usd: Math.round(u.usd * 1000) / 1000, audioMinutes: Math.round(u.audioSec / 60),
+                         cachedShare: u.inTok ? Math.round((u.cachedTok / u.inTok) * 100) / 100 : 0, calls: u.calls });
+    }
+    const live = (await this.entries()).filter((e) => e.live).length;
+    return json({ dailyBudgetUsd: this.limit(), liveNow: live, days });
   }
 
   /** Live sessions around a point, for the map. */

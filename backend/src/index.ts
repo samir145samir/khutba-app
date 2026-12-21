@@ -12,10 +12,11 @@
  *
  * Every request carries X-App-Token and X-Device-ID headers.
  */
-import { json, summarize, type Env, type Segment } from "./providers";
+import { json, summarize, newMeter, type Env, type Segment } from "./providers";
 
 export { Session } from "./session";
 export { Directory } from "./directory";
+import { livePage } from "./web";
 
 const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|summary)$/;
 
@@ -23,6 +24,22 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true });
+
+    // Web pages: read along in a browser (/s/<id>), mosque TV screen
+    // (/tv/<id or code>), short join links (/j/<code>).
+    const page = url.pathname.match(/^\/(s|tv|j)\/([A-Za-z0-9-]{6,64})$/);
+    if (page && request.method === "GET" && env.DIRECTORY) {
+      let id = page[2].toLowerCase();
+      if (id.length === 6) {
+        const dir = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
+        const r = (await (await dir.fetch(`https://directory/code?c=${id}`)).json()) as { session: string | null };
+        if (!r.session) return new Response("This live khutbah was not found or has ended.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+        id = r.session;
+      }
+      if (!/^[a-z0-9-]{1,64}$/.test(id)) return json({ error: "not found" }, 404);
+      if (page[1] === "j") return Response.redirect(`${url.origin}/s/${id}${url.search}`, 302);
+      return livePage(id, page[1] === "tv" ? "tv" : "reader");
+    }
 
     // Optional shared token (only useful for private test servers; a token
     // inside a public app is not a secret).
@@ -35,7 +52,7 @@ export default {
       if (!success) return json({ error: "rate limited" }, 429);
     }
 
-    if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/nearby")) {
+    if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/nearby" || url.pathname === "/v1/stats")) {
       const dir = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
       return dir.fetch(request);
     }
@@ -44,7 +61,15 @@ export default {
       const body = (await request.json().catch(() => null)) as { segments?: Segment[]; lang?: string } | null;
       const segs = Array.isArray(body?.segments) ? body!.segments.slice(0, 1500) : [];
       if (segs.length < 3) return json({ error: "too short" }, 400);
-      try { return json(await summarize(env, segs, body?.lang ?? "en")); } catch (e) { return json({ error: String(e) }, 502); }
+      try {
+        const dir = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
+        const b = dir ? ((await (await dir.fetch("https://directory/budget")).json()) as { ok: boolean }) : { ok: true };
+        if (!b.ok) return json({ error: "daily limit reached" }, 503);
+        const m = newMeter();
+        const out = await summarize(env, segs, body?.lang ?? "en", m);
+        if (dir) await dir.fetch("https://directory/usage", { method: "POST", body: JSON.stringify(m) });
+        return json(out);
+      } catch (e) { return json({ error: String(e) }, 502); }
     }
 
     const m = url.pathname.match(SESSION_PATH);

@@ -169,7 +169,7 @@ struct ManuscriptView: View {
         guard !summarizing else { return }
         summarizing = true
         summaryError = nil
-        do { try await store.summarize(id) } catch { summaryError = "The summary could not be created. Try again later." }
+        do { try await store.summarize(id) } catch { summaryError = String(localized: "The summary could not be created. Try again later.") }
         summarizing = false
     }
 }

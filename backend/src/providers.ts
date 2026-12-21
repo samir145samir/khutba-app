@@ -52,6 +52,22 @@ Do this:
 5. "arabic" of each segment must be the original-language span you translated (whatever language was spoken), copied from "pending". Fix obvious recognition errors. Recognition often garbles recited Quran verses: if a span is clearly a known verse (or the continuation of the verse in the context), write the correct verse text in "arabic", mark it "isQuran": true and translate the correct verse.
 6. Never invent content. If a few words are unintelligible, translate what is clear and leave the rest out; do not guess meanings from garbled words.
 
+Common khutbah phrases and how to render them:
+- "إن الحمد لله نحمده ونستعينه ونستغفره" → "All praise is due to Allah; we praise Him, seek His help and ask His forgiveness."
+- "ونعوذ بالله من شرور أنفسنا ومن سيئات أعمالنا" → "and we seek refuge in Allah from the evils of our souls and our bad deeds."
+- "من يهده الله فلا مضل له ومن يضلل فلا هادي له" → "Whoever Allah guides, none can lead astray, and whoever He leaves astray, none can guide."
+- "وأشهد أن لا إله إلا الله وحده لا شريك له" → "I bear witness that there is no god but Allah alone, without partner."
+- "أما بعد" → "To proceed:"; "عباد الله" → "O servants of Allah"; "أيها المسلمون" / "أيها الناس" → "O Muslims" / "O people".
+- "فإن خير الحديث كتاب الله وخير الهدي هدي محمد" → "The best speech is the Book of Allah and the best guidance is the guidance of Muhammad ﷺ."
+- "اتقوا الله" → "Fear Allah" (or "be mindful of Allah"); "تقوى" → "taqwa (God-consciousness)".
+- "قال رسول الله صلى الله عليه وسلم" → "The Messenger of Allah ﷺ said:"; "رضي الله عنه" → "may Allah be pleased with him".
+- "أقول قولي هذا وأستغفر الله لي ولكم" → "I say these words of mine and ask Allah's forgiveness for me and for you."
+- "الحمد لله رب العالمين" at the start of the second khutbah stays a normal speech segment unless clearly recited as Quran.
+- Terms: dunya (this world), akhirah (the Hereafter), jannah (Paradise), jahannam (Hellfire), iman (faith), ihsan (excellence in worship), salah (prayer), zakah (obligatory charity), sadaqah (charity), dhikr (remembrance of Allah), du'a (supplication), ummah (the Muslim community), sunnah (the Prophet's way), shirk (associating partners with Allah), tawbah (repentance), sabr (patience), shukr (gratitude), qiyamah (the Day of Resurrection).
+
+Example. Input: {"context":[],"pending":"أما بعد فاتقوا الله عباد الله واعلموا أن الدنيا دار ممر قال الله تعالى يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون وقال","flush":false}
+Output: {"segments":[{"arabic":"أما بعد فاتقوا الله عباد الله","english":"To proceed: fear Allah, O servants of Allah.","isQuran":false},{"arabic":"واعلموا أن الدنيا دار ممر قال الله تعالى","english":"And know that this world (dunya) is a place of passing. Allah the Exalted said:","isQuran":false},{"arabic":"يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون","english":"O you who have believed, fear Allah as He should be feared and do not die except as Muslims.","isQuran":true}],"remainder":"وقال"}
+
 Reply with JSON only:
 {"segments":[{"arabic":"...","english":"...","isQuran":false}],"remainder":"..."}`;
 }
@@ -60,10 +76,43 @@ export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 }
 
+/** Usage of one request, so the server can count costs and stop at the
+ *  daily budget. Prices are per the provider's price list (env overrides). */
+export interface Meter { usd: number; inTok: number; cachedTok: number; outTok: number; audioSec: number }
+export const newMeter = (): Meter => ({ usd: 0, inTok: 0, cachedTok: 0, outTok: 0, audioSec: 0 });
+
+function price(env: Env, key: string, fallback: number): number {
+  const v = Number((env as any)[key]);
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+}
+
+/** OpenAI-compatible chat call; returns the reply text and meters tokens. */
+async function chat(env: Env, body: Record<string, unknown>, meter?: Meter): Promise<string> {
+  const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`chat ${res.status}: ${await res.text()}`);
+  const out = (await res.json()) as {
+    choices?: { message?: { content?: string } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+  };
+  if (meter && out.usage) {
+    const inTok = out.usage.prompt_tokens ?? 0;
+    const cached = out.usage.prompt_tokens_details?.cached_tokens ?? 0;
+    const outTok = out.usage.completion_tokens ?? 0;
+    meter.inTok += inTok; meter.cachedTok += cached; meter.outTok += outTok;
+    meter.usd += ((inTok - cached) * price(env, "PRICE_IN", 0.75) + cached * price(env, "PRICE_CACHED", 0.075)
+      + outTok * price(env, "PRICE_OUT", 4.5)) / 1e6;
+  }
+  return out.choices?.[0]?.message?.content ?? "";
+}
+
 /** Speech-recognition language codes (Dari is Persian for the recognizer). */
 const STT_LANG: Record<string, string> = { fa: "fa", ps: "ps", ku: "ku" };
 
-export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar"): Promise<string> {
+export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar", meter?: Meter): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([wav], { type: "audio/wav" }), "chunk.wav");
   form.append("model", env.STT_MODEL ?? "whisper-large-v3-turbo");
@@ -78,6 +127,11 @@ export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar"): Pro
   });
   if (!res.ok) throw new Error(`stt ${res.status}: ${await res.text()}`);
   const out = (await res.json()) as { text?: string };
+  if (meter) {
+    const sec = Math.max(0, wav.byteLength - 44) / 32_000; // 16 kHz, 16 bit, mono
+    meter.audioSec += sec;
+    meter.usd += (sec / 60) * price(env, "PRICE_STT_PER_MIN", 0.003);
+  }
   return cleanTranscript(out.text ?? "");
 }
 
@@ -109,7 +163,7 @@ export function parseTranslation(raw: string, req: TranslateRequest): TranslateR
   return { segments, remainder };
 }
 
-export async function translate(env: Env, req: TranslateRequest): Promise<TranslateResponse> {
+export async function translate(env: Env, req: TranslateRequest, meter?: Meter): Promise<TranslateResponse> {
   const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
   const body: Record<string, unknown> = {
     model,
@@ -122,15 +176,9 @@ export async function translate(env: Env, req: TranslateRequest): Promise<Transl
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
   // Newer reasoning models (gpt-5.x, o-series) reject a custom temperature.
   if (!/^(gpt-5|o\d)/.test(model)) body.temperature = 0.2;
-  const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`translate ${res.status}: ${await res.text()}`);
-  const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const parsed = parseTranslation(out.choices?.[0]?.message?.content ?? "", req);
-  await removeArabicScript(env, model, parsed.segments);
+  const content = await chat(env, body, meter);
+  const parsed = parseTranslation(content, req);
+  await removeArabicScript(env, model, parsed.segments, meter);
   return parsed;
 }
 
@@ -138,7 +186,7 @@ const ARABIC = /[\u0600-\u06FF]/;
 
 /** The model sometimes leaves Arabic words in the English text (about 1 in
  *  20 sentences). Those few sentences get one small follow-up request. */
-export async function removeArabicScript(env: Env, model: string, segments: Segment[]): Promise<void> {
+export async function removeArabicScript(env: Env, model: string, segments: Segment[], meter?: Meter): Promise<void> {
   const bad = segments.filter((s) => ARABIC.test(s.english));
   if (bad.length === 0) return;
   const body: Record<string, unknown> = {
@@ -151,14 +199,7 @@ export async function removeArabicScript(env: Env, model: string, segments: Segm
   };
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
   try {
-    const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) return;
-    const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const raw = out.choices?.[0]?.message?.content ?? "";
+    const raw = await chat(env, body, meter);
     const fixed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)).sentences;
     if (!Array.isArray(fixed) || fixed.length !== bad.length) return;
     bad.forEach((s, i) => { if (typeof fixed[i] === "string" && !ARABIC.test(fixed[i])) s.english = fixed[i].trim(); });
@@ -200,7 +241,7 @@ export function removeOverlap(prev: string, next: string): string {
 
 export interface Summary { title: string; summary: string; keyPoints: string[] }
 
-export async function summarize(env: Env, segments: Segment[], lang = "en"): Promise<Summary> {
+export async function summarize(env: Env, segments: Segment[], lang = "en", meter?: Meter): Promise<Summary> {
   const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
   const lines = segments.map((s) => (s.isQuran ? `[Quran] ${s.english || s.arabic}` : s.english)).filter(Boolean);
   const body: Record<string, unknown> = {
@@ -213,14 +254,8 @@ Reply with JSON only: {"title":"at most 8 words","summary":"3 to 5 sentences","k
     ],
   };
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
-  const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`summary ${res.status}: ${await res.text()}`);
-  const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const raw = out.choices?.[0]?.message?.content ?? "";
+  const content = await chat(env, body, meter);
+  const raw = content;
   const obj = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
   return {
     title: String(obj.title ?? "").trim(),
@@ -234,7 +269,7 @@ Reply with JSON only: {"title":"at most 8 words","summary":"3 to 5 sentences","k
 
 const RTL_OR_ARABIC_SCRIPT = new Set(["ar", "fa", "ps", "ur", "ku"]);
 
-export async function translateBatch(env: Env, segments: Segment[], lang: string): Promise<string[]> {
+export async function translateBatch(env: Env, segments: Segment[], lang: string, meter?: Meter): Promise<string[]> {
   if (segments.length === 0) return [];
   const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
   const body: Record<string, unknown> = {
@@ -246,14 +281,8 @@ export async function translateBatch(env: Env, segments: Segment[], lang: string
     ],
   };
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
-  const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`batch ${res.status}: ${await res.text()}`);
-  const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const raw = out.choices?.[0]?.message?.content ?? "";
+  const content = await chat(env, body, meter);
+  const raw = content;
   const arr = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)).t;
   if (!Array.isArray(arr)) throw new Error("batch: bad reply");
   // Fall back to English for any missing line rather than dropping it.

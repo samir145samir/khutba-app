@@ -157,7 +157,7 @@ struct LivePin: Identifiable {
     }
 
     var subtitle: String {
-        let who = listeners == 1 ? "1 person reading" : "\(listeners) people reading"
+        let who = listeners == 1 ? String(localized: "1 person reading") : String(localized: "\(listeners) people reading")
         return [placeName, who].compactMap { $0 }.joined(separator: " · ")
     }
 }

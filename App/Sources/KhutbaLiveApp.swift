@@ -76,7 +76,7 @@ struct OnboardingView: View {
                     .font(.system(.largeTitle, design: .serif).weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.text)
-                Text("Open the app in the mosque and follow the Arabic khutbah in English, live. Free for everyone.")
+                Text("Open the app in the mosque and follow the khutbah live in your language. Free for everyone.")
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.secondary)

@@ -7,8 +7,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         case denied, unavailable
         var errorDescription: String? {
             switch self {
-            case .denied: return "Location is off. The app needs it once to find the khutbah where you are."
-            case .unavailable: return "Your position could not be found. Try again in a moment."
+            case .denied: return String(localized: "Location is off. The app needs it once to find the khutbah where you are.")
+            case .unavailable: return String(localized: "Your position could not be found. Try again in a moment.")
             }
         }
     }

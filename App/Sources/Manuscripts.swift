@@ -24,7 +24,7 @@ struct Manuscript: Codable, Identifiable, Hashable {
 
     var title: String {
         if let t = summary?.title, !t.isEmpty { return t }
-        return "Khutbah of \(date.formatted(date: .abbreviated, time: .omitted))"
+        return String(localized: "Khutbah of \(date.formatted(date: .abbreviated, time: .omitted))")
     }
 
     var summaryIsOutdated: Bool {

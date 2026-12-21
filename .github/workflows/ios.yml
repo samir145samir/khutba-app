@@ -115,6 +115,25 @@ jobs:
           xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -initialTab library -openFirstManuscript YES
           sleep 8
           xcrun simctl io "$UDID" screenshot screenshots/09-manuscript.png
+          # App in German and in Arabic (right to left).
+          for L in de ar; do
+            xcrun simctl terminate "$UDID" "$BID" || true
+            xcrun simctl launch "$UDID" "$BID" -screenshotDemo -AppleLanguages "($L)"
+            sleep 5
+            xcrun simctl io "$UDID" screenshot screenshots/11-ui-$L.png
+          done
+
+          # Browser reading and the mosque TV page (served by the local server).
+          SID=$(grep -o "= [a-f0-9-]*" /tmp/host.log | head -1 | cut -c3-)
+          CODE=$(echo "$SID" | tr -d - | cut -c1-6)
+          echo "session $SID code $CODE"
+          xcrun simctl openurl "$UDID" "http://127.0.0.1:8787/s/$SID?lang=de"
+          sleep 8
+          xcrun simctl io "$UDID" screenshot screenshots/12-web-reader.png
+          xcrun simctl openurl "$UDID" "http://127.0.0.1:8787/tv/$CODE"
+          sleep 8
+          xcrun simctl io "$UDID" screenshot screenshots/13-web-tv.png
+
           # The PDF the share button sends, for checking.
           DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
           find "$DATA/tmp" -name "*.pdf" -exec cp {} screenshots/10-manuscript.pdf \; || true

@@ -66,6 +66,7 @@ enum ServerMessage {
     case pending(String)
     case listeners(Int)
     case reset
+    case notice(String)
 }
 
 /// WebSocket connection to the live session, with automatic reconnect and a
@@ -156,6 +157,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         case "pending": msg = .pending(obj["arabic"] as? String ?? "")
         case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0)
         case "reset": msg = .reset
+        case "notice": msg = .notice(obj["text"] as? String ?? "")
         default: msg = nil
         }
         if let msg { onMessage?(msg) }
@@ -215,7 +217,11 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             if code == 409 { return .notHost }
             if (200..<300).contains(code) { return .ok }
-            return .failed("Server \(code): \(String(data: data, encoding: .utf8) ?? "")")
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let message = obj["error"] as? String, code == 503 || code == 429 {
+                return .failed(message)
+            }
+            return .failed("Server error \(code). The translation will continue when it recovers.")
         } catch {
             return .failed(error.localizedDescription)
         }

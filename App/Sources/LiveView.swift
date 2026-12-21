@@ -7,6 +7,7 @@ struct LiveView: View {
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @State private var showSettings = false
+    @State private var showTV = false
 
     var body: some View {
         NavigationStack {
@@ -19,8 +20,20 @@ struct LiveView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if !session.items.isEmpty {
-                        ShareLink(item: session.exportText) {
+                    if let links = session.shareLinks {
+                        Menu {
+                            ShareLink(item: links.reader) {
+                                Label("Share live link", systemImage: "link")
+                            }
+                            Button { showTV = true } label: {
+                                Label("Show on a TV screen", systemImage: "tv")
+                            }
+                            if !session.items.isEmpty {
+                                ShareLink(item: session.exportText) {
+                                    Label("Share text so far", systemImage: "text.alignleft")
+                                }
+                            }
+                        } label: {
                             Image(systemName: "square.and.arrow.up")
                         }
                     }
@@ -30,6 +43,9 @@ struct LiveView: View {
                 }
             }
             .tint(Theme.gold)
+            .sheet(isPresented: $showTV) {
+                if let links = session.shareLinks { TVLinkSheet(url: links.tv, code: links.code) }
+            }
             .sheet(isPresented: $showSettings, onDismiss: {
                 Task { await session.restart() }
             }) { SettingsView() }
@@ -155,24 +171,24 @@ struct LiveView: View {
     }
 
     private var statusTitle: String {
-        if session.isDemo { return "Demo" }
+        if session.isDemo { return String(localized: "Demo") }
         switch session.status {
-        case .idle: return "Offline"
-        case .locating: return "Finding the khutbah near you…"
-        case .noSession: return "No live khutbah here yet"
-        case .connecting: return "Connecting…"
-        case .waiting: return "Waiting for the khutbah"
-        case .live: return "Live translation"
+        case .idle: return String(localized: "Offline")
+        case .locating: return String(localized: "Finding the khutbah near you…")
+        case .noSession: return String(localized: "No live khutbah here yet")
+        case .connecting: return String(localized: "Connecting…")
+        case .waiting: return String(localized: "Waiting for the khutbah")
+        case .live: return String(localized: "Live translation")
         }
     }
 
     private var statusDetail: String {
-        if session.isDemo { return "Sample khutbah, no microphone" }
-        if session.isHost { return "Your phone is recording for everyone here" }
-        if session.wantsToHost { return "Another phone is already recording · you take over if it stops" }
-        if session.status == .noSession { return "Tap Start recording when the khutbah begins" }
-        if session.listeners > 1 { return "\(session.listeners) people reading" }
-        return "Translations appear here automatically"
+        if session.isDemo { return String(localized: "Sample khutbah, no microphone") }
+        if session.isHost { return String(localized: "Your phone is recording for everyone here") }
+        if session.wantsToHost { return String(localized: "Another phone is already recording · you take over if it stops") }
+        if session.status == .noSession { return String(localized: "Tap Start recording when the khutbah begins") }
+        if session.listeners > 1 { return String(localized: "\(session.listeners) people reading") }
+        return String(localized: "Translations appear here automatically")
     }
 
 }
@@ -361,5 +377,34 @@ struct LevelBars: View {
         }
         .animation(.easeOut(duration: 0.12), value: level)
         .accessibilityHidden(true)
+    }
+}
+
+/// How to put the live translation on a TV or projector in the mosque.
+struct TVLinkSheet: View {
+    let url: URL
+    let code: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Show on a TV screen", systemImage: "tv").font(.title3.weight(.semibold))
+            Text("Open this address in the browser of a smart TV, laptop or tablet connected to a projector. It shows the translation in large text, with a code people can scan to read on their own phone.")
+                .font(.callout).foregroundStyle(Theme.secondary)
+            Text(url.absoluteString)
+                .font(.system(.body, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            HStack {
+                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+                Spacer()
+                Button { UIPasteboard.general.url = url } label: { Label("Copy", systemImage: "doc.on.doc") }
+            }
+            .font(.headline)
+            .tint(Theme.gold)
+        }
+        .padding(24)
+        .presentationDetents([.medium])
     }
 }

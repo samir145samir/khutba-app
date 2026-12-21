@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { transcribe, translate, translateBatch, summarize, removeOverlap, json, type Env, type Segment, type ContextPair, type Summary } from "./providers";
+import { transcribe, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
@@ -126,6 +126,24 @@ export class Session extends DurableObject<Env> {
     await this.touchDirectory(true, ws);
   }
 
+  private directory() {
+    return this.env.DIRECTORY?.get(this.env.DIRECTORY.idFromName("global"));
+  }
+
+  /** Reports what this request cost (for the daily total and the budget). */
+  private async report(m: Meter) {
+    if (!m.usd && !m.audioSec) return;
+    try { await this.directory()?.fetch("https://directory/usage", { method: "POST", body: JSON.stringify(m) }); } catch { /* not critical */ }
+  }
+
+  /** Emergency stop: no more AI requests once today's budget is spent. */
+  private async overBudget(): Promise<boolean> {
+    try {
+      const r = (await (await this.directory()!.fetch("https://directory/budget")).json()) as { ok: boolean };
+      return !r.ok;
+    } catch { return false; }
+  }
+
   /** Keeps this session findable in the directory (at most every 30 s,
    *  unless something important changed). */
   private async touchDirectory(force: boolean, except?: WebSocket) {
@@ -208,11 +226,16 @@ export class Session extends DurableObject<Env> {
     if (denied) return denied;
     const wav = await request.arrayBuffer();
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
+    if (await this.overBudget()) {
+      this.broadcast({ type: "notice", text: "Translation is paused: today's limit for the free service is reached." });
+      return json({ error: "Today's translation limit is reached. Please try again tomorrow." }, 503);
+    }
+    const meter = newMeter();
     await this.ctx.storage.put("lastAudio", Date.now());
     await this.touchDirectory(false);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
-    let text = await transcribe(this.env, wav, src);
+    let text = await transcribe(this.env, wav, src, meter);
     // After a host change the new phone resends its last seconds: drop the repeat.
     const device = request.headers.get("x-device-id") ?? "";
     const lastUploader = await this.ctx.storage.get<string>("lastUploader");
@@ -222,19 +245,25 @@ export class Session extends DurableObject<Env> {
       text = removeOverlap(tail, text);
     }
     await this.ctx.storage.put("lastUploader", device);
-    const added = await this.process(text, false);
-    return json({ text, segments: added });
+    try {
+      const added = await this.process(text, false, meter);
+      return json({ text, segments: added });
+    } finally {
+      await this.report(meter);
+    }
   }
 
   private async end(request: Request): Promise<Response> {
     const denied = await this.requireHost(request);
     if (denied) return denied;
-    const added = await this.process("", true);
+    const meter = newMeter();
+    const added = await this.process("", true, meter);
+    await this.report(meter);
     return json({ segments: added });
   }
 
   /** Adds transcribed text; translates whatever forms complete sentences. */
-  private async process(text: string, final: boolean): Promise<Segment[]> {
+  private async process(text: string, final: boolean, meter: Meter = newMeter()): Promise<Segment[]> {
     const st = await this.state();
     const now = Date.now();
     const t = text.trim();
@@ -247,7 +276,7 @@ export class Session extends DurableObject<Env> {
     const flush = final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
     const context: ContextPair[] = st.history.slice(-3).map((s) => ({ arabic: s.arabic, english: s.english }));
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
-    const res = await translate(this.env, { pending: st.pending, context, target: "en", flush, source: src });
+    const res = await translate(this.env, { pending: st.pending, context, target: "en", flush, source: src }, meter);
 
     const remainder = flush ? "" : res.remainder;
     // If the model returned nothing usable, keep everything pending (unless forced).
@@ -263,7 +292,7 @@ export class Session extends DurableObject<Env> {
     // All languages at the same time, so more languages add no delay.
     const langs = this.readerLanguages();
     const results = await Promise.all(langs.map((lang) =>
-      translateBatch(this.env, res.segments, lang).catch(() => res.segments.map((x) => x.english))));
+      translateBatch(this.env, res.segments, lang, meter).catch(() => res.segments.map((x) => x.english))));
     langs.forEach((lang, i) => {
       const arr = (st.tr![lang] = st.tr![lang] ?? []);
       while (arr.length < start) arr.push(""); // gaps are filled on demand
@@ -318,7 +347,9 @@ export class Session extends DurableObject<Env> {
       for (let i = 0; i < missing.length; i += 40) {
         const idx = missing.slice(i, i + 40);
         try {
-          const out = await translateBatch(this.env, idx.map((k) => st.history[k]), lang);
+          const m = newMeter();
+          const out = await translateBatch(this.env, idx.map((k) => st.history[k]), lang, m);
+          await this.report(m);
           idx.forEach((k, j) => (arr[k] = out[j]));
         } catch { break; }
       }
@@ -335,7 +366,9 @@ export class Session extends DurableObject<Env> {
     const key = `summary:${lang}`;
     const cached = await this.ctx.storage.get<{ count: number; data: Summary }>(key);
     if (cached && st.history.length - cached.count < 5) return json(cached.data);
-    const data = await summarize(this.env, st.history, lang);
+    const m = newMeter();
+    const data = await summarize(this.env, st.history, lang, m);
+    await this.report(m);
     await this.ctx.storage.put(key, { count: st.history.length, data });
     return json(data);
   }
@@ -359,7 +392,9 @@ export class Session extends DurableObject<Env> {
     }
     const st = await this.state();
     if (st.pending) {
-      try { await this.process("", true); } catch { /* retried at expiry */ }
+      const m = newMeter();
+      try { await this.process("", true, m); } catch { /* retried at expiry */ }
+      await this.report(m);
     }
     await this.ctx.storage.setAlarm(last + EXPIRE_MS);
   }

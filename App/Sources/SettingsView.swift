@@ -26,7 +26,7 @@ struct SettingsView: View {
                     Text("Everyone in the mosque can read in their own language. The khutbah language is used when your phone records; “Detect automatically” works for most khutbahs.")
                 }
                 Section("Display") {
-                    Toggle("Show Arabic text", isOn: $showArabic)
+                    Toggle("Show original text", isOn: $showArabic)
                     VStack(alignment: .leading) {
                         Text("Text size")
                         Slider(value: $textScale, in: 0.8...1.6, step: 0.1)

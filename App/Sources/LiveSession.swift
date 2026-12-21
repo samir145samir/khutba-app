@@ -32,7 +32,7 @@ final class LiveSession: ObservableObject {
     private var demoTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
     private let levelBox = LevelBox()
-    private var sessionID: String?
+    @Published private(set) var sessionID: String?
     private var placeName: String?
 
     // MARK: Finding the session
@@ -45,7 +45,7 @@ final class LiveSession: ObservableObject {
         if UserDefaults.standard.bool(forKey: "demoMode") { startDemo(); return }
         let config = ServerConfig.current()
         guard config.isConfigured else {
-            errorMessage = "No server is set up yet. Turn on Demo mode in Settings to try the app."
+            errorMessage = String(localized: "No server is set up yet. Turn on Demo mode in Settings to try the app.")
             return
         }
         if let fixed = config.fixedSessionID { connect(to: fixed); return }
@@ -72,7 +72,7 @@ final class LiveSession: ObservableObject {
             errorMessage = e.localizedDescription
             status = .noSession
         } catch {
-            errorMessage = "Could not reach the server. Check your internet connection."
+            errorMessage = String(localized: "Could not reach the server. Check your internet connection.")
             status = .noSession
             pollForSession()
         }
@@ -123,7 +123,7 @@ final class LiveSession: ObservableObject {
     func startRecording() async {
         errorMessage = nil
         guard await AudioCapture.requestPermission() else {
-            errorMessage = "Microphone access is off. Turn it on in Settings › Khutba Live."
+            errorMessage = String(localized: "Microphone access is off. Turn it on in Settings › Khutba Live.")
             return
         }
         wantsToHost = true
@@ -188,11 +188,21 @@ final class LiveSession: ObservableObject {
             if !text.isEmpty { status = .live }
         case .listeners(let n):
             listeners = n
+        case .notice(let text):
+            errorMessage = text
         case .reset:
             assembler.reset()
             publish()
             status = .waiting
         }
+    }
+
+    /// Links to share the live khutbah: browser reading (works on Android)
+    /// and the big-screen view for a TV in the mosque.
+    var shareLinks: (reader: URL, tv: URL, code: String)? {
+        guard let sessionID, let base = ServerConfig.current().baseURL else { return nil }
+        let code = String(sessionID.replacingOccurrences(of: "-", with: "").prefix(6)).uppercased()
+        return (base.appendingPathComponent("j/\(code)"), base.appendingPathComponent("tv/\(code)"), code)
     }
 
     /// Every khutbah followed is kept in the library (updated as it grows).
@@ -258,7 +268,7 @@ final class LiveSession: ObservableObject {
         do {
             try capture.start()
         } catch {
-            errorMessage = "Could not start the microphone: \(error.localizedDescription)"
+            errorMessage = String(localized: "Could not start the microphone: \(error.localizedDescription)")
             return
         }
         audio = capture
