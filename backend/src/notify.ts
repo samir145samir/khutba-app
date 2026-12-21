@@ -1,7 +1,7 @@
 /**
- * Push messages to the owner's phone through ntfy (https://ntfy.sh): free,
- * no account. The topic name is the secret NTFY_TOPIC; without it nothing
- * is sent. Messages hold counts and events only, never anything about a person.
+ * Push messages to the owner's phone: a Telegram bot (TELEGRAM_BOT_TOKEN) or
+ * ntfy (NTFY_TOPIC + NTFY_TOKEN). Without either, nothing is sent. Messages
+ * hold counts and events only, never anything about a person.
  *
  * Each kind of message has a cooldown, so a problem that keeps happening
  * sends one message, not hundreds. At night (23:00-07:00 Berlin) only
@@ -34,8 +34,8 @@ export function dashboardURL(env: Env, path = "/admin"): string {
 
 /** Sends one message unless the same key was sent within its cooldown. */
 export async function notify(env: Env, storage: Storage, n: Note): Promise<boolean> {
-  const topic = (env as any).NTFY_TOPIC as string | undefined;
-  if (!topic) return false;
+  const e = env as any;
+  if (!e.TELEGRAM_BOT_TOKEN && !e.NTFY_TOPIC) return false;
   const priority = n.priority ?? 3;
   const h = berlinHour();
   if (priority < 5 && (h >= 23 || h < 7)) return false;
@@ -45,13 +45,52 @@ export async function notify(env: Env, storage: Storage, n: Note): Promise<boole
   if (cooldown > 0 && Date.now() - last < cooldown) return false;
   await storage.put(key, Date.now());
   try {
-    const res = await fetch("https://ntfy.sh/", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topic, title: n.title, message: n.message, priority, tags: n.tags ?? [], click: n.click }),
-    });
-    return res.ok;
+    if (e.TELEGRAM_BOT_TOKEN) return await telegram(e, storage, n, priority);
+    return await ntfy(e, n, priority);
   } catch {
     return false;
   }
+}
+
+const ICON: Record<string, string> = {
+  rotating_light: "🚨", warning: "⚠️", tada: "🎉", money_with_wings: "💸", hourglass: "⏳",
+  arrows_counterclockwise: "🔄", test_tube: "🧪", bar_chart: "📊",
+};
+
+/** Telegram bot (secret TELEGRAM_BOT_TOKEN). The chat is the first one that
+ *  wrote to the bot (send it /start once), unless TELEGRAM_CHAT_ID is set. */
+async function telegram(e: any, storage: Storage, n: Note, priority: number): Promise<boolean> {
+  const api = `https://api.telegram.org/bot${e.TELEGRAM_BOT_TOKEN}`;
+  let chat = e.TELEGRAM_CHAT_ID ?? (await storage.get<string>("tgchat"));
+  if (!chat) {
+    const r = (await (await fetch(`${api}/getUpdates`)).json()) as any;
+    const first = (r?.result ?? []).map((u: any) => u.message?.chat).find((c: any) => c?.type === "private");
+    if (!first) return false;
+    chat = String(first.id);
+    await storage.put("tgchat", chat);
+  }
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const icon = (n.tags ?? []).map((t) => ICON[t] ?? "").join("");
+  const body: Record<string, unknown> = {
+    chat_id: chat,
+    text: `${icon ? icon + " " : ""}<b>${esc(n.title)}</b>\n${esc(n.message)}`,
+    parse_mode: "HTML",
+    disable_notification: priority <= 2,
+    disable_web_page_preview: true,
+  };
+  if (n.click) body.reply_markup = { inline_keyboard: [[{ text: "Öffnen", url: n.click }]] };
+  const res = await fetch(`${api}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return res.ok;
+}
+
+/** ntfy (secret NTFY_TOPIC, and NTFY_TOKEN from a free ntfy.sh account:
+ *  without an account Cloudflare's shared addresses hit ntfy's daily limit). */
+async function ntfy(e: any, n: Note, priority: number): Promise<boolean> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (e.NTFY_TOKEN) headers.authorization = `Bearer ${e.NTFY_TOKEN}`;
+  const res = await fetch("https://ntfy.sh/", {
+    method: "POST", headers,
+    body: JSON.stringify({ topic: e.NTFY_TOPIC, title: n.title, message: n.message, priority, tags: n.tags ?? [], click: n.click }),
+  });
+  return res.ok;
 }

@@ -18,6 +18,8 @@ jobs:
       AI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +56,8 @@ jobs:
           if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx wrangler secret put ADMIN_KEY; fi
           # Push messages to the owner (optional).
           if [ -n "$NTFY_TOPIC" ]; then printf '%s' "$NTFY_TOPIC" | npx wrangler secret put NTFY_TOPIC; fi
+          if [ -n "$NTFY_TOKEN" ]; then printf '%s' "$NTFY_TOKEN" | npx wrangler secret put NTFY_TOKEN; fi
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN; fi
           echo "Deployed: https://openkhutbah.com (and the workers.dev address)" >> "$GITHUB_STEP_SUMMARY"
           sleep 5
           for URL in https://openkhutbah.com $(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1); do
@@ -63,10 +67,7 @@ jobs:
       - name: Tell the owner if the deploy failed
         if: failure()
         run: |
-          if [ -n "$NTFY_TOPIC" ]; then
-            curl -s https://ntfy.sh/ -H 'content-type: application/json' \
-              -d "{\"topic\":\"$NTFY_TOPIC\",\"title\":\"Deploy fehlgeschlagen\",\"message\":\"Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter.\",\"priority\":4,\"tags\":[\"warning\"],\"click\":\"https://github.com/${{ github.repository }}/actions\"}"
-          fi
+          bash .github/scripts/push.sh "Deploy fehlgeschlagen" "Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter." "https://github.com/${{ github.repository }}/actions"
 
   deploy-eu:
     runs-on: ubuntu-latest

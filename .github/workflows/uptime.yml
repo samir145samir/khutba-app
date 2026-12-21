@@ -1,7 +1,7 @@
 name: Uptime check
 
 # Every 15 minutes: is openkhutbah.com answering? If not, a push message
-# goes to the owner (secret NTFY_TOPIC, same channel as the server's messages).
+# goes to the owner (Telegram bot or ntfy, same as the server's messages).
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -11,17 +11,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Check the server
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           for i in 1 2 3; do
             if curl -fsS -m 15 https://openkhutbah.com/health > /dev/null; then echo "ok"; exit 0; fi
             sleep 20
           done
           echo "server not reachable"
-          if [ -n "$NTFY_TOPIC" ]; then
-            curl -s https://ntfy.sh/ -H 'content-type: application/json' \
-              -d "{\"topic\":\"$NTFY_TOPIC\",\"title\":\"Server nicht erreichbar\",\"message\":\"openkhutbah.com antwortet seit über einer Minute nicht.\",\"priority\":5,\"tags\":[\"rotating_light\"],\"click\":\"https://github.com/${{ github.repository }}/actions\"}"
-          fi
+          bash .github/scripts/push.sh "Server nicht erreichbar" "openkhutbah.com antwortet seit über einer Minute nicht." "https://github.com/${{ github.repository }}/actions"
           exit 1
