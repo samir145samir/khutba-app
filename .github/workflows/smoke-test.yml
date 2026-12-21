@@ -5,7 +5,7 @@ on:
     inputs:
       url:
         description: Server URL
-        default: https://khutba-live.samirabusalim.workers.dev
+        default: https://openkhutbah.com
 
 jobs:
   smoke:
