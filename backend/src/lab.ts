@@ -59,13 +59,16 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
           { role: "system", content: systemPrompt(req.target, "ar") },
           { role: "user", content: JSON.stringify({ context: req.context.slice(-3), pending: req.pending, flush: true }) },
         ],
-        max_tokens: 1500,
+        max_tokens: 2500,
         temperature: 0.2,
+        response_format: { type: "json_object" },
       });
       const raw = typeof r?.response === "string" ? r.response
         : r?.response ? JSON.stringify(r.response)
         : r?.choices?.[0]?.message?.content ?? "";
-      const out = parseTranslation(raw, req);
+      let out;
+      try { out = parseTranslation(raw.replace(/^[\s\S]*?<\/think>/, ""), req); }
+      catch { return json({ error: "not JSON", raw: raw.slice(0, 600), ms: Date.now() - t0 }, 200); }
       return json({ text: out.segments.map((s) => s.english).join(" "), ms: Date.now() - t0, usage: r?.usage ?? null, raw: out.segments.length ? undefined : raw.slice(0, 400) });
     } catch (e) { return json({ error: String(e) }, 502); }
   }
