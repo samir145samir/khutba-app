@@ -45,11 +45,6 @@ struct LiveView: View {
 
             Spacer()
             VStack(spacing: 8) {
-                if let place = session.placeName {
-                    Text(place)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondary)
-                }
                 Text(session.locationDenied ? "Allow location to find your mosque" : "Tap when the khutbah begins")
                     .font(.title.weight(.semibold))
                     .multilineTextAlignment(.center)
@@ -105,7 +100,7 @@ struct LiveView: View {
             }
             .foregroundStyle(Theme.text)
             .frame(width: 164, height: 164)
-            .glassCircle(tint: Theme.accent.opacity(0.12), interactive: true)
+            .glassCircle(clear: true, interactive: true)
         }
         .buttonStyle(PressScale())
     }
@@ -256,13 +251,13 @@ struct GlowLight: View {
 
 extension View {
     /// Liquid Glass on iOS 26, a thin material before.
-    @ViewBuilder func glassCircle(tint: Color? = nil, interactive: Bool = false) -> some View {
+    @ViewBuilder func glassCircle(clear: Bool = false, interactive: Bool = false) -> some View {
         if #available(iOS 26.0, *) {
-            self.glassEffect(interactive ? Glass.regular.tint(tint).interactive() : Glass.regular.tint(tint),
-                             in: Circle())
+            let base: Glass = clear ? .clear : .regular
+            self.glassEffect(interactive ? base.interactive() : base, in: Circle())
         } else {
-            self.background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 0.5))
+            self.background(.ultraThinMaterial.opacity(clear ? 0.6 : 1), in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 0.5))
         }
     }
 }
