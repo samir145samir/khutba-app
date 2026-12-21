@@ -8,6 +8,9 @@ on:
 
 jobs:
   deploy:
+    # Runs after the test server so the main server always ends up owning openkhutbah.com.
+    needs: deploy-eu
+    if: always()
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
