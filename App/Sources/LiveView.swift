@@ -17,9 +17,10 @@ struct LiveView: View {
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
+            GlowLight(raised: showTranscript)
             if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
-        .animation(.easeInOut(duration: 0.25), value: showTranscript)
+        .animation(.spring(duration: 0.6), value: showTranscript)
         .sheet(isPresented: $showTV) {
             if let links = session.shareLinks { TVLinkSheet(url: links.tv, code: links.code) }
         }
@@ -87,7 +88,7 @@ struct LiveView: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         } else {
-            circle(icon: "captions.bubble.fill", label: String(localized: "Translate")) {
+            circle(icon: "translate", label: String(localized: "Translate")) {
                 reading = true
                 Task { await session.startRecording() }
             }
@@ -97,12 +98,14 @@ struct LiveView: View {
     private func circle(icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 34, weight: .medium))
+                Image(systemName: icon)
+                    .font(.system(size: 34, weight: .regular))
+                    .symbolRenderingMode(.hierarchical)
                 Text(label).font(.headline)
             }
-            .foregroundStyle(.white)
-            .frame(width: 168, height: 168)
-            .background(Theme.accent, in: Circle())
+            .foregroundStyle(Theme.text)
+            .frame(width: 164, height: 164)
+            .glassCircle(tint: Theme.accent.opacity(0.12), interactive: true)
         }
         .buttonStyle(PressScale())
     }
@@ -112,8 +115,8 @@ struct LiveView: View {
             Image(systemName: "gearshape")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Theme.secondary)
-                .frame(width: 36, height: 36)
-                .background(Theme.card, in: Circle())
+                .frame(width: 38, height: 38)
+                .glassCircle()
         }
         .accessibilityLabel(Text("Settings"))
     }
@@ -171,8 +174,8 @@ struct LiveView: View {
         Image(systemName: name)
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(Theme.secondary)
-            .frame(width: 34, height: 34)
-            .background(Theme.card, in: Circle())
+            .frame(width: 36, height: 36)
+            .glassCircle()
     }
 
     private var transcript: some View {
@@ -226,6 +229,41 @@ struct LiveView: View {
         .foregroundStyle(Theme.accent)
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+/// The green light of the app. Behind the button on the start screen; it
+/// glides up behind the header once the khutbah is shown.
+struct GlowLight: View {
+    let raised: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = max(geo.size.width, 300) * (raised ? 1.1 : 1.35)
+            RadialGradient(colors: [Theme.glow.opacity(scheme == .dark ? 0.85 : 0.55), .clear],
+                           center: .center, startRadius: 0, endRadius: size / 2)
+                .frame(width: size, height: size)
+                .position(x: geo.size.width / 2,
+                          y: raised ? -size * 0.18 : geo.size.height * 0.5)
+                .opacity(raised ? 0.55 : 1)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Liquid Glass on iOS 26, a thin material before.
+    @ViewBuilder func glassCircle(tint: Color? = nil, interactive: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(interactive ? Glass.regular.tint(tint).interactive() : Glass.regular.tint(tint),
+                             in: Circle())
+        } else {
+            self.background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 0.5))
+        }
     }
 }
 

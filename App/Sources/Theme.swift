@@ -4,20 +4,22 @@ import UIKit
 /// Sage by day, graphite by night, one green accent.
 /// The accent marks only what matters: live, buttons, Quran verses.
 enum Theme {
-    static let background = dynamic(light: 0xE8EEEA, dark: 0x1C1C1E)
+    static let background = dynamic(light: 0xE8EEEA, dark: 0x000000)
     /// Slightly lifted surface: Quran box, settings rows, search field.
-    static let card = dynamic(light: 0xF4F7F5, dark: 0x2C2C2E)
+    static let card = dynamic(light: 0xF4F7F5, dark: 0x1C1C1E)
     static let text = dynamic(light: 0x13201A, dark: 0xF2F2F7)
     static let secondary = dynamic(light: 0x5C6F65, dark: 0x98989F)
     static let tertiary = dynamic(light: 0x8A9B92, dark: 0x636366)
     static let hairline = dynamic(light: 0xD3DDD7, dark: 0x38383A)
-    static let accent = dynamic(light: 0x0A7A4B, dark: 0x34C77B)
+    static let accent = dynamic(light: 0x0A7A4B, dark: 0x30D158)
     /// Soft accent tint behind Quran verses and the selected tab.
     static let accentSoft = dynamic(light: 0xF4F7F5, dark: 0x1E3327)
     static let live = accent
+    /// Deep green light behind the glass button (the app's signature).
+    static let glow = dynamic(light: 0x7CC4A0, dark: 0x0F6B43)
     static let stop = Color(UIColor.systemRed)
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? uiColor(dark) : uiColor(light) })
     }
 
