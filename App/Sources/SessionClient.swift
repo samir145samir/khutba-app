@@ -44,7 +44,7 @@ struct LocateResult: Decodable {
 enum Directory {
     /// Finds the live session within reach of this position; with `create`
     /// a new one is opened when there is none (used when starting to record).
-    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool) async throws -> LocateResult {
+    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil) async throws -> LocateResult {
         guard let url = config.baseURL?.appendingPathComponent("v1/locate") else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -52,7 +52,10 @@ enum Directory {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["lat": lat, "lon": lon, "create": create])
+        var body: [String: Any] = ["lat": lat, "lon": lon, "create": create]
+        // Mosque name for the statistics (only sent by the phone that records).
+        if create, Analytics.enabled, let place { body["place"] = place }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(LocateResult.self, from: data)
@@ -103,6 +106,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
             URLQueryItem(name: "lang", value: Languages.currentTarget),
             URLQueryItem(name: "src", value: Languages.currentSource),
             URLQueryItem(name: "canHost", value: wantsToHost ? "1" : "0"),
+            URLQueryItem(name: "ch", value: "app"),
+            URLQueryItem(name: "stats", value: Analytics.enabled ? "1" : "0"),
         ]
         guard let url = comps.url else { return }
         var req = URLRequest(url: url)

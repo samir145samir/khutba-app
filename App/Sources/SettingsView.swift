@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage("backendURL") private var backendURL = ""
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
     @AppStorage("sourceLang") private var sourceLang = "auto"
+    @AppStorage("statsEnabled") private var statsEnabled = true
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,13 @@ struct SettingsView: View {
                         Text("Text size")
                         Slider(value: $textScale, in: 0.8...1.6, step: 0.1)
                     }
+                }
+                Section {
+                    Toggle("Anonymous statistics", isOn: $statsEnabled)
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("Helps us see how many people read along, in which languages and cities. Counted anonymously: no name, no account, never where your phone is, never what you read. Recordings are not stored.")
                 }
                 Section {
                     Toggle("Demo mode", isOn: $demoMode)

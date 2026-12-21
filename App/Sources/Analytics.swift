@@ -1,0 +1,72 @@
+import Foundation
+import KhutbaCore
+
+/// Anonymous usage statistics. Sends only counts the server adds up:
+/// "opened today" with a rough come-back category, and which features were
+/// used. Nothing about the person, no location, no text of the khutbah.
+/// Can be turned off in Settings.
+enum Analytics {
+
+    static var enabled: Bool {
+        UserDefaults.standard.object(forKey: "statsEnabled") as? Bool ?? true
+    }
+
+    /// Once a day: tells the server the app was used, and whether this phone
+    /// is new, was here this week, last week, 2–4 weeks ago or longer ago.
+    /// The phone works this out itself; the server never links two days.
+    static func appOpened() {
+        let defaults = UserDefaults.standard
+        let today = dayString(Date())
+        guard defaults.string(forKey: "statsLastPing") != today else { return }
+        let last = defaults.object(forKey: "statsLastActive") as? Date
+        defaults.set(Date(), forKey: "statsLastActive")
+        defaults.set(today, forKey: "statsLastPing")
+        guard enabled else { return }
+        send([
+            "type": "open",
+            "retention": Retention.category(lastActive: last, now: Date()),
+            "platform": "ios",
+            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            "ui": Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "",
+        ])
+    }
+
+    /// A feature was used (manuscript saved, shared, feedback ...).
+    static func track(_ event: Event) {
+        guard enabled else { return }
+        send(["type": event.rawValue])
+    }
+
+    enum Event: String {
+        case manuscriptSaved = "manuscript_saved"
+        case sharedPDF = "shared_pdf"
+        case sharedText = "shared_text"
+        case sharedLink = "shared_link"
+        case tvLink = "tv_link"
+        case summaryViewed = "summary_viewed"
+        case feedbackUp = "feedback_up"
+        case feedbackDown = "feedback_down"
+        case mosqueReport = "mosque_report"
+    }
+
+    private static func dayString(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
+
+    private static func send(_ body: [String: Any]) {
+        let config = ServerConfig.current()
+        guard let url = config.baseURL?.appendingPathComponent("v1/event"),
+              let data = try? JSONSerialization.data(withJSONObject: body) else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 10
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        req.httpBody = data
+        URLSession.shared.dataTask(with: req).resume()
+    }
+}

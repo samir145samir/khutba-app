@@ -58,9 +58,13 @@ final class LiveSession: ObservableObject {
         do {
             let here = try await location.currentLocation()
             locationDenied = false
-            if placeName == nil { Task { self.placeName = await Self.namePlace(here) } }
+            if placeName == nil {
+                // Recording starts a new khutbah: its mosque name is needed right away.
+                if create { placeName = await Self.namePlace(here) }
+                else { Task { self.placeName = await Self.namePlace(here) } }
+            }
             let res = try await Directory.locate(config, lat: here.coordinate.latitude,
-                                                 lon: here.coordinate.longitude, create: create)
+                                                 lon: here.coordinate.longitude, create: create, place: placeName)
             if let sid = res.session {
                 connect(to: sid)
             } else {
@@ -203,6 +207,12 @@ final class LiveSession: ObservableObject {
         guard let sessionID, let base = ServerConfig.current().baseURL else { return nil }
         let code = String(sessionID.replacingOccurrences(of: "-", with: "").prefix(6)).uppercased()
         return (base.appendingPathComponent("j/\(code)"), base.appendingPathComponent("tv/\(code)"), code)
+    }
+
+    /// Statistics page of the mosque where this khutbah takes place.
+    var mosqueReportURL: URL? {
+        guard let sessionID else { return nil }
+        return ServerConfig.current().baseURL?.appendingPathComponent("r/\(sessionID)")
     }
 
     /// Every khutbah followed is kept in the library (updated as it grows).

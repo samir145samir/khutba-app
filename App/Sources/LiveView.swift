@@ -25,13 +25,21 @@ struct LiveView: View {
                             ShareLink(item: links.reader) {
                                 Label("Share live link", systemImage: "link")
                             }
-                            Button { showTV = true } label: {
+                            .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
+                            Button { showTV = true; Analytics.track(.tvLink) } label: {
                                 Label("Show on a TV screen", systemImage: "tv")
                             }
                             if !session.items.isEmpty {
                                 ShareLink(item: session.exportText) {
                                     Label("Share text so far", systemImage: "text.alignleft")
                                 }
+                                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
+                            }
+                            if let report = session.mosqueReportURL {
+                                Link(destination: report) {
+                                    Label("Mosque report", systemImage: "chart.bar")
+                                }
+                                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.mosqueReport) })
                             }
                         } label: {
                             Image(systemName: "square.and.arrow.up")

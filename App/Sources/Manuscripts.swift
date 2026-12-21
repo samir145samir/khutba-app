@@ -21,6 +21,8 @@ struct Manuscript: Codable, Identifiable, Hashable {
     var summarizedCount: Int?
     /// Language of the translation (and the summary).
     var lang: String?
+    /// The reader's rating of the translation: 1 good, -1 bad.
+    var rating: Int?
 
     var title: String {
         if let t = summary?.title, !t.isEmpty { return t }
@@ -71,7 +73,9 @@ final class ManuscriptStore: ObservableObject {
     /// Saves the live text of a session (called as it grows).
     func record(sessionID: String, place: String?, segments: [TranslatedSegment]) {
         guard segments.count >= 2 else { return }
-        var m = manuscript(sessionID)
+        let existing = manuscript(sessionID)
+        if existing == nil { Analytics.track(.manuscriptSaved) }
+        var m = existing
             ?? Manuscript(id: sessionID, date: Date(), updated: Date(), place: place, segments: [], summary: nil)
         m.segments = segments
         m.lang = Languages.currentTarget
@@ -86,6 +90,13 @@ final class ManuscriptStore: ObservableObject {
         }
         if let i = all.firstIndex(where: { $0.id == m.id }) { all[i] = m } else { all.insert(m, at: 0) }
         all.sort { $0.date > $1.date }
+    }
+
+    func rate(_ id: String, good: Bool) {
+        guard var m = manuscript(id), m.rating == nil else { return }
+        m.rating = good ? 1 : -1
+        save(m)
+        Analytics.track(good ? .feedbackUp : .feedbackDown)
     }
 
     func delete(_ m: Manuscript) {

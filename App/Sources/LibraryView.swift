@@ -71,6 +71,7 @@ struct ManuscriptView: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         header(m)
                         summaryCard(m)
+                        if m.segments.count >= 5 { feedback(m) }
                         Text("Manuscript")
                             .font(.system(.title3, design: .serif).weight(.semibold))
                             .foregroundStyle(Theme.text)
@@ -89,8 +90,14 @@ struct ManuscriptView: View {
                         Menu {
                             if let pdfURL {
                                 ShareLink(item: pdfURL) { Label("Share as PDF", systemImage: "doc.richtext") }
+                                    .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedPDF) })
                             }
                             ShareLink(item: ManuscriptExport.text(m)) { Label("Share as text", systemImage: "text.alignleft") }
+                                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
+                            if let report = ServerConfig.current().baseURL?.appendingPathComponent("r/\(m.id)") {
+                                Link(destination: report) { Label("Mosque report", systemImage: "chart.bar") }
+                                    .simultaneousGesture(TapGesture().onEnded { Analytics.track(.mosqueReport) })
+                            }
                             Button {
                                 UIPasteboard.general.string = ManuscriptExport.text(m)
                             } label: { Label("Copy text", systemImage: "doc.on.doc") }
@@ -99,7 +106,10 @@ struct ManuscriptView: View {
                         }
                     }
                 }
-                .task(id: m.summary) { pdfURL = ManuscriptExport.pdf(m) }
+                .task(id: m.summary) {
+                    pdfURL = ManuscriptExport.pdf(m)
+                    if m.summary != nil { Analytics.track(.summaryViewed) }
+                }
                 .task {
                     // Summaries are made once the khutbah is over (or on request).
                     let ended = Date().timeIntervalSince(m.updated) > 180
@@ -163,6 +173,27 @@ struct ManuscriptView: View {
         .padding(16)
         .background(Theme.quranCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.gold.opacity(0.4)))
+    }
+
+    /// One tap: was the translation good? Helps measure quality without reading anyone's text.
+    @ViewBuilder private func feedback(_ m: Manuscript) -> some View {
+        HStack(spacing: 14) {
+            if let r = m.rating {
+                Label(r > 0 ? "Thanks for your feedback" : "Thanks, we will keep improving",
+                      systemImage: r > 0 ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
+                    .font(.footnote).foregroundStyle(Theme.secondary)
+            } else {
+                Text("How was the translation?").font(.footnote).foregroundStyle(Theme.secondary)
+                Spacer()
+                Button { store.rate(m.id, good: true) } label: { Image(systemName: "hand.thumbsup") }
+                    .accessibilityLabel(Text("Good"))
+                Button { store.rate(m.id, good: false) } label: { Image(systemName: "hand.thumbsdown") }
+                    .accessibilityLabel(Text("Not good"))
+            }
+        }
+        .font(.title3)
+        .tint(Theme.gold)
+        .padding(.horizontal, 4)
     }
 
     private func summarize() async {

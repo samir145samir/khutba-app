@@ -3,7 +3,7 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
 # Secrets (set with `npx wrangler secret put NAME`):
-#   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY
+#   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password)
 
 # Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
 # Groq: base URLs https://api.groq.com/openai/v1, models
@@ -40,6 +40,21 @@ class_name = "Directory"
 tag = "v2"
 new_sqlite_classes = ["Directory"]
 
+# Anonymous usage statistics (see src/stats.ts).
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Stats"]
+
+# Own domain: once the domain is in this Cloudflare account, remove the "#"
+# below (and put the real name). The workers.dev address keeps working.
+# routes = [
+#   { pattern = "khutba.live", custom_domain = true },
+# ]
+
 # Test setup with Mistral (EU). Deployed as a separate worker "khutba-live-eu"
 # so it can be compared with the main one without affecting the app.
 [env.eu]
@@ -59,6 +74,14 @@ class_name = "Session"
 name = "DIRECTORY"
 class_name = "Directory"
 
+[[env.eu.durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
 [[env.eu.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Session", "Directory"]
+
+[[env.eu.migrations]]
+tag = "v2"
+new_sqlite_classes = ["Stats"]

@@ -86,7 +86,7 @@ const params = new URLSearchParams(location.search);
 const saved = (() => { try { return localStorage.getItem("kl-lang"); } catch { return null; } })();
 const nav = (navigator.language || "en").slice(0, 2);
 let lang = params.get("lang") || saved || (LANGS.some(l => l[0] === nav) ? nav : "en");
-const device = "web-" + Math.random().toString(36).slice(2, 10);
+const device = (() => { try { let d = localStorage.getItem("kl-device"); if (!d) { d = "web-" + crypto.randomUUID(); localStorage.setItem("kl-device", d); } return d; } catch { return "web-" + Math.random().toString(36).slice(2, 10); } })();
 const list = document.getElementById("list"), sel = document.getElementById("lang");
 for (const [c, n] of LANGS) { const o = document.createElement("option"); o.value = c; o.textContent = n; sel.appendChild(o); }
 sel.value = lang;
@@ -117,7 +117,7 @@ function add(segs) {
 function connect() {
   const u = new URL("/v1/session/" + SID + "/ws", location.href);
   u.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  u.search = new URLSearchParams({ device, canHost: "0", lang }).toString();
+  u.search = new URLSearchParams({ device, canHost: "0", lang, ch: MODE === "tv" ? "tv" : "web" }).toString();
   ws = new WebSocket(u);
   ws.onopen = () => { retry = 1000; document.getElementById("status").textContent = "Connected"; };
   ws.onmessage = (e) => {

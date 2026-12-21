@@ -6,7 +6,7 @@ const [base = "http://127.0.0.1:8787", sessionArg = "ci", file = "chunk.wav", co
 let session = sessionArg;
 if (sessionArg.startsWith("@")) {
   const [lat, lon] = sessionArg.slice(1).split(",").map(Number);
-  const r = await fetch(`${base}/v1/locate`, { method: "POST", headers: { "x-device-id": "ci-host" }, body: JSON.stringify({ lat, lon, create: true }) });
+  const r = await fetch(`${base}/v1/locate`, { method: "POST", headers: { "x-device-id": "ci-host" }, body: JSON.stringify({ lat, lon, create: true, place: process.env.PLACE ?? "" }) });
   session = (await r.json()).session;
   console.log("session at", lat, lon, "=", session);
 }

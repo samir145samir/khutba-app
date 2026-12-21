@@ -1,0 +1,425 @@
+import { DurableObject } from "cloudflare:workers";
+import { json, type Env } from "./providers";
+import { distanceMeters, JOIN_RADIUS_M } from "./directory";
+
+/**
+ * Anonymous usage statistics. Counts what happens, never who does it:
+ *
+ *  - A device ID is never stored. To count unique devices it is hashed with a
+ *    random salt that exists only for one day (week, month) and is then
+ *    deleted, so nothing can be linked across periods or traced back.
+ *  - Times are kept per hour, places per city and per mosque (public places),
+ *    never where a phone is.
+ *  - "Does a person come back?" is worked out on the phone itself, which only
+ *    reports a rough category (new / last week / ...).
+ *  - Mosques with fewer than MIN_READERS readers are not shown individually.
+ */
+
+export const MIN_READERS = 5;
+const MOSQUE_KEEP_DAYS = 400;
+
+type Counts = Record<string, number>;
+
+interface DayAgg {
+  active: number;   // unique devices (any use)
+  readers: number;  // unique devices that read a live khutbah
+  hosts: number;    // unique devices that recorded
+  joins: number;
+  sessions: number; // khutbahs started
+  audioSec: number;
+  latSum: number; latN: number;
+  ch: Counts; lang: Counts; src: Counts; hour: Counts; country: Counts; city: Counts;
+  ret: Counts; plat: Counts; ver: Counts; ui: Counts; ev: Counts; err: Counts; lat: Counts;
+}
+
+interface Mosque {
+  id: string; lat: number; lon: number; name: string; city: string; country: string; created: number; last: number;
+}
+
+interface MosqueDay { readers: number; peak: number; audioSec: number; sessions?: number; lang: Counts; ch: Counts; }
+
+const emptyDay = (): DayAgg => ({
+  active: 0, readers: 0, hosts: 0, joins: 0, sessions: 0, audioSec: 0, latSum: 0, latN: 0,
+  ch: {}, lang: {}, src: {}, hour: {}, country: {}, city: {}, ret: {}, plat: {}, ver: {}, ui: {}, ev: {}, err: {}, lat: {},
+});
+
+export const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+export const monthKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 7);
+/** ISO week, e.g. 2026-W51. */
+export function weekKey(t = Date.now()): string {
+  const d = new Date(t);
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day + 3);
+  const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  const week = 1 + Math.round(((d.getTime() - firstThu.getTime()) / 86_400_000 - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+const clean = (v: unknown, max = 40) =>
+  typeof v === "string" && v.trim() ? v.trim().slice(0, max).replace(/[^\p{L}\p{N} .\-_'()]/gu, "") : "";
+const bump = (c: Counts, k: string, n = 1) => { if (k) c[k] = (c[k] ?? 0) + n; };
+
+const EVENTS = new Set(["open", "manuscript_saved", "shared_pdf", "shared_text", "shared_link", "tv_link", "summary_viewed",
+  "feedback_up", "feedback_down", "mosque_report"]);
+const RETENTION = new Set(["new", "same_week", "last_week", "2_4_weeks", "lapsed"]);
+
+export class Stats extends DurableObject<Env> {
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const action = url.pathname.split("/").pop();
+    const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
+    switch (action) {
+      case "event": return this.event(body);
+      case "session": return this.sessionStart(body);
+      case "join": return this.join(body);
+      case "host": return this.host(body);
+      case "audio": return this.audio(body);
+      case "error": return this.error(body);
+      case "public": return json(await this.publicStats());
+      case "admin": return json(await this.admin());
+      case "mosque": return json(await this.mosqueReport(url.searchParams.get("id") ?? ""));
+      case "mosque-of": {
+        const m = await this.ctx.storage.get<{ m: string }>(`sm:${url.searchParams.get("session") ?? ""}`);
+        return json({ mosque: m?.m ?? null });
+      }
+    }
+    return json({ error: "not found" }, 404);
+  }
+
+  // MARK: Unique counting with short-lived salts
+
+  private async salt(period: string): Promise<string> {
+    const key = `salt:${period}`;
+    let s = await this.ctx.storage.get<string>(key);
+    if (!s) { s = crypto.randomUUID() + crypto.randomUUID(); await this.ctx.storage.put(key, s); }
+    return s;
+  }
+
+  private async hash(device: string, period: string): Promise<string> {
+    const data = new TextEncoder().encode((await this.salt(period)) + "|" + device);
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    return [...digest.slice(0, 10)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  /** True the first time this device is seen in `scope` during `period`. */
+  private async firstTime(device: string, scope: string, period: string): Promise<boolean> {
+    if (!device) return false;
+    const key = `u:${period}:${scope}:${await this.hash(device, period)}`;
+    if (await this.ctx.storage.get(key)) return false;
+    await this.ctx.storage.put(key, 1);
+    return true;
+  }
+
+  private async day(fn: (a: DayAgg) => void) {
+    const key = `a:${dayKey()}`;
+    const a = { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(key)) ?? {}) };
+    fn(a);
+    await this.ctx.storage.put(key, a);
+    await this.scheduleCleanup();
+  }
+
+  private async period(key: string, fn: (c: Counts) => void) {
+    const c = (await this.ctx.storage.get<Counts>(key)) ?? {};
+    fn(c);
+    await this.ctx.storage.put(key, c);
+  }
+
+  /** A device was active (any use): counts day, week and month. */
+  private async active(device: string, a: DayAgg, scope = "active") {
+    const d = dayKey(), w = weekKey(), m = monthKey();
+    if (await this.firstTime(device, scope, d)) (a as any)[scope] += 1;
+    if (await this.firstTime(device, scope, w)) await this.period(`w:${w}`, (c) => bump(c, scope));
+    if (await this.firstTime(device, scope, m)) await this.period(`mo:${m}`, (c) => bump(c, scope));
+  }
+
+  // MARK: What gets counted
+
+  /** From the app: opened today (with the phone's own come-back category), or a feature used. */
+  private async event(b: any): Promise<Response> {
+    const type = clean(b?.type);
+    if (!EVENTS.has(type)) return json({ error: "unknown event" }, 400);
+    const device = clean(b?.device, 80);
+    let isNewDevice = false;
+    const key = `a:${dayKey()}`;
+    const a = { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(key)) ?? {}) };
+    if (type === "open") {
+      isNewDevice = await this.firstTime(device, "open", dayKey());
+      if (isNewDevice) {
+        const ret = clean(b?.retention);
+        if (RETENTION.has(ret)) bump(a.ret, ret);
+        bump(a.plat, clean(b?.platform) || "ios");
+        bump(a.ver, clean(b?.version, 16));
+        bump(a.ui, clean(b?.ui, 8));
+      }
+      await this.active(device, a);
+    } else {
+      bump(a.ev, type);
+    }
+    await this.ctx.storage.put(key, a);
+    await this.scheduleCleanup();
+    return json({ ok: true });
+  }
+
+  /** A new khutbah started (recording) somewhere: attach it to a mosque. */
+  private async sessionStart(b: any): Promise<Response> {
+    const { session, lat, lon } = b ?? {};
+    if (typeof session !== "string" || typeof lat !== "number" || typeof lon !== "number") return json({ ok: false });
+    const mosques = await this.ctx.storage.list<Mosque>({ prefix: "m:" });
+    let best: Mosque | null = null, bestD = Infinity;
+    for (const m of mosques.values()) {
+      const d = distanceMeters(lat, lon, m.lat, m.lon);
+      if (d <= JOIN_RADIUS_M && d < bestD) { best = m; bestD = d; }
+    }
+    const now = Date.now();
+    const name = clean(b?.place, 80);
+    if (!best) {
+      best = { id: crypto.randomUUID().replace(/-/g, "").slice(0, 10), lat: Math.round(lat * 1000) / 1000,
+               lon: Math.round(lon * 1000) / 1000, name, city: clean(b?.city), country: clean(b?.country, 4), created: now, last: now };
+    }
+    if (!best.name && name) best.name = name;
+    if (!best.city) best.city = clean(b?.city);
+    if (!best.country) best.country = clean(b?.country, 4);
+    best.last = now;
+    await this.ctx.storage.put(`m:${best.id}`, best);
+    await this.ctx.storage.put(`sm:${session}`, { m: best.id, t: now });
+    await this.mosqueDay(best.id, (d) => { d.sessions = (d.sessions ?? 0) + 1; });
+    await this.day((a) => { a.sessions += 1; });
+    return json({ mosque: best.id });
+  }
+
+  private async mosqueOf(session: unknown): Promise<string | null> {
+    if (typeof session !== "string") return null;
+    return (await this.ctx.storage.get<{ m: string }>(`sm:${session}`))?.m ?? null;
+  }
+
+  private async mosqueDay(id: string, fn: (d: MosqueDay) => void) {
+    const key = `md:${id}:${dayKey()}`;
+    const d = (await this.ctx.storage.get<MosqueDay>(key)) ?? { readers: 0, peak: 0, audioSec: 0, lang: {}, ch: {} };
+    fn(d);
+    await this.ctx.storage.put(key, d);
+  }
+
+  /** Someone opened a live khutbah (app, browser or TV screen). */
+  private async join(b: any): Promise<Response> {
+    const device = clean(b?.device, 80);
+    const ch = ["app", "web", "tv"].includes(b?.ch) ? b.ch : "app";
+    const lang = clean(b?.lang, 8), src = clean(b?.src, 8);
+    const firstToday = await this.firstTime(device, "reader-day", dayKey());
+    const key = `a:${dayKey()}`;
+    const a = { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(key)) ?? {}) };
+    a.joins += 1;
+    if (firstToday) {
+      bump(a.ch, ch);
+      bump(a.lang, lang);
+      bump(a.hour, String(new Date().getUTCHours()));
+      bump(a.country, clean(b?.country, 4));
+      bump(a.city, clean(b?.city));
+    }
+    if (ch !== "tv") await this.active(device, a, "readers");
+    if (ch === "app") await this.active(device, a);
+    await this.ctx.storage.put(key, a);
+    await this.scheduleCleanup();
+
+    const mosque = await this.mosqueOf(b?.session);
+    if (mosque) {
+      const newHere = ch !== "tv" && (await this.firstTime(device, `mosque-${mosque}`, dayKey()));
+      await this.mosqueDay(mosque, (d) => {
+        if (newHere) { d.readers += 1; bump(d.lang, lang); bump(d.ch, ch); }
+        if (typeof b?.listeners === "number") d.peak = Math.max(d.peak, b.listeners);
+      });
+      if (await this.firstTime(mosque, "mosque", weekKey())) await this.period(`w:${weekKey()}`, (c) => bump(c, "mosques"));
+      if (await this.firstTime(mosque, "mosque", dayKey())) await this.day((a2) => bump(a2.ev, "mosques_active"));
+    }
+    if (src && src !== "auto") await this.day((a2) => bump(a2.src, src));
+    return json({ ok: true });
+  }
+
+  private async host(b: any): Promise<Response> {
+    const device = clean(b?.device, 80);
+    const key = `a:${dayKey()}`;
+    const a = { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(key)) ?? {}) };
+    if (await this.firstTime(device, "hosts", dayKey())) a.hosts += 1;
+    if (b?.takeover === true) bump(a.ev, "host_takeover");
+    await this.ctx.storage.put(key, a);
+    return json({ ok: true });
+  }
+
+  /** One processed audio chunk: length and how long until the text was out. */
+  private async audio(b: any): Promise<Response> {
+    const sec = Math.max(0, Math.min(Number(b?.sec) || 0, 60));
+    const ms = Math.max(0, Math.min(Number(b?.ms) || 0, 120_000));
+    await this.day((a) => {
+      a.audioSec += sec;
+      if (ms) {
+        a.latSum += ms; a.latN += 1;
+        bump(a.lat, ms < 2000 ? "<2s" : ms < 4000 ? "2-4s" : ms < 8000 ? "4-8s" : ">8s");
+      }
+    });
+    const mosque = await this.mosqueOf(b?.session);
+    if (mosque) await this.mosqueDay(mosque, (d) => { d.audioSec += sec; });
+    return json({ ok: true });
+  }
+
+  private async error(b: any): Promise<Response> {
+    await this.day((a) => bump(a.err, clean(b?.what, 20) || "other"));
+    return json({ ok: true });
+  }
+
+  // MARK: Housekeeping: delete salts and hashes once their period is over
+
+  private async scheduleCleanup() {
+    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + 6 * 3600_000);
+  }
+
+  async alarm(): Promise<void> {
+    const now = Date.now();
+    const keep = new Set([dayKey(now), dayKey(now - 86_400_000), weekKey(now), monthKey(now)]);
+    for (const prefix of ["u:", "salt:"]) {
+      let cursor: string | undefined;
+      for (;;) {
+        const batch = await this.ctx.storage.list({ prefix, limit: 500, startAfter: cursor });
+        if (!batch.size) break;
+        const drop: string[] = [];
+        for (const k of batch.keys()) {
+          cursor = k;
+          const period = k.split(":")[1];
+          if (!keep.has(period)) drop.push(k);
+        }
+        for (let i = 0; i < drop.length; i += 128) await this.ctx.storage.delete(drop.slice(i, i + 128));
+        if (batch.size < 500) break;
+      }
+    }
+    // Session -> mosque links are only needed for a few weeks.
+    const links = await this.ctx.storage.list<{ t: number }>({ prefix: "sm:" });
+    const oldLinks = [...links].filter(([, v]) => now - v.t > 60 * 86_400_000).map(([k]) => k);
+    for (let i = 0; i < oldLinks.length; i += 128) await this.ctx.storage.delete(oldLinks.slice(i, i + 128));
+    // Mosques not used for over a year are forgotten.
+    const ms = await this.ctx.storage.list<Mosque>({ prefix: "m:" });
+    for (const [k, m] of ms) if (now - m.last > MOSQUE_KEEP_DAYS * 86_400_000) await this.ctx.storage.delete(k);
+    await this.ctx.storage.setAlarm(now + 6 * 3600_000);
+  }
+
+  // MARK: Reading
+
+  private async days(n: number): Promise<{ day: string; a: DayAgg }[]> {
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = dayKey(Date.now() - i * 86_400_000);
+      out.push({ day: d, a: { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(`a:${d}`)) ?? {}) } });
+    }
+    return out;
+  }
+
+  private async periods(prefix: "w" | "mo", keys: string[]) {
+    const out: ({ key: string } & Counts)[] = [];
+    for (const k of keys) out.push({ ...((await this.ctx.storage.get<Counts>(`${prefix}:${k}`)) ?? {}), key: k } as any);
+    return out;
+  }
+
+  private weekKeys(n: number) {
+    const set: string[] = [];
+    for (let i = 0; set.length < n && i < n * 7 + 7; i++) {
+      const k = weekKey(Date.now() - i * 86_400_000);
+      if (!set.includes(k)) set.push(k);
+    }
+    return set.reverse();
+  }
+
+  private monthKeys(n: number) {
+    const out: string[] = [];
+    const d = new Date();
+    for (let i = 0; i < n; i++) {
+      out.push(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
+    }
+    return out.reverse();
+  }
+
+  private async mosqueSummaries(sinceDays: number) {
+    const ms = await this.ctx.storage.list<Mosque>({ prefix: "m:" });
+    const since = dayKey(Date.now() - sinceDays * 86_400_000);
+    const out = [];
+    for (const m of ms.values()) {
+      const days = await this.ctx.storage.list<MosqueDay>({ prefix: `md:${m.id}:` });
+      let readers = 0, khutbahs = 0, audioSec = 0, peak = 0;
+      const lang: Counts = {};
+      for (const [k, d] of days) {
+        if (k.slice(-10) < since) continue;
+        readers += d.readers; audioSec += d.audioSec; peak = Math.max(peak, d.peak);
+        khutbahs += d.sessions ?? 0;
+        for (const [l, n] of Object.entries(d.lang)) bump(lang, l, n);
+      }
+      out.push({ ...m, readers, khutbahs, minutes: Math.round(audioSec / 60), peak, lang });
+    }
+    return out.sort((a, b) => b.readers - a.readers);
+  }
+
+  private sum(days: { a: DayAgg }[], f: (a: DayAgg) => number) {
+    return days.reduce((s, d) => s + f(d.a), 0);
+  }
+
+  private merge(days: { a: DayAgg }[], f: (a: DayAgg) => Counts): Counts {
+    const c: Counts = {};
+    for (const d of days) for (const [k, n] of Object.entries(f(d.a))) bump(c, k, n);
+    return c;
+  }
+
+  /** Numbers anyone may see (website). */
+  private async publicStats() {
+    const last7 = await this.days(7);
+    const weeks = await this.periods("w", this.weekKeys(8));
+    const mosques = (await this.mosqueSummaries(7)).filter((m) => m.readers > 0);
+    const langs = this.merge(last7, (a) => a.lang);
+    const countries = this.merge(last7, (a) => a.country);
+    return {
+      week: {
+        readers: weeks[weeks.length - 1]?.readers ?? 0,
+        mosques: mosques.length,
+        languages: Object.keys(langs).length,
+        countries: Object.keys(countries).length,
+        minutes: Math.round(this.sum(last7, (a) => a.audioSec) / 60),
+      },
+      weeks: weeks.map((w) => ({ week: w.key, readers: w.readers ?? 0, mosques: w.mosques ?? 0 })),
+      topLanguages: Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k),
+    };
+  }
+
+  /** Everything, for the owner's dashboard. Small mosques stay aggregated. */
+  private async admin() {
+    const days = await this.days(30);
+    const weeks = await this.periods("w", this.weekKeys(12));
+    const months = await this.periods("mo", this.monthKeys(6));
+    const all = await this.mosqueSummaries(30);
+    const shown = all.filter((m) => m.readers >= MIN_READERS);
+    const small = all.filter((m) => m.readers < MIN_READERS);
+    return {
+      days: days.map(({ day, a }) => ({ day, ...a })),
+      weeks, months,
+      mosques: shown.map(({ created, ...m }) => m),
+      smallMosques: { count: small.length, readers: small.reduce((s, m) => s + m.readers, 0) },
+      totals30: {
+        readers: this.sum(days, (a) => a.readers), hosts: this.sum(days, (a) => a.hosts),
+        sessions: this.sum(days, (a) => a.sessions), minutes: Math.round(this.sum(days, (a) => a.audioSec) / 60),
+        ch: this.merge(days, (a) => a.ch), lang: this.merge(days, (a) => a.lang), src: this.merge(days, (a) => a.src),
+        hour: this.merge(days, (a) => a.hour), country: this.merge(days, (a) => a.country), city: this.merge(days, (a) => a.city),
+        ret: this.merge(days, (a) => a.ret), ver: this.merge(days, (a) => a.ver), ui: this.merge(days, (a) => a.ui),
+        ev: this.merge(days, (a) => a.ev), err: this.merge(days, (a) => a.err), lat: this.merge(days, (a) => a.lat),
+        latAvgMs: (() => { const n = this.sum(days, (a) => a.latN); return n ? Math.round(this.sum(days, (a) => a.latSum) / n) : 0; })(),
+      },
+    };
+  }
+
+  /** Report for one mosque (link from the app); hidden while it has very few readers. */
+  private async mosqueReport(id: string) {
+    const m = await this.ctx.storage.get<Mosque>(`m:${id}`);
+    if (!m) return { found: false };
+    const days = await this.ctx.storage.list<MosqueDay>({ prefix: `md:${id}:` });
+    const list = [...days].map(([k, d]) => ({ day: k.slice(-10), readers: d.readers, peak: d.peak, minutes: Math.round(d.audioSec / 60), khutbahs: d.sessions ?? 0, lang: d.lang, ch: d.ch }))
+      .filter((d) => d.readers > 0 || d.minutes > 0)
+      .sort((a, b) => (a.day < b.day ? 1 : -1))
+      .slice(0, 26);
+    const total = list.reduce((s, d) => s + d.readers, 0);
+    if (total < MIN_READERS) return { found: true, hidden: true, name: m.name, city: m.city, minReaders: MIN_READERS };
+    return { found: true, hidden: false, name: m.name, city: m.city, country: m.country, days: list, total };
+  }
+}

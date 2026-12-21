@@ -23,10 +23,11 @@ struct KhutbaLiveApp: App {
                 }
                 .task(id: onboarded) {
                     if screenshotDemo { session.loadDemoInstantly(); return }
-                    if onboarded { await session.start() }
+                    if onboarded { Analytics.appOpened(); await session.start() }
                 }
                 .onChange(of: phase) {
                     if phase == .active && onboarded && !screenshotDemo {
+                        Analytics.appOpened()
                         Task { await session.start() }
                     }
                 }

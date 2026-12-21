@@ -40,11 +40,11 @@ export class Directory extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const action = url.pathname.split("/").pop();
-    if (action === "locate" && request.method === "POST") return this.locate(await request.json());
+    if (action === "locate" && request.method === "POST") return this.locate(await request.json(), request.headers);
     if (action === "touch" && request.method === "POST") return this.touch(await request.json());
     if (action === "usage" && request.method === "POST") return this.usage(await request.json());
     if (action === "budget") return this.budget();
-    if (action === "stats") return this.stats();
+    if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") {
       // Short code (first 6 characters of the id) -> full session id.
       const code = (url.searchParams.get("c") ?? "").toLowerCase();
@@ -74,7 +74,7 @@ export class Directory extends DurableObject<Env> {
 
   /** Nearest active session within reach; with create=true a new one is
    *  opened when there is none. */
-  private async locate(body: any): Promise<Response> {
+  private async locate(body: any, headers: Headers): Promise<Response> {
     const { lat, lon, create } = body ?? {};
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
     let best: Entry | null = null;
@@ -88,6 +88,16 @@ export class Directory extends DurableObject<Env> {
       best = { id: crypto.randomUUID(), lat, lon, created: now, last: now, listeners: 0, live: false };
       await this.ctx.storage.put(`s:${best.id}`, best);
       bestDist = 0;
+      // Statistics: which mosque this khutbah belongs to (city level, no person).
+      if (this.env.STATS) {
+        try {
+          await this.env.STATS.get(this.env.STATS.idFromName("global")).fetch("https://stats/session", {
+            method: "POST",
+            body: JSON.stringify({ session: best.id, lat, lon, place: body?.place ?? "",
+                                   city: headers.get("x-cf-city") ?? "", country: headers.get("x-cf-country") ?? "" }),
+          });
+        } catch { /* not critical */ }
+      }
     }
     return json(best ? { session: best.id, distance: Math.round(bestDist), live: best.live, listeners: best.listeners }
                      : { session: null });
@@ -133,9 +143,9 @@ export class Directory extends DurableObject<Env> {
   }
 
   /** Costs of the last 7 days and how many khutbahs are live (no personal data). */
-  private async stats(): Promise<Response> {
+  private async stats(n = 7): Promise<Response> {
     const days = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < Math.min(Math.max(n, 1), 60); i++) {
       const d = this.day(i);
       const u = await this.ctx.storage.get<any>(`u:${d}`);
       if (u) days.push({ day: d, usd: Math.round(u.usd * 1000) / 1000, audioMinutes: Math.round(u.audioSec / 60),

@@ -14,6 +14,9 @@ export interface Env {
   RATE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   SESSIONS?: any;
   DIRECTORY?: any;
+  STATS?: any;
+  /** Password for the owner's dashboard (/admin). Unset: dashboard off. */
+  ADMIN_KEY?: string;
 }
 
 export interface ContextPair { arabic: string; english: string }

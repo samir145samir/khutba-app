@@ -177,4 +177,17 @@ final class ChunkerTests: XCTestCase {
         XCTAssertEqual(d.count, 44 + 6)
         XCTAssertEqual(String(data: d.prefix(4), encoding: .ascii), "RIFF")
     }
+
+    func testRetentionCategories() {
+        let utc = TimeZone(identifier: "UTC")!
+        func d(_ s: String) -> Date { ISO8601DateFormatter().date(from: s + "T12:00:00Z")! }
+        let friday = d("2026-12-25")
+        XCTAssertEqual(Retention.category(lastActive: nil, now: friday, timeZone: utc), "new")
+        XCTAssertEqual(Retention.category(lastActive: d("2026-12-21"), now: friday, timeZone: utc), "same_week")
+        XCTAssertEqual(Retention.category(lastActive: d("2026-12-18"), now: friday, timeZone: utc), "last_week")
+        XCTAssertEqual(Retention.category(lastActive: d("2026-12-04"), now: friday, timeZone: utc), "2_4_weeks")
+        XCTAssertEqual(Retention.category(lastActive: d("2026-10-02"), now: friday, timeZone: utc), "lapsed")
+        // Over New Year (ISO week 53 / week 1).
+        XCTAssertEqual(Retention.category(lastActive: d("2026-12-31"), now: d("2027-01-08"), timeZone: utc), "last_week")
+    }
 }

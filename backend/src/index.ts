@@ -9,6 +9,8 @@
  *   POST /v1/session/:id/audio   audio/wav chunk from the current host
  *   POST /v1/session/:id/end     host stopped: translate what is left
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
+ *   POST /v1/event               anonymous app event (opened, saved, feedback)
+ *   GET  /v1/public, /stats      public numbers; /m/:id mosque report; /admin dashboard
  *
  * Every request carries X-App-Token and X-Device-ID headers.
  */
@@ -16,7 +18,26 @@ import { json, summarize, newMeter, type Env, type Segment } from "./providers";
 
 export { Session } from "./session";
 export { Directory } from "./directory";
+export { Stats } from "./stats";
 import { livePage } from "./web";
+import { publicPage, mosquePage, adminPage } from "./pages";
+
+/** Country and city of the request (from Cloudflare), for city-level statistics. */
+function withPlace(request: Request): Request {
+  const r = new Request(request);
+  const cf = (request as any).cf ?? {};
+  if (cf.country) r.headers.set("x-cf-country", String(cf.country));
+  if (cf.city) r.headers.set("x-cf-city", String(cf.city));
+  return r;
+}
+
+/** Same-length comparison that does not leak how much of the password matched. */
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|summary)$/;
 
@@ -24,6 +45,42 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true });
+    const stats = env.STATS?.get(env.STATS.idFromName("global"));
+    const directory = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
+
+    // Statistics pages and their data.
+    if (request.method === "GET") {
+      if (url.pathname === "/stats") return publicPage();
+      if (url.pathname === "/admin") return adminPage();
+      const mp = url.pathname.match(/^\/m\/([a-f0-9]{10})$/);
+      if (mp) return mosquePage(mp[1]);
+      const rp = url.pathname.match(/^\/r\/([a-z0-9-]{1,64})$/);
+      if (rp && stats) {
+        const r = (await (await stats.fetch(`https://stats/mosque-of?session=${rp[1]}`)).json()) as { mosque: string | null };
+        if (!r.mosque) return new Response("No report for this khutbah yet.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+        return Response.redirect(`${url.origin}/m/${r.mosque}`, 302);
+      }
+      if (url.pathname === "/v1/public" && stats && directory) {
+        const [p, d] = await Promise.all([
+          stats.fetch("https://stats/public").then((r: Response) => r.json()),
+          directory.fetch("https://directory/stats").then((r: Response) => r.json()),
+        ]);
+        return new Response(JSON.stringify({ ...p, liveNow: d.liveNow }), {
+          headers: { "content-type": "application/json", "cache-control": "public, max-age=60", "access-control-allow-origin": "*" },
+        });
+      }
+      const mj = url.pathname.match(/^\/v1\/mosque\/([a-f0-9]{10})$/);
+      if (mj && stats) return stats.fetch(`https://stats/mosque?id=${mj[1]}`);
+      if (url.pathname === "/v1/admin") {
+        if (!env.ADMIN_KEY) return json({ error: "dashboard off" }, 503);
+        if (!sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
+        const [s, d] = await Promise.all([
+          stats.fetch("https://stats/admin").then((r: Response) => r.json()),
+          directory.fetch("https://directory/stats?days=30").then((r: Response) => r.json()),
+        ]);
+        return json({ stats: s, costs: d.days, liveNow: d.liveNow, dailyBudgetUsd: d.dailyBudgetUsd });
+      }
+    }
 
     // Web pages: read along in a browser (/s/<id>), mosque TV screen
     // (/tv/<id or code>), short join links (/j/<code>).
@@ -53,8 +110,14 @@ export default {
     }
 
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/nearby" || url.pathname === "/v1/stats")) {
-      const dir = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
-      return dir.fetch(request);
+      return directory.fetch(withPlace(request));
+    }
+
+    // Anonymous app events (opened today, manuscript saved, feedback ...).
+    if (url.pathname === "/v1/event" && request.method === "POST" && stats) {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const cf = (request as any).cf ?? {};
+      return stats.fetch("https://stats/event", { method: "POST", body: JSON.stringify({ ...body, device, country: cf.country ?? "" }) });
     }
 
     if (url.pathname === "/v1/summarize" && request.method === "POST") {
@@ -80,7 +143,7 @@ export default {
     const stub = env.SESSIONS.get(env.SESSIONS.idFromName(m[1]));
     try {
       // The session object learns its own id from this header.
-      const fwd = new Request(request);
+      const fwd = withPlace(request);
       fwd.headers.set("x-session-id", m[1]);
       return await stub.fetch(fwd);
     } catch (e) {

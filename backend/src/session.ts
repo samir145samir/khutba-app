@@ -15,6 +15,7 @@ interface Attachment {
   canHost: boolean;
   level: number;
   joined: number;
+  stats: boolean;    // false: the person turned off anonymous statistics
 }
 
 interface State {
@@ -40,7 +41,7 @@ export class Session extends DurableObject<Env> {
     const sid = request.headers.get("x-session-id");
     if (sid && !(await this.ctx.storage.get("id"))) await this.ctx.storage.put("id", sid);
     const action = url.pathname.split("/").pop();
-    if (action === "ws") return this.join(url);
+    if (action === "ws") return this.join(url, request);
     if (action === "audio" && request.method === "POST") return this.audio(request);
     if (action === "end" && request.method === "POST") return this.end(request);
     if (action === "summary" && request.method === "POST") return this.summary(url.searchParams.get("lang") ?? "en");
@@ -50,7 +51,7 @@ export class Session extends DurableObject<Env> {
 
   // MARK: Connections
 
-  private async join(url: URL): Promise<Response> {
+  private async join(url: URL, request: Request): Promise<Response> {
     const device = url.searchParams.get("device") ?? crypto.randomUUID();
     const att: Attachment = {
       device,
@@ -59,6 +60,7 @@ export class Session extends DurableObject<Env> {
       canHost: url.searchParams.get("canHost") === "1",
       level: 0,
       joined: Date.now(),
+      stats: url.searchParams.get("stats") !== "0",
     };
     // A phone that reconnects replaces its old connection.
     for (const ws of this.ctx.getWebSockets()) {
@@ -73,6 +75,14 @@ export class Session extends DurableObject<Env> {
     await this.electHost();
     this.broadcastStats();
     await this.touchDirectory(true);
+    if (att.stats) {
+      const ch = url.searchParams.get("ch");
+      await this.count("join", {
+        device, ch: ch === "web" || ch === "tv" ? ch : "app", lang: att.lang, src: att.src,
+        listeners: this.openSockets().length,
+        country: request.headers.get("x-cf-country") ?? "", city: request.headers.get("x-cf-city") ?? "",
+      });
+    }
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -128,6 +138,16 @@ export class Session extends DurableObject<Env> {
 
   private directory() {
     return this.env.DIRECTORY?.get(this.env.DIRECTORY.idFromName("global"));
+  }
+
+  /** Anonymous statistics (see stats.ts); never blocks the live text. */
+  private async count(kind: string, data: Record<string, unknown>) {
+    if (!this.env.STATS) return;
+    try {
+      const session = await this.ctx.storage.get<string>("id");
+      const stub = this.env.STATS.get(this.env.STATS.idFromName("global"));
+      await stub.fetch(`https://stats/${kind}`, { method: "POST", body: JSON.stringify({ ...data, session }) });
+    } catch { /* not critical */ }
   }
 
   /** Reports what this request cost (for the daily total and the budget). */
@@ -186,10 +206,12 @@ export class Session extends DurableObject<Env> {
         .map((w) => this.att(w))
         .filter((a): a is Attachment => !!a && a.canHost)
         .sort((a, b) => b.level - a.level || a.joined - b.joined);
+      const previous = await this.ctx.storage.get<string>("lastUploader");
       host = candidates[0]?.device ?? null;
       if (host) {
         await this.ctx.storage.put("host", host);
         await this.ctx.storage.put("src", candidates[0].src ?? "auto");
+        if (candidates[0].stats) await this.count("host", { device: host, takeover: !!previous && previous !== host });
       }
       else await this.ctx.storage.delete("host");
     }
@@ -231,11 +253,14 @@ export class Session extends DurableObject<Env> {
       return json({ error: "Today's translation limit is reached. Please try again tomorrow." }, 503);
     }
     const meter = newMeter();
+    const started = Date.now();
     await this.ctx.storage.put("lastAudio", Date.now());
     await this.touchDirectory(false);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
-    let text = await transcribe(this.env, wav, src, meter);
+    let text: string;
+    try { text = await transcribe(this.env, wav, src, meter); }
+    catch (e) { await this.count("error", { what: "speech" }); throw e; }
     // After a host change the new phone resends its last seconds: drop the repeat.
     const device = request.headers.get("x-device-id") ?? "";
     const lastUploader = await this.ctx.storage.get<string>("lastUploader");
@@ -247,7 +272,12 @@ export class Session extends DurableObject<Env> {
     await this.ctx.storage.put("lastUploader", device);
     try {
       const added = await this.process(text, false, meter);
+      // 16 kHz mono 16 bit: 32,000 bytes per second.
+      await this.count("audio", { sec: Math.max(0, wav.byteLength - 44) / 32000, ms: added.length ? Date.now() - started : 0 });
       return json({ text, segments: added });
+    } catch (e) {
+      await this.count("error", { what: "translation" });
+      throw e;
     } finally {
       await this.report(meter);
     }
