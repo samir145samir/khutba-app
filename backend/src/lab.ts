@@ -84,7 +84,15 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
     const mem = new Map<string, unknown>();
     const ok = await notify({ ...env, NTFY_TOPIC: b.topic } as any, { get: async (k: string) => mem.get(k) as any, put: async (k: string, v: unknown) => { mem.set(k, v); } },
       { key: "lab", title: b.title ?? "Test", message: b.message ?? "Test", priority: 5, cooldownMin: 0 });
-    return json({ ok });
+    let probe = "";
+    if (!ok) {
+      try {
+        const r = await fetch("https://ntfy.sh/", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ topic: b.topic, title: "probe", message: "probe" }) });
+        probe = `${r.status} ${(await r.text()).slice(0, 300)}`;
+      } catch (e) { probe = String(e); }
+    }
+    return json({ ok, probe });
   }
   return json({ error: "not found" }, 404);
 }
