@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTranscript, parseTranslation, translate, removeArabicScript, removeOverlap, WHISPER_PROMPT, type Env } from "../src/providers.ts";
+import { cleanTranscript, parseTranslation, translate, transcribe, newMeter, removeArabicScript, removeOverlap, WHISPER_PROMPT, type Env } from "../src/providers.ts";
 
 const req = { pending: "a b", context: [], target: "en", flush: false };
 
@@ -80,4 +80,31 @@ test("overlap tolerates small recognition differences", () => {
   const prev = "قال رسول الله صلى الله عليه وسلم إنما الأعمال بالنيات وإنما لكل امرئ ما نوى";
   const next = "صلى الله عليه وسلم انما الاعمال بالنية وإنما لكل امرئ ما نوى فمن كانت هجرته";
   assert.equal(removeOverlap(prev, next), "فمن كانت هجرته");
+});
+
+const wav = new ArrayBuffer(44 + 32000 * 10); // 10 s of silence
+
+test("speech: Cloudflare Whisper is used first", async () => {
+  const orig = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = (async () => { called = true; return new Response("{}"); }) as any;
+  try {
+    const env = { AI: { run: async (_m: string, input: any) => ({ text: input.language === "ar" ? " نص " : "?" }) } } as unknown as Env;
+    const m = newMeter();
+    assert.equal(await transcribe(env, wav, "ar", m), "نص");
+    assert.equal(called, false);
+    assert.ok(m.usd > 0 && m.usd < 0.0001);
+    assert.equal(m.sttFallback, undefined);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("speech: falls back to the provider when Cloudflare fails", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ text: "بديل" }))) as any;
+  try {
+    const env = { AI: { run: async () => { throw new Error("4006: daily free allocation exceeded"); } }, STT_API_KEY: "k", TRANSLATE_API_KEY: "k" } as unknown as Env;
+    const m = newMeter();
+    assert.equal(await transcribe(env, wav, "ar", m), "بديل");
+    assert.equal(m.sttFallback, true);
+  } finally { globalThis.fetch = orig; }
 });

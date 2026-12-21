@@ -15,6 +15,11 @@ export interface Env {
   SESSIONS?: any;
   DIRECTORY?: any;
   STATS?: any;
+  /** Workers AI (Cloudflare's own models). */
+  AI?: any;
+  /** "cf" (default when AI is bound): Whisper on Cloudflare, falling back to
+   *  the STT_* provider; "openai": always the STT_* provider. */
+  STT_ENGINE?: string;
   /** Password for the owner's dashboard (/admin). Unset: dashboard off. */
   ADMIN_KEY?: string;
 }
@@ -81,7 +86,7 @@ export function json(data: unknown, status = 200): Response {
 
 /** Usage of one request, so the server can count costs and stop at the
  *  daily budget. Prices are per the provider's price list (env overrides). */
-export interface Meter { usd: number; inTok: number; cachedTok: number; outTok: number; audioSec: number }
+export interface Meter { usd: number; inTok: number; cachedTok: number; outTok: number; audioSec: number; sttFallback?: boolean }
 export const newMeter = (): Meter => ({ usd: 0, inTok: 0, cachedTok: 0, outTok: 0, audioSec: 0 });
 
 function price(env: Env, key: string, fallback: number): number {
@@ -115,7 +120,38 @@ async function chat(env: Env, body: Record<string, unknown>, meter?: Meter): Pro
 /** Speech-recognition language codes (Dari is Persian for the recognizer). */
 const STT_LANG: Record<string, string> = { fa: "fa", ps: "ps", ku: "ku" };
 
+function base64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Speech to text. Default: Whisper Large v3 Turbo on Cloudflare (as good as
+ *  the paid provider in our tests, a sixth of the price, a daily free quota).
+ *  If it fails or the quota is used up, the STT_* provider takes over. */
 export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar", meter?: Meter): Promise<string> {
+  if (env.AI && (env.STT_ENGINE ?? "cf") === "cf") {
+    try {
+      const input: Record<string, unknown> = { audio: base64(wav) };
+      if (source !== "auto") input.language = STT_LANG[source] ?? source;
+      if (source === "ar") input.initial_prompt = WHISPER_PROMPT;
+      const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", input);
+      if (typeof r?.text !== "string") throw new Error("no text");
+      if (meter) {
+        const sec = Math.max(0, wav.byteLength - 44) / 32_000;
+        meter.audioSec += sec;
+        meter.usd += (sec / 60) * price(env, "PRICE_CF_STT_PER_MIN", 0.0005);
+      }
+      return cleanTranscript(r.text);
+    } catch {
+      if (meter) meter.sttFallback = true;
+    }
+  }
+  return transcribeProvider(env, wav, source, meter);
+}
+
+async function transcribeProvider(env: Env, wav: ArrayBuffer, source = "ar", meter?: Meter): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([wav], { type: "audio/wav" }), "chunk.wav");
   form.append("model", env.STT_MODEL ?? "whisper-large-v3-turbo");

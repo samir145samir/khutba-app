@@ -261,6 +261,7 @@ export class Session extends DurableObject<Env> {
     let text: string;
     try { text = await transcribe(this.env, wav, src, meter); }
     catch (e) { await this.count("error", { what: "speech" }); throw e; }
+    if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     // After a host change the new phone resends its last seconds: drop the repeat.
     const device = request.headers.get("x-device-id") ?? "";
     const lastUploader = await this.ctx.storage.get<string>("lastUploader");

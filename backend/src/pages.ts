@@ -223,7 +223,7 @@ const EV = { open: "App geöffnet", manuscript_saved: "Manuskript gespeichert", 
   host_takeover: "Backup-Handy übernommen", mosques_active: "Moschee-Tage" };
 const RET = { new: "neu", same_week: "diese Woche schon da", last_week: "letzte Woche da", "2_4_weeks": "vor 2–4 Wochen", lapsed: "länger weg" };
 const CH = { app: "App", web: "Browser", tv: "TV-Bildschirm" };
-const ERR = { speech: "Spracherkennung", translation: "Übersetzung" };
+const ERR = { speech: "Spracherkennung", translation: "Übersetzung", stt_fallback: "Cloudflare-Spracherkennung → Ersatz OpenAI" };
 let key = (() => { try { return localStorage.getItem("kl-admin") || ""; } catch { return ""; } })();
 const login = document.getElementById("login");
 login.onsubmit = e => { e.preventDefault(); key = document.getElementById("pw").value; load(); };

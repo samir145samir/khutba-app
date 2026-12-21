@@ -94,3 +94,26 @@ new_sqlite_classes = ["Session", "Directory"]
 [[env.eu.migrations]]
 tag = "v2"
 new_sqlite_classes = ["Stats"]
+
+# Local test server for CI: same as production, but without Workers AI
+# (that needs a Cloudflare login) - speech then goes to the STT_* provider.
+[env.ci]
+name = "khutba-live-ci"
+routes = []
+
+[[env.ci.durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "Session"
+
+[[env.ci.durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "Directory"
+
+[[env.ci.durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
+[[env.ci.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Session", "Directory", "Stats"]
+

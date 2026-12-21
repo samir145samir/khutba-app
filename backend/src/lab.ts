@@ -39,7 +39,7 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
         return json({ text: (r?.text ?? "").trim(), ms: Date.now() - t0 });
       }
       const m = newMeter();
-      const text = await transcribe(env, wav, "ar", m);
+      const text = await transcribe({ ...env, STT_ENGINE: "openai" }, wav, "ar", m);
       return json({ text, ms: Date.now() - t0, usd: m.usd });
     } catch (e) { return json({ error: String(e) }, 502); }
   }
