@@ -78,6 +78,12 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
       return json({ text: out.segments.map((s) => s.english).join(" "), ms: Date.now() - t0, usage: r?.usage ?? null, raw: out.segments.length ? undefined : raw.slice(0, 400) });
     } catch (e) { return json({ error: String(e) }, 502); }
   }
+  // Which Telegram chat wrote to the bot (to pin it as TELEGRAM_CHAT_ID).
+  if (action === "chat" && request.method === "POST") {
+    const r = (await (await fetch(`https://api.telegram.org/bot${(env as any).TELEGRAM_BOT_TOKEN}/getUpdates`)).json()) as any;
+    const chats = (r?.result ?? []).map((u: any) => u.message?.chat).filter((c: any) => c?.type === "private").map((c: any) => c.id);
+    return json({ chats: [...new Set(chats)] });
+  }
   // Test message through the owner's configured channel (Telegram or ntfy).
   if (action === "ping" && request.method === "POST") {
     const mem = new Map<string, unknown>();
