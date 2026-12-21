@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
+import { notify, dashboardURL } from "./notify";
 
 /**
  * Knows where live khutbahs are happening. A phone sends its position and
@@ -128,6 +129,17 @@ export class Directory extends DurableObject<Env> {
     for (const k of ["usd", "inTok", "cachedTok", "outTok", "audioSec"]) u[k] += Number(m?.[k]) || 0;
     u.calls += 1;
     await this.ctx.storage.put(key, u);
+    const limit = this.limit();
+    for (const [share, prio] of [[0.8, 4], [1, 5]] as const) {
+      if (u.usd >= limit * share) {
+        await notify(this.env, this.ctx.storage, {
+          key: `budget${share}:${this.day()}`, cooldownMin: Infinity, priority: prio, tags: ["money_with_wings"],
+          title: share === 1 ? "Tagesbudget erreicht: Übersetzung pausiert" : "Tagesbudget zu 80 % verbraucht",
+          message: `Heute ${u.usd.toFixed(2)} $ von ${limit} $.` + (share === 1 ? " Bis Mitternacht (UTC) wird nicht mehr übersetzt. Budget anpassen: DAILY_BUDGET_USD." : ""),
+          click: dashboardURL(this.env),
+        });
+      }
+    }
     return json({ ok: true });
   }
 

@@ -248,8 +248,13 @@ export class Session extends DurableObject<Env> {
     if (denied) return denied;
     const wav = await request.arrayBuffer();
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
+    // Test runs: the phone sends its own measurements; everything is recorded.
+    const clientTrace = parseTrace(request.headers.get("x-test-trace"));
+    const audioSec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
+    const trace: Record<string, unknown> = { at: Date.now(), audioSec: round(audioSec, 1), client: clientTrace };
     if (await this.overBudget()) {
       this.broadcast({ type: "notice", text: "Translation is paused: today's limit for the free service is reached." });
+      if (clientTrace) await this.trace({ ...trace, error: "daily budget reached" });
       return json({ error: "Today's translation limit is reached. Please try again tomorrow." }, 503);
     }
     const meter = newMeter();
@@ -260,28 +265,52 @@ export class Session extends DurableObject<Env> {
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
     let text: string;
     try { text = await transcribe(this.env, wav, src, meter); }
-    catch (e) { await this.count("error", { what: "speech" }); throw e; }
+    catch (e) {
+      await this.count("error", { what: "speech" });
+      if (clientTrace) await this.trace({ ...trace, sttMs: Date.now() - started, error: `speech: ${String(e).slice(0, 200)}` });
+      throw e;
+    }
+    const sttMs = Date.now() - started;
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
+    trace.sttMs = sttMs;
+    trace.engine = meter.sttFallback ? "openai-fallback"
+      : this.env.AI && (this.env.STT_ENGINE ?? "cf") === "cf" ? "cloudflare" : "openai";
+    trace.heard = text;
     // After a host change the new phone resends its last seconds: drop the repeat.
     const device = request.headers.get("x-device-id") ?? "";
     const lastUploader = await this.ctx.storage.get<string>("lastUploader");
     if (lastUploader && lastUploader !== device) {
       const st = await this.state();
       const tail = [...st.history.slice(-3).map((s) => s.arabic), st.pending].join(" ");
-      text = removeOverlap(tail, text);
+      const cut = removeOverlap(tail, text);
+      if (cut !== text) trace.overlapRemoved = text.length - cut.length;
+      text = cut;
+      trace.hostChange = true;
     }
     await this.ctx.storage.put("lastUploader", device);
     try {
+      const t1 = Date.now();
       const added = await this.process(text, false, meter);
-      // 16 kHz mono 16 bit: 32,000 bytes per second.
-      await this.count("audio", { sec: Math.max(0, wav.byteLength - 44) / 32000, ms: added.length ? Date.now() - started : 0 });
+      const total = Date.now() - started;
+      await this.count("audio", { sec: audioSec, ms: added.length ? total : 0 });
+      if (clientTrace) {
+        const st = await this.state();
+        await this.trace({ ...trace, translateMs: Date.now() - t1, totalMs: total, out: added, pending: st.pending,
+                           readers: this.openSockets().length, usd: round(meter.usd, 5) });
+      }
       return json({ text, segments: added });
     } catch (e) {
       await this.count("error", { what: "translation" });
+      if (clientTrace) await this.trace({ ...trace, totalMs: Date.now() - started, error: `translation: ${String(e).slice(0, 200)}` });
       throw e;
     } finally {
       await this.report(meter);
     }
+  }
+
+  /** One line of a test run's record (kept 7 days, see stats.ts). */
+  private async trace(entry: Record<string, unknown>) {
+    await this.count("trace", { entry });
   }
 
   private async end(request: Request): Promise<Response> {
@@ -430,3 +459,24 @@ export class Session extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(last + EXPIRE_MS);
   }
 }
+
+function round(x: number, digits: number): number {
+  const f = 10 ** digits;
+  return Math.round(x * f) / f;
+}
+
+/** Measurements the phone sends during a test run (header X-Test-Trace, JSON). */
+function parseTrace(header: string | null): Record<string, unknown> | null {
+  if (!header) return null;
+  try {
+    const o = JSON.parse(header);
+    if (!o || typeof o !== "object") return null;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(o).slice(0, 20)) {
+      if (typeof v === "number" || typeof v === "boolean") out[k] = v;
+      else if (typeof v === "string") out[k] = v.slice(0, 40);
+    }
+    return out;
+  } catch { return {}; }
+}
+

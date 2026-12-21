@@ -10,11 +10,16 @@ routes = [
 ]
 
 # Secrets (set with `npx wrangler secret put NAME`):
-#   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password)
+#   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password),
+#   NTFY_TOPIC (push messages to the owner, see src/notify.ts)
 
 # Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
 # Groq: base URLs https://api.groq.com/openai/v1, models
 # whisper-large-v3-turbo and openai/gpt-oss-120b.
+# Friday 19:00 UTC (20:00 in Berlin in winter, 21:00 in summer): push report.
+[triggers]
+crons = ["0 19 * * 5"]
+
 # Workers AI (used only by the test bench in src/lab.ts for now).
 [ai]
 binding = "AI"
@@ -26,6 +31,7 @@ TRANSLATE_BASE_URL = "https://api.openai.com/v1"
 TRANSLATE_MODEL = "gpt-5.4-mini"
 # Emergency stop: no AI requests after this much is spent in one day (UTC).
 DAILY_BUDGET_USD = "10"
+PUBLIC_URL = "https://openkhutbah.com"
 
 # Burst protection per device: 40 requests per minute.
 [[ratelimits]]

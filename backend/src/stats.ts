@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
 import { distanceMeters, JOIN_RADIUS_M } from "./directory";
+import { notify, dashboardURL } from "./notify";
 
 /**
  * Anonymous usage statistics. Counts what happens, never who does it:
@@ -35,6 +36,8 @@ interface DayAgg {
 interface Mosque {
   id: string; lat: number; lon: number; name: string; city: string; country: string; created: number; last: number;
 }
+
+interface TraceMeta { session: string; code: string; started: number; last: number; n: number }
 
 interface MosqueDay { readers: number; peak: number; audioSec: number; sessions?: number; lang: Counts; ch: Counts; }
 
@@ -79,6 +82,9 @@ export class Stats extends DurableObject<Env> {
       case "public": return json(await this.publicStats());
       case "admin": return json(await this.admin());
       case "mosque": return json(await this.mosqueReport(url.searchParams.get("id") ?? ""));
+      case "trace": return this.addTrace(body);
+      case "trace-get": return json(await this.getTrace(url.searchParams.get("code") ?? ""));
+      case "summary": return json(await this.fridaySummary(url.searchParams.get("send") === "1"));
       case "mosque-of": {
         const m = await this.ctx.storage.get<{ m: string }>(`sm:${url.searchParams.get("session") ?? ""}`);
         return json({ mosque: m?.m ?? null });
@@ -173,7 +179,9 @@ export class Stats extends DurableObject<Env> {
     }
     const now = Date.now();
     const name = clean(b?.place, 80);
+    let isNew = false;
     if (!best) {
+      isNew = true;
       best = { id: crypto.randomUUID().replace(/-/g, "").slice(0, 10), lat: Math.round(lat * 1000) / 1000,
                lon: Math.round(lon * 1000) / 1000, name, city: clean(b?.city), country: clean(b?.country, 4), created: now, last: now };
     }
@@ -185,6 +193,14 @@ export class Stats extends DurableObject<Env> {
     await this.ctx.storage.put(`sm:${session}`, { m: best.id, t: now });
     await this.mosqueDay(best.id, (d) => { d.sessions = (d.sessions ?? 0) + 1; });
     await this.day((a) => { a.sessions += 1; });
+    if (isNew) {
+      await notify(this.env, this.ctx.storage, {
+        key: `newmosque:${best.id}`, cooldownMin: Infinity, priority: 3, tags: ["tada"],
+        title: "Neue Moschee",
+        message: `${best.name || "Eine neue Moschee"}${best.city ? ` (${best.city})` : ""} hat gerade die erste Khutba gestartet.`,
+        click: dashboardURL(this.env),
+      });
+    }
     return json({ mosque: best.id });
   }
 
@@ -216,7 +232,10 @@ export class Stats extends DurableObject<Env> {
       bump(a.country, clean(b?.country, 4));
       bump(a.city, clean(b?.city));
     }
-    if (ch !== "tv") await this.active(device, a, "readers");
+    if (ch !== "tv") {
+      await this.active(device, a, "readers");
+      await this.milestone();
+    }
     if (ch === "app") await this.active(device, a);
     await this.ctx.storage.put(key, a);
     await this.scheduleCleanup();
@@ -258,12 +277,64 @@ export class Stats extends DurableObject<Env> {
     });
     const mosque = await this.mosqueOf(b?.session);
     if (mosque) await this.mosqueDay(mosque, (d) => { d.audioSec += sec; });
+    if (ms > 10_000) {
+      const now = Date.now();
+      const slow = ((await this.ctx.storage.get<number[]>("slow")) ?? []).filter((t) => now - t < 10 * 60_000);
+      slow.push(now);
+      await this.ctx.storage.put("slow", slow);
+      if (slow.length >= 3) {
+        await notify(this.env, this.ctx.storage, {
+          key: "slow", cooldownMin: 60, priority: 4, tags: ["hourglass"],
+          title: "Übersetzung langsam",
+          message: `${slow.length}× über 10 Sekunden bis zum Text in den letzten 10 Minuten.`,
+          click: dashboardURL(this.env),
+        });
+      }
+    }
     return json({ ok: true });
   }
 
   private async error(b: any): Promise<Response> {
-    await this.day((a) => bump(a.err, clean(b?.what, 20) || "other"));
+    const what = clean(b?.what, 20) || "other";
+    await this.day((a) => bump(a.err, what));
+    if (what === "stt_fallback") {
+      await notify(this.env, this.ctx.storage, {
+        key: `stt_fallback:${dayKey()}`, cooldownMin: Infinity, priority: 3, tags: ["arrows_counterclockwise"],
+        title: "Spracherkennung über OpenAI",
+        message: "Cloudflare-Whisper hat nicht geantwortet oder das Gratis-Kontingent ist aufgebraucht. Ab jetzt übernimmt OpenAI, die Übersetzung läuft normal weiter.",
+        click: dashboardURL(this.env),
+      });
+      return json({ ok: true });
+    }
+    // Several real errors within 10 minutes: tell the owner (at most every 30 min).
+    const now = Date.now();
+    const recent = ((await this.ctx.storage.get<number[]>("ew")) ?? []).filter((t) => now - t < 10 * 60_000);
+    recent.push(now);
+    await this.ctx.storage.put("ew", recent);
+    if (recent.length >= 3) {
+      await notify(this.env, this.ctx.storage, {
+        key: "errors", cooldownMin: 30, priority: 5, tags: ["rotating_light"],
+        title: "Fehler häufen sich",
+        message: `${recent.length} Fehler in den letzten 10 Minuten (zuletzt: ${what === "speech" ? "Spracherkennung" : what === "translation" ? "Übersetzung" : what}).`,
+        click: dashboardURL(this.env),
+      });
+    }
     return json({ ok: true });
+  }
+
+  /** Readers this week passing 10, 50, 100 ... : one message per milestone. */
+  private async milestone() {
+    const week = (await this.ctx.storage.get<Counts>(`w:${weekKey()}`)) ?? {};
+    const readers = week.readers ?? 0;
+    for (const m of [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000]) {
+      if (readers === m) {
+        await notify(this.env, this.ctx.storage, {
+          key: `milestone:${weekKey()}:${m}`, cooldownMin: Infinity, priority: 3, tags: ["tada"],
+          title: `${m} Leser diese Woche`, message: `Open Khutbah hat diese Woche ${m} verschiedene Leser erreicht.`,
+          click: dashboardURL(this.env),
+        });
+      }
+    }
   }
 
   // MARK: Housekeeping: delete salts and hashes once their period is over
@@ -294,10 +365,76 @@ export class Stats extends DurableObject<Env> {
     const links = await this.ctx.storage.list<{ t: number }>({ prefix: "sm:" });
     const oldLinks = [...links].filter(([, v]) => now - v.t > 60 * 86_400_000).map(([k]) => k);
     for (let i = 0; i < oldLinks.length; i += 128) await this.ctx.storage.delete(oldLinks.slice(i, i + 128));
+    // Test-run records are kept 7 days.
+    const metas = await this.ctx.storage.list<TraceMeta>({ prefix: "tm:" });
+    for (const [k, m] of metas) {
+      if (now - m.last < 7 * 86_400_000) continue;
+      const lines = await this.ctx.storage.list({ prefix: `tr:${m.session}:` });
+      const keys = [...lines.keys(), k, `tc:${m.code}`];
+      for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
+    }
     // Mosques not used for over a year are forgotten.
     const ms = await this.ctx.storage.list<Mosque>({ prefix: "m:" });
     for (const [k, m] of ms) if (now - m.last > MOSQUE_KEEP_DAYS * 86_400_000) await this.ctx.storage.delete(k);
     await this.ctx.storage.setAlarm(now + 6 * 3600_000);
+  }
+
+  // MARK: Test runs
+
+  private async addTrace(b: any): Promise<Response> {
+    const session = typeof b?.session === "string" ? b.session : "";
+    if (!session || typeof b?.entry !== "object") return json({ ok: false });
+    let meta = await this.ctx.storage.get<TraceMeta>(`tm:${session}`);
+    if (!meta) {
+      const code = session.replace(/-/g, "").slice(0, 6).toUpperCase();
+      meta = { session, code, started: Date.now(), last: Date.now(), n: 0 };
+      await this.ctx.storage.put(`tc:${code}`, session);
+      await notify(this.env, this.ctx.storage, {
+        key: `test:${session}`, cooldownMin: Infinity, priority: 3, tags: ["test_tube"],
+        title: `Testlauf gestartet · ${code}`,
+        message: "Live mitverfolgen auf dem Laptop (Link antippen).",
+        click: dashboardURL(this.env, `/admin/test/${code}`),
+      });
+    }
+    if (meta.n >= 3000) return json({ ok: false });
+    meta.n += 1;
+    meta.last = Date.now();
+    await this.ctx.storage.put(`tr:${session}:${String(meta.n).padStart(5, "0")}`, { seq: meta.n, ...b.entry });
+    await this.ctx.storage.put(`tm:${session}`, meta);
+    await this.scheduleCleanup();
+    return json({ ok: true });
+  }
+
+  private async getTrace(code: string) {
+    const c = code.replace(/[^0-9a-fA-F-]/g, "");
+    const session = c.length > 8 ? c.toLowerCase() : await this.ctx.storage.get<string>(`tc:${c.toUpperCase()}`);
+    if (!session) return { found: false };
+    const meta = await this.ctx.storage.get<TraceMeta>(`tm:${session}`);
+    if (!meta) return { found: false };
+    const lines = await this.ctx.storage.list({ prefix: `tr:${session}:` });
+    return { found: true, meta, entries: [...lines.values()] };
+  }
+
+  /** Friday evening: one message with the day's numbers. */
+  private async fridaySummary(send: boolean) {
+    const d = dayKey();
+    const a = { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(`a:${d}`)) ?? {}) };
+    const mosques = a.ev.mosques_active ?? 0;
+    const errors = Object.entries(a.err).filter(([k]) => k !== "stt_fallback").reduce((x, [, n]) => x + n, 0);
+    const langs = Object.entries(a.lang).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k]) => k).join(", ");
+    const lat = a.latN ? (a.latSum / a.latN / 1000).toFixed(1) : "–";
+    const text = a.readers || a.sessions
+      ? `${a.readers} Leser in ${mosques} Moschee${mosques === 1 ? "" : "n"} · ${a.sessions} Khutba${a.sessions === 1 ? "" : "s"} · ${Math.round(a.audioSec / 60)} Min. Audio\n`
+        + `Sprachen: ${langs || "–"} · Ø ${lat} s bis zum Text · Fehler: ${errors}`
+        + (a.err.stt_fallback ? ` · ${a.err.stt_fallback}× OpenAI-Ersatz` : "")
+      : "Heute keine Khutba über Open Khutbah.";
+    if (send) {
+      await notify(this.env, this.ctx.storage, {
+        key: `summary:${d}`, cooldownMin: Infinity, priority: 2, tags: ["bar_chart"],
+        title: "Freitagsbericht", message: text, click: dashboardURL(this.env),
+      });
+    }
+    return { text };
   }
 
   // MARK: Reading

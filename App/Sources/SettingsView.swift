@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
     @AppStorage("sourceLang") private var sourceLang = "auto"
     @AppStorage("statsEnabled") private var statsEnabled = true
+    @AppStorage("testRun") private var testRun = false
 
     var body: some View {
         NavigationStack {
@@ -45,11 +46,19 @@ struct SettingsView: View {
                 } footer: {
                     Text("Plays a sample khutbah without using the microphone.")
                 }
-                Section("Advanced") {
+                Section {
                     TextField("Server address", text: $backendURL)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
+                    Toggle("Test run (detailed log)", isOn: $testRun)
+                    if let rec = TestRun.lastRecording {
+                        ShareLink(item: rec) { Label("Share last test recording", systemImage: "waveform") }
+                    }
+                } header: {
+                    Text("Advanced")
+                } footer: {
+                    Text("For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone.")
                 }
                 Section("About") {
                     Text("Quran text and the verified Quran translations come from QuranEnc (Russian: Elmir Kuliev via Tanzil) and are stored on your phone. Translations of the khutbah itself are made by AI and can contain mistakes.")

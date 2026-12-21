@@ -33,6 +33,9 @@ final class LiveSession: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private let levelBox = LevelBox()
     @Published private(set) var sessionID: String?
+    /// Code of the running test run (Settings › Advanced › Test run).
+    @Published private(set) var testCode: String?
+    private var testRun: TestRun?
     private var placeName: String?
 
     // MARK: Finding the session
@@ -264,9 +267,9 @@ final class LiveSession: ObservableObject {
             pipe.setUploading(uploading)
             return
         }
-        let (stream, cont) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .unbounded)
+        let (stream, cont) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
-        let pipe = ChunkPipe(onChunk: { cont.yield($0) },
+        let pipe = ChunkPipe(onChunk: { cont.yield(TimedChunk(samples: $0, at: Date())) },
                              onLevel: { [weak self] lvl in
                                  box.value = lvl
                                  Task { @MainActor in self?.level = lvl }
@@ -285,12 +288,23 @@ final class LiveSession: ObservableObject {
         self.pipe = pipe
         pipe.setUploading(uploading)
         UIApplication.shared.isIdleTimerDisabled = true
+        let run: TestRun? = TestRun.enabled ? TestRun() : nil
+        testRun = run
+        if run != nil, let code = shareLinks?.code { testCode = code }
 
         // Uploads strictly one after another, so the text stays in order.
         uploader = Task { [weak self] in
             for await chunk in stream {
                 guard let client = self?.client else { continue }
-                let result = await client.upload(wav: WAVEncoder.encode(chunk))
+                var trace: String?
+                if let run {
+                    run.write(chunk.samples)
+                    trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000))
+                    if let code = self?.shareLinks?.code { self?.testCode = code }
+                }
+                let sent = Date()
+                let result = await client.upload(wav: WAVEncoder.encode(chunk.samples), trace: trace)
+                run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
                 switch result {
                 case .ok: await MainActor.run { self?.errorMessage = nil }
                 case .notHost: await MainActor.run { self?.pipe?.setUploading(false) }
@@ -306,6 +320,10 @@ final class LiveSession: ObservableObject {
         self.audio = nil
         pipe?.finish()
         pipe = nil
+        let run = testRun
+        testRun = nil
+        // Let the last chunk reach the file before it is closed.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { run?.finish() }
         level = 0
         levelBox.value = 0
         UIApplication.shared.isIdleTimerDisabled = false
@@ -349,6 +367,12 @@ final class LiveSession: ObservableObject {
         listeners = 37
         level = 0.55
     }
+}
+
+/// One chunk of speech and when it was cut (to measure waiting time).
+struct TimedChunk: Sendable {
+    let samples: [Float]
+    let at: Date
 }
 
 /// Thread-safe holder for the latest microphone level.

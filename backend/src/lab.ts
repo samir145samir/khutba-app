@@ -7,6 +7,7 @@
  *   POST /v1/lab/translate                     {engine, ar, context, target}
  *        engine: "openai" (the live setup) or "cf:<Workers AI model id>"
  */
+import { notify } from "./notify";
 import { json, transcribe, translate, systemPrompt, parseTranslation, WHISPER_PROMPT, newMeter, type Env, type ContextPair } from "./providers";
 
 const LAB_KEY_SHA256 = "e0cb7433926c27e5a38105f5b75494d8973c5a3846fac11a9393f891e3dc84fa";
@@ -23,8 +24,13 @@ function base64(buf: ArrayBuffer): string {
   return btoa(s);
 }
 
+export async function labKeyOk(request: Request): Promise<boolean> {
+  const k = request.headers.get("x-lab-key");
+  return !!k && (await sha256(k)) === LAB_KEY_SHA256;
+}
+
 export async function lab(request: Request, env: Env & { AI?: any }, action: string): Promise<Response> {
-  if ((await sha256(request.headers.get("x-lab-key") ?? "")) !== LAB_KEY_SHA256) return json({ error: "not found" }, 404);
+  if (!(await labKeyOk(request))) return json({ error: "not found" }, 404);
   const url = new URL(request.url);
   const t0 = Date.now();
 
@@ -71,6 +77,14 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
       catch { return json({ error: "not JSON", raw: raw.slice(0, 600), ms: Date.now() - t0 }, 200); }
       return json({ text: out.segments.map((s) => s.english).join(" "), ms: Date.now() - t0, usage: r?.usage ?? null, raw: out.segments.length ? undefined : raw.slice(0, 400) });
     } catch (e) { return json({ error: String(e) }, 502); }
+  }
+  // Sends one push message to a given topic (checks the path to ntfy from the server).
+  if (action === "notify" && request.method === "POST") {
+    const b = (await request.json()) as { topic: string; title?: string; message?: string };
+    const mem = new Map<string, unknown>();
+    const ok = await notify({ ...env, NTFY_TOPIC: b.topic } as any, { get: async (k: string) => mem.get(k) as any, put: async (k: string, v: unknown) => { mem.set(k, v); } },
+      { key: "lab", title: b.title ?? "Test", message: b.message ?? "Test", priority: 5, cooldownMin: 0 });
+    return json({ ok });
   }
   return json({ error: "not found" }, 404);
 }

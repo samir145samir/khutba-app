@@ -1,0 +1,25 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { notify } from "../src/notify.ts";
+
+function memory() {
+  const m = new Map<string, unknown>();
+  return { get: async <T>(k: string) => m.get(k) as T | undefined, put: async (k: string, v: unknown) => { m.set(k, v); } };
+}
+
+test("notify: sends once per cooldown, nothing without a topic", async () => {
+  const orig = globalThis.fetch;
+  const sent: any[] = [];
+  globalThis.fetch = (async (_u: string, init: any) => { sent.push(JSON.parse(init.body)); return new Response("{}"); }) as any;
+  try {
+    const st = memory();
+    const n = { key: "x", title: "Fehler", message: "3 Fehler", priority: 5 as const, cooldownMin: 30 };
+    assert.equal(await notify({} as any, st, n), false);              // no topic: off
+    assert.equal(await notify({ NTFY_TOPIC: "t" } as any, st, n), true);
+    assert.equal(await notify({ NTFY_TOPIC: "t" } as any, st, n), false); // cooldown
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].topic, "t");
+    assert.equal(sent[0].priority, 5);
+    assert.equal(sent[0].title, "Fehler");
+  } finally { globalThis.fetch = orig; }
+});

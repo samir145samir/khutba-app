@@ -281,3 +281,83 @@ let last; const _render = render; render = d => { last = d; _render(d); };
 addEventListener("resize", () => { if (last) _render(last); });
 load(); setInterval(() => { if (key) load(); }, 60000);`, "de");
 }
+
+// MARK: Test run, live view for the laptop
+
+export function testPage(code: string): Response {
+  return page(`Testlauf ${code}`, `
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1>Testlauf ${code.replace(/[^A-Za-z0-9-]/g, "")}</h1><span class="sub" id="upd" style="margin:0">verbinde…</span></div>
+<form id="login" class="card" style="max-width:360px;display:none;margin-top:16px">
+  <h2>Passwort</h2>
+  <input id="pw" type="password" autocomplete="current-password" style="width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+  <button style="margin-top:10px;font:inherit;padding:8px 14px;border-radius:8px;border:0;background:var(--accent);color:#fff">Öffnen</button>
+  <div class="note" id="err"></div>
+</form>
+<div id="dash" style="display:none">
+  <div class="grid" id="tiles"></div>
+  <div class="card" style="margin-top:12px;overflow-x:auto"><table id="rows"><thead><tr>
+    <th class="num">#</th><th>Zeit</th><th class="num">Audio</th><th>Handy</th><th class="num">Erkennung</th><th class="num">Übersetzung</th><th class="num">Gesamt</th><th>Gehört (roh)</th><th>Übersetzt</th><th>Hinweise</th>
+  </tr></thead><tbody></tbody></table></div>
+  <footer>Aktualisiert sich alle 2 Sekunden. Testläufe werden 7 Tage gespeichert.</footer>
+</div>
+<style>
+  td { vertical-align:top; font-size:12.5px; }
+  td.txt { min-width:220px; max-width:360px; }
+  td.ar { direction:rtl; text-align:right; }
+  tr.bad td { background:color-mix(in srgb, var(--live) 12%, transparent); }
+  tr.warn td { background:color-mix(in srgb, var(--accent2) 18%, transparent); }
+  .pill { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; border:1px solid var(--line); margin:0 4px 2px 0; white-space:nowrap; }
+  .pill.r { border-color:var(--live); color:var(--live); }
+</style>`, `
+const CODE = ${JSON.stringify(code)};
+let key = (() => { try { return localStorage.getItem("kl-admin") || ""; } catch { return ""; } })();
+const login = document.getElementById("login");
+login.onsubmit = e => { e.preventDefault(); key = document.getElementById("pw").value; load(); };
+const esc = t => String(t ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+const s1 = ms => ms == null ? "–" : (ms / 1000).toFixed(1) + " s";
+const med = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : null; };
+const p90 = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length ? b[Math.floor(b.length * 0.9)] : null; };
+async function load() {
+  const r = await fetch("/v1/trace/" + CODE, { headers: { "x-admin-key": key } });
+  if (r.status === 401 || r.status === 503) { login.style.display = "block"; document.getElementById("dash").style.display = "none";
+    document.getElementById("err").textContent = r.status === 503 ? "ADMIN_KEY fehlt auf dem Server." : (key ? "Falsches Passwort." : ""); return; }
+  try { localStorage.setItem("kl-admin", key); } catch {}
+  login.style.display = "none"; document.getElementById("dash").style.display = "block";
+  const d = await r.json();
+  document.getElementById("upd").textContent = d.found ? "Stand " + new Date().toLocaleTimeString("de-DE") : "Noch keine Daten – Testlauf in der App einschalten und aufnehmen.";
+  if (!d.found) return;
+  render(d);
+}
+function issues(e) {
+  const out = [];
+  if (e.error) out.push(["Fehler: " + e.error, 1]);
+  if (e.engine === "openai-fallback") out.push(["OpenAI-Ersatz", 0]);
+  if (e.heard === "" ) out.push(["nichts erkannt", 1]);
+  if (e.totalMs > 8000) out.push(["langsam", 1]); else if (e.totalMs > 5000) out.push(["etwas langsam", 0]);
+  if (e.sttMs > 4000) out.push(["Erkennung langsam", 0]);
+  if (e.client && e.client.level != null && e.client.level < 0.05) out.push(["sehr leise", 1]);
+  if (e.client && e.client.queuedMs > 3000) out.push(["Handy wartete " + s1(e.client.queuedMs), 0]);
+  if (e.hostChange) out.push(["Handy-Wechsel" + (e.overlapRemoved ? ", Wiederholung entfernt" : ""), 0]);
+  if (e.client && e.client.thermal >= 2) out.push(["Handy heiß", 1]);
+  return out;
+}
+function render(d) {
+  const E = d.entries, tot = E.map(e => e.totalMs), stt = E.map(e => e.sttMs), tr = E.map(e => e.translateMs);
+  const errs = E.filter(e => e.error).length, slow = E.filter(e => e.totalMs > 8000).length, oai = E.filter(e => e.engine === "openai-fallback").length;
+  const empty = E.filter(e => e.heard === "").length, audio = E.reduce((a, e) => a + (e.audioSec || 0), 0), usd = E.reduce((a, e) => a + (e.usd || 0), 0);
+  const last = E[E.length - 1] || {}, c = last.client || {};
+  const tiles = [["Abschnitte", E.length], ["Audio", Math.round(audio / 60) + " Min."], ["Median bis Text", s1(med(tot))], ["90 % unter", s1(p90(tot))],
+    ["Median Erkennung", s1(med(stt))], ["Median Übersetzung", s1(med(tr))], ["Langsam (> 8 s)", slow], ["Fehler", errs], ["OpenAI-Ersatz", oai], ["Nichts erkannt", empty],
+    ["Kosten", "$" + usd.toFixed(3)], ["Handy", (c.battery != null ? Math.round(c.battery * 100) + " %" : "–") + (c.charging ? " ⚡" : "") + (c.net ? " · " + c.net : "")]];
+  document.getElementById("tiles").innerHTML = tiles.map(([l, v]) => '<div class="card tile"><div class="v" style="font-size:22px">' + esc(v) + '</div><div class="l">' + l + '</div></div>').join("");
+  document.querySelector("#rows tbody").innerHTML = E.slice().reverse().map(e => {
+    const is = issues(e), bad = is.some(x => x[1]), cl = e.client || {};
+    const phone = [cl.level != null ? "Pegel " + Math.round(cl.level * 100) : "", cl.queuedMs != null ? "wartete " + s1(cl.queuedMs) : "", cl.prevRoundTripMs != null ? "vorher " + s1(cl.prevRoundTripMs) : ""].filter(Boolean).join("<br>");
+    const outText = (e.out || []).map(s => (s.isQuran ? "📖 " : "") + esc(s.english)).join("<br>") + (e.pending ? '<div class="note">offen: <span dir="rtl">' + esc(e.pending.slice(-80)) + '</span></div>' : "");
+    return '<tr class="' + (bad ? "bad" : is.length ? "warn" : "") + '"><td class="num">' + e.seq + '</td><td>' + new Date(e.at).toLocaleTimeString("de-DE") + '</td><td class="num">' + (e.audioSec ?? "–") + ' s</td><td>' + phone
+      + '</td><td class="num">' + s1(e.sttMs) + '<div class="note">' + esc(e.engine || "") + '</div></td><td class="num">' + s1(e.translateMs) + '</td><td class="num"><b>' + s1(e.totalMs) + '</b></td>'
+      + '<td class="txt ar">' + esc(e.heard) + '</td><td class="txt">' + outText + '</td><td>' + is.map(([t, r]) => '<span class="pill' + (r ? " r" : "") + '">' + esc(t) + '</span>').join("") + '</td></tr>';
+  }).join("");
+}
+load(); setInterval(() => { if (key) load(); }, 2000);`, "de");
+}

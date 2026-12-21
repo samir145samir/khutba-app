@@ -114,6 +114,9 @@ struct LiveView: View {
             }
             .foregroundStyle(Theme.text)
 
+            if let code = session.testCode {
+                testRunBar(code)
+            }
             if !session.isDemo {
                 recordButton
             }
@@ -126,6 +129,22 @@ struct LiveView: View {
                 .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
                 .ignoresSafeArea()
         )
+    }
+
+    /// Test run: code for the live view on the laptop, and the recording.
+    private func testRunBar(_ code: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "testtube.2")
+            Text("Test run \(code)").font(.caption.weight(.semibold))
+            Text("openkhutbah.com/admin/test/\(code)").font(.caption2).foregroundStyle(Theme.secondary).lineLimit(1)
+            Spacer()
+            if let rec = TestRun.lastRecording, !session.wantsToHost {
+                ShareLink(item: rec) { Image(systemName: "square.and.arrow.up") }
+            }
+        }
+        .foregroundStyle(Theme.gold)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     @ViewBuilder private var recordButton: some View {

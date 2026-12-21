@@ -36,7 +36,10 @@ await new Promise((r) => setTimeout(r, 800));
 console.log("host role:", role);
 if (Number(delay)) await new Promise((r) => setTimeout(r, Number(delay)));
 for (let i = 0; i < Number(count); i++) {
-  const res = await fetch(`${B}/audio`, { method: "POST", headers: { "x-app-token": "dev", "x-device-id": "ci-host" }, body: wavAt(i) });
+  const headers = { "x-app-token": "dev", "x-device-id": "ci-host" };
+  // TEST=1: behave like the app's test run (sends its own measurements).
+  if (process.env.TEST) headers["x-test-trace"] = JSON.stringify({ seq: i + 1, sec: 15, level: 0.4, queuedMs: 120, net: "wifi", battery: 0.8, charging: true, thermal: 0 });
+  const res = await fetch(`${B}/audio`, { method: "POST", headers, body: wavAt(i) });
   const t0 = Date.now();
   const out = await res.json().catch(() => ({}));
   console.log("chunk", i, res.status, `${Date.now() - t0}ms`, "transcript:", out.text ?? JSON.stringify(out));

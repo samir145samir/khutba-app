@@ -81,3 +81,7 @@
 "Anonymous statistics" = "Anonim istatistik";
 "Privacy" = "Gizlilik";
 "Helps us see how many people read along, in which languages and cities. Counted anonymously: no name, no account, never where your phone is, never what you read. Recordings are not stored." = "Kaç kişinin hangi dillerde ve şehirlerde takip ettiğini görmemize yardımcı olur. Anonim sayılır: isim yok, hesap yok, telefonunuzun nerede olduğu ve ne okuduğunuz asla kaydedilmez. Ses kayıtları saklanmaz.";
+"Test run (detailed log)" = "Test çalıştırması (ayrıntılı kayıt)";
+"Share last test recording" = "Son test kaydını paylaş";
+"For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone." = "Test için: Kayıt sırasında her adım süreleriyle kaydedilir ve bir dizüstü bilgisayarda canlı izlenebilir. Kayıt bu telefonda kalır.";
+"Test run %@" = "Test %@";

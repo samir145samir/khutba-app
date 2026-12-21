@@ -200,15 +200,15 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
 
     enum UploadResult { case ok, notHost, failed(String) }
 
-    func upload(wav: Data) async -> UploadResult {
-        await post("audio", body: wav, contentType: "audio/wav")
+    func upload(wav: Data, trace: String? = nil) async -> UploadResult {
+        await post("audio", body: wav, contentType: "audio/wav", trace: trace)
     }
 
     func end() async -> UploadResult {
         await post("end", body: Data(), contentType: "application/json")
     }
 
-    private func post(_ action: String, body: Data, contentType: String) async -> UploadResult {
+    private func post(_ action: String, body: Data, contentType: String, trace: String? = nil) async -> UploadResult {
         guard let url = config.url(action) else { return .failed("no server") }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -217,6 +217,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         req.setValue(contentType, forHTTPHeaderField: "Content-Type")
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        if let trace { req.setValue(trace, forHTTPHeaderField: "X-Test-Trace") }
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0

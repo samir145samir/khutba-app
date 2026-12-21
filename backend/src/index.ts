@@ -20,8 +20,8 @@ export { Session } from "./session";
 export { Directory } from "./directory";
 export { Stats } from "./stats";
 import { livePage } from "./web";
-import { publicPage, mosquePage, adminPage } from "./pages";
-import { lab } from "./lab";
+import { publicPage, mosquePage, adminPage, testPage } from "./pages";
+import { lab, labKeyOk } from "./lab";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
 function withPlace(request: Request): Request {
@@ -43,10 +43,16 @@ function sameSecret(a: string, b: string): boolean {
 const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|summary)$/;
 
 export default {
+  /** Cron (wrangler.toml): Friday evening report as a push message. */
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    if (!env.STATS) return;
+    await env.STATS.get(env.STATS.idFromName("global")).fetch("https://stats/summary?send=1");
+  },
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true });
-    const labPath = url.pathname.match(/^\/v1\/lab\/(stt|translate)$/);
+    const labPath = url.pathname.match(/^\/v1\/lab\/(stt|translate|notify)$/);
     if (labPath) return lab(request, env as any, labPath[1]);
     const stats = env.STATS?.get(env.STATS.idFromName("global"));
     const directory = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
@@ -57,6 +63,15 @@ export default {
       if (url.hostname.startsWith("www.")) return Response.redirect(`https://${url.hostname.slice(4)}${url.pathname}${url.search}`, 301);
       if (url.pathname === "/" || url.pathname === "/stats") return publicPage();
       if (url.pathname === "/admin") return adminPage();
+      const tp = url.pathname.match(/^\/admin\/test\/([A-Za-z0-9-]{6,64})$/);
+      if (tp) return testPage(tp[1]);
+      const tj = url.pathname.match(/^\/v1\/trace\/([A-Za-z0-9-]{6,64})$/);
+      if (tj && stats) {
+        const adminOk = !!env.ADMIN_KEY && sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY);
+        const labOk = await labKeyOk(request);
+        if (!adminOk && !labOk) return json({ error: "unauthorized" }, env.ADMIN_KEY ? 401 : 503);
+        return stats.fetch(`https://stats/trace-get?code=${tj[1]}`);
+      }
       const mp = url.pathname.match(/^\/m\/([a-f0-9]{10})$/);
       if (mp) return mosquePage(mp[1]);
       const rp = url.pathname.match(/^\/r\/([a-z0-9-]{1,64})$/);
