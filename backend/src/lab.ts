@@ -78,6 +78,13 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
       return json({ text: out.segments.map((s) => s.english).join(" "), ms: Date.now() - t0, usage: r?.usage ?? null, raw: out.segments.length ? undefined : raw.slice(0, 400) });
     } catch (e) { return json({ error: String(e) }, 502); }
   }
+  // Test message through the owner's configured channel (Telegram or ntfy).
+  if (action === "ping" && request.method === "POST") {
+    const mem = new Map<string, unknown>();
+    const ok = await notify(env, { get: async (k: string) => mem.get(k) as any, put: async (k: string, v: unknown) => { mem.set(k, v); } },
+      { key: "ping", title: "Open Khutbah ist verbunden", message: "Ab jetzt bekommst du hier Fehler, Budget-Warnungen, neue Moscheen, Testläufe und den Freitagsbericht.", priority: 5, cooldownMin: 0, tags: ["tada"], click: "https://openkhutbah.com/admin" });
+    return json({ ok });
+  }
   // Sends one push message to a given topic (checks the path to ntfy from the server).
   if (action === "notify" && request.method === "POST") {
     const b = (await request.json()) as { topic: string; title?: string; message?: string };
