@@ -174,9 +174,21 @@ async function transcribeProvider(env: Env, wav: ArrayBuffer, source = "ar", met
   return cleanTranscript(out.text ?? "");
 }
 
-/** Whisper sometimes repeats its prompt or loops on silence; drop that. */
+/** Phrases Whisper invents on music, the adhan or silence (learned from
+ *  video subtitles). They are never part of a khutbah. */
+const HALLUCINATIONS = [
+  /اشتركوا في (ال)?قناة[^.،]*/gu, /لا تنس(وا|ى)? (ال)?اشتراك[^.،]*/gu, /ترجمة نانسي قنقر/gu, /نانسي قنقر/gu,
+  /شكرا (لكم )?(على|ل)(ل)?مشاهدة/gu, /Altyaz[ıi](?:\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü]*\.?(?:\s?[A-ZÇĞİÖŞÜ]\.)*)?/gu, /İzlediğiniz için teşekkürler/giu,
+  /Thanks? (you )?for watching[.!]?/giu, /Subtitles? by[^.]*/giu, /Amara\.org[^.]*/giu,
+];
+
+/** Whisper sometimes repeats its prompt, loops on silence or invents
+ *  subtitle credits; drop that. */
 export function cleanTranscript(text: string): string {
   let t = text.trim();
+  for (const h of HALLUCINATIONS) t = t.replace(h, " ");
+  t = t.replace(/\s+/g, " ").replace(/^[\s.,،!?]+|[\s,،]+$/g, "").trim();
+  if (t.length < 2) return "";
   if (t && WHISPER_PROMPT.includes(t)) return "";
   // Collapse a phrase repeated 3+ times in a row (a known Whisper failure).
   t = t.replace(/(.{6,}?)(?:\s*\1){2,}/gu, "$1");

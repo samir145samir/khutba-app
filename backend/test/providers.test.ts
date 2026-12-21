@@ -108,3 +108,11 @@ test("speech: falls back to the provider when Cloudflare fails", async () => {
     assert.equal(m.sttFallback, true);
   } finally { globalThis.fetch = orig; }
 });
+
+test("drops subtitle phrases Whisper invents on music and the adhan", () => {
+  assert.equal(cleanTranscript("اشتركوا في القناة"), "");
+  assert.equal(cleanTranscript("Altyazı M.K."), "");
+  assert.equal(cleanTranscript("Altyazı M.K. الله أكبر"), "الله أكبر");
+  assert.equal(cleanTranscript("ترجمة نانسي قنقر"), "");
+  assert.equal(cleanTranscript("أشهد أن محمدا رسول الله"), "أشهد أن محمدا رسول الله");
+});
