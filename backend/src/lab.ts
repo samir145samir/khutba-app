@@ -1,0 +1,73 @@
+/**
+ * Test bench for comparing providers on real khutbah audio and text, used
+ * from the development machine. Locked with a key whose SHA-256 is below
+ * (the key itself is not in the repository). Nothing here is used by the app.
+ *
+ *   POST /v1/lab/stt?engine=openai|cf          body: WAV 16 kHz mono
+ *   POST /v1/lab/translate                     {engine, ar, context, target}
+ *        engine: "openai" (the live setup) or "cf:<Workers AI model id>"
+ */
+import { json, transcribe, translate, systemPrompt, parseTranslation, WHISPER_PROMPT, newMeter, type Env, type ContextPair } from "./providers";
+
+const LAB_KEY_SHA256 = "e0cb7433926c27e5a38105f5b75494d8973c5a3846fac11a9393f891e3dc84fa";
+
+async function sha256(text: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function base64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export async function lab(request: Request, env: Env & { AI?: any }, action: string): Promise<Response> {
+  if ((await sha256(request.headers.get("x-lab-key") ?? "")) !== LAB_KEY_SHA256) return json({ error: "not found" }, 404);
+  const url = new URL(request.url);
+  const t0 = Date.now();
+
+  if (action === "stt" && request.method === "POST") {
+    const wav = await request.arrayBuffer();
+    const engine = url.searchParams.get("engine") ?? "openai";
+    try {
+      if (engine === "cf") {
+        const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+          audio: base64(wav), language: "ar", initial_prompt: WHISPER_PROMPT,
+        });
+        return json({ text: (r?.text ?? "").trim(), ms: Date.now() - t0 });
+      }
+      const m = newMeter();
+      const text = await transcribe(env, wav, "ar", m);
+      return json({ text, ms: Date.now() - t0, usd: m.usd });
+    } catch (e) { return json({ error: String(e) }, 502); }
+  }
+
+  if (action === "translate" && request.method === "POST") {
+    const b = (await request.json()) as { engine: string; ar: string; context?: ContextPair[]; target?: string };
+    const req = { pending: b.ar, context: b.context ?? [], target: b.target ?? "de", flush: true, source: "ar" };
+    try {
+      if (b.engine === "openai") {
+        const m = newMeter();
+        const out = await translate(env, req, m);
+        return json({ text: out.segments.map((s) => s.english).join(" "), ms: Date.now() - t0, usage: m });
+      }
+      const model = b.engine.replace(/^cf:/, "");
+      const r = await env.AI.run(model, {
+        messages: [
+          { role: "system", content: systemPrompt(req.target, "ar") },
+          { role: "user", content: JSON.stringify({ context: req.context.slice(-3), pending: req.pending, flush: true }) },
+        ],
+        max_tokens: 1500,
+        temperature: 0.2,
+      });
+      const raw = typeof r?.response === "string" ? r.response
+        : r?.response ? JSON.stringify(r.response)
+        : r?.choices?.[0]?.message?.content ?? "";
+      const out = parseTranslation(raw, req);
+      return json({ text: out.segments.map((s) => s.english).join(" "), ms: Date.now() - t0, usage: r?.usage ?? null, raw: out.segments.length ? undefined : raw.slice(0, 400) });
+    } catch (e) { return json({ error: String(e) }, 502); }
+  }
+  return json({ error: "not found" }, 404);
+}

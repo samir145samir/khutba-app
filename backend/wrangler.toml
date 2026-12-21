@@ -15,6 +15,10 @@ routes = [
 # Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
 # Groq: base URLs https://api.groq.com/openai/v1, models
 # whisper-large-v3-turbo and openai/gpt-oss-120b.
+# Workers AI (used only by the test bench in src/lab.ts for now).
+[ai]
+binding = "AI"
+
 [vars]
 STT_BASE_URL = "https://api.openai.com/v1"
 STT_MODEL = "gpt-4o-mini-transcribe"

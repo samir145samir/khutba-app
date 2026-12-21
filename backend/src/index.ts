@@ -21,6 +21,7 @@ export { Directory } from "./directory";
 export { Stats } from "./stats";
 import { livePage } from "./web";
 import { publicPage, mosquePage, adminPage } from "./pages";
+import { lab } from "./lab";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
 function withPlace(request: Request): Request {
@@ -45,6 +46,8 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true });
+    const labPath = url.pathname.match(/^\/v1\/lab\/(stt|translate)$/);
+    if (labPath) return lab(request, env as any, labPath[1]);
     const stats = env.STATS?.get(env.STATS.idFromName("global"));
     const directory = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
 
