@@ -1,5 +1,5 @@
 /**
- * Khutba Live backend (Cloudflare Worker + one Durable Object per live session).
+ * Open Khutbah backend (Cloudflare Worker + one Durable Object per live session).
  * Holds the provider API keys so the app never contains them.
  *
  *   POST /v1/locate              { lat, lon, create } -> nearest session (or new one)
@@ -50,7 +50,9 @@ export default {
 
     // Statistics pages and their data.
     if (request.method === "GET") {
-      if (url.pathname === "/stats") return publicPage();
+      // www -> bare domain; the home page shows the live numbers for now.
+      if (url.hostname.startsWith("www.")) return Response.redirect(`https://${url.hostname.slice(4)}${url.pathname}${url.search}`, 301);
+      if (url.pathname === "/" || url.pathname === "/stats") return publicPage();
       if (url.pathname === "/admin") return adminPage();
       const mp = url.pathname.match(/^\/m\/([a-f0-9]{10})$/);
       if (mp) return mosquePage(mp[1]);

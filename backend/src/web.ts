@@ -21,7 +21,7 @@ export function livePage(sessionId: string, mode: "reader" | "tv"): Response {
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Khutba Live${mode === "tv" ? " · TV" : ""}</title>
+<title>Open Khutbah${mode === "tv" ? " · TV" : ""}</title>
 <style>
   :root { --bg:#F4EEE3; --card:#fff; --qcard:#FBF5E8; --text:#1E2430; --sec:#6B6458; --gold:#A9782C; --line:#E6DCCB; --live:#C2402F; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0C1726; --card:#14243A; --qcard:#1A2A40; --text:#F1ECE2; --sec:#9AA6B8; --gold:#D8AE5A; --line:#22344E; --live:#E2604E; } }
@@ -70,7 +70,7 @@ export function livePage(sessionId: string, mode: "reader" | "tv"): Response {
 <body class="${mode === "tv" ? "tv" : ""}">
 <header>
   <span id="dot" class="dot"></span>
-  <h1>Khutba Live</h1>
+  <h1>Open Khutbah</h1>
   <span id="status" class="status">Connecting…</span>
   <select id="lang" aria-label="Language"></select>
 </header>

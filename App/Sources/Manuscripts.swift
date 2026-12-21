@@ -165,7 +165,7 @@ enum ManuscriptExport {
                 for v in vs { out += "[\(v.reference)] \(verseText(v, m).0)\n\(v.arabic)\n\n" }
             }
         }
-        out += "Translated live with Khutba Live. Khutbah translations are made by AI and can contain mistakes."
+        out += "Translated live with Open Khutbah. Khutbah translations are made by AI and can contain mistakes."
         return out
     }
 
@@ -203,7 +203,7 @@ enum ManuscriptExport {
                 body += "</div>"
             }
         }
-        body += "<p class='foot'>Translated live with Khutba Live. Khutbah translations are made by AI and can contain mistakes.</p>"
+        body += "<p class='foot'>Translated live with Open Khutbah. Khutbah translations are made by AI and can contain mistakes.</p>"
         return """
         <html><head><meta charset='utf-8'><style>
         body { font-family: -apple-system, Helvetica; font-size: 11pt; color: #1E2430; }

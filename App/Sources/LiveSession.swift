@@ -127,7 +127,7 @@ final class LiveSession: ObservableObject {
     func startRecording() async {
         errorMessage = nil
         guard await AudioCapture.requestPermission() else {
-            errorMessage = String(localized: "Microphone access is off. Turn it on in Settings › Khutba Live.")
+            errorMessage = String(localized: "Microphone access is off. Turn it on in Settings › Open Khutbah.")
             return
         }
         wantsToHost = true

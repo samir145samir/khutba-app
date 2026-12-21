@@ -1,4 +1,4 @@
-# Khutba Live
+# Open Khutbah
 
 Native iOS app (SwiftUI) that translates Arabic Friday khutbahs live into English, sentence by sentence. Quran verses are recognized on the phone and shown with their verified translation.
 

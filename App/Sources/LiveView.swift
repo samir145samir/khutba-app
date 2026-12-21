@@ -16,7 +16,7 @@ struct LiveView: View {
                 transcript
                 controls
             }
-            .navigationTitle("Khutba Live")
+            .navigationTitle("Open Khutbah")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

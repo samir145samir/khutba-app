@@ -49,11 +49,11 @@ class_name = "Stats"
 tag = "v3"
 new_sqlite_classes = ["Stats"]
 
-# Own domain: once the domain is in this Cloudflare account, remove the "#"
-# below (and put the real name). The workers.dev address keeps working.
-# routes = [
-#   { pattern = "khutba.live", custom_domain = true },
-# ]
+# Own domain (the workers.dev address keeps working for older app versions).
+routes = [
+  { pattern = "openkhutbah.com", custom_domain = true },
+  { pattern = "www.openkhutbah.com", custom_domain = true },
+]
 
 # Test setup with Mistral (EU). Deployed as a separate worker "khutba-live-eu"
 # so it can be compared with the main one without affecting the app.

@@ -14,7 +14,7 @@
 "Everyone in the mosque can read in their own language. The khutbah language is used when your phone records; “Detect automatically” works for most khutbahs." = "يمكن لكل من في المسجد القراءة بلغته. تُستخدم لغة الخطبة عندما يسجّل هاتفك؛ و«الاكتشاف التلقائي» يناسب معظم الخطب.";
 "If you tap Start recording, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never records unless you tap." = "إذا ضغطت «ابدأ التسجيل» يستمع هاتفك إلى الخطبة ويرسل الصوت إلى خادمنا لتُترجم لجميع الحاضرين. لا يسجّل أبدًا دون أن تضغط.";
 "In the mosque, the live translation appears here by itself when someone is recording. If nobody is, tap Start recording. Quran verses appear with their verified translation." = "في المسجد تظهر الترجمة المباشرة هنا تلقائيًا عندما يسجّل أحدهم. إن لم يكن أحد يسجّل، اضغط «ابدأ التسجيل». تظهر آيات القرآن مع ترجمتها الموثّقة.";
-"Khutba Live" = "Khutba Live";
+"Open Khutbah" = "Open Khutbah";
 "Khutbah" = "خطبة";
 "Khutbah language" = "لغة الخطبة";
 "Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc." = "ترجمات الخطبة من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء. آيات القرآن: ترجمات موثّقة من QuranEnc.";
@@ -66,7 +66,7 @@
 "Translations appear here automatically" = "تظهر الترجمات هنا تلقائيًا";
 "No server is set up yet. Turn on Demo mode in Settings to try the app." = "لم يتم إعداد خادم بعد. فعّل وضع العرض التجريبي في الإعدادات لتجربة التطبيق.";
 "Could not reach the server. Check your internet connection." = "تعذّر الوصول إلى الخادم. تحقق من اتصالك بالإنترنت.";
-"Microphone access is off. Turn it on in Settings › Khutba Live." = "الوصول إلى الميكروفون متوقف. فعّله من الإعدادات › Khutba Live.";
+"Microphone access is off. Turn it on in Settings › Open Khutbah." = "الوصول إلى الميكروفون متوقف. فعّله من الإعدادات › Open Khutbah.";
 "Could not start the microphone: %@" = "تعذّر تشغيل الميكروفون: %@";
 "Location is off. The app needs it once to find the khutbah where you are." = "الموقع متوقف. يحتاجه التطبيق مرة واحدة للعثور على الخطبة حيث أنت.";
 "Your position could not be found. Try again in a moment." = "تعذّر تحديد موقعك. حاول مرة أخرى بعد قليل.";

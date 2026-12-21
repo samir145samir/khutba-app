@@ -14,7 +14,7 @@
 "Everyone in the mosque can read in their own language. The khutbah language is used when your phone records; “Detect automatically” works for most khutbahs." = "Jeder in der Moschee kann in seiner eigenen Sprache mitlesen. Die Khutba-Sprache wird genutzt, wenn dein Handy aufnimmt; „Automatisch erkennen“ funktioniert bei den meisten Khutbas.";
 "If you tap Start recording, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never records unless you tap." = "Wenn du auf „Aufnahme starten“ tippst, hört dein Handy die Khutba und schickt den Ton an unseren Server, damit sie für alle dort übersetzt wird. Ohne dein Tippen wird nie aufgenommen.";
 "In the mosque, the live translation appears here by itself when someone is recording. If nobody is, tap Start recording. Quran verses appear with their verified translation." = "In der Moschee erscheint die Live-Übersetzung hier von selbst, sobald jemand aufnimmt. Nimmt niemand auf, tippe auf „Aufnahme starten“. Koranverse erscheinen mit ihrer geprüften Übersetzung.";
-"Khutba Live" = "Khutba Live";
+"Open Khutbah" = "Open Khutbah";
 "Khutbah" = "Khutba";
 "Khutbah language" = "Sprache der Khutba";
 "Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc." = "Die Übersetzungen der Khutba erstellt eine KI, sie können Fehler enthalten. Koranverse: geprüfte Übersetzungen von QuranEnc.";
@@ -66,7 +66,7 @@
 "Translations appear here automatically" = "Übersetzungen erscheinen hier automatisch";
 "No server is set up yet. Turn on Demo mode in Settings to try the app." = "Noch kein Server eingerichtet. Schalte in den Einstellungen den Demo-Modus ein, um die App auszuprobieren.";
 "Could not reach the server. Check your internet connection." = "Server nicht erreichbar. Prüfe deine Internetverbindung.";
-"Microphone access is off. Turn it on in Settings › Khutba Live." = "Der Mikrofonzugriff ist aus. Schalte ihn unter Einstellungen › Khutba Live ein.";
+"Microphone access is off. Turn it on in Settings › Open Khutbah." = "Der Mikrofonzugriff ist aus. Schalte ihn unter Einstellungen › Open Khutbah ein.";
 "Could not start the microphone: %@" = "Das Mikrofon konnte nicht gestartet werden: %@";
 "Location is off. The app needs it once to find the khutbah where you are." = "Der Standort ist aus. Die App braucht ihn einmal, um die Khutba bei dir zu finden.";
 "Your position could not be found. Try again in a moment." = "Dein Standort konnte nicht ermittelt werden. Versuche es gleich noch einmal.";

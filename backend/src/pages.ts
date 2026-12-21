@@ -107,8 +107,8 @@ function page(title: string, body: string, script: string, lang = "en"): Respons
 // MARK: Public numbers
 
 export function publicPage(): Response {
-  return page("Khutba Live · in numbers", `
-<h1>Khutba Live</h1>
+  return page("Open Khutbah · in numbers", `
+<h1>Open Khutbah</h1>
 <p class="sub" id="lead">Live translation of the Friday khutbah, free for every mosque.</p>
 <div class="grid">
   <div class="card tile"><div class="v" id="live">–</div><div class="l" id="l-live">live right now</div></div>
@@ -146,7 +146,7 @@ load(); setInterval(load, 60000);`);
 // MARK: One mosque
 
 export function mosquePage(id: string): Response {
-  return page("Khutba Live · mosque report", `
+  return page("Open Khutbah · mosque report", `
 <h1 id="name">Mosque report</h1>
 <p class="sub" id="place"></p>
 <div id="content"></div>
@@ -182,7 +182,7 @@ document.getElementById("foot").textContent = T.foot;
 // MARK: Owner dashboard
 
 export function adminPage(): Response {
-  return page("Khutba Live · Dashboard", `
+  return page("Open Khutbah · Dashboard", `
 <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1>Dashboard</h1><span class="sub" id="upd" style="margin:0"></span></div>
 <form id="login" class="card" style="max-width:360px;display:none;margin-top:16px">
   <h2>Passwort</h2>

@@ -30,7 +30,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Khutba Live
+        CFBundleDisplayName: Open Khutbah
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -39,8 +39,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIBackgroundModes: [audio]
-        NSMicrophoneUsageDescription: When you tap Start recording, Khutba Live listens to the khutbah so it can be translated for everyone in the mosque.
-        NSLocationWhenInUseUsageDescription: Khutba Live uses your location to find the live khutbah in the mosque you are in.
+        NSMicrophoneUsageDescription: When you tap Start recording, Open Khutbah listens to the khutbah so it can be translated for everyone in the mosque.
+        NSLocationWhenInUseUsageDescription: Open Khutbah uses your location to find the live khutbah in the mosque you are in.
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

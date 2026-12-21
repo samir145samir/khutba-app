@@ -14,7 +14,7 @@
 "Everyone in the mosque can read in their own language. The khutbah language is used when your phone records; “Detect automatically” works for most khutbahs." = "Camideki herkes kendi dilinde okuyabilir. Hutbe dili, telefonun kayıt yaparken kullanılır; “Otomatik algıla” çoğu hutbe için uygundur.";
 "If you tap Start recording, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never records unless you tap." = "“Kaydı başlat”a dokunursan telefonun hutbeyi dinler ve oradaki herkes için çevrilmesi amacıyla sesi sunucumuza gönderir. Sen dokunmadıkça asla kayıt yapmaz.";
 "In the mosque, the live translation appears here by itself when someone is recording. If nobody is, tap Start recording. Quran verses appear with their verified translation." = "Camide biri kayıt yaptığında canlı çeviri burada kendiliğinden görünür. Kimse kayıt yapmıyorsa “Kaydı başlat”a dokun. Kur’an ayetleri doğrulanmış mealleriyle görünür.";
-"Khutba Live" = "Khutba Live";
+"Open Khutbah" = "Open Khutbah";
 "Khutbah" = "Hutbe";
 "Khutbah language" = "Hutbe dili";
 "Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc." = "Hutbe çevirileri yapay zekâ tarafından yapılır ve hata içerebilir. Kur’an ayetleri: QuranEnc’ten doğrulanmış mealler.";
@@ -66,7 +66,7 @@
 "Translations appear here automatically" = "Çeviriler burada otomatik olarak görünür";
 "No server is set up yet. Turn on Demo mode in Settings to try the app." = "Henüz sunucu ayarlanmadı. Uygulamayı denemek için Ayarlar’dan Demo modunu aç.";
 "Could not reach the server. Check your internet connection." = "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.";
-"Microphone access is off. Turn it on in Settings › Khutba Live." = "Mikrofon erişimi kapalı. Ayarlar › Khutba Live’dan aç.";
+"Microphone access is off. Turn it on in Settings › Open Khutbah." = "Mikrofon erişimi kapalı. Ayarlar › Open Khutbah’dan aç.";
 "Could not start the microphone: %@" = "Mikrofon başlatılamadı: %@";
 "Location is off. The app needs it once to find the khutbah where you are." = "Konum kapalı. Uygulamanın bulunduğun yerdeki hutbeyi bulması için bir kez gerekir.";
 "Your position could not be found. Try again in a moment." = "Konumun bulunamadı. Birazdan tekrar dene.";
