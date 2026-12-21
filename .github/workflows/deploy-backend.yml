@@ -8,9 +8,6 @@ on:
 
 jobs:
   deploy:
-    # Runs after the test server so the main server always ends up owning openkhutbah.com.
-    needs: deploy-eu
-    if: always()
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -68,21 +65,3 @@ jobs:
         if: failure()
         run: |
           bash .github/scripts/push.sh "Deploy fehlgeschlagen" "Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter." "https://github.com/${{ github.repository }}/actions"
-
-  deploy-eu:
-    runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Deploy the Mistral test server (only when the key exists)
-        working-directory: backend
-        run: |
-          if [ -z "$MISTRAL_API_KEY" ]; then echo "No MISTRAL_API_KEY yet (skipped)"; exit 0; fi
-          npm ci --no-audit --no-fund
-          npx wrangler deploy --env eu | tee deploy.log
-          printf '%s' "$MISTRAL_API_KEY" | npx wrangler secret put STT_API_KEY --env eu
-          printf '%s' "$MISTRAL_API_KEY" | npx wrangler secret put TRANSLATE_API_KEY --env eu
-          grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1

@@ -69,40 +69,6 @@ tag = "v3"
 new_sqlite_classes = ["Stats"]
 
 
-# Test setup with Mistral (EU). Deployed as a separate worker "khutba-live-eu"
-# so it can be compared with the main one without affecting the app.
-[env.eu]
-name = "khutba-live-eu"
-# The test server must never take over the own domain.
-routes = []
-workers_dev = true
-
-[env.eu.vars]
-STT_BASE_URL = "https://api.mistral.ai/v1"
-STT_MODEL = "voxtral-mini-latest"
-TRANSLATE_BASE_URL = "https://api.mistral.ai/v1"
-TRANSLATE_MODEL = "mistral-medium-latest"
-
-[[env.eu.durable_objects.bindings]]
-name = "SESSIONS"
-class_name = "Session"
-
-[[env.eu.durable_objects.bindings]]
-name = "DIRECTORY"
-class_name = "Directory"
-
-[[env.eu.durable_objects.bindings]]
-name = "STATS"
-class_name = "Stats"
-
-[[env.eu.migrations]]
-tag = "v1"
-new_sqlite_classes = ["Session", "Directory"]
-
-[[env.eu.migrations]]
-tag = "v2"
-new_sqlite_classes = ["Stats"]
-
 # Local test server for CI: same as production, but without Workers AI
 # (that needs a Cloudflare login) - speech then goes to the STT_* provider.
 [env.ci]
