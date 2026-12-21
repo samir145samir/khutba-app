@@ -32,6 +32,8 @@ TRANSLATE_MODEL = "gpt-5.4-mini"
 # Emergency stop: no AI requests after this much is spent in one day (UTC).
 DAILY_BUDGET_USD = "10"
 PUBLIC_URL = "https://openkhutbah.com"
+# Telegram chat of the owner (the bot token itself is a secret).
+TELEGRAM_CHAT_ID = "1407461590"
 
 # Burst protection per device: 40 requests per minute.
 [[ratelimits]]

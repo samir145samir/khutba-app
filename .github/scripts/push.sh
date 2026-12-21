@@ -4,7 +4,7 @@
 title="$1"; message="$2"; link="${3:-}"
 if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
   api="https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN"
-  chat="${TELEGRAM_CHAT_ID:-$(curl -s "$api/getUpdates" | python3 -c 'import sys,json
+  chat="${TELEGRAM_CHAT_ID:-1407461590}"; [ -n "$chat" ] || chat="${TELEGRAM_CHAT_ID:-$(curl -s "$api/getUpdates" | python3 -c 'import sys,json
 r=json.load(sys.stdin).get("result",[])
 c=[u["message"]["chat"]["id"] for u in r if u.get("message",{}).get("chat",{}).get("type")=="private"]
 print(c[0] if c else "")')}"
