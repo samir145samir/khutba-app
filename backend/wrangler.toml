@@ -2,7 +2,8 @@ name = "khutba-live"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
-# Own domain (the workers.dev address keeps working for older app versions).
+# Own domain. workers.dev stays on for older app versions.
+workers_dev = true
 routes = [
   { pattern = "openkhutbah.com", custom_domain = true },
   { pattern = "www.openkhutbah.com", custom_domain = true },
