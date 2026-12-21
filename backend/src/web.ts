@@ -55,8 +55,16 @@ export function livePage(sessionId: string, mode: "reader" | "tv"): Response {
   body.tv .pending { font-size:2.6vh; }
   #join { display:none; }
   body.tv #join { display:flex; position:fixed; right:3vw; top:11vh; background:#fff; color:#1E2430; border-radius:2vh; padding:1.5vh; gap:1.5vh; align-items:center; box-shadow:0 1vh 4vh rgba(0,0,0,.4); }
-  #join .txt { font-size:2vh; max-width:22vw; }
-  #join b { font-size:3vh; letter-spacing:.2em; }
+  #join .txt { font-size:2vh; max-width:20vw; }
+  #join b { font-size:2.2vh; word-break:break-all; }
+  /* Landscape TV: the join box gets its own column, text never runs under it. */
+  @media (orientation: landscape) { body.tv main { padding-right:33vw; } }
+  /* Portrait screens: join box sits above the text instead of on top of it. */
+  @media (orientation: portrait) {
+    body.tv #join { position:static; margin:1.5vh 3vw 0; }
+    body.tv main { height:calc(100vh - 30vh); }
+    #join .txt { max-width:none; }
+  }
 </style>
 </head>
 <body class="${mode === "tv" ? "tv" : ""}">
