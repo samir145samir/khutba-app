@@ -178,10 +178,13 @@ def paid(x, model, prompt):
     with tempfile.NamedTemporaryFile(suffix=".wav") as f:
         with wave.open(f.name, "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
-        c = ["curl", "-s", "-m", "90", "--retry", "2", "https://api.openai.com/v1/audio/transcriptions", "-H", "@-", "-F", f"file=@{f.name}", "-F", f"model={model}", "-F", "language=ar"]
+        c = ["curl", "-s", "-m", "45", "--retry", "2", "--retry-max-time", "60", "https://api.openai.com/v1/audio/transcriptions", "-H", "@-", "-F", f"file=@{f.name}", "-F", f"model={model}", "-F", "language=ar", "-F", "response_format=json", "-F", "include[]=logprobs"]
         if prompt: c += ["--form-string", f"prompt={prompt}"]
         r = subprocess.run(c, input=f"Authorization: Bearer {os.environ['OPENAI_API_KEY']}\n", capture_output=True, text=True).stdout
-    try: return json.loads(r)["text"]
+    try:
+        o = json.loads(r); lp = [t["logprob"] for t in o.get("logprobs") or []]
+        paid.sure = round(sum(lp) / len(lp), 3) if lp else None   # how sure the recognizer is
+        return o["text"]
     except Exception: print("API:", r[:300], flush=True); return ""
 
 def hear(x, mode, before=""):
@@ -236,7 +239,7 @@ if __name__ == "__main__":
             ref, en = reference(docx(get(e[("ar", "doc")]))), docx(get(e[("en", "doc")]))
             cs = chunks(x, 18, 29) if "long" in a.mode else chunks(x); heard = []
             for c, hard, end in cs:
-                t, lang = hear(c, a.mode, heard[-1]["text"] if heard else ""); heard.append(dict(text=t, lang=lang, hard=hard, end=round(end, 1), sec=round(len(c) / SR, 1)))
+                t, lang = hear(c, a.mode, heard[-1]["text"] if heard else ""); heard.append(dict(text=t, lp=getattr(paid, "sure", None), lang=lang, hard=hard, end=round(end, 1), sec=round(len(c) / SR, 1)))
             for h, t in zip(heard, cleaned([h["text"] for h in heard])): h["text"] = t
             er = errors(ref, " ".join(h["text"] for h in heard))
             wer = (er["sub"] + er["dele"] + er["ins"]) / max(er["words"], 1)
