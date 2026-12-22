@@ -9,3 +9,7 @@ backend/.wrangler/
 backend/.dev.vars
 *.ipa
 testaudio/
+
+backend/lab/*.json
+backend/lab/*.enc
+__pycache__/

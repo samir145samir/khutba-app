@@ -6,8 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: "check = which models work (free) / a plan from backend/lab/plans.json"
+        description: "check (free) / hear (free) / translate (paid)"
         default: check
+      runs:
+        description: for step "hear" - list of room/mode
+        default: '["clean/ar+prompt","hall/ar+prompt"]'
       budget:
         description: Stop at this many US dollars
         default: "0.50"
@@ -28,6 +31,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       LAB_STEP: ${{ inputs.step }}
       LAB_BUDGET_USD: ${{ inputs.budget }}
+    if: inputs.step == 'check' || inputs.step == 'translate'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,3 +39,44 @@ jobs:
       - name: Which models can this account use?
         if: inputs.step == 'check'
         run: node backend/lab/check.mjs
+
+  # Speech recognition in many rooms, on GitHub's computers (free).
+  hear:
+    if: inputs.step == 'hear'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        run: ${{ fromJSON(inputs.runs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy scipy pyroomacoustics faster-whisper nara_wpe && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Listen
+        working-directory: backend/lab
+        env: { RUN: "${{ matrix.run }}" }
+        run: |
+          IFS=/ read -r ROOM MODE <<< "$RUN"
+          if [ "$ROOM" = noise ]; then python lab.py noise --mode "$MODE" --out r.json
+          else python lab.py hear --room "$ROOM" --mode "$MODE" --seconds 240 --out r.json; fi 2>&1 | grep -v Warning
+          # The texts belong to others and this repository is public: encrypted.
+          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$(echo "$RUN" | tr / _).enc" results-key.pem
+      - uses: actions/upload-artifact@v4
+        with: { name: "lab-${{ strategy.job-index }}", path: backend/lab/*.enc, retention-days: 3 }
+
+  collect:
+    needs: hear
+    if: always() && inputs.step == 'hear'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          cd out && git init -q -b lab-output && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add -A && git commit -qm "Audio lab results (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" lab-output
