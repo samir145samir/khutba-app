@@ -233,8 +233,8 @@ export async function translate(env: Env, req: TranslateRequest, meter?: Meter):
     ],
   };
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
-  // Newer reasoning models (gpt-5.x, o-series) reject a custom temperature.
-  if (!/^(gpt-5|o\d)/.test(model)) body.temperature = 0.2;
+  // Newer reasoning models (gpt-5 and later, o-series) reject a custom temperature.
+  if (!/^(gpt-[5-9]|o\d)/.test(model)) body.temperature = 0.2;
   const content = await chat(env, body, meter);
   const parsed = parseTranslation(content, req);
   await removeArabicScript(env, model, parsed.segments, meter);
