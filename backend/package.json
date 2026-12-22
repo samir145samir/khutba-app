@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
+    "sim": "node sim/sim.mjs",
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler deploy"
   },

@@ -29,6 +29,9 @@ final class LiveSession: ObservableObject {
     private var audio: AudioCapture?
     private var pipe: ChunkPipe?
     private var uploader: Task<Void, Never>?
+    private var uploaderSession: String?
+    /// Recordings whose last chunks are not at the server yet.
+    private var uploadsRunning = 0
     private var demoTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
     private let levelBox = LevelBox()
@@ -147,10 +150,27 @@ final class LiveSession: ObservableObject {
         await findSession(create: true)
     }
 
+    /// The last words go to the server first; only then may another phone
+    /// take over. The other way round the server would refuse them.
     func stopRecording() {
         wantsToHost = false
-        client?.setCanHost(false)
+        let client = client
         endCapture()
+        guard uploadsRunning > 0 else { client?.setCanHost(false); return }
+        // Keeps running for a moment if the phone is locked right after Stop.
+        let app = UIApplication.shared
+        var background = UIBackgroundTaskIdentifier.invalid
+        background = app.beginBackgroundTask { app.endBackgroundTask(background); background = .invalid }
+        Task { [weak self] in
+            // At most 8 s: offline, a waiting backup phone must take over.
+            for _ in 0..<80 {
+                guard let self, self.uploadsRunning > 0 else { break }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            // Tapped Translate again meanwhile: stay the recording phone.
+            if self?.wantsToHost != true { client?.setCanHost(false) }
+            if background != .invalid { app.endBackgroundTask(background) }
+        }
     }
 
     func leave() {
@@ -299,22 +319,46 @@ final class LiveSession: ObservableObject {
         markTestStart(uploading)
 
         // Uploads strictly one after another, so the text stays in order.
+        // The connection is kept here too, so the last chunk still goes out
+        // when the person leaves the khutbah. After "Stop" and "Translate"
+        // the chunks of the first recording go out before the new ones.
+        let current = client
+        let previous = uploaderSession == sessionID ? uploader : nil
+        uploaderSession = sessionID
+        uploadsRunning += 1
         uploader = Task { [weak self] in
+            defer { self?.uploadsRunning -= 1 }
+            await previous?.value
             for await chunk in stream {
-                guard let client = self?.client else { continue }
+                guard let client = current ?? self?.client else { continue }
                 var trace: String?
                 if let run {
                     run.write(chunk.samples)
                     trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000))
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
-                let sent = Date()
-                let result = await client.upload(wav: WAVEncoder.encode(chunk.samples), trace: trace)
-                run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
-                switch result {
-                case .ok: await MainActor.run { self?.errorMessage = nil }
-                case .notHost: await MainActor.run { self?.pipe?.setUploading(false) }
-                case .failed(let msg): await MainActor.run { self?.errorMessage = msg }
+                let wav = WAVEncoder.encode(chunk.samples)
+                let id = UUID().uuidString.lowercased()
+                let first = Date()
+                var attempt = 0
+                sending: while true {
+                    attempt += 1
+                    let sent = Date()
+                    let result = await client.upload(wav: wav, chunkID: id, trace: trace)
+                    run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
+                    switch result {
+                    case .ok:
+                        self?.errorMessage = nil
+                        break sending
+                    case .notHost:
+                        self?.pipe?.setUploading(false)
+                        break sending
+                    case .failed(let msg, let failure):
+                        self?.errorMessage = msg
+                        guard let wait = UploadPolicy.retryDelay(after: failure, attempt: attempt,
+                                                                 age: Date().timeIntervalSince(first)) else { break sending }
+                        try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                    }
                 }
             }
         }

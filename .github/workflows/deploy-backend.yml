@@ -42,6 +42,13 @@ jobs:
           npm test
           npx tsc --noEmit
 
+      # Real server code, simulated phones, faults on purpose. One lost or
+      # doubled word stops the deploy (backend/sim/sim.mjs).
+      - name: 300 simulated khutbahs
+        if: steps.check.outputs.ok == 'true'
+        working-directory: backend
+        run: npm run -s sim -- --runs 300 --seed ${{ github.run_number }}
+
       - name: Deploy and store keys on Cloudflare
         if: steps.check.outputs.ok == 'true'
         working-directory: backend
