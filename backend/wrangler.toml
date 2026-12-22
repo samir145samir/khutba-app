@@ -34,6 +34,8 @@ STT_MODEL = "gpt-transcribe"
 PRICE_STT_PER_MIN = "0.0045"
 TRANSLATE_BASE_URL = "https://api.openai.com/v1"
 TRANSLATE_MODEL = "gpt-6-luna"
+# No thinking first: over 1 s faster per request, as good in backend/lab.
+TRANSLATE_EFFORT = "none"
 # US dollars per million tokens (new text in, repeated text in, text out).
 PRICE_IN = "0.10"
 PRICE_CACHED = "0.01"
