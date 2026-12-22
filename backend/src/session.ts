@@ -16,6 +16,7 @@ interface Attachment {
   level: number;
   joined: number;
   stats: boolean;    // false: the person turned off anonymous statistics
+  seen?: number;     // last heartbeat
 }
 
 interface State {
@@ -24,6 +25,10 @@ interface State {
   history: Segment[]; // English (the pivot language)
   tr?: Record<string, string[]>; // other languages, same order as history
   updated: number;
+  /** Ids of the last audio chunks taken in: a phone that got no answer sends
+   *  the same chunk again, and it must not count twice. */
+  chunks?: string[];
+  trimmed?: number; // sentences dropped at the start (very long sessions)
 }
 
 const MAX_HISTORY = 1500;
@@ -33,8 +38,34 @@ const MAX_PENDING_CHARS = 600;
 const IDLE_FLUSH_MS = 40_000;
 /** A session is forgotten this long after the last audio. */
 const EXPIRE_MS = 90 * 60_000;
+/** Nobody records any more: finish the last sentence after this long. */
+const END_FLUSH_MS = 3_000;
+/** A recording phone that is silent this long is replaced by a backup phone
+ *  (its connection can look open for minutes after the network is gone). */
+const HOST_SILENT_MS = 20_000;
+/** The last recorder may still hand in its final audio this long. */
+const LAST_AUDIO_GRACE_MS = 10 * 60_000;
 
 export class Session extends DurableObject<Env> {
+
+  /** The one copy of the state while this object is awake. Everything reads
+   *  and changes this same copy, so nobody can write back an old one. */
+  private mem?: State;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  /** Runs jobs that add to the text strictly one after another (they wait for
+   *  the AI in between, and other requests would otherwise slip in). */
+  private inOrder<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job, job);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Waiting times can be shortened for the simulator (sim/sim.mjs). */
+  private ms(key: string, normal: number): number {
+    const v = Number((this.env as any)[key]);
+    return Number.isFinite(v) && v > 0 ? v : normal;
+  }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -68,6 +99,7 @@ export class Session extends DurableObject<Env> {
       level: 0,
       joined: Date.now(),
       stats: url.searchParams.get("stats") !== "0",
+      seen: Date.now(),
     };
     // A phone that reconnects replaces its old connection.
     for (const ws of this.ctx.getWebSockets()) {
@@ -109,6 +141,7 @@ export class Session extends DurableObject<Env> {
         await this.ctx.storage.delete("host");
       }
       await this.electHost();
+      await this.finishSoon();
       await this.touchDirectory(true);
       return;
     }
@@ -126,8 +159,10 @@ export class Session extends DurableObject<Env> {
     }
     if (msg.type === "heartbeat") {
       att.level = typeof msg.level === "number" ? msg.level : att.level;
+      att.seen = Date.now();
       ws.serializeAttachment(att);
-      if (!(await this.hostDevice())) await this.electHost();
+      const host = await this.hostDevice();
+      if (!host || (host !== att.device && att.canHost && (await this.hostSilent(host)))) await this.electHost();
     }
   }
 
@@ -140,6 +175,7 @@ export class Session extends DurableObject<Env> {
       await this.ctx.storage.delete("host");
     }
     await this.electHost(ws);
+    await this.finishSoon();
     this.broadcastStats(ws);
     await this.touchDirectory(true, ws);
   }
@@ -204,15 +240,32 @@ export class Session extends DurableObject<Env> {
     return (await this.ctx.storage.get<string>("host")) ?? null;
   }
 
+  /** The recording phone neither reports nor sends audio any more. */
+  private async hostSilent(host: string): Promise<boolean> {
+    const seen = this.openSockets().map((w) => this.att(w)).filter((a) => a?.device === host).map((a) => a!.seen ?? a!.joined);
+    const audio = (await this.ctx.storage.get<string>("lastUploader")) === host ? (await this.ctx.storage.get<number>("lastAudio")) ?? 0 : 0;
+    return Date.now() - Math.max(0, audio, ...seen) > this.ms("HOST_SILENT_MS", HOST_SILENT_MS);
+  }
+
+  /** Nobody records any more: translate the unfinished rest soon. */
+  private async finishSoon() {
+    if (await this.hostDevice()) return;
+    if ((await this.state()).pending) await this.ctx.storage.setAlarm(Date.now() + this.ms("END_FLUSH_MS", END_FLUSH_MS));
+  }
+
   /** Keeps the current host while it is connected, otherwise picks the
    *  connected phone with the loudest audio (ties: the one that came first). */
   private async electHost(except?: WebSocket) {
     const sockets = this.openSockets(except);
     let host = await this.hostDevice();
-    if (!host || !sockets.some((w) => this.att(w)?.device === host)) {
+    const silent = !!host && (await this.hostSilent(host));
+    const awake = (a: Attachment) => Date.now() - (a.seen ?? Date.now()) <= this.ms("HOST_SILENT_MS", HOST_SILENT_MS);
+    const others = sockets.map((w) => this.att(w)).filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== host);
+    if (!host || !sockets.some((w) => this.att(w)?.device === host) || (silent && others.length)) {
+      const gone = silent ? host : null;
       const candidates = sockets
         .map((w) => this.att(w))
-        .filter((a): a is Attachment => !!a && a.canHost)
+        .filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== gone)
         .sort((a, b) => b.level - a.level || a.joined - b.joined);
       const previous = await this.ctx.storage.get<string>("lastUploader");
       host = candidates[0]?.device ?? null;
@@ -247,8 +300,14 @@ export class Session extends DurableObject<Env> {
   private async requireHost(request: Request): Promise<Response | null> {
     const device = request.headers.get("x-device-id");
     const host = await this.hostDevice();
-    if (!device || device !== host) return json({ error: "not host", role: "reader" }, 409);
-    return null;
+    if (device && device === host) return null;
+    // Stopped or lost the connection for a moment, and nobody else records:
+    // the last audio of this phone still belongs to the khutbah.
+    if (device && !host && device === (await this.ctx.storage.get<string>("lastUploader"))) {
+      const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
+      if (Date.now() - last < LAST_AUDIO_GRACE_MS) return null;
+    }
+    return json({ error: "not host", role: "reader" }, 409);
   }
 
   private async audio(request: Request): Promise<Response> {
@@ -256,6 +315,12 @@ export class Session extends DurableObject<Env> {
     if (denied) return denied;
     const wav = await request.arrayBuffer();
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
+    return this.inOrder(() => this.takeIn(request, wav));
+  }
+
+  private async takeIn(request: Request, wav: ArrayBuffer): Promise<Response> {
+    const chunk = request.headers.get("x-chunk-id")?.slice(0, 64);
+    if (chunk && (await this.state()).chunks?.includes(chunk)) return json({ text: "", segments: [], duplicate: true });
     // Test runs: the phone sends its own measurements; everything is recorded.
     const clientTrace = parseTrace(request.headers.get("x-test-trace"));
     const audioSec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
@@ -274,9 +339,10 @@ export class Session extends DurableObject<Env> {
     let text: string;
     try { text = await transcribe(this.env, wav, src, meter); }
     catch (e) {
+      // Nothing is stored yet: the phone sends this chunk again.
       await this.count("error", { what: "speech" });
       if (clientTrace) await this.trace({ ...trace, sttMs: Date.now() - started, error: `speech: ${String(e).slice(0, 200)}` });
-      throw e;
+      return json({ error: `speech: ${String(e).slice(0, 200)}` }, 502);
     }
     const sttMs = Date.now() - started;
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
@@ -289,16 +355,19 @@ export class Session extends DurableObject<Env> {
     const lastUploader = await this.ctx.storage.get<string>("lastUploader");
     if (lastUploader && lastUploader !== device) {
       const st = await this.state();
-      const tail = [...st.history.slice(-3).map((s) => s.arabic), st.pending].join(" ");
+      const tail = [...st.history.slice(-15).map((s) => s.arabic), st.pending].join(" ");
       const cut = removeOverlap(tail, text);
       if (cut !== text) trace.overlapRemoved = text.length - cut.length;
       text = cut;
       trace.hostChange = true;
     }
     await this.ctx.storage.put("lastUploader", device);
+    // From here on the words are safe, whatever happens to the translation.
+    await this.addPending(text, chunk);
+    if (!(await this.hostDevice())) await this.finishSoon();
     try {
       const t1 = Date.now();
-      const added = await this.process(text, false, meter);
+      const added = await this.process(false, meter);
       const total = Date.now() - started;
       await this.count("audio", { sec: audioSec, ms: added.length ? total : 0 });
       if (clientTrace) {
@@ -310,7 +379,9 @@ export class Session extends DurableObject<Env> {
     } catch (e) {
       await this.count("error", { what: "translation" });
       if (clientTrace) await this.trace({ ...trace, totalMs: Date.now() - started, error: `translation: ${String(e).slice(0, 200)}` });
-      throw e;
+      // The text waits and is translated with the next chunk, or by the alarm.
+      this.broadcast({ type: "pending", arabic: (await this.state()).pending });
+      return json({ text, segments: [], delayed: true });
     } finally {
       await this.report(meter);
     }
@@ -324,22 +395,32 @@ export class Session extends DurableObject<Env> {
   private async end(request: Request): Promise<Response> {
     const denied = await this.requireHost(request);
     if (denied) return denied;
-    const meter = newMeter();
-    const added = await this.process("", true, meter);
-    await this.report(meter);
-    return json({ segments: added });
+    return this.inOrder(async () => {
+      const meter = newMeter();
+      const added = await this.process(true, meter);
+      await this.report(meter);
+      return json({ segments: added });
+    });
   }
 
-  /** Adds transcribed text; translates whatever forms complete sentences. */
-  private async process(text: string, final: boolean, meter: Meter = newMeter()): Promise<Segment[]> {
+  /** Keeps newly recognized words until they form complete sentences. */
+  private async addPending(text: string, chunk?: string) {
     const st = await this.state();
-    const now = Date.now();
     const t = text.trim();
     if (t) {
       st.pending = st.pending ? `${st.pending} ${t}` : t;
-      if (!st.pendingSince) st.pendingSince = now;
+      if (!st.pendingSince) st.pendingSince = Date.now();
     }
-    if (!st.pending) { await this.save(st); return []; }
+    if (chunk) st.chunks = [...(st.chunks ?? []), chunk].slice(-40);
+    await this.save(st);
+  }
+
+  /** Translates whatever forms complete sentences (`final`: everything).
+   *  Only called through inOrder(). */
+  private async process(final: boolean, meter: Meter = newMeter()): Promise<Segment[]> {
+    const st = await this.state();
+    const now = Date.now();
+    if (!st.pending) return [];
 
     const flush = final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
     const context: ContextPair[] = st.history.slice(-3).map((s) => ({ arabic: s.arabic, english: s.english }));
@@ -349,40 +430,47 @@ export class Session extends DurableObject<Env> {
     const remainder = flush ? "" : res.remainder;
     // If the model returned nothing usable, keep everything pending (unless forced).
     if (res.segments.length === 0 && !flush) {
-      await this.save(st);
       this.broadcast({ type: "pending", arabic: st.pending });
       return [];
     }
-    const start = st.history.length;
-    st.history.push(...res.segments);
     // Every other language someone here reads: translate the new sentences once.
-    st.tr = st.tr ?? {};
     // All languages at the same time, so more languages add no delay.
     const langs = this.readerLanguages();
     const results = await Promise.all(langs.map((lang) =>
-      translateBatch(this.env, res.segments, lang, meter).catch(() => res.segments.map((x) => x.english))));
+      translateBatch(this.env, res.segments, lang, meter).catch(() => res.segments.map(() => ""))));
+
+    // No waiting from here to the broadcast: everyone sees the same text.
+    const start = st.history.length;
+    st.history.push(...res.segments);
+    const tr = (st.tr ??= {});
     langs.forEach((lang, i) => {
-      const arr = (st.tr![lang] = st.tr![lang] ?? []);
+      const arr = (tr[lang] ??= []);
       while (arr.length < start) arr.push(""); // gaps are filled on demand
-      arr.push(...results[i]);
+      results[i].forEach((t, j) => (arr[start + j] = t));
     });
     if (st.history.length > MAX_HISTORY) {
       const cut = st.history.length - MAX_HISTORY;
-      st.history = st.history.slice(cut);
-      for (const k of Object.keys(st.tr)) st.tr[k] = st.tr[k].slice(cut);
+      st.history.splice(0, cut);
+      st.trimmed = (st.trimmed ?? 0) + cut;
+      for (const k of Object.keys(tr)) tr[k].splice(0, cut);
     }
     st.pending = remainder;
     st.pendingSince = remainder ? now : 0;
     st.updated = now;
-    await this.save(st);
+    const saved = this.save(st);
+    const waiting: [WebSocket, string][] = [];
     if (res.segments.length) {
       const from = st.history.length - res.segments.length;
       for (const w of this.openSockets()) {
         const lang = this.att(w)?.lang ?? "en";
         this.safeSend(w, { type: "segments", segments: this.segmentsIn(st, lang).slice(from) });
+        // Joined or changed language while we were translating.
+        if (lang !== "en" && !langs.includes(lang)) waiting.push([w, lang]);
       }
     }
     this.broadcast({ type: "pending", arabic: st.pending });
+    await saved;
+    for (const [w, lang] of waiting) this.ctx.waitUntil(this.sendBacklog(w, lang));
     return res.segments;
   }
 
@@ -404,25 +492,28 @@ export class Session extends DurableObject<Env> {
   }
 
   /** Sends everything so far in the phone's language, translating what is
-   *  missing first (someone joins late or switches language). */
+   *  missing first (someone joins late or switches language). New sentences
+   *  can arrive meanwhile, so positions count from the start of the khutbah
+   *  and only the translations are written, never the text itself. */
   private async sendBacklog(ws: WebSocket, lang: string) {
     const st = await this.state();
-    if (lang !== "en" && st.history.length) {
-      st.tr = st.tr ?? {};
-      const arr = (st.tr[lang] = st.tr[lang] ?? []);
+    for (let round = 0; lang !== "en" && round < 100; round++) {
+      const arr = ((st.tr ??= {})[lang] ??= []);
       while (arr.length < st.history.length) arr.push("");
-      const missing = arr.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0);
-      for (let i = 0; i < missing.length; i += 40) {
-        const idx = missing.slice(i, i + 40);
-        try {
-          const m = newMeter();
-          const out = await translateBatch(this.env, idx.map((k) => st.history[k]), lang, m);
-          await this.report(m);
-          idx.forEach((k, j) => (arr[k] = out[j]));
-        } catch { break; }
-      }
+      const idx = arr.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0).slice(0, 40);
+      if (!idx.length) break;
+      const base = st.trimmed ?? 0;
+      const m = newMeter();
+      try {
+        const out = await translateBatch(this.env, idx.map((k) => st.history[k]), lang, m);
+        const moved = (st.trimmed ?? 0) - base;
+        idx.forEach((k, j) => { if (k - moved >= 0) arr[k - moved] = out[j]; });
+      } catch { break; }
+      await this.report(m);
       await this.save(st);
     }
+    // The phone changed its language again meanwhile: that request answers.
+    if ((this.att(ws)?.lang ?? lang) !== lang) return;
     this.safeSend(ws, { type: "backlog", segments: this.segmentsIn(st, lang), pending: st.pending });
   }
 
@@ -442,7 +533,11 @@ export class Session extends DurableObject<Env> {
   }
 
   private async state(): Promise<State> {
-    return (await this.ctx.storage.get<State>("state")) ?? { pending: "", pendingSince: 0, history: [], updated: 0 };
+    if (!this.mem) {
+      const stored = await this.ctx.storage.get<State>("state");
+      this.mem ??= stored ?? { pending: "", pendingSince: 0, history: [], updated: 0 };
+    }
+    return this.mem;
   }
 
   private async save(st: State) {
@@ -454,17 +549,22 @@ export class Session extends DurableObject<Env> {
     const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
     const idle = Date.now() - last;
     if (idle >= EXPIRE_MS) {
+      this.mem = undefined;
       await this.ctx.storage.deleteAll();
       this.broadcast({ type: "reset" });
       return;
     }
-    const st = await this.state();
-    if (st.pending) {
-      const m = newMeter();
-      try { await this.process("", true, m); } catch { /* retried at expiry */ }
-      await this.report(m);
+    let again = false;
+    if ((await this.state()).pending) {
+      await this.inOrder(async () => {
+        const m = newMeter();
+        try { await this.process(true, m); } catch { again = true; }
+        await this.report(m);
+      });
     }
-    await this.ctx.storage.setAlarm(last + EXPIRE_MS);
+    // Did audio arrive meanwhile? Then its own alarm is already set.
+    if (await this.ctx.storage.getAlarm()) return;
+    await this.ctx.storage.setAlarm(again ? Date.now() + this.ms("END_FLUSH_MS", END_FLUSH_MS) * 5 : last + EXPIRE_MS);
   }
 }
 

@@ -100,6 +100,7 @@ async function chat(env: Env, body: Record<string, unknown>, meter?: Meter): Pro
     method: "POST",
     headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(25_000), // a hanging request must not hold up the khutbah
   });
   if (!res.ok) throw new Error(`chat ${res.status}: ${await res.text()}`);
   const out = (await res.json()) as {
@@ -127,6 +128,12 @@ function base64(buf: ArrayBuffer): string {
   return btoa(s);
 }
 
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("timeout")), ms); })])
+    .finally(() => clearTimeout(timer));
+}
+
 /** Speech to text. Default: Whisper Large v3 Turbo on Cloudflare (as good as
  *  the paid provider in our tests, a sixth of the price, a daily free quota).
  *  If it fails or the quota is used up, the STT_* provider takes over. */
@@ -136,7 +143,7 @@ export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar", mete
       const input: Record<string, unknown> = { audio: base64(wav) };
       if (source !== "auto") input.language = STT_LANG[source] ?? source;
       if (source === "ar") input.initial_prompt = WHISPER_PROMPT;
-      const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", input);
+      const r = await withTimeout<any>(env.AI.run("@cf/openai/whisper-large-v3-turbo", input), 15_000);
       if (typeof r?.text !== "string") throw new Error("no text");
       if (meter) {
         const sec = Math.max(0, wav.byteLength - 44) / 32_000;
@@ -163,6 +170,7 @@ async function transcribeProvider(env: Env, wav: ArrayBuffer, source = "ar", met
     method: "POST",
     headers: { authorization: `Bearer ${env.STT_API_KEY}` },
     body: form,
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`stt ${res.status}: ${await res.text()}`);
   const out = (await res.json()) as { text?: string };

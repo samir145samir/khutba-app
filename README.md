@@ -20,6 +20,16 @@ Every push to `main` runs `.github/workflows/ios.yml` on a macOS runner from Git
 
 The results end up on the `ci-output` branch and as Actions artifacts.
 
+## Simulated mosque (tests without a mosque)
+
+`cd backend && npm run sim` starts the real server code on this computer and plays 300 random khutbahs with
+several fake phones each: network drops, AI errors, a recording phone that dies or goes silent, late readers,
+language changes, stop and restart. Speech and translation are faked, so nothing is paid and every word is known.
+No recorded word may be lost, doubled or out of order, and every reader must see the same text in their language.
+A failure prints its number; `npm run sim -- --only 7-123` repeats that khutbah (the timing varies a little).
+
+It runs before every deploy: if one khutbah breaks, the old server version stays online.
+
 ## Server
 
 ```
