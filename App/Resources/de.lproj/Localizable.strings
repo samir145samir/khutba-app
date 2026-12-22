@@ -141,3 +141,4 @@
 "Open Settings" = "Einstellungen öffnen";
 
 "Listening…" = "Hört zu…";
+"The microphone is in use, for example by a call. Listening continues afterwards." = "Das Mikrofon ist gerade belegt, zum Beispiel durch einen Anruf. Danach geht es automatisch weiter.";

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
 
@@ -175,6 +175,14 @@ jobs:
           DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
           find "$DATA/tmp" -name "*.pdf" -exec cp {} screenshots/10-manuscript.pdf \; || true
           curl -s http://127.0.0.1:8788/calls; echo
+
+      # The real app listens to a file instead of the microphone: normal, AI and
+      # internet outage, AirPods, calls, a whole khutbah (backend/e2e/app-test.mjs).
+      - name: App test with a khutbah from a file
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v][0])")
+          xcrun simctl privacy "$UDID" grant microphone app.khutbalive.ios
+          node backend/e2e/app-test.mjs "$UDID"
 
       - name: Build unsigned device app (.ipa for Sideloadly)
         run: |

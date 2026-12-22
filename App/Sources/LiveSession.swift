@@ -32,6 +32,9 @@ final class LiveSession: ObservableObject {
     private var uploaderSession: String?
     /// Recordings whose last chunks are not at the server yet.
     private var uploadsRunning = 0
+    /// A call or Siri has the microphone; recording goes on afterwards.
+    private var micPaused = false
+    private var pausedTask = UIBackgroundTaskIdentifier.invalid
     private var demoTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
     private let levelBox = LevelBox()
@@ -156,6 +159,7 @@ final class LiveSession: ObservableObject {
         wantsToHost = false
         let client = client
         endCapture()
+        micPaused = false
         guard uploadsRunning > 0 else { client?.setCanHost(false); return }
         // Keeps running for a moment if the phone is locked right after Stop.
         let app = UIApplication.shared
@@ -174,6 +178,7 @@ final class LiveSession: ObservableObject {
     }
 
     func leave() {
+        micPaused = false
         sessionID = nil
         placeName = nil
         demoTask?.cancel(); demoTask = nil
@@ -294,6 +299,7 @@ final class LiveSession: ObservableObject {
         let (stream, cont) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
         let pipe = ChunkPipe(onChunk: { cont.yield(TimedChunk(samples: $0, at: Date())) },
+                             onPaused: { cont.yield(TimedChunk(samples: [], at: Date(), handOver: true)) },
                              onLevel: { [weak self] lvl in
                                  box.value = lvl
                                  Task { @MainActor in self?.level = lvl }
@@ -301,7 +307,11 @@ final class LiveSession: ObservableObject {
                              onEnd: { cont.finish() })
         let capture = AudioCapture()
         capture.onSamples = pipe.feed
-        capture.onInterruption = { [weak self] in Task { @MainActor in self?.stopRecording() } }
+        capture.onPause = { [weak self] in MainActor.assumeIsolated { self?.microphoneTaken() } }
+        capture.onResume = { [weak self] in MainActor.assumeIsolated { self?.microphoneBack() } }
+        #if DEBUG
+        capture.testInput = AppTest.input
+        #endif
         do {
             try capture.start()
         } catch {
@@ -331,6 +341,12 @@ final class LiveSession: ObservableObject {
             await previous?.value
             for await chunk in stream {
                 guard let client = current ?? self?.client else { continue }
+                if chunk.handOver {
+                    // Everything heard before the call is at the server: now a
+                    // backup phone may record (unless the call is over already).
+                    if self?.micPaused == true { client.setCanHost(false) }
+                    continue
+                }
                 var trace: String?
                 if let run {
                     run.write(chunk.samples)
@@ -362,6 +378,34 @@ final class LiveSession: ObservableObject {
                 }
             }
         }
+    }
+
+    /// A call took the microphone. What was heard so far goes out, then a
+    /// backup phone in the mosque takes over if there is one.
+    private func microphoneTaken() {
+        guard wantsToHost, let pipe else { return }
+        micPaused = true
+        level = 0
+        levelBox.value = 0
+        errorMessage = String(localized: "The microphone is in use, for example by a call. Listening continues afterwards.")
+        pipe.pause()
+        let app = UIApplication.shared
+        endPausedTask()
+        pausedTask = app.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.endPausedTask() } }
+    }
+
+    private func microphoneBack() {
+        guard micPaused else { return }
+        micPaused = false
+        errorMessage = nil
+        endPausedTask()
+        client?.setCanHost(true)
+    }
+
+    private func endPausedTask() {
+        guard pausedTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(pausedTask)
+        pausedTask = .invalid
     }
 
     private var testMarked = false
@@ -434,6 +478,8 @@ final class LiveSession: ObservableObject {
 struct TimedChunk: Sendable {
     let samples: [Float]
     let at: Date
+    /// No sound: the microphone is gone, everything before this was sent.
+    var handOver = false
 }
 
 /// Thread-safe holder for the latest microphone level.
@@ -453,16 +499,19 @@ final class ChunkPipe: @unchecked Sendable {
     private let chunker = SpeechChunker()
     private let onChunk: @Sendable ([Float]) -> Void
     private let onLevel: @Sendable (Float) -> Void
+    private let onPaused: @Sendable () -> Void
     private let onEnd: @Sendable () -> Void
     private var uploading = false
     private var ring: [Float] = []
     private let ringLimit = 16_000 * 10
 
     init(onChunk: @escaping @Sendable ([Float]) -> Void,
+         onPaused: @escaping @Sendable () -> Void,
          onLevel: @escaping @Sendable (Float) -> Void,
          onEnd: @escaping @Sendable () -> Void) {
         self.onChunk = onChunk
         self.onLevel = onLevel
+        self.onPaused = onPaused
         self.onEnd = onEnd
     }
 
@@ -501,6 +550,15 @@ final class ChunkPipe: @unchecked Sendable {
             } else {
                 self.chunker.reset()
             }
+        }
+    }
+
+    /// The microphone was taken away: do not wait for the end of the sentence.
+    func pause() {
+        queue.async {
+            if self.uploading, let rest = self.chunker.flush() { self.onChunk(rest) }
+            self.ring = []   // from before the call; would be out of place later
+            self.onPaused()
         }
     }
 
