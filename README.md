@@ -30,6 +30,13 @@ A failure prints its number; `npm run sim -- --only 7-123` repeats that khutbah 
 
 It runs before every deploy: if one khutbah breaks, the old server version stays online.
 
+## The app itself, without a mosque
+
+Every iPhone build also runs `backend/e2e/app-test.mjs`: the app in the simulator listens to a file instead of the
+microphone (`App/Sources/AppTest.swift`, not in the release) and starts, stops and saves by itself. Scenarios: normal,
+AI and internet outage, AirPods, a call (with and without the end being reported, with a backup phone), 45 minutes.
+Not covered: the real microphone, a locked screen, battery and heat.
+
 ## Server
 
 ```

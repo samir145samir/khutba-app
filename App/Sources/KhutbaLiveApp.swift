@@ -25,6 +25,9 @@ struct KhutbaLiveApp: App {
                 .task(id: onboarded) {
                     if screenshotDemo { session.loadDemoInstantly(); return }
                     if onboarded { Analytics.appOpened(); await session.start() }
+                    #if DEBUG
+                    if onboarded { await AppTest.run(session) }
+                    #endif
                 }
                 .onChange(of: phase) {
                     if phase == .active { LocationGate.shared.refresh() }
