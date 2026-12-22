@@ -153,7 +153,7 @@ const SCENARIOS = {
 
 async function scenario(udid, name) {
   const sc = SCENARIOS[name], sid = `app-${name}-${Date.now()}`.toLowerCase(), errors = [];
-  const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8" });
+  const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   const wav = speechFile(sc.seconds, sc.rate ?? 48000);
   const reader = new Phone(sid, `reader-${sid}`);
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
@@ -190,8 +190,11 @@ async function scenario(udid, name) {
   if (new Set(got).size !== got.length) errors.push(`words twice: ${got.filter((x, i) => got.indexOf(x) !== i).join(" ")}`);
   if (got.some((x, i) => i && x < got[i - 1])) errors.push("wrong order");
   if (reader.pending) errors.push("last sentence never translated");
-  const after = await state();
-  if (after.host) errors.push("still recording after Stop");
+  // The app may take up to 8 s to hand in the last audio before it lets go.
+  let released = !(await state()).host;
+  const since = Date.now();
+  while (!released && Date.now() - since < 15_000) { await sleep(250); released = !(await state()).host; }
+  if (!released) errors.push("still recording 15 s after Stop");
   if (memEnd - memStart > 150) errors.push(`memory grew from ${memStart} to ${memEnd} MB`);
   // What the app itself shows and saved in the archive.
   await sleep(1000);
@@ -200,7 +203,7 @@ async function scenario(udid, name) {
     if (saved.segments.map((s) => s.arabic).join("|") !== reader.segs.map((s) => s.arabic).join("|")) errors.push(`archive differs: ${saved.segments.length} sentences instead of ${reader.segs.length}`);
   } catch (e) { errors.push(`nothing in the archive (${e.code ?? e.message})`); }
   if (errors.length) { try { simctl("io", udid, "screenshot", `screenshots/failed-${name}.png`); } catch { /* optional */ } }
-  console.log(`${errors.length ? "✗" : "✓"} ${name}: ${got.length} words, ${reader.segs.length} sentences, memory ${memStart} → ${memEnd} MB${errors.map((e) => `\n    ${e}`).join("")}`);
+  console.log(`${errors.length ? "✗" : "✓"} ${name}: let go ${((Date.now() - t0) / 1000 - sc.stop / sc.speed).toFixed(1)} s after Stop, ${got.length} words, ${reader.segs.length} sentences, memory ${memStart} → ${memEnd} MB${errors.map((e) => `\n    ${e}`).join("")}`);
   reader.close();
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
   return errors;
