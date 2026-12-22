@@ -1,0 +1,37 @@
+name: Audio lab
+
+# Real khutbahs, made to sound like a mosque, through the real AI
+# (backend/lab). Costs money: every run stops at the budget given here.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "check = which models work (free) / a plan from backend/lab/plans.json"
+        default: check
+      budget:
+        description: Stop at this many US dollars
+        default: "0.50"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audio-lab
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      LAB_STEP: ${{ inputs.step }}
+      LAB_BUDGET_USD: ${{ inputs.budget }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Which models can this account use?
+        if: inputs.step == 'check'
+        run: node backend/lab/check.mjs
