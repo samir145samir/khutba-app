@@ -94,9 +94,8 @@ jobs:
           # the app, placed there by the simulator, finds the session by
           # location and reads along.
           # Location refused: the app shows how to turn it on.
-          xcrun simctl privacy "$UDID" revoke location "$BID" || true
-          shoot 01d-location-off dark -skipOnboarding
-          shoot 01e-location-off-light light -skipOnboarding
+          shoot 01d-location-off dark -skipOnboarding -fakeLocationOff YES
+          shoot 01e-location-off-light light -skipOnboarding -fakeLocationOff YES
           xcrun simctl location "$UDID" set 52.5208,13.4095
           xcrun simctl privacy "$UDID" grant location "$BID" || true
           # Nobody records yet: the big button says Record.

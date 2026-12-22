@@ -53,6 +53,8 @@ final class LiveSession: ObservableObject {
             return
         }
         if let fixed = config.fixedSessionID { connect(to: fixed); return }
+        // The iOS question only ever comes after the explainer screen.
+        guard LocationGate.shared.allowed else { return }
         await findSession(create: false)
     }
 

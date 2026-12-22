@@ -98,9 +98,12 @@ final class LocationGate: NSObject, ObservableObject, CLLocationManagerDelegate 
         manager.delegate = self
     }
 
-    var allowed: Bool { status == .authorizedWhenInUse || status == .authorizedAlways }
-    var undecided: Bool { status == .notDetermined }
-    var blocked: Bool { status == .denied || status == .restricted }
+    /// Screenshot runs can show the refused state (the simulator can't refuse).
+    private let forcedOff = UserDefaults.standard.bool(forKey: "fakeLocationOff")
+
+    var allowed: Bool { !forcedOff && (status == .authorizedWhenInUse || status == .authorizedAlways) }
+    var undecided: Bool { !forcedOff && status == .notDetermined }
+    var blocked: Bool { forcedOff || status == .denied || status == .restricted }
 
     /// iOS asks only once; after a no, only the Settings app can change it.
     func ask() {
