@@ -224,6 +224,7 @@ td{padding:11px 0;border-top:1px solid #2c2c2e;vertical-align:top}
 td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;padding-left:10px}
 td small{display:block;color:#8e8e93;font-size:12.5px;margin-top:1px}
 .up{color:#30d158}.down{color:#ff9f0a}.same{color:#8e8e93}
+.wh{font-size:17px;line-height:1.4;margin-bottom:14px}.wh em{font-style:normal;color:#30d158;font-weight:600}
 .foot{margin-top:40px;color:#636366;font-size:12.5px;line-height:1.5}
 .empty{color:#8e8e93;font-size:14px;padding:8px 0}
 form{max-width:340px;margin:12vh auto 0}
@@ -249,6 +250,10 @@ form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,s
  <div class="card"><table id="mt"></table></div>
  <h2>Sprachen</h2><p class="q">Worin am letzten Freitag gelesen wurde</p>
  <div class="card" id="langs"></div>
+ <h2>Website</h2><p class="q">Letzte 7 Tage auf openkhutbah.com. Gezählt werden Besuche, nicht Personen.</p>
+ <div class="card"><div class="wh" id="wh"></div><div class="cols" id="wv" style="height:90px"></div><div class="axis" id="wva"></div></div>
+ <div class="two" style="margin-top:12px"><div class="card"><div class="kv"><span>Wie weit die Leute kommen</span></div><div id="wf"></div></div><div class="card"><div class="kv"><span>Woher</span></div><table id="ws"></table></div></div>
+ <div class="two" style="margin-top:12px"><div class="card" id="wt"></div><div class="card" id="wp"></div></div>
  <p class="foot">Alle Zahlen sind anonym: Der Server zählt nur, wer wie oft dabei war, nie wer. Ob jemand wiederkommt, rechnet das Handy selbst aus. Neue Werte wie die Wiederkehr gibt es ab der nächsten App-Version.</p>
 </div>
 </main>
@@ -315,6 +320,25 @@ function render(D){
  // languages
  const lg=Object.entries(last.lang&&sum(last.lang)?last.lang:(S.totals30?.lang||{})).sort((a,b)=>b[1]-a[1]).slice(0,8),lgN=lg.reduce((a,[,v])=>a+v,0);
  $("langs").innerHTML=lgN?lg.map(([l,v])=>'<div class="hb"><span class="l">'+esc(DE[LN[l]]||LN[l]||l)+'</span><span class="t"><i style="width:'+pct(v,lgN)+'%"></i></span><span class="v">'+nf.format(v)+'</span></div>').join(""):'<div class="empty">Noch keine Daten.</div>';
+
+ // website
+ const W=S.web||[],w7=W.slice(-7),ev=k=>w7.reduce((a,d)=>a+((d.ev||{})[k]||0),0),mg=f=>{const o={};w7.forEach(d=>Object.entries(d[f]||{}).forEach(([k,v])=>o[k]=(o[k]||0)+v));return o};
+ const views=ev("view"),eng=ev("engaged"),ctaN=ev("cta");
+ const cm=mg("cta"),ctaLbl=cm.live?"haben auf „Im App Store laden“ getippt":cm.preorder?"haben auf „Jetzt vorbestellen“ getippt":"haben auf den App-Store-Knopf getippt";
+ $("wh").innerHTML=views?("<em>"+nf.format(views)+" Besuche</em>, davon "+pct(eng,views)+" % länger als 10 Sekunden. "+nf.format(ctaN)+" "+ctaLbl+"."):"Noch keine Besuche gezählt.";
+ const weeks=[];for(let i=0;i<8;i++){const sl=W.slice(W.length-7*(8-i),W.length-7*(7-i));weeks.push({d:sl[0]?.day,v:sl.reduce((a,d)=>a+((d.ev||{}).view||0),0)})}
+ const wmx=Math.max(1,...weeks.map(x=>x.v));
+ $("wv").innerHTML=weeks.map((x,i)=>'<div class="col'+(i===7?' last':'')+'"><span class="n">'+(x.v||"")+'</span><i style="height:'+Math.max(2,x.v/wmx*100)+'%"></i></div>').join("");
+ $("wva").innerHTML=weeks.map((x,i)=>'<span>'+(i===7?"diese Woche":x.d?dd(x.d):"")+'</span>').join("");
+ const fl=[["Geöffnet",views,""],["Über 10 Sekunden",eng,""],["Handy groß",ev("phone"),""],["Unten angekommen",ev("bottom"),""],["App-Store-Knopf",ctaN,""],["Ton gestartet",ev("audio"),"n"],["Ton bis zum Ende",ev("audio_end"),"n"]];
+ $("wf").innerHTML=views?fl.map(([l,v,c],i)=>(i===5?'<div class="q" style="margin:12px 0 2px">Nebenweg</div>':'')+'<div class="hb"><span class="l">'+l+'</span><span class="t"><i class="'+c+'" style="width:'+pct(v,views)+'%"></i></span><span class="v">'+(i?pct(v,views)+" %":nf.format(v))+'</span></div>').join(""):'<div class="empty">Noch keine Daten.</div>';
+ const SN={w:"WhatsApp (/w)",i:"Instagram (/i)",qr:"Aushang, QR (/qr)",t:"Telegram (/t)",f:"Facebook (/f)",y:"YouTube (/y)",google:"Google",search:"Andere Suche",instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",x:"X",direct:"Direkt / unbekannt",other:"Andere Seiten"};
+ const srcs=Object.entries(mg("src")).sort((a,b)=>b[1]-a[1]),es=mg("engSrc"),cs2=mg("ctaSrc");
+ $("ws").innerHTML=srcs.length?'<tr><th></th><th class="r">Besuche</th><th class="r">&gt;10 s</th><th class="r">Knopf</th></tr>'+srcs.map(([k,v])=>'<tr><td>'+esc(SN[k]||k)+'</td><td class="r">'+nf.format(v)+'</td><td class="r">'+pct(es[k]||0,v)+' %</td><td class="r">'+nf.format(cs2[k]||0)+'</td></tr>').join(""):'<tr><td class="empty">Noch keine Daten.</td></tr>';
+ const dv=mg("dev"),dvN=sum(dv),os=mg("os"),co=Object.entries(mg("country")).sort((a,b)=>b[1]-a[1]).slice(0,4);
+ $("wt").innerHTML='<div class="kv"><span>Handy · Computer</span><b>'+(dvN?pct((dv.phone||0)+(dv.tablet||0),dvN)+" % · "+pct(dv.computer||0,dvN)+" %":"–")+'</b></div><div class="kv"><span>iPhone unter den Handys</span><b>'+(dvN?pct(os.ios||0,(dv.phone||0)+(dv.tablet||0))+" %":"–")+'</b></div><div class="kv"><span>Länder</span><b>'+(co.length?co.map(([k,v])=>esc(k)+" "+pct(v,dvN)+" %").join(" · "):"–")+'</b></div><div class="kv"><span>Klicks Für Moscheen · E-Mail</span><b>'+nf.format(ev("mosque"))+" · "+nf.format(ev("mail"))+'</b></div>';
+ const vit=(o,lbl)=>{const n=sum(o);if(!n)return '<div class="kv"><span>'+lbl+'</span><b>–</b></div>';const g=pct(o.good||0,n),p=pct(o.poor||0,n);const c=g>=75?"ok":p>25?"bad":"warn";return '<div class="kv"><span>'+lbl+'</span><b class="'+c+'">'+g+' % gut</b></div>'};
+ $("wp").innerHTML=vit(mg("lcp"),"Ladezeit bis zur Szene")+vit(mg("inp"),"Reaktion auf Tippen")+'<div class="q" style="margin:10px 0 0">Gut heißt unter 2,5 s Laden und unter 200 ms Reaktion. Ziel: mindestens 75 % gut.</div>';
 }
 load();setInterval(()=>{if(key&&document.visibilityState==="visible")load()},60000);
 }

@@ -118,6 +118,28 @@ export default {
       return livePage(id, page[1] === "tv" ? "tv" : "reader");
     }
 
+    // Short entry links for sharing (WhatsApp and QR codes send no referrer):
+    // the channel goes to the page as ?k=, the page counts it and removes it.
+    const short = url.pathname.match(/^\/(w|i|qr|t|f|y)\/?$/);
+    if (short && request.method === "GET") return Response.redirect(`${url.origin}/?k=${short[1]}`, 302);
+
+    // Website counter: anonymous events from the landing page. No cookie, no
+    // ID, nothing stored on the device; the IP is only used for rate limiting
+    // and never stored. Answers with the App Store button state.
+    if (url.pathname === "/v1/web" && request.method === "POST") {
+      const ip = request.headers.get("cf-connecting-ip") ?? "x";
+      if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "web:" + ip }); if (!success) return json({ ok: false }, 429); }
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const ua = request.headers.get("user-agent") ?? "";
+      const dev = /iPhone|iPod|Android.*Mobile|Mobile Safari/i.test(ua) ? "phone" : /iPad|Tablet|Android/i.test(ua) ? "tablet" : "computer";
+      const os = /iPhone|iPad|iPod|Mac OS X/i.test(ua) && /Mobile/i.test(ua) ? "ios" : /Android/i.test(ua) ? "android" : "other";
+      const bot = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord/i.test(ua);
+      const cf = (request as any).cf ?? {};
+      if (stats && !bot) await stats.fetch("https://stats/web", { method: "POST", body: JSON.stringify({ ...body, dev, os, country: cf.country ?? "" }) });
+      const state = ["soon", "preorder", "live"].includes((env as any).APP_STORE_STATE) ? (env as any).APP_STORE_STATE : "soon";
+      return json({ cta: { state, url: state === "soon" ? "" : ((env as any).APP_STORE_URL ?? "") } });
+    }
+
     // Optional shared token (only useful for private test servers; a token
     // inside a public app is not a secret).
     if (env.APP_TOKEN && (request.headers.get("x-app-token") ?? url.searchParams.get("token")) !== env.APP_TOKEN) {
