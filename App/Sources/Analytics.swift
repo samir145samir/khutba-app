@@ -31,6 +31,34 @@ enum Analytics {
         ])
     }
 
+    /// For the weekly come-back count: did this phone read along last week?
+    /// Worked out on the phone ("last_week", "earlier", "same_week", "first");
+    /// the server only adds up the categories, it never links two weeks.
+    static func readWeekCategory(now: Date = Date()) -> String {
+        var cal = Calendar(identifier: .iso8601)
+        cal.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .current
+        func key(_ d: Date) -> String {
+            let c = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: d)
+            return "\(c.yearForWeekOfYear ?? 0)-\(c.weekOfYear ?? 0)"
+        }
+        let defaults = UserDefaults.standard
+        let thisWeek = key(now)
+        let lastWeek = key(cal.date(byAdding: .day, value: -7, to: now) ?? now)
+        let stored = defaults.string(forKey: "statsLastReadWeek")
+        let category: String
+        switch stored {
+        case nil: category = "first"
+        case thisWeek: category = defaults.string(forKey: "statsReadWeekCategory") ?? "same_week"
+        case lastWeek: category = "last_week"
+        default: category = "earlier"
+        }
+        if stored != thisWeek {
+            defaults.set(thisWeek, forKey: "statsLastReadWeek")
+            defaults.set(category, forKey: "statsReadWeekCategory")
+        }
+        return category
+    }
+
     /// A feature was used (manuscript saved, shared, feedback ...).
     static func track(_ event: Event) {
         guard enabled else { return }

@@ -182,107 +182,145 @@ document.getElementById("foot").textContent = T.foot;
 // MARK: Owner dashboard
 
 export function adminPage(): Response {
-  return page("Open Khutbah · Dashboard", `
-<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1>Dashboard</h1><span class="sub" id="upd" style="margin:0"></span></div>
-<form id="login" class="card" style="max-width:360px;display:none;margin-top:16px">
-  <h2>Passwort</h2>
-  <input id="pw" type="password" autocomplete="current-password" style="width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
-  <button style="margin-top:10px;font:inherit;padding:8px 14px;border-radius:8px;border:0;background:var(--accent);color:#fff">Öffnen</button>
-  <div class="note" id="err"></div>
-</form>
+  const html = `<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#000000">
+<title>Open Khutbah · Dashboard</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:#f2f2f7;font:16px/1.45 -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:860px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px 70px}
+.top{display:flex;justify-content:space-between;align-items:center;color:#8e8e93;font-size:13px}
+.top b{color:#f2f2f7;font-weight:600;font-size:15px}
+h1{font-size:clamp(24px,4.4vw,34px);line-height:1.2;font-weight:700;letter-spacing:-.02em;margin:14px 0 18px;text-wrap:balance}
+h1 em{font-style:normal;color:#30d158}
+h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:38px 0 4px}
+.q{color:#8e8e93;font-size:14px;margin:0 0 12px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#2c2c2e;border-radius:16px;overflow:hidden}
+.strip div{background:#1c1c1e;padding:12px 14px}
+.strip span{display:block;font-size:12px;color:#8e8e93}
+.strip b{display:block;font-size:19px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.ok{color:#30d158}.warn{color:#ffd60a}.bad{color:#ff453a}
+.card{background:#1c1c1e;border-radius:16px;padding:16px}
+.cols{display:flex;align-items:flex-end;gap:6px;height:150px}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.col i{display:block;width:100%;border-radius:5px 5px 0 0;background:#3a3a3c}
+.col.last i{background:#30d158}
+.col .n{font-size:11px;color:#8e8e93;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.col.last .n{color:#f2f2f7;font-weight:600}
+.axis{display:flex;gap:6px;margin-top:6px}.axis span{flex:1;text-align:center;font-size:10.5px;color:#636366}
+.sub2{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#8e8e93}.sub2 b{color:#f2f2f7;font-weight:600}
+.hb{display:grid;grid-template-columns:96px 1fr 46px;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+.hb .l{color:#8e8e93}.hb .t{height:12px;background:#2c2c2e;border-radius:3px;overflow:hidden}.hb .t i{display:block;height:100%;background:#30d158;border-radius:3px}
+.hb .t i.n{background:#636366}.hb .t i.w{background:#ffd60a}.hb .t i.b{background:#ff453a}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kv{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #2c2c2e;font-size:15px}.kv:first-child{border-top:0}
+.kv span{color:#8e8e93}.kv b{font-weight:600;font-variant-numeric:tabular-nums}
+.spark{display:flex;align-items:flex-end;gap:2px;height:34px;margin-top:10px}.spark i{flex:1;background:#3a3a3c;border-radius:2px}.spark i.over{background:#ff9f0a}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:400;font-size:12px;color:#8e8e93;text-align:left;padding:0 0 8px}
+td{padding:11px 0;border-top:1px solid #2c2c2e;vertical-align:top}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;padding-left:10px}
+td small{display:block;color:#8e8e93;font-size:12.5px;margin-top:1px}
+.up{color:#30d158}.down{color:#ff9f0a}.same{color:#8e8e93}
+.foot{margin-top:40px;color:#636366;font-size:12.5px;line-height:1.5}
+.empty{color:#8e8e93;font-size:14px;padding:8px 0}
+form{max-width:340px;margin:12vh auto 0}
+form input{width:100%;height:48px;font:inherit;padding:0 14px;border-radius:12px;border:1px solid #38383a;background:#1c1c1e;color:#f2f2f7}
+form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,system-ui,sans-serif;border-radius:12px;border:0;background:#30d158;color:#000}
+#err{color:#ff453a;font-size:14px;margin-top:10px;min-height:20px}
+@media (max-width:640px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.cols{height:120px}.axis span:nth-child(even){visibility:hidden}}
+</style></head><body><main>
+<form id="login" style="display:none"><h1>Dashboard</h1><input id="pw" type="password" autocomplete="current-password" placeholder="Admin-Schlüssel" aria-label="Admin-Schlüssel"><button>Öffnen</button><div id="err" aria-live="polite"></div></form>
 <div id="dash" style="display:none">
-  <div class="grid">
-    <div class="card tile"><div class="v" id="t-live">–</div><div class="l">gerade live</div></div>
-    <div class="card tile"><div class="v" id="t-wau">–</div><div class="l">Leser diese Woche</div></div>
-    <div class="card tile"><div class="v" id="t-mau">–</div><div class="l">aktive Geräte diesen Monat</div></div>
-    <div class="card tile"><div class="v" id="t-mosq">–</div><div class="l">Moscheen diese Woche</div></div>
-    <div class="card tile"><div class="v" id="t-back">–</div><div class="l">kommen wieder (Anteil der Starts)</div></div>
-    <div class="card tile"><div class="v" id="t-cost">–</div><div class="l" id="l-cost">Kosten 30 Tage</div></div>
-  </div>
-  <div class="cards">
-    <div class="card"><h2>Leser pro Woche</h2><div id="c-weeks"></div><div class="note">Hauptkennzahl. Jedes Handy zählt pro Woche einmal.</div></div>
-    <div class="card"><h2>Leser pro Tag (30 Tage)</h2><div id="c-days"></div></div>
-    <div class="card"><h2>Wiederkehr (App-Starts, 30 Tage)</h2><div id="c-ret"></div><div class="note">Das Handy meldet nur die Kategorie, der Server verknüpft nichts.</div></div>
-    <div class="card"><h2>Uhrzeit (deine Zeitzone)</h2><div id="c-hour"></div></div>
-    <div class="card"><h2>Übersetzt in</h2><div id="c-lang"></div></div>
-    <div class="card"><h2>Gesprochene Sprache</h2><div id="c-src"></div><div class="note">Nur wenn sie in der App fest eingestellt ist, sonst „automatisch“.</div></div>
-    <div class="card"><h2>Länder</h2><div id="c-country"></div></div>
-    <div class="card"><h2>Städte</h2><div id="c-city"></div></div>
-    <div class="card"><h2>Wie gelesen wird</h2><div id="c-ch"></div></div>
-    <div class="card"><h2>Funktionen</h2><div id="c-ev"></div></div>
-    <div class="card"><h2>Verzögerung bis zum Text</h2><div id="c-lat"></div><div class="note" id="n-lat"></div></div>
-    <div class="card"><h2>Fehler</h2><div id="c-err"></div></div>
-    <div class="card"><h2>Kosten pro Tag ($)</h2><div id="c-cost"></div><div class="note" id="n-cost"></div></div>
-    <div class="card"><h2>App-Versionen</h2><div id="c-ver"></div></div>
-  </div>
-  <div class="card" style="margin-top:12px"><h2>Moscheen (30 Tage)</h2><div id="t-mosques"></div><div class="note" id="n-small"></div></div>
-  <footer>Alle Zahlen anonym: keine Geräte-IDs, keine Standorte von Handys, Zeiten pro Stunde. Moscheen erst ab 5 Lesern einzeln.</footer>
-</div>`, `
-const EV = { open: "App geöffnet", manuscript_saved: "Manuskript gespeichert", shared_pdf: "PDF geteilt", shared_text: "Text geteilt", shared_link: "Live-Link geteilt",
-  tv_link: "TV-Link geöffnet", summary_viewed: "Zusammenfassung gelesen", feedback_up: "Daumen hoch", feedback_down: "Daumen runter", mosque_report: "Moschee-Bericht geöffnet",
-  host_takeover: "Backup-Handy übernommen", mosques_active: "Moschee-Tage" };
-const RET = { new: "neu", same_week: "diese Woche schon da", last_week: "letzte Woche da", "2_4_weeks": "vor 2–4 Wochen", lapsed: "länger weg" };
-const CH = { app: "App", web: "Browser", tv: "TV-Bildschirm" };
-const ERR = { speech: "Spracherkennung", translation: "Übersetzung", stt_fallback: "Cloudflare-Spracherkennung → Ersatz OpenAI" };
-let key = (() => { try { return localStorage.getItem("kl-admin") || ""; } catch { return ""; } })();
-const login = document.getElementById("login");
-login.onsubmit = e => { e.preventDefault(); key = document.getElementById("pw").value; load(); };
-async function load() {
-  const r = await fetch("/v1/admin", { headers: { "x-admin-key": key } });
-  if (!r.ok) { login.style.display = "block"; document.getElementById("dash").style.display = "none";
-    document.getElementById("err").textContent = r.status === 503 ? "Dashboard ist aus: ADMIN_KEY ist auf dem Server nicht gesetzt." : (key ? "Falsches Passwort." : ""); return; }
-  try { localStorage.setItem("kl-admin", key); } catch {}
-  login.style.display = "none"; document.getElementById("dash").style.display = "block";
-  render(await r.json());
+ <div class="top"><b>Open Khutbah</b><span id="upd"></span></div>
+ <h1 id="head"></h1>
+ <div class="strip" id="strip"></div>
+ <h2>Wächst es?</h2><p class="q">Leser und Moscheen an den letzten Freitagen</p>
+ <div class="card"><div class="cols" id="fr"></div><div class="axis" id="fra"></div><div class="sub2" id="frs"></div></div>
+ <h2>Kommen die Leute wieder?</h2><p class="q">Leser am letzten Freitag, nach ihrem letzten Mitlesen</p>
+ <div class="card" id="ret"></div>
+ <h2>Ist die Übersetzung gut?</h2><p class="q">Zeit vom gesprochenen Satz bis zum Text, letzter Freitag</p>
+ <div class="card" id="lat"></div>
+ <h2>Was kostet es?</h2><p class="q">Letzter Freitag und die letzten 30 Tage</p>
+ <div class="two"><div class="card" id="cost"></div><div class="card"><div class="kv"><span>Kosten pro Tag, 30 Tage</span></div><div class="spark" id="spark"></div><div class="q" id="sparkn" style="margin:8px 0 0"></div></div></div>
+ <h2>Moscheen</h2><p class="q">Letzter Freitag im Vergleich zum Freitag davor. Moscheen mit weniger als 5 Lesern sind ausgeblendet.</p>
+ <div class="card"><table id="mt"></table></div>
+ <h2>Sprachen</h2><p class="q">Worin am letzten Freitag gelesen wurde</p>
+ <div class="card" id="langs"></div>
+ <p class="foot">Alle Zahlen sind anonym: Der Server zählt nur, wer wie oft dabei war, nie wer. Ob jemand wiederkommt, rechnet das Handy selbst aus. Neue Werte wie die Wiederkehr gibt es ab der nächsten App-Version.</p>
+</div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const LN=${JSON.stringify(LANG_NAMES)};
+const DE={English:"Englisch",Deutsch:"Deutsch","Türkçe":"Türkisch",Arabic:"Arabisch",Bosnian:"Bosnisch",Albanian:"Albanisch",Kurdish:"Kurdisch",French:"Französisch",Dutch:"Niederländisch",Russian:"Russisch",Spanish:"Spanisch",Italian:"Italienisch",Indonesian:"Indonesisch",Pashto:"Paschtu",Bengali:"Bengalisch",Chinese:"Chinesisch",Uzbek:"Usbekisch",Azerbaijani:"Aserbaidschanisch",Malay:"Malaiisch",Hindi:"Hindi",Tamil:"Tamil",Somali:"Somali",Swahili:"Suaheli",Hausa:"Hausa",Urdu:"Urdu","Dari/Farsi":"Dari/Farsi"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf=new Intl.NumberFormat("de-DE"),usd=v=>(v||0).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" $";
+const sec=ms=>(ms/1000).toLocaleString("de-DE",{maximumFractionDigits:1})+" s";
+const dd=d=>new Date(d+"T12:00:00Z").toLocaleDateString("de-DE",{day:"numeric",month:"short"});
+const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+let key=(()=>{try{return localStorage.getItem("kl-admin")||""}catch{return ""}})();
+async function load(){
+ if(!key){$("login").style.display="";return}
+ const r=await fetch("/v1/admin",{headers:{"x-admin-key":key}});
+ if(r.status===401){key="";$("login").style.display="";$("err").textContent="Falscher Schlüssel.";return}
+ if(!r.ok){$("login").style.display="";$("err").textContent="Server antwortet nicht ("+r.status+").";return}
+ try{localStorage.setItem("kl-admin",key)}catch{}
+ $("login").style.display="none";$("dash").style.display="";render(await r.json());
 }
-function render(d) {
-  const s = d.stats, t = s.totals30, wk = s.weeks[s.weeks.length - 1] || {}, mo = s.months[s.months.length - 1] || {};
-  document.getElementById("upd").textContent = "Stand " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
-  document.getElementById("t-live").textContent = fmt(d.liveNow);
-  document.getElementById("t-wau").textContent = fmt(wk.readers);
-  document.getElementById("t-mau").textContent = fmt(mo.active);
-  document.getElementById("t-mosq").textContent = fmt(wk.mosques);
-  const r = t.ret, starts = Object.values(r).reduce((a, b) => a + b, 0);
-  document.getElementById("t-back").textContent = starts ? Math.round(100 * (starts - (r.new || 0)) / starts) + " %" : "–";
-  const usd = d.costs.reduce((a, c) => a + c.usd, 0);
-  document.getElementById("t-cost").textContent = "$" + usd.toFixed(2);
-  document.getElementById("l-cost").textContent = "Kosten 30 Tage" + (t.readers ? " · " + (100 * usd / t.readers).toFixed(1) + " ct pro Leser" : "");
-  bars("c-weeks", s.weeks.map(w => w.key.slice(5)), s.weeks.map(w => w.readers || 0), { tipLabels: s.weeks.map(w => w.key) });
-  bars("c-days", s.days.map(x => x.day.slice(8) + "." + x.day.slice(5, 7) + "."), s.days.map(x => x.readers), { tipLabels: s.days.map(x => x.day) });
-  hbars("c-ret", Object.fromEntries(Object.entries(r).map(([k, v]) => [RET[k] || k, v])));
-  // Hours are stored in UTC; shown in the viewer's time zone.
-  const off = -new Date().getTimezoneOffset() / 60, hours = Array(24).fill(0);
-  Object.entries(t.hour).forEach(([h, v]) => hours[((+h + off) % 24 + 24) % 24] += v);
-  bars("c-hour", hours.map((_, i) => String(i)), hours, { tipLabels: hours.map((_, i) => i + ":00"), height: 140 });
-  hbars("c-lang", t.lang, { name: k => LANG_NAMES[k] || k, other: "Andere" });
-  hbars("c-src", t.src, { name: k => LANG_NAMES[k] || k, empty: "Alles automatisch erkannt" });
-  const dn = (() => { try { return new Intl.DisplayNames(["de"], { type: "region" }); } catch { return null; } })();
-  hbars("c-country", t.country, { name: k => (dn && /^[A-Z]{2}$/.test(k) ? dn.of(k) : k), other: "Andere" });
-  hbars("c-city", t.city, { other: "Andere", max: 10 });
-  hbars("c-ch", Object.fromEntries(Object.entries(t.ch).map(([k, v]) => [CH[k] || k, v])));
-  hbars("c-ev", Object.fromEntries(Object.entries(t.ev).map(([k, v]) => [EV[k] || k, v])), { max: 12 });
-  hbars("c-lat", Object.fromEntries(["<2s", "2-4s", "4-8s", ">8s"].map(k => [k.replace("s", " s"), t.lat[k] || 0])));
-  document.getElementById("n-lat").textContent = t.latAvgMs ? "Durchschnitt " + (t.latAvgMs / 1000).toFixed(1) + " s nach Ende eines Audio-Stücks" : "";
-  hbars("c-err", Object.fromEntries(Object.entries(t.err).map(([k, v]) => [ERR[k] || k, v])), { empty: "Keine Fehler" });
-  const costs = d.costs.slice().reverse();
-  bars("c-cost", costs.map(c => c.day.slice(8)), costs.map(c => c.usd * 100), { tipLabels: costs.map(c => c.day), unit: "ct", axis: v => v.toFixed(v < 10 ? 1 : 0), empty: "Noch keine Kosten" });
-  // tooltip values in cents with one decimal
-  document.getElementById("n-cost").textContent = "Not-Aus bei $" + d.dailyBudgetUsd + " pro Tag.";
-  hbars("c-ver", t.ver);
-  const m = s.mosques;
-  document.getElementById("t-mosques").innerHTML = m.length
-    ? '<table><thead><tr><th>Moschee</th><th>Ort</th><th class="num">Leser</th><th class="num">Khutbas</th><th class="num">max. gleichzeitig</th><th class="num">Min.</th></tr></thead><tbody>'
-      + m.map(x => '<tr><td><a href="/m/' + x.id + '" target="_blank">' + (x.name || "ohne Namen") + '</a></td><td>' + [x.city, x.country].filter(Boolean).join(", ") + '</td><td class="num">' + fmt(x.readers) + '</td><td class="num">' + fmt(x.khutbahs) + '</td><td class="num">' + fmt(x.peak) + '</td><td class="num">' + fmt(x.minutes) + '</td></tr>').join("")
-      + '</tbody></table>'
-    : '<div class="empty">Noch keine Moschee mit mindestens 5 Lesern</div>';
-  document.getElementById("n-small").textContent = s.smallMosques.count ? (s.smallMosques.count === 1 ? "1 weitere Moschee" : s.smallMosques.count + " weitere Moscheen") + " mit zusammen " + s.smallMosques.readers + (s.smallMosques.readers === 1 ? " Leser" : " Lesern") + " (unter 5 Lesern, darum nicht einzeln)." : "";
+$("login").onsubmit=e=>{e.preventDefault();key=$("pw").value.trim();if(!key){$("err").textContent="Bitte den Schlüssel eingeben.";return}$("err").textContent="";load()};
+$("pw").oninput=()=>{$("err").textContent=""};
+function render(D){
+ const S=D.stats,F=S.fridays||[],last=F[F.length-1]||{readers:0,mosques:0,day:""},prev=F[F.length-2]||{readers:0},T=S.today||{};
+ const costOf=day=>(D.costs||[]).find(c=>c.day===day)?.usd||0;
+ $("upd").textContent="Stand "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+ const ch=prev.readers?Math.round((last.readers-prev.readers)/prev.readers*100):null;
+ $("head").innerHTML=last.readers?("Letzten Freitag lasen <em>"+nf.format(last.readers)+" Menschen</em> in "+nf.format(last.mosques)+" Moschee"+(last.mosques===1?"":"n")+" mit"+(ch===null?".":", "+(ch>=0?ch+" % mehr":Math.abs(ch)+" % weniger")+" als die Woche davor.")):"Noch kein Freitag mit Lesern.";
+ // status strip
+ const live=D.liveNow||0,lat=T.latAvgMs||0,err=T.errors||0,bud=D.dailyBudgetUsd||10,today=D.usdToday||0;
+ const cls=(v,a,b)=>v<=a?"ok":v<=b?"warn":"bad";
+ $("strip").innerHTML=[
+  ["Live jetzt",live?(live+" Khutba"+(live===1?"":"s")+" · "+nf.format(D.readersNow||0)+" Leser"):"nichts live",live?"ok":""],
+  ["Bis zum Text heute",lat?sec(lat):"–",lat?cls(lat,3000,6000):""],
+  ["Fehler heute",nf.format(err)+(T.fallback?" · OpenAI aktiv":""),cls(err,0,5)],
+  ["Kosten heute",usd(today)+" von "+bud+" $",cls(today/bud,.5,.8)]
+ ].map(([l,v,c])=>'<div><span>'+l+'</span><b class="'+c+'">'+esc(v)+'</b></div>').join("");
+ // fridays
+ const mx=Math.max(1,...F.map(f=>f.readers));
+ $("fr").innerHTML=F.length?F.map((f,i)=>'<div class="col'+(i===F.length-1?' last':'')+'"><span class="n">'+(f.readers||"")+'</span><i style="height:'+Math.max(2,f.readers/mx*100)+'%" title="'+dd(f.day)+': '+f.readers+' Leser, '+f.mosques+' Moscheen"></i></div>').join(""):'<div class="empty">Noch keine Daten.</div>';
+ $("fra").innerHTML=F.map(f=>'<span>'+dd(f.day)+'</span>').join("");
+ const newM=(S.mosques||[]).length;
+ $("frs").innerHTML='<span>Moscheen letzter Freitag <b>'+nf.format(last.mosques||0)+'</b></span><span>Khutbas <b>'+nf.format(last.sessions||0)+'</b></span><span>Minuten übersetzt <b>'+nf.format(last.minutes||0)+'</b></span><span>Moscheen 30 Tage <b>'+nf.format(newM)+'</b></span>';
+ // return
+ const rw=last.rw||{},rwN=sum(rw);
+ const rows=[["Letzte Woche auch",rw.last_week||0,""],["Früher schon mal",rw.earlier||0,"n"],["Zum ersten Mal",rw.first||0,"n"]];
+ $("ret").innerHTML=rwN?rows.map(([l,v,c])=>'<div class="hb"><span class="l">'+l+'</span><span class="t"><i class="'+c+'" style="width:'+pct(v,rwN)+'%"></i></span><span class="v">'+pct(v,rwN)+' %</span></div>').join("")+'<div class="q" style="margin:8px 0 0">'+nf.format(rwN)+' Leser mit dieser Angabe</div>':'<div class="empty">Kommt mit der nächsten App-Version: Das Handy meldet dann anonym, ob es letzte Woche auch dabei war.</div>';
+ // latency
+ const L=last.lat&&sum(last.lat)?last.lat:(S.totals30?.lat||{}),LN2=sum(L);
+ const lr=[["unter 2 s",(L["<2s"]||0),""],["2 bis 4 s",(L["2-4s"]||0),""],["4 bis 8 s",(L["4-8s"]||0),"w"],["über 8 s",(L[">8s"]||0),"b"]];
+ $("lat").innerHTML=LN2?lr.map(([l,v,c])=>'<div class="hb"><span class="l">'+l+'</span><span class="t"><i class="'+c+'" style="width:'+pct(v,LN2)+'%"></i></span><span class="v">'+pct(v,LN2)+' %</span></div>').join("")+'<div class="sub2"><span>Durchschnitt <b>'+(last.latAvgMs?sec(last.latAvgMs):"–")+'</b></span><span>Fehler <b>'+nf.format(last.errors||0)+'</b></span><span>OpenAI eingesprungen <b>'+(last.fallback?"ja":"nein")+'</b></span></div>':'<div class="empty">Noch keine Messwerte.</div>';
+ // cost
+ const fc=costOf(last.day),c30=(D.costs||[]).slice(0,30).reduce((a,c)=>a+c.usd,0);
+ $("cost").innerHTML=[["Letzter Freitag",usd(fc)],["Pro Khutba",last.sessions?usd(fc/last.sessions):"–"],["Pro Leser",last.readers?usd(fc/last.readers):"–"],["30 Tage gesamt",usd(c30)]].map(([l,v])=>'<div class="kv"><span>'+l+'</span><b>'+v+'</b></div>').join("");
+ const cs=(D.costs||[]).slice(0,30).reverse(),cmx=Math.max(.01,...cs.map(c=>c.usd));
+ $("spark").innerHTML=cs.map(c=>'<i class="'+(c.usd>=bud*.8?"over":"")+'" style="height:'+Math.max(4,c.usd/cmx*100)+'%" title="'+dd(c.day)+': '+usd(c.usd)+'"></i>').join("");
+ $("sparkn").textContent="Höchster Tag "+usd(cmx)+" · Tagesgrenze "+bud+" $";
+ // mosques
+ const M=S.mosqueFridays||[];
+ $("mt").innerHTML=M.length?'<tr><th>Moschee</th><th class="r">Freitag</th><th class="r">davor</th><th class="r">Spitze</th></tr>'+M.slice(0,40).map(m=>{const d=m.last-m.prev;return '<tr><td>'+esc(m.name||"Ohne Namen")+'<small>'+esc([m.city,(m.langs||[]).map(l=>DE[LN[l]]||LN[l]||l).join(", ")].filter(Boolean).join(" · "))+'</small></td><td class="r">'+m.last+' <span class="'+(d>0?"up":d<0?"down":"same")+'">'+(d>0?"+"+d:d<0?d:"±0")+'</span></td><td class="r">'+m.prev+'</td><td class="r">'+m.peak+'</td></tr>'}).join(""):'<tr><td class="empty">Noch keine Moschee mit genug Lesern.</td></tr>';
+ // languages
+ const lg=Object.entries(last.lang&&sum(last.lang)?last.lang:(S.totals30?.lang||{})).sort((a,b)=>b[1]-a[1]).slice(0,8),lgN=lg.reduce((a,[,v])=>a+v,0);
+ $("langs").innerHTML=lgN?lg.map(([l,v])=>'<div class="hb"><span class="l">'+esc(DE[LN[l]]||LN[l]||l)+'</span><span class="t"><i style="width:'+pct(v,lgN)+'%"></i></span><span class="v">'+nf.format(v)+'</span></div>').join(""):'<div class="empty">Noch keine Daten.</div>';
 }
-let last; const _render = render; render = d => { last = d; _render(d); };
-addEventListener("resize", () => { if (last) _render(last); });
-load(); setInterval(() => { if (key) load(); }, 60000);`, "de");
+load();setInterval(()=>{if(key&&document.visibilityState==="visible")load()},60000);
 }
-
-// MARK: Test run, live view for the laptop
+</script></body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+}
 
 export function testPage(code: string): Response {
   return page(`Testlauf ${code}`, `

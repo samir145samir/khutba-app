@@ -96,9 +96,9 @@ export default {
         if (!sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
         const [s, d] = await Promise.all([
           stats.fetch("https://stats/admin").then((r: Response) => r.json()),
-          directory.fetch("https://directory/stats?days=30").then((r: Response) => r.json()),
+          directory.fetch("https://directory/stats?days=91").then((r: Response) => r.json()),
         ]);
-        return json({ stats: s, costs: d.days, liveNow: d.liveNow, dailyBudgetUsd: d.dailyBudgetUsd });
+        return json({ stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd });
       }
     }
 
