@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open Khutbah · Die Freitagspredigt live übersetzt</title>
+<meta name="description" content="Open Khutbah übersetzt die Freitagspredigt live, Satz für Satz, in 26 Sprachen. Kostenlos für immer. Keine Werbung, keine Käufe, sichere Daten.">
+<meta name="theme-color" content="#123F31">
+<link rel="preload" href="assets/reem-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/atk-400.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Kufi;src:url(assets/reem-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Atkinson;src:url(assets/atk-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Atkinson;src:url(assets/atk-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Naskh;src:url(assets/naskh.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Amiri Quran";src:url(assets/amiri-quran.woff2) format("woff2");font-display:swap}
+:root{
+ --carpet:#123F31;   /* Teppich: große Flächen */
+ --row:#1B4E3E;      /* Gebetsreihen im Teppich */
+ --plaster:#F3F3F0;  /* Putz: Seitenhintergrund */
+ --ink:#111514;      /* Tinte: Text */
+ --stone:#5D6662;    /* Nebentext */
+ --wood:#8C5A36;     /* Holz der Minbar: Zahlen, kleine Details */
+ --live:#2FA36B;     /* nur für "live" */
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--plaster);color:var(--ink);font:18px/1.55 Atkinson,-apple-system,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding-left:24px;padding-right:24px}
+.ar{font-family:Naskh,"Geeza Pro",serif;direction:rtl}
+.qf{font-family:"Amiri Quran",Naskh,serif}
+h1,h2{font-family:Kufi,Atkinson,sans-serif;font-weight:600;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(40px,6vw,74px);line-height:1.04}
+h2{font-size:clamp(30px,4.2vw,50px);line-height:1.08;max-width:15em}
+p{margin:0}
+/* hero on carpet with prayer rows */
+.hero{background:var(--carpet);color:#fff;position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 118px,var(--row) 118px 121px);pointer-events:none}
+.hero .wrap{position:relative}
+header{display:flex;justify-content:space-between;align-items:center;padding:24px 0}
+header img{height:34px;display:block}
+header a{text-decoration:none;color:#cfe3da;font-size:16px}
+.hgrid{display:grid;grid-template-columns:1.3fr .7fr;gap:48px;align-items:end;padding:40px 0 0}
+.htext{padding-bottom:110px}
+.lead{font-size:clamp(19px,2vw,22px);color:#cfe3da;max-width:28em;margin-top:24px}
+.promise{font-family:Kufi,Atkinson,sans-serif;font-weight:600;font-size:clamp(26px,3vw,34px);line-height:1.2;margin-top:30px;color:#fff}
+.promise span{display:block;font-family:Atkinson,sans-serif;font-weight:400;font-size:clamp(17px,1.8vw,20px);color:#cfe3da;margin-top:8px}
+.cta{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-top:34px}
+.store{display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 24px;border-radius:28px;background:#fff;color:var(--ink);font-weight:700}
+.store svg{width:20px;height:20px;fill:currentColor}
+.store small{display:block;font-weight:400;font-size:12px;color:var(--stone);line-height:1;margin-bottom:3px}
+.need{font-size:15px;color:#cfe3da}
+/* phone */
+.phone{justify-self:center;width:290px;height:560px;border-radius:48px 48px 0 0;background:#e8eeea;border:10px solid #0b1f19;border-bottom:0;position:relative;overflow:hidden;color:#13201a}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:92px;height:27px;border-radius:14px;background:#000}
+.ph-head{position:absolute;top:52px;left:18px;font-size:13px;font-weight:700;display:flex;gap:7px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--live)}
+.feed{position:absolute;top:80px;bottom:0;left:0;right:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:26px}
+.row{padding:9px 18px;border-bottom:1px solid #d3ddd7}
+.row .o{font-size:13px;color:#8a9b92;text-align:right}
+.row .t{font-size:13px;color:#5c6f65;line-height:1.35}
+.q{margin:8px 10px;background:#f4f7f5;border-radius:14px;padding:10px 12px}
+.q .h{font-size:10.5px;color:#0a7a4b;font-weight:700;display:flex;justify-content:space-between}
+.q .h span:last-child{color:#8a9b92;font-weight:400}
+.q .o{font-size:16px;line-height:2.1;text-align:right}
+.q .t{font-size:12px;color:#5c6f65;line-height:1.4}
+.cur{padding:9px 18px 10px 15px;border-left:3px solid #0a7a4b}
+.cur .o{font-size:14px;color:#5c6f65;text-align:right}
+.cur .t{font-size:15.5px;font-weight:700;line-height:1.3}
+.appear{animation:up .8s ease-out both}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+/* sections */
+section{padding:110px 0}
+.privacy{display:grid;grid-template-columns:1.2fr .8fr;gap:64px;align-items:start}
+.privacy h2{max-width:11em}
+.privacy .why{color:var(--stone);margin-top:22px;max-width:30em}
+.facts{border-top:2px solid var(--ink)}
+.facts div{padding:18px 0;border-bottom:1px solid #d9dcd8}
+.facts b{display:block;font-size:19px}
+.facts span{color:var(--stone);font-size:16px}
+.facts a{color:var(--carpet);font-weight:700}
+.steps{margin-top:44px;max-width:860px}
+.step{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:22px 0;border-top:1px solid #d9dcd8}
+.step .n{font-family:Kufi,sans-serif;font-size:22px;color:var(--wood)}
+.step p{font-size:clamp(20px,2.3vw,25px);line-height:1.35}
+.step p span{color:var(--stone)}
+.verse{background:#fff}
+.verse .inner{max-width:860px;margin:0 auto;text-align:center}
+.verse .o{font-size:clamp(28px,4.4vw,48px);line-height:2;margin:0 0 20px}
+.verse .ref{font-family:Kufi,sans-serif;color:var(--wood);font-size:18px;margin-bottom:22px}
+.verse .t{font-size:clamp(18px,2vw,21px);color:var(--stone);max-width:32em;margin:0 auto}
+.langs{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:40px;font-size:clamp(22px,3vw,34px);line-height:1.4}
+.langs span:nth-child(3n+2){color:var(--carpet)}
+.langs span:nth-child(3n){color:var(--stone)}
+.mosques{background:var(--carpet);color:#fff;position:relative;overflow:hidden}
+.mosques:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 118px,var(--row) 118px 121px);pointer-events:none}
+.mosques .wrap{position:relative}
+.split{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;align-items:center}
+.mosques .body{color:#cfe3da;margin-top:20px;max-width:28em}
+.mail{display:inline-block;margin-top:28px;font-size:20px;font-weight:700;color:#fff;text-decoration:underline;text-underline-offset:6px;text-decoration-color:#8FD9B0}
+.tv{aspect-ratio:16/9;border-radius:10px;background:#0b0f0e;border:8px solid #050706;padding:6%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;color:#f2f2f2}
+.tv .o{font-size:clamp(13px,1.5vw,17px);color:#6f7a76;text-align:right}
+.tv .t{font-size:clamp(16px,2.3vw,27px);font-weight:700;line-height:1.25;margin-top:6px}
+.tv .qr{position:absolute;top:7%;right:5%;width:15%;aspect-ratio:1;background:#fff;border-radius:5px;padding:2%}
+.tv .qr svg{display:block;width:100%;height:100%}
+.tv .tl{position:absolute;top:8%;left:6%;font-size:13px;color:#9aa5a1;display:flex;gap:6px;align-items:center}
+.needs{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+.needs ul{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.needs li{padding:16px 0;border-bottom:1px solid #d9dcd8;font-size:19px}
+.needs li span{display:block;color:var(--stone);font-size:16px}
+.who p{font-size:clamp(20px,2.3vw,26px);line-height:1.45;max-width:30em;margin-top:22px}
+.who p+p{color:var(--stone);font-size:18px}
+footer{border-top:1px solid #d9dcd8;padding:36px 0 56px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;color:var(--stone);font-size:15px}
+footer img{height:26px;display:block}
+footer a{margin-left:18px}
+@media (max-width:860px){
+ .hgrid,.privacy,.split,.needs{grid-template-columns:1fr}
+ .hgrid{gap:40px}
+ .htext{padding-bottom:0}
+ .privacy,.needs,.split{gap:36px}
+ section{padding:80px 0}
+ .step{grid-template-columns:44px 1fr}
+}
+@media (prefers-reduced-motion:reduce){.appear{animation:none}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="wrap">
+<header><a href="/"><img src="assets/logo-light.png" alt="Open Khutbah"></a><a href="#moscheen">Für Moscheen</a></header>
+<div class="hgrid">
+  <div class="htext">
+    <h1>Ein Handy hört zu. Alle in der Moschee lesen mit.</h1>
+    <p class="lead">Open Khutbah übersetzt die Freitagspredigt live, Satz für Satz, in 26 Sprachen.</p>
+    <p class="promise">Kostenlos. Für immer.<span>Keine Werbung. Keine Käufe. Deine Daten bleiben bei dir.</span></p>
+    <div class="cta"><span class="store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg><span><small>Bald im</small>App Store</span></span><span class="need">Für iPhone</span></div>
+  </div>
+  <div class="phone" role="img" aria-label="Die App während einer Khutba: arabischer Satz über der deutschen Übersetzung, ein erkannter Koranvers im eigenen Kasten">
+    <div class="island"></div>
+    <div class="ph-head"><span class="dot"></span>Moschee Al-Nour</div>
+    <div class="feed">
+      <div class="row"><div class="o ar">إن الحمد لله نحمده ونستعينه ونستغفره</div><div class="t">Alles Lob gebührt Allah, wir loben Ihn und bitten Ihn um Hilfe und Vergebung.</div></div>
+      <div class="row"><div class="o ar">أما بعد فاتقوا الله عباد الله</div><div class="t">Fürchtet Allah, ihr Diener Allahs.</div></div>
+      <div class="q appear" style="animation-delay:.3s"><div class="h"><span>Koran · Āl ʿImrān 3:102</span><span>Bubenheim</span></div><div class="o ar qf">يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُواْ ٱتَّقُواْ ٱللَّهَ حَقَّ تُقَاتِهِۦ</div><div class="t">O die ihr glaubt, fürchtet Allah in gebührender Furcht vor Ihm.</div></div>
+      <div class="cur appear" style="animation-delay:1.2s"><div class="o ar">أيها الناس إن الدنيا دار ممر والآخرة دار مقر</div><div class="t">O ihr Menschen, diese Welt ist ein Ort des Durchgangs, das Jenseits der Ort des Bleibens.</div></div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<section class="wrap privacy">
+  <div>
+    <h2>Unser Versprechen</h2>
+    <p class="why">Andere islamische Apps haben Standortdaten ihrer Nutzer weiterverkauft. Bei uns gibt es nichts zu verkaufen: Wer du bist, wissen wir nicht.</p>
+  </div>
+  <div class="facts">
+    <div><b>Kostenlos, für immer</b><span>Kein Abo, keine Probezeit, keine Bezahlversion.</span></div>
+    <div><b>Keine Werbung</b><span>Keine Werbenetzwerke, kein Tracking.</span></div>
+    <div><b>Keine Käufe</b><span>Nichts zum Freischalten. Alle Funktionen für alle.</span></div>
+    <div><b>Sichere Daten</b><span>Kein Konto, kein Datenverkauf. Der Standort dient nur dazu, deine Moschee zu finden. Wie viele mitlesen, steht anonym auf <a href="/stats">openkhutbah.com/stats</a>.</span></div>
+  </div>
+</section>
+
+<section class="wrap" id="so">
+  <h2>Kein Einrichten, kein Code. Einfach tippen.</h2>
+  <div class="steps">
+    <div class="step"><span class="n">1</span><p>Öffne die App in der Moschee. <span>Sie erkennt, wo du bist.</span></p></div>
+    <div class="step"><span class="n">2</span><p>Tippe auf Übersetzen, wenn die Khutba beginnt. <span>Ein Handy hört zu, die anderen springen ein, falls es ausfällt.</span></p></div>
+    <div class="step"><span class="n">3</span><p>Lies in deiner Sprache mit. <span>Danach liegt die Khutba mit Zusammenfassung in deinem Archiv.</span></p></div>
+  </div>
+</section>
+
+<section class="verse"><div class="wrap inner">
+  <p class="o ar qf">يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُواْ ٱتَّقُواْ ٱللَّهَ حَقَّ تُقَاتِهِۦ وَلَا تَمُوتُنَّ إِلَّا وَأَنتُم مُّسۡلِمُونَ</p>
+  <p class="ref">Āl ʿImrān 3:102</p>
+  <p class="t">Rezitiert der Imam einen Vers, erkennt die App ihn und zeigt den Originaltext mit einer anerkannten Übersetzung und der genauen Stelle. Koranverse übersetzt keine KI.</p>
+</div></section>
+
+<section class="wrap">
+  <h2>Die Khutba in der Sprache, in der du denkst.</h2>
+  <div class="langs"><span>English</span><span>Deutsch</span><span>Türkçe</span><span>دری / فارسی</span><span>پښتو</span><span>اردو</span><span>العربية</span><span>Bosanski</span><span>Shqip</span><span>Kurdî</span><span>Nederlands</span><span>Français</span><span>Español</span><span>Italiano</span><span>Русский</span><span>Oʻzbekcha</span><span>Azərbaycanca</span><span>Bahasa Indonesia</span><span>Bahasa Melayu</span><span>বাংলা</span><span>हिन्दी</span><span>தமிழ்</span><span>Soomaali</span><span>Kiswahili</span><span>Hausa</span><span>中文</span></div>
+</section>
+
+<div class="mosques" id="moscheen"><section class="wrap split">
+  <div>
+    <h2>Ein Bildschirm im Gebetsraum reicht.</h2>
+    <p class="body">Zeig die Übersetzung auf dem Fernseher, für alle ohne Handy. Über den QR-Code liest jeder auf dem eigenen Handy in seiner Sprache mit. Kein Gerät, kein Vertrag, keine Kosten.</p>
+    <a class="mail" href="mailto:hallo@openkhutbah.com">hallo@openkhutbah.com</a>
+  </div>
+  <div class="tv" role="img" aria-label="Fernseher im Gebetsraum mit der übersetzten Khutba und einem QR-Code">
+    <span class="tl"><span class="dot"></span>Live</span>
+    <span class="qr"><svg viewBox="0 0 25 25" shape-rendering="crispEdges" aria-hidden="true"><path d="M0,0h1v1h-1zM1,0h1v1h-1zM2,0h1v1h-1zM3,0h1v1h-1zM4,0h1v1h-1zM5,0h1v1h-1zM6,0h1v1h-1zM9,0h1v1h-1zM11,0h1v1h-1zM12,0h1v1h-1zM16,0h1v1h-1zM18,0h1v1h-1zM19,0h1v1h-1zM20,0h1v1h-1zM21,0h1v1h-1zM22,0h1v1h-1zM23,0h1v1h-1zM24,0h1v1h-1zM0,1h1v1h-1zM6,1h1v1h-1zM10,1h1v1h-1zM11,1h1v1h-1zM12,1h1v1h-1zM15,1h1v1h-1zM18,1h1v1h-1zM24,1h1v1h-1zM0,2h1v1h-1zM2,2h1v1h-1zM3,2h1v1h-1zM4,2h1v1h-1zM6,2h1v1h-1zM8,2h1v1h-1zM11,2h1v1h-1zM14,2h1v1h-1zM18,2h1v1h-1zM20,2h1v1h-1zM21,2h1v1h-1zM22,2h1v1h-1zM24,2h1v1h-1zM0,3h1v1h-1zM2,3h1v1h-1zM3,3h1v1h-1zM4,3h1v1h-1zM6,3h1v1h-1zM8,3h1v1h-1zM10,3h1v1h-1zM12,3h1v1h-1zM13,3h1v1h-1zM14,3h1v1h-1zM15,3h1v1h-1zM18,3h1v1h-1zM20,3h1v1h-1zM21,3h1v1h-1zM22,3h1v1h-1zM24,3h1v1h-1zM0,4h1v1h-1zM2,4h1v1h-1zM3,4h1v1h-1zM4,4h1v1h-1zM6,4h1v1h-1zM8,4h1v1h-1zM10,4h1v1h-1zM11,4h1v1h-1zM13,4h1v1h-1zM16,4h1v1h-1zM18,4h1v1h-1zM20,4h1v1h-1zM21,4h1v1h-1zM22,4h1v1h-1zM24,4h1v1h-1zM0,5h1v1h-1zM6,5h1v1h-1zM8,5h1v1h-1zM10,5h1v1h-1zM11,5h1v1h-1zM15,5h1v1h-1zM18,5h1v1h-1zM24,5h1v1h-1zM0,6h1v1h-1zM1,6h1v1h-1zM2,6h1v1h-1zM3,6h1v1h-1zM4,6h1v1h-1zM5,6h1v1h-1zM6,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1zM12,6h1v1h-1zM14,6h1v1h-1zM16,6h1v1h-1zM18,6h1v1h-1zM19,6h1v1h-1zM20,6h1v1h-1zM21,6h1v1h-1zM22,6h1v1h-1zM23,6h1v1h-1zM24,6h1v1h-1zM8,7h1v1h-1zM9,7h1v1h-1zM11,7h1v1h-1zM12,7h1v1h-1zM15,7h1v1h-1zM16,7h1v1h-1zM0,8h1v1h-1zM2,8h1v1h-1zM3,8h1v1h-1zM4,8h1v1h-1zM5,8h1v1h-1zM6,8h1v1h-1zM9,8h1v1h-1zM11,8h1v1h-1zM13,8h1v1h-1zM15,8h1v1h-1zM16,8h1v1h-1zM18,8h1v1h-1zM19,8h1v1h-1zM20,8h1v1h-1zM21,8h1v1h-1zM22,8h1v1h-1zM0,9h1v1h-1zM4,9h1v1h-1zM5,9h1v1h-1zM8,9h1v1h-1zM9,9h1v1h-1zM10,9h1v1h-1zM13,9h1v1h-1zM16,9h1v1h-1zM17,9h1v1h-1zM19,9h1v1h-1zM23,9h1v1h-1zM0,10h1v1h-1zM2,10h1v1h-1zM3,10h1v1h-1zM4,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM10,10h1v1h-1zM11,10h1v1h-1zM13,10h1v1h-1zM14,10h1v1h-1zM15,10h1v1h-1zM16,10h1v1h-1zM18,10h1v1h-1zM19,10h1v1h-1zM20,10h1v1h-1zM21,10h1v1h-1zM23,10h1v1h-1zM24,10h1v1h-1zM3,11h1v1h-1zM4,11h1v1h-1zM5,11h1v1h-1zM7,11h1v1h-1zM8,11h1v1h-1zM15,11h1v1h-1zM16,11h1v1h-1zM18,11h1v1h-1zM19,11h1v1h-1zM20,11h1v1h-1zM24,11h1v1h-1zM0,12h1v1h-1zM4,12h1v1h-1zM6,12h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM12,12h1v1h-1zM13,12h1v1h-1zM14,12h1v1h-1zM15,12h1v1h-1zM16,12h1v1h-1zM17,12h1v1h-1zM18,12h1v1h-1zM20,12h1v1h-1zM22,12h1v1h-1zM23,12h1v1h-1zM24,12h1v1h-1zM0,13h1v1h-1zM2,13h1v1h-1zM5,13h1v1h-1zM9,13h1v1h-1zM10,13h1v1h-1zM16,13h1v1h-1zM19,13h1v1h-1zM21,13h1v1h-1zM23,13h1v1h-1zM0,14h1v1h-1zM3,14h1v1h-1zM6,14h1v1h-1zM7,14h1v1h-1zM8,14h1v1h-1zM9,14h1v1h-1zM11,14h1v1h-1zM12,14h1v1h-1zM13,14h1v1h-1zM15,14h1v1h-1zM17,14h1v1h-1zM18,14h1v1h-1zM19,14h1v1h-1zM20,14h1v1h-1zM21,14h1v1h-1zM23,14h1v1h-1zM24,14h1v1h-1zM0,15h1v1h-1zM2,15h1v1h-1zM5,15h1v1h-1zM7,15h1v1h-1zM8,15h1v1h-1zM9,15h1v1h-1zM11,15h1v1h-1zM14,15h1v1h-1zM15,15h1v1h-1zM17,15h1v1h-1zM18,15h1v1h-1zM19,15h1v1h-1zM20,15h1v1h-1zM24,15h1v1h-1zM0,16h1v1h-1zM4,16h1v1h-1zM6,16h1v1h-1zM7,16h1v1h-1zM8,16h1v1h-1zM10,16h1v1h-1zM11,16h1v1h-1zM13,16h1v1h-1zM14,16h1v1h-1zM16,16h1v1h-1zM17,16h1v1h-1zM18,16h1v1h-1zM19,16h1v1h-1zM20,16h1v1h-1zM22,16h1v1h-1zM8,17h1v1h-1zM9,17h1v1h-1zM12,17h1v1h-1zM13,17h1v1h-1zM15,17h1v1h-1zM16,17h1v1h-1zM20,17h1v1h-1zM21,17h1v1h-1zM0,18h1v1h-1zM1,18h1v1h-1zM2,18h1v1h-1zM3,18h1v1h-1zM4,18h1v1h-1zM5,18h1v1h-1zM6,18h1v1h-1zM13,18h1v1h-1zM14,18h1v1h-1zM16,18h1v1h-1zM18,18h1v1h-1zM20,18h1v1h-1zM22,18h1v1h-1zM23,18h1v1h-1zM24,18h1v1h-1zM0,19h1v1h-1zM6,19h1v1h-1zM8,19h1v1h-1zM9,19h1v1h-1zM12,19h1v1h-1zM14,19h1v1h-1zM16,19h1v1h-1zM20,19h1v1h-1zM21,19h1v1h-1zM23,19h1v1h-1zM0,20h1v1h-1zM2,20h1v1h-1zM3,20h1v1h-1zM4,20h1v1h-1zM6,20h1v1h-1zM8,20h1v1h-1zM9,20h1v1h-1zM10,20h1v1h-1zM12,20h1v1h-1zM13,20h1v1h-1zM14,20h1v1h-1zM15,20h1v1h-1zM16,20h1v1h-1zM17,20h1v1h-1zM18,20h1v1h-1zM19,20h1v1h-1zM20,20h1v1h-1zM22,20h1v1h-1zM23,20h1v1h-1zM24,20h1v1h-1zM0,21h1v1h-1zM2,21h1v1h-1zM3,21h1v1h-1zM4,21h1v1h-1zM6,21h1v1h-1zM8,21h1v1h-1zM9,21h1v1h-1zM13,21h1v1h-1zM16,21h1v1h-1zM17,21h1v1h-1zM18,21h1v1h-1zM20,21h1v1h-1zM21,21h1v1h-1zM22,21h1v1h-1zM23,21h1v1h-1zM24,21h1v1h-1zM0,22h1v1h-1zM2,22h1v1h-1zM3,22h1v1h-1zM4,22h1v1h-1zM6,22h1v1h-1zM8,22h1v1h-1zM9,22h1v1h-1zM11,22h1v1h-1zM12,22h1v1h-1zM14,22h1v1h-1zM15,22h1v1h-1zM16,22h1v1h-1zM21,22h1v1h-1zM22,22h1v1h-1zM24,22h1v1h-1zM0,23h1v1h-1zM6,23h1v1h-1zM9,23h1v1h-1zM10,23h1v1h-1zM11,23h1v1h-1zM14,23h1v1h-1zM15,23h1v1h-1zM16,23h1v1h-1zM17,23h1v1h-1zM19,23h1v1h-1zM20,23h1v1h-1zM21,23h1v1h-1zM24,23h1v1h-1zM0,24h1v1h-1zM1,24h1v1h-1zM2,24h1v1h-1zM3,24h1v1h-1zM4,24h1v1h-1zM5,24h1v1h-1zM6,24h1v1h-1zM8,24h1v1h-1zM9,24h1v1h-1zM10,24h1v1h-1zM11,24h1v1h-1zM12,24h1v1h-1zM19,24h1v1h-1zM20,24h1v1h-1zM21,24h1v1h-1zM22,24h1v1h-1zM23,24h1v1h-1zM24,24h1v1h-1z" fill="#111514"/></svg></span>
+    <div class="o ar">أيها الناس إن الدنيا دار ممر والآخرة دار مقر</div>
+    <div class="t">O ihr Menschen, diese Welt ist ein Ort des Durchgangs, das Jenseits der Ort des Bleibens.</div>
+  </div>
+</section></div>
+
+<section class="wrap needs">
+  <h2>Was du brauchst</h2>
+  <ul>
+    <li>Ein iPhone mit iOS 17 oder neuer<span>Android folgt später.</span></li>
+    <li>Internet in der Moschee<span>WLAN oder mobile Daten.</span></li>
+    <li>Den Standort beim Verwenden der App<span>Damit dein Handy die Khutba deiner Moschee findet.</span></li>
+  </ul>
+</section>
+
+<section class="wrap who">
+  <h2>Wer macht das?</h2>
+  <p>Open Khutbah wird von Muslimen in Deutschland gebaut. Ohne Investoren und ohne Werbung, damit jeder die Khutba versteht, egal welche Sprache er spricht.</p>
+  <p>Warum das kostenlos bleiben kann: Alle in einer Moschee teilen sich eine einzige Übersetzung. So bleiben die Kosten für Spracherkennung und Übersetzung klein, und die tragen wir selbst.</p>
+</section>
+
+<footer class="wrap"><img src="assets/logo-dark.png" alt="Open Khutbah"><div>© 2026 Open Khutbah<a href="/stats">Offene Zahlen</a><a href="mailto:hallo@openkhutbah.com">Kontakt</a></div></footer>
+</body>
+</html>

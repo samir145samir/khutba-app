@@ -59,9 +59,9 @@ export default {
 
     // Statistics pages and their data.
     if (request.method === "GET") {
-      // www -> bare domain; the home page shows the live numbers for now.
+      // www -> bare domain. "/" is the landing page in public/ (static assets).
       if (url.hostname.startsWith("www.")) return Response.redirect(`https://${url.hostname.slice(4)}${url.pathname}${url.search}`, 301);
-      if (url.pathname === "/" || url.pathname === "/stats") return publicPage();
+      if (url.pathname === "/stats") return publicPage();
       if (url.pathname === "/admin") return adminPage();
       const tp = url.pathname.match(/^\/admin\/test\/([A-Za-z0-9-]{6,64})$/);
       if (tp) return testPage(tp[1]);

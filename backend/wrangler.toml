@@ -20,6 +20,10 @@ routes = [
 [triggers]
 crons = ["0 19 * * 5"]
 
+# Landing page (public/). Static files are served before the worker runs.
+[assets]
+directory = "./public"
+
 # Workers AI (used only by the test bench in src/lab.ts for now).
 [ai]
 binding = "AI"
