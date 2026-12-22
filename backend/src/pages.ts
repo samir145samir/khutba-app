@@ -291,7 +291,7 @@ function render(D){
  $("strip").innerHTML=[
   ["Live jetzt",live?(live+" Khutba"+(live===1?"":"s")+" · "+nf.format(D.readersNow||0)+" Leser"):"nichts live",live?"ok":""],
   ["Bis zum Text heute",lat?sec(lat):"–",lat?cls(lat,3000,6000):""],
-  ["Fehler heute",nf.format(err)+(T.fallback?" · OpenAI aktiv":""),cls(err,0,5)],
+  ["Fehler heute",nf.format(err)+(T.fallback?" · Whisper-Ersatz aktiv":""),cls(err,0,5)],
   ["Kosten heute",usd(today)+" von "+bud+" $",cls(today/bud,.5,.8)]
  ].map(([l,v,c])=>'<div><span>'+l+'</span><b class="'+c+'">'+esc(v)+'</b></div>').join("");
  // fridays
@@ -394,7 +394,7 @@ function issues(e) {
   const out = [];
   if (e.event) { out.push([e.event === "start" ? "Aufnahme gestartet" : "Aufnahme beendet", 0]); return out; }
   if (e.error) out.push(["Fehler: " + e.error, 1]);
-  if (e.engine === "openai-fallback") out.push(["OpenAI-Ersatz", 0]);
+  if (e.engine === "whisper-fallback") out.push(["Whisper-Ersatz", 0]);
   if (e.heard === "" ) out.push(["nichts erkannt", 1]);
   if (e.totalMs > 8000) out.push(["langsam", 1]); else if (e.totalMs > 5000) out.push(["etwas langsam", 0]);
   if (e.sttMs > 4000) out.push(["Erkennung langsam", 0]);
@@ -406,11 +406,11 @@ function issues(e) {
 }
 function render(d) {
   const all = d.entries, E = all.filter(e => !e.event), tot = E.map(e => e.totalMs), stt = E.map(e => e.sttMs), tr = E.map(e => e.translateMs);
-  const errs = E.filter(e => e.error).length, slow = E.filter(e => e.totalMs > 8000).length, oai = E.filter(e => e.engine === "openai-fallback").length;
+  const errs = E.filter(e => e.error).length, slow = E.filter(e => e.totalMs > 8000).length, oai = E.filter(e => e.engine === "whisper-fallback").length;
   const empty = E.filter(e => e.heard === "").length, audio = E.reduce((a, e) => a + (e.audioSec || 0), 0), usd = E.reduce((a, e) => a + (e.usd || 0), 0);
   const last = E[E.length - 1] || {}, c = last.client || {};
   const tiles = [["Abschnitte", E.length], ["Audio", Math.round(audio / 60) + " Min."], ["Median bis Text", s1(med(tot))], ["90 % unter", s1(p90(tot))],
-    ["Median Erkennung", s1(med(stt))], ["Median Übersetzung", s1(med(tr))], ["Langsam (> 8 s)", slow], ["Fehler", errs], ["OpenAI-Ersatz", oai], ["Nichts erkannt", empty],
+    ["Median Erkennung", s1(med(stt))], ["Median Übersetzung", s1(med(tr))], ["Langsam (> 8 s)", slow], ["Fehler", errs], ["Whisper-Ersatz", oai], ["Nichts erkannt", empty],
     ["Kosten", "$" + usd.toFixed(3)], ["Handy", (c.battery != null ? Math.round(c.battery * 100) + " %" : "–") + (c.charging ? " ⚡" : "") + (c.net ? " · " + c.net : "")]];
   document.getElementById("tiles").innerHTML = tiles.map(([l, v]) => '<div class="card tile"><div class="v" style="font-size:22px">' + esc(v) + '</div><div class="l">' + l + '</div></div>').join("");
   document.querySelector("#rows tbody").innerHTML = all.slice().reverse().map(e => {

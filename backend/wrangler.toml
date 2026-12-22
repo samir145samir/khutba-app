@@ -24,15 +24,20 @@ crons = ["0 19 * * 5"]
 [assets]
 directory = "./public"
 
-# Workers AI (used only by the test bench in src/lab.ts for now).
+# Workers AI: Whisper as reserve and as second opinion on the sound.
 [ai]
 binding = "AI"
 
 [vars]
 STT_BASE_URL = "https://api.openai.com/v1"
-STT_MODEL = "gpt-4o-mini-transcribe"
+STT_MODEL = "gpt-transcribe"
+PRICE_STT_PER_MIN = "0.0045"
 TRANSLATE_BASE_URL = "https://api.openai.com/v1"
-TRANSLATE_MODEL = "gpt-5.4-mini"
+TRANSLATE_MODEL = "gpt-6-luna"
+# US dollars per million tokens (new text in, repeated text in, text out).
+PRICE_IN = "0.10"
+PRICE_CACHED = "0.01"
+PRICE_OUT = "0.50"
 # Emergency stop: no AI requests after this much is spent in one day (UTC).
 DAILY_BUDGET_USD = "10"
 PUBLIC_URL = "https://openkhutbah.com"

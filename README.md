@@ -5,10 +5,10 @@ Native iOS app (SwiftUI) that translates Arabic Friday khutbahs live into Englis
 ## How it works
 
 1. **Phone:** records the microphone, detects speech pauses and sends 10–22 s chunks (silence is never sent).
-2. **Server** (`backend/`, Cloudflare Worker): Arabic speech recognition (Whisper Large v3 Turbo on Groq), then translation by a language model into complete sentences. API keys live only here.
+2. **Server** (`backend/`, Cloudflare Worker): Speech recognition (gpt-transcribe, with Whisper on Cloudflare as reserve and to notice hopeless sound), then translation by a language model (GPT-6 Luna) into complete sentences. API keys live only here.
 3. **Phone:** checks every sentence against the Quran database stored on the phone (`Packages/KhutbaCore`). If it finds a verse, it shows the Arabic text, the Saheeh International translation and the surah and ayah.
 
-Rough running costs: about 3 cents per khutbah. Without a server address the app runs in demo mode.
+Rough running costs: about 0.18 $ for 30 minutes in English and German. Without a server address the app runs in demo mode.
 
 ## Building without a Mac
 
@@ -36,6 +36,12 @@ Every iPhone build also runs `backend/e2e/app-test.mjs`: the app in the simulato
 microphone (`App/Sources/AppTest.swift`, not in the release) and starts, stops and saves by itself. Scenarios: normal,
 AI and internet outage, AirPods, a call (with and without the end being reported, with a backup phone), 45 minutes.
 Not covered: the real microphone, a locked screen, battery and heat.
+
+## Audio lab
+
+`backend/lab` plays real khutbahs in simulated rooms (echo, murmur) through the speech and translation models and
+counts wrong words and wrong meanings. Start it with the GitHub workflow "Audio lab"; runs with `api:` or a
+translation model cost money and stop at the given budget. Run it before changing a model or a prompt.
 
 ## Server
 

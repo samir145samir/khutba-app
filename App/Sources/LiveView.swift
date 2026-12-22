@@ -201,6 +201,12 @@ struct LiveView: View {
                     if session.status == .live {
                         PendingRow(arabic: session.pendingArabic, finishing: false)
                     }
+                    if session.soundTooPoor {
+                        Text("The sound is not clear enough to translate. Please move the phone closer to a loudspeaker.")
+                            .font(.headline)
+                            .foregroundStyle(Theme.text)
+                            .padding(18)
+                    }
                     if let err = session.errorMessage {
                         Text(err).font(.footnote).foregroundStyle(Theme.secondary).padding(18)
                     }

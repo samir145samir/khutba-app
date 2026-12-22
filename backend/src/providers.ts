@@ -19,8 +19,8 @@ export interface Env {
   STATS?: any;
   /** Workers AI (Cloudflare's own models). */
   AI?: any;
-  /** "cf" (default when AI is bound): Whisper on Cloudflare, falling back to
-   *  the STT_* provider; "openai": always the STT_* provider. */
+  /** Unset: the STT_* provider first, Whisper on Cloudflare (AI) as reserve;
+   *  "cf": only Whisper on Cloudflare. */
   STT_ENGINE?: string;
   /** Password for the owner's dashboard (/admin). Unset: dashboard off. */
   ADMIN_KEY?: string;
@@ -33,7 +33,7 @@ export interface TranslateResponse { segments: Segment[]; remainder: string }
 
 const GROQ = "https://api.groq.com/openai/v1";
 
-/** Biases the recognizer toward khutbah vocabulary and punctuated output. */
+/** Khutbah vocabulary for the control recognizer only (never shown). */
 export const WHISPER_PROMPT =
   "خطبة الجمعة. إن الحمد لله نحمده ونستعينه ونستغفره، ونعوذ بالله من شرور أنفسنا. " +
   "وأشهد أن لا إله إلا الله وأشهد أن محمدا عبده ورسوله صلى الله عليه وسلم. " +
@@ -136,28 +136,45 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
     .finally(() => clearTimeout(timer));
 }
 
-/** Speech to text. Default: Whisper Large v3 Turbo on Cloudflare (as good as
- *  the paid provider in our tests, a sixth of the price, a daily free quota).
- *  If it fails or the quota is used up, the STT_* provider takes over. */
-export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar", meter?: Meter): Promise<string> {
-  if (env.AI && (env.STT_ENGINE ?? "cf") === "cf") {
-    try {
-      const input: Record<string, unknown> = { audio: base64(wav) };
-      if (source !== "auto") input.language = STT_LANG[source] ?? source;
-      if (source === "ar") input.initial_prompt = WHISPER_PROMPT;
-      const r = await withTimeout<any>(env.AI.run("@cf/openai/whisper-large-v3-turbo", input), 15_000);
-      if (typeof r?.text !== "string") throw new Error("no text");
-      if (meter) {
-        const sec = Math.max(0, wav.byteLength - 44) / 32_000;
-        meter.audioSec += sec;
-        meter.usd += (sec / 60) * price(env, "PRICE_CF_STT_PER_MIN", 0.0005);
-      }
-      return cleanTranscript(r.text);
-    } catch {
-      if (meter) meter.sttFallback = true;
-    }
+async function whisper(env: Env, wav: ArrayBuffer, source: string, hint: boolean, meter?: Meter): Promise<string> {
+  const input: Record<string, unknown> = { audio: base64(wav) };
+  if (source !== "auto") input.language = STT_LANG[source] ?? source;
+  if (hint && source === "ar") input.initial_prompt = WHISPER_PROMPT;
+  const r = await withTimeout<any>(env.AI.run("@cf/openai/whisper-large-v3-turbo", input), 15_000);
+  if (typeof r?.text !== "string") throw new Error("no text");
+  if (meter) {
+    const sec = Math.max(0, wav.byteLength - 44) / 32_000;
+    meter.audioSec += sec;
+    meter.usd += (sec / 60) * price(env, "PRICE_CF_STT_PER_MIN", 0.0005);
   }
-  return transcribeProvider(env, wav, source, meter);
+  return cleanTranscript(r.text);
+}
+
+/** Speech to text. The STT_* provider (gpt-transcribe) hears far better in a
+ *  room with echo and invents nothing on coughs or steps (backend/lab). If it
+ *  fails, Whisper on Cloudflare takes over. No vocabulary hint for either:
+ *  on bad sound they repeat the hint as if the imam had said it. */
+export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar", meter?: Meter): Promise<string> {
+  const cf = !!env.AI;
+  // "auto": still say Arabic. It is a hint, not a limit, and without it 25 %
+  // instead of 18 % of the words are wrong in a hall.
+  if (source === "auto") source = "ar";
+  if (cf && env.STT_ENGINE === "cf") return whisper(env, wav, source, false, meter);
+  try { return await transcribeProvider(env, wav, source, meter); }
+  catch (e) {
+    if (!cf) throw e;
+    if (meter) meter.sttFallback = true;
+    return whisper(env, wav, source, false, meter);
+  }
+}
+
+/** Second opinion, never shown: only to notice hopeless sound (quality.ts).
+ *  null when it is not available. */
+export async function controlTranscript(env: Env, wav: ArrayBuffer, source: string, main: string, meter?: Meter): Promise<string | null> {
+  if (!env.AI || env.STT_ENGINE === "cf") return null;
+  // Many khutbahs change from Arabic to the language of the country.
+  const arabic = (main.match(/[\u0621-\u064A]/g)?.length ?? 0) > main.length / 3;
+  try { return await whisper(env, wav, arabic ? "ar" : source === "ar" ? "auto" : source, true, meter); } catch { return null; }
 }
 
 async function transcribeProvider(env: Env, wav: ArrayBuffer, source = "ar", meter?: Meter): Promise<string> {
@@ -167,7 +184,6 @@ async function transcribeProvider(env: Env, wav: ArrayBuffer, source = "ar", met
   if (source !== "auto") form.append("language", STT_LANG[source] ?? source);
   form.append("temperature", "0");
   form.append("response_format", "json");
-  if (source === "ar") form.append("prompt", WHISPER_PROMPT);
   const res = await fetch(`${env.STT_BASE_URL ?? GROQ}/audio/transcriptions`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.STT_API_KEY}` },
@@ -192,16 +208,15 @@ const HALLUCINATIONS = [
   /Thanks? (you )?for watching[.!]?/giu, /Subtitles? by[^.]*/giu, /Amara\.org[^.]*/giu,
 ];
 
-/** Whisper sometimes repeats its prompt, loops on silence or invents
- *  subtitle credits; drop that. */
+/** Drops subtitle credits a recognizer invents and endless loops. */
 export function cleanTranscript(text: string): string {
   let t = text.trim();
   for (const h of HALLUCINATIONS) t = t.replace(h, " ");
   t = t.replace(/\s+/g, " ").replace(/^[\s.,،!?]+|[\s,،]+$/g, "").trim();
   if (t.length < 2) return "";
-  if (t && WHISPER_PROMPT.includes(t)) return "";
-  // Collapse a phrase repeated 3+ times in a row (a known Whisper failure).
-  t = t.replace(/(.{6,}?)(?:\s*\1){2,}/gu, "$1");
+  // A phrase repeated 6+ times in a row is a recognizer stuck in a loop;
+  // fewer can be real ("Allahu akbar", "ya rabb").
+  t = t.replace(/(.{6,}?)(?:\s*\1){5,}/gu, "$1");
   return t;
 }
 
@@ -247,14 +262,14 @@ const ARABIC = /[\u0600-\u06FF]/;
 
 /** The model sometimes leaves Arabic words in the English text (about 1 in
  *  20 sentences). Those few sentences get one small follow-up request. */
-export async function removeArabicScript(env: Env, model: string, segments: Segment[], meter?: Meter): Promise<void> {
+export async function removeArabicScript(env: Env, model: string, segments: Segment[], meter?: Meter, lang = "en"): Promise<void> {
   const bad = segments.filter((s) => ARABIC.test(s.english));
   if (bad.length === 0) return;
   const body: Record<string, unknown> = {
     model,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: 'Rewrite each English sentence so it contains no Arabic script: replace every Arabic word with its common English form or a Latin transliteration (e.g. "تعالى" -> "the Exalted", "درجات" -> "ranks"). Change nothing else. Reply as JSON: {"sentences":["..."]} in the same order.' },
+      { role: "system", content: `Rewrite each ${languageName(lang)} sentence so it contains no Arabic script: replace every Arabic word with its common ${languageName(lang)} form or a Latin transliteration (in English for example "تعالى" -> "the Exalted", "درجات" -> "ranks"). Change nothing else. Reply as JSON: {"sentences":["..."]} in the same order.` },
       { role: "user", content: JSON.stringify({ sentences: bad.map((s) => s.english) }) },
     ],
   };
@@ -271,7 +286,7 @@ export async function removeArabicScript(env: Env, model: string, segments: Segm
 // MARK: Host changes: the new host sends its last ~10 s again, so the start
 // of its first chunk repeats what was already transcribed.
 
-function normWords(text: string): string[] {
+export function normWords(text: string): string[] {
   return text
     .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
     .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
@@ -347,7 +362,9 @@ export async function translateBatch(env: Env, segments: Segment[], lang: string
   const arr = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)).t;
   if (!Array.isArray(arr)) throw new Error("batch: bad reply");
   // Fall back to English for any missing line rather than dropping it.
-  return segments.map((s, i) => (typeof arr[i] === "string" && arr[i].trim() ? arr[i].trim() : s.english));
+  const lines = segments.map((s, i) => ({ arabic: s.arabic, isQuran: s.isQuran, english: typeof arr[i] === "string" && arr[i].trim() ? arr[i].trim() : s.english }));
+  if (!usesArabicScript(lang)) await removeArabicScript(env, model, lines, meter, lang);
+  return lines.map((l) => l.english);
 }
 
 export const usesArabicScript = (lang: string) => RTL_OR_ARABIC_SCRIPT.has(lang);

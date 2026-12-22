@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { transcribe, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
+import { transcribe, controlTranscript, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
+import { judgeSound, type Heard } from "./quality";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
@@ -28,6 +29,9 @@ interface State {
   /** Ids of the last audio chunks taken in: a phone that got no answer sends
    *  the same chunk again, and it must not count twice. */
   chunks?: string[];
+  /** The last chunks as two recognizers heard them (see quality.ts). */
+  heard?: Heard[];
+  badSound?: boolean; // hopeless sound: nothing is translated until it is better
   trimmed?: number; // sentences dropped at the start (very long sessions)
 }
 
@@ -111,6 +115,7 @@ export class Session extends DurableObject<Env> {
     server.serializeAttachment(att);
 
     await this.sendBacklog(server, att.lang);
+    if ((await this.state()).badSound) this.safeSend(server, soundNotice(true));
     await this.electHost();
     this.broadcastStats();
     await this.touchDirectory(true);
@@ -347,9 +352,16 @@ export class Session extends DurableObject<Env> {
     const sttMs = Date.now() - started;
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     trace.sttMs = sttMs;
-    trace.engine = meter.sttFallback ? "openai-fallback"
-      : this.env.AI && (this.env.STT_ENGINE ?? "cf") === "cf" ? "cloudflare" : "openai";
+    trace.engine = meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
+    if (!meter.sttFallback) this.ctx.waitUntil(this.checkSound(wav, src, text));
     trace.heard = text;
+    if ((await this.state()).badSound) {
+      await this.ctx.storage.put("lastUploader", request.headers.get("x-device-id") ?? "");
+      await this.addPending("", chunk);
+      await this.report(meter);
+      if (clientTrace) await this.trace({ ...trace, badSound: true, totalMs: Date.now() - started });
+      return json({ text, segments: [], badSound: true });
+    }
     // After a host change the new phone resends its last seconds: drop the repeat.
     const device = request.headers.get("x-device-id") ?? "";
     const lastUploader = await this.ctx.storage.get<string>("lastUploader");
@@ -385,6 +397,29 @@ export class Session extends DurableObject<Env> {
     } finally {
       await this.report(meter);
     }
+  }
+
+  /** Compares with a second recognizer, after the answer went out. On hopeless
+   *  sound the app asks for a better place instead of showing inventions. */
+  private async checkSound(wav: ArrayBuffer, src: string, text: string) {
+    const m = newMeter();
+    const control = await controlTranscript(this.env, wav, src, text, m);
+    m.audioSec = 0; // the same audio, already counted
+    if (m.usd) await this.report(m);
+    if (control === null) return;
+    const st = await this.state();
+    const was = !!st.badSound;
+    const now = judgeSound(st.heard ?? [], was, text, control);
+    st.heard = now.last;
+    st.badSound = now.bad;
+    if (now.bad && !was) { st.pending = ""; st.pendingSince = 0; }
+    const saved = this.save(st);
+    if (now.bad !== was) {
+      this.broadcast(soundNotice(now.bad));
+      if (now.bad) this.broadcast({ type: "pending", arabic: "" });
+      await this.count("error", { what: now.bad ? "bad_sound" : "sound_ok" });
+    }
+    await saved;
   }
 
   /** One line of a test run's record (kept 7 days, see stats.ts). */
@@ -566,6 +601,11 @@ export class Session extends DurableObject<Env> {
     if (await this.ctx.storage.getAlarm()) return;
     await this.ctx.storage.setAlarm(again ? Date.now() + this.ms("END_FLUSH_MS", END_FLUSH_MS) * 5 : last + EXPIRE_MS);
   }
+}
+
+/** Shown in the reader's language by the app and the web page ("code"). */
+function soundNotice(bad: boolean) {
+  return { type: "sound", ok: !bad, text: bad ? "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker." : "" };
 }
 
 function round(x: number, digits: number): number {

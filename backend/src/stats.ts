@@ -3,6 +3,9 @@ import { json, type Env } from "./providers";
 import { distanceMeters, JOIN_RADIUS_M } from "./directory";
 import { notify, dashboardURL } from "./notify";
 
+/** Counted under errors, but nothing is broken. */
+const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok"]);
+
 /**
  * Anonymous usage statistics. Counts what happens, never who does it:
  *
@@ -331,12 +334,13 @@ export class Stats extends DurableObject<Env> {
     if (what === "stt_fallback") {
       await notify(this.env, this.ctx.storage, {
         key: `stt_fallback:${dayKey()}`, cooldownMin: Infinity, priority: 3, tags: ["arrows_counterclockwise"],
-        title: "Spracherkennung über OpenAI",
-        message: "Cloudflare-Whisper hat nicht geantwortet oder das Gratis-Kontingent ist aufgebraucht. Ab jetzt übernimmt OpenAI, die Übersetzung läuft normal weiter.",
+        title: "Spracherkennung über Ersatz (Whisper)",
+        message: "OpenAI hat nicht geantwortet. Solange übernimmt Whisper auf Cloudflare: Es geht weiter, in halligen Räumen aber mit mehr Fehlern.",
         click: dashboardURL(this.env),
       });
       return json({ ok: true });
     }
+    if (what === "bad_sound" || what === "sound_ok") return json({ ok: true }); // counted, not a fault
     // Several real errors within 10 minutes: tell the owner (at most every 30 min).
     const now = Date.now();
     const recent = ((await this.ctx.storage.get<number[]>("ew")) ?? []).filter((t) => now - t < 10 * 60_000);
@@ -451,13 +455,13 @@ export class Stats extends DurableObject<Env> {
     const d = dayKey();
     const a = { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(`a:${d}`)) ?? {}) };
     const mosques = a.ev.mosques_active ?? 0;
-    const errors = Object.entries(a.err).filter(([k]) => k !== "stt_fallback").reduce((x, [, n]) => x + n, 0);
+    const errors = Object.entries(a.err).filter(([k]) => !NO_FAULT.has(k)).reduce((x, [, n]) => x + n, 0);
     const langs = Object.entries(a.lang).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k]) => k).join(", ");
     const lat = a.latN ? (a.latSum / a.latN / 1000).toFixed(1) : "–";
     const text = a.readers || a.sessions
       ? `${a.readers} Leser in ${mosques} Moschee${mosques === 1 ? "" : "n"} · ${a.sessions} Khutba${a.sessions === 1 ? "" : "s"} · ${Math.round(a.audioSec / 60)} Min. Audio\n`
         + `Sprachen: ${langs || "–"} · Ø ${lat} s bis zum Text · Fehler: ${errors}`
-        + (a.err.stt_fallback ? ` · ${a.err.stt_fallback}× OpenAI-Ersatz` : "")
+        + (a.err.stt_fallback ? ` · ${a.err.stt_fallback}× Whisper-Ersatz` : "") + (a.err.bad_sound ? ` · ${a.err.bad_sound}× Ton zu schlecht` : "")
       : "Heute keine Khutba über Open Khutbah.";
     if (send) {
       await notify(this.env, this.ctx.storage, {
@@ -559,7 +563,7 @@ export class Stats extends DurableObject<Env> {
     const fridays = long.filter(({ day }) => new Date(day + "T12:00:00Z").getUTCDay() === 5).slice(-12)
       .map(({ day, a }) => ({ day, readers: a.readers, sessions: a.sessions, minutes: Math.round(a.audioSec / 60),
         mosques: a.ev?.mosques_active ?? 0, lat: a.lat, latAvgMs: a.latN ? Math.round(a.latSum / a.latN) : 0,
-        errors: Object.entries(a.err).filter(([k]) => k !== "stt_fallback").reduce((n, [, v]) => n + v, 0),
+        errors: Object.entries(a.err).filter(([k]) => !NO_FAULT.has(k)).reduce((n, [, v]) => n + v, 0),
         fallback: a.err.stt_fallback ?? 0, rw: a.rw ?? {}, ch: a.ch, lang: a.lang }));
     const fr = fridays.map((f) => f.day);
     const mosqueFridays = await this.mosqueFridays(fr.slice(-2));
@@ -577,7 +581,7 @@ export class Stats extends DurableObject<Env> {
       fridays, mosqueFridays, web,
       today: (() => { const t = days[days.length - 1]; return { day: t.day, readers: t.a.readers, sessions: t.a.sessions,
         latAvgMs: t.a.latN ? Math.round(t.a.latSum / t.a.latN) : 0, lat: t.a.lat,
-        errors: Object.entries(t.a.err).filter(([k]) => k !== "stt_fallback").reduce((n, [, v]) => n + v, 0), fallback: t.a.err.stt_fallback ?? 0 }; })(),
+        errors: Object.entries(t.a.err).filter(([k]) => !NO_FAULT.has(k)).reduce((n, [, v]) => n + v, 0), fallback: t.a.err.stt_fallback ?? 0 }; })(),
       smallMosques: { count: small.length, readers: small.reduce((s, m) => s + m.readers, 0) },
       totals30: {
         readers: this.sum(days, (a) => a.readers), hosts: this.sum(days, (a) => a.hosts),

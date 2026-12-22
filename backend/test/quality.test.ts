@@ -1,0 +1,29 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { agreement, judgeSound, type Heard } from "../src/quality.ts";
+
+const words = (from: number, n: number, p = "w") => Array.from({ length: n }, (_, i) => p + String.fromCharCode(97 + ((from + i) % 26)) + String.fromCharCode(97 + (((from + i) / 26) % 26))).join(" ");
+const play = (pairs: [string, string][], bad = false, last: Heard[] = []) => { const out: boolean[] = []; for (const [a, b] of pairs) { const r = judgeSound(last, bad, a, b); last = r.last; bad = r.bad; out.push(bad); } return { out, bad, last }; };
+
+test("agreement counts words in the same order", () => {
+  assert.equal(agreement(["a", "b", "c", "d"], ["a", "b", "x", "d"]), 0.75);
+  assert.equal(agreement(["a"], []), 0);
+});
+
+test("clear sound is never stopped, hopeless sound after a minute", () => {
+  assert.equal(play(Array.from({ length: 30 }, (_, i) => [words(i * 9, 20), words(i * 9, 20)])).out.includes(true), false);
+  assert.deepEqual(play(Array.from({ length: 7 }, (_, i) => [words(i * 9, 20), words(i * 9, 20, "z")])).out, [false, false, false, false, false, false, true]);
+});
+
+test("half the words the same (a hall with echo) is good enough", () => {
+  assert.equal(play(Array.from({ length: 20 }, (_, i) => [words(i, 20), words(i, 10) + " " + words(i, 10, "z")])).out.includes(true), false);
+});
+
+test("starts again when the phone was moved", () => {
+  const bad = play(Array.from({ length: 8 }, (_, i) => [words(i, 20), words(i, 20, "z")]));
+  assert.equal(play(Array.from({ length: 3 }, (_, i) => [words(i, 20), words(i, 20)]), true, bad.last).bad, false);
+});
+
+test("pauses and the prayer say nothing about the sound", () => {
+  assert.equal(play(Array.from({ length: 20 }, () => ["", words(0, 9)])).bad, false);
+});

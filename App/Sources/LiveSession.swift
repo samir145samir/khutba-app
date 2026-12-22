@@ -20,6 +20,8 @@ final class LiveSession: ObservableObject {
     @Published private(set) var pendingArabic: String = ""
     @Published private(set) var level: Float = 0
     @Published var errorMessage: String?
+    /// Too much echo or murmur: the server translates nothing until it is better.
+    @Published private(set) var soundTooPoor = false
     @Published private(set) var isDemo = false
     @Published private(set) var locationDenied = false
 
@@ -179,6 +181,7 @@ final class LiveSession: ObservableObject {
 
     func leave() {
         micPaused = false
+        soundTooPoor = false
         sessionID = nil
         placeName = nil
         demoTask?.cancel(); demoTask = nil
@@ -223,6 +226,8 @@ final class LiveSession: ObservableObject {
             if !text.isEmpty { status = .live }
         case .listeners(let n):
             listeners = n
+        case .sound(let ok):
+            soundTooPoor = !ok
         case .notice(let text):
             errorMessage = text
         case .reset:

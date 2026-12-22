@@ -75,6 +75,7 @@ export function livePage(sessionId: string, mode: "reader" | "tv"): Response {
   <select id="lang" aria-label="Language"></select>
 </header>
 <div id="join"><div id="qr"></div><div class="txt">Read on your phone in your language<br><b id="code"></b></div></div>
+<div id="notice" hidden style="padding:12px 18px;text-align:center;font-weight:600"></div>
 <main id="list"><p class="empty" id="empty">The translation appears here as soon as the khutbah is being recorded.</p></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -126,6 +127,7 @@ function connect() {
     if (m.type === "segments") { add(m.segments); document.getElementById("dot").classList.add("live"); }
     if (m.type === "pending") { setPending(m.arabic || ""); if (m.arabic) document.getElementById("dot").classList.add("live"); }
     if (m.type === "stats") document.getElementById("status").textContent = m.listeners + " reading";
+    if (m.type === "sound") { const n = document.getElementById("notice"); n.textContent = m.text || ""; n.hidden = !!m.ok; }
     if (m.type === "reset") { list.innerHTML = ""; pendingEl = null; }
   };
   ws.onclose = () => { document.getElementById("status").textContent = "Reconnecting…"; document.getElementById("dot").classList.remove("live"); setTimeout(connect, retry); retry = Math.min(retry * 2, 15000); };

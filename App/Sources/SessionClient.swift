@@ -70,6 +70,7 @@ enum ServerMessage {
     case listeners(Int)
     case reset
     case notice(String)
+    case sound(ok: Bool)
 }
 
 /// WebSocket connection to the live session, with automatic reconnect and a
@@ -164,6 +165,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0)
         case "reset": msg = .reset
         case "notice": msg = .notice(obj["text"] as? String ?? "")
+        case "sound": msg = .sound(ok: obj["ok"] as? Bool ?? true)
         default: msg = nil
         }
         if let msg { onMessage?(msg) }
