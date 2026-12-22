@@ -167,13 +167,33 @@ def dereverb(x):
     Z = wpe(Y, taps=12, delay=3, iterations=3)
     return istft(Z.transpose(1, 2, 0), 512, 128)[0][:len(x)].astype("f4")
 
+PER_MINUTE = {"gpt-transcribe": 0.0045, "gpt-4o-mini-transcribe": 0.003, "gpt-4o-transcribe": 0.006}
+spent = 0.0
+def paid(x, model, prompt):
+    """OpenAI's recognizers; stops at LAB_BUDGET_USD."""
+    global spent
+    import wave, tempfile
+    spent += len(x) / SR / 60 * PER_MINUTE[model]
+    if spent > float(os.environ.get("LAB_BUDGET_USD") or 0.1): raise SystemExit(f"budget reached ({spent:.3f} $)")
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+        with wave.open(f.name, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+        c = ["curl", "-s", "-m", "90", "--retry", "2", "https://api.openai.com/v1/audio/transcriptions", "-H", "@-", "-F", f"file=@{f.name}", "-F", f"model={model}", "-F", "language=ar"]
+        if prompt: c += ["--form-string", f"prompt={prompt}"]
+        r = subprocess.run(c, input=f"Authorization: Bearer {os.environ['OPENAI_API_KEY']}\n", capture_output=True, text=True).stdout
+    try: return json.loads(r)["text"]
+    except Exception: print("API:", r[:300], flush=True); return ""
+
 def hear(x, mode, before=""):
     """mode, parts joined by "+": "auto" (the app's default setting) or "ar";
     prompt = the server's vocabulary hint; ctx = also what was heard just
     before; wpe = echo removed first."""
     global _model
     from faster_whisper import WhisperModel
-    if _model is None: _model = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8")
+    if mode.startswith("api:"):
+        m, _, rest = mode[4:].partition("+")
+        return paid(x, m, server_prompt() if "prompt" in rest else None), "ar"
+    if _model is None: _model = WhisperModel("large-v3" if "lv3" in mode else "large-v3-turbo", device="cpu", compute_type="int8")
     if "wpe" in mode: x = dereverb(x)
     prompt = server_prompt() if "prompt" in mode else None
     if "ctx" in mode and before: prompt = " ".join(before.split()[-60:])
@@ -224,6 +244,17 @@ if __name__ == "__main__":
             res.append(dict(date=d, room=a.room, mode=a.mode, **er, wer=wer, heard=heard, ref=ref, en=en))
         w = sum(r["words"] for r in res); print(f"TOTAL {a.room} {a.mode}: WER {sum(r['sub'] + r['dele'] + r['ins'] for r in res) / w:.1%} ({w} words)")
         if a.out: json.dump(res, open(a.out, "w"), ensure_ascii=False)
+        if spent: print(f"spent {spent:.3f} $")
+    if a.what == "detect":
+        # Can the language of the sermon be told from the sound alone?
+        from faster_whisper import WhisperModel
+        m = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8"); idx, res = index(), []
+        for lang in ("ar", "en", "ur"):
+            for d, _ in KHUTBAHS:
+                if (lang, "mp3") not in idx[d]: continue
+                got = [m.detect_language(c)[:2] for c, _, _ in chunks(mosque(pcm(get(idx[d][(lang, "mp3")]), a.seconds), ROOMS[a.room], rng))]
+                print(f"{a.room:8s} spoken {lang} {d}: " + " ".join(f"{l}{p:.2f}" for l, p in got), flush=True); res.append(dict(lang=lang, date=d, room=a.room, got=got))
+        if a.out: json.dump(res, open(a.out, "w"))
     if a.what == "noise":
         res = []
         for k, x in nonspeech(rng).items():

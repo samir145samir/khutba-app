@@ -11,8 +11,11 @@ on:
       runs:
         description: for step "hear" - list of room/mode
         default: '["clean/ar+prompt","hall/ar+prompt"]'
+      sermons:
+        description: How many sermons (1-6)
+        default: "6"
       budget:
-        description: Stop at this many US dollars
+        description: Stop at this many US dollars (every room/mode for itself)
         default: "0.50"
 
 permissions:
@@ -59,13 +62,18 @@ jobs:
       - run: pip install -q numpy scipy pyroomacoustics faster-whisper nara_wpe && sudo apt-get install -y -qq ffmpeg > /dev/null
       - name: Listen
         working-directory: backend/lab
-        env: { RUN: "${{ matrix.run }}" }
+        env:
+          RUN: ${{ matrix.run }}
+          OPENAI_API_KEY: ${{ contains(matrix.run, 'api:') && secrets.OPENAI_API_KEY || '' }}
+          LAB_BUDGET_USD: ${{ inputs.budget }}
+          N: ${{ inputs.sermons }}
         run: |
           IFS=/ read -r ROOM MODE <<< "$RUN"
-          if [ "$ROOM" = noise ]; then python lab.py noise --mode "$MODE" --out r.json
-          else python lab.py hear --room "$ROOM" --mode "$MODE" --seconds 240 --out r.json; fi 2>&1 | grep -v Warning
+          if [ "$MODE" = detect ]; then python lab.py detect --room "$ROOM" --seconds 90 --out r.json 2>&1 | grep -v Warning
+          elif [ "$ROOM" = noise ]; then python lab.py noise --mode "$MODE" --out r.json
+          else python lab.py hear --room "$ROOM" --mode "$MODE" --n "$N" --seconds 240 --out r.json; fi 2>&1 | grep -v Warning
           # The texts belong to others and this repository is public: encrypted.
-          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$(echo "$RUN" | tr / _).enc" results-key.pem
+          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$(echo "$RUN" | tr /: __).enc" results-key.pem
       - uses: actions/upload-artifact@v4
         with: { name: "lab-${{ strategy.job-index }}", path: backend/lab/*.enc, retention-days: 3 }
 
