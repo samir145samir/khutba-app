@@ -121,6 +121,25 @@ final class AssemblerTests: XCTestCase {
     }
 }
 
+final class UploadPolicyTests: XCTestCase {
+
+    func testServerErrorIsRetriedThenGivenUp() {
+        XCTAssertEqual(UploadPolicy.retryDelay(after: .status(502), attempt: 1, age: 0), 1)
+        XCTAssertEqual(UploadPolicy.retryDelay(after: .status(429), attempt: 2, age: 1), 2)
+        XCTAssertNil(UploadPolicy.retryDelay(after: .status(502), attempt: UploadPolicy.maxServerAttempts, age: 60))
+    }
+
+    func testOfflineWaitsForTheNetwork() {
+        XCTAssertEqual(UploadPolicy.retryDelay(after: .network, attempt: 30, age: 300), 10)
+        XCTAssertNil(UploadPolicy.retryDelay(after: .network, attempt: 90, age: 601))
+    }
+
+    func testHopelessCasesAreNotRetried() {
+        XCTAssertNil(UploadPolicy.retryDelay(after: .limitReached, attempt: 1, age: 0))
+        XCTAssertNil(UploadPolicy.retryDelay(after: .status(413), attempt: 1, age: 0))
+    }
+}
+
 final class ChunkerTests: XCTestCase {
 
     func tone(_ seconds: Double, amp: Float = 0.2) -> [Float] {

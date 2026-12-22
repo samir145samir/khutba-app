@@ -199,10 +199,12 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
 
     // MARK: Host uploads
 
-    enum UploadResult { case ok, notHost, failed(String) }
+    enum UploadResult { case ok, notHost, failed(String, UploadPolicy.Failure) }
 
-    func upload(wav: Data, trace: String? = nil) async -> UploadResult {
-        await post("audio", body: wav, contentType: "audio/wav", trace: trace)
+    /// `chunkID` stays the same when a chunk is sent again, so the server
+    /// never counts it twice.
+    func upload(wav: Data, chunkID: String, trace: String? = nil) async -> UploadResult {
+        await post("audio", body: wav, contentType: "audio/wav", trace: trace, chunkID: chunkID)
     }
 
     /// Test run: marks the start/stop on the server right away (before any speech).
@@ -214,8 +216,9 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         await post("end", body: Data(), contentType: "application/json")
     }
 
-    private func post(_ action: String, body: Data, contentType: String, trace: String? = nil) async -> UploadResult {
-        guard let url = config.url(action) else { return .failed("no server") }
+    private func post(_ action: String, body: Data, contentType: String, trace: String? = nil,
+                      chunkID: String? = nil) async -> UploadResult {
+        guard let url = config.url(action) else { return .failed("no server", .status(404)) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.timeoutInterval = 45
@@ -224,6 +227,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
         if let trace { req.setValue(trace, forHTTPHeaderField: "X-Test-Trace") }
+        if let chunkID { req.setValue(chunkID, forHTTPHeaderField: "X-Chunk-ID") }
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -231,11 +235,11 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
             if (200..<300).contains(code) { return .ok }
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let message = obj["error"] as? String, code == 503 || code == 429 {
-                return .failed(message)
+                return .failed(message, code == 503 ? .limitReached : .status(code))
             }
-            return .failed("Server error \(code). The translation will continue when it recovers.")
+            return .failed("Server error \(code). The translation will continue when it recovers.", .status(code))
         } catch {
-            return .failed(error.localizedDescription)
+            return .failed(error.localizedDescription, .network)
         }
     }
 }
