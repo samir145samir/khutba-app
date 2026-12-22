@@ -116,3 +116,12 @@
 "Translate" = "Çevir";
 "Tap when the khutbah begins" = "Hutbe başlayınca dokun";
 "When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap." = "Çevir'e dokunduğunda telefonun hutbeyi dinler ve sesi sunucumuza gönderir, böylece oradaki herkes için çevrilir. Sen dokunmadan asla dinlemez.";
+"So we find your mosque" = "Camini bulabilmemiz için";
+"Open Khutbah shows the khutbah of the mosque you are in. For that it needs your location." = "Open Khutbah, bulunduğun caminin hutbesini gösterir. Bunun için konumuna ihtiyaç duyar.";
+"It finds the mosque you are in, without searching or codes." = "Bulunduğun camiyi arama ve kod olmadan bulur.";
+"Only while you use the app, never in the background." = "Yalnızca uygulamayı kullanırken, asla arka planda değil.";
+"Never stored with your name or shared." = "Asla adınla birlikte saklanmaz veya paylaşılmaz.";
+"Allow location" = "Konuma izin ver";
+"Without your location the app can't find your mosque" = "Konum olmadan uygulama camini bulamaz";
+"Tap to allow it." = "İzin vermek için dokun.";
+"Tap to turn it on in Settings: Location → While Using the App." = "Ayarlar'da açmak için dokun: Konum → Uygulamayı Kullanırken.";

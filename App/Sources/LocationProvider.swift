@@ -1,4 +1,5 @@
 import CoreLocation
+import UIKit
 
 /// One-shot position fix: good enough to find the session in the building.
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
@@ -80,5 +81,40 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         if (error as? CLError)?.code == .denied { finish(.failure(LocationError.denied)) }
+    }
+}
+
+/// Whether the app may use the location. The app only works with it:
+/// it is how the phone finds the khutbah of the mosque it is in.
+@MainActor
+final class LocationGate: NSObject, ObservableObject, CLLocationManagerDelegate {
+    static let shared = LocationGate()
+    @Published private(set) var status: CLAuthorizationStatus
+    private let manager = CLLocationManager()
+
+    override init() {
+        status = manager.authorizationStatus
+        super.init()
+        manager.delegate = self
+    }
+
+    var allowed: Bool { status == .authorizedWhenInUse || status == .authorizedAlways }
+    var undecided: Bool { status == .notDetermined }
+    var blocked: Bool { status == .denied || status == .restricted }
+
+    /// iOS asks only once; after a no, only the Settings app can change it.
+    func ask() {
+        if undecided { manager.requestWhenInUseAuthorization() } else if blocked { openSettings() }
+    }
+
+    func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+    }
+
+    func refresh() { status = manager.authorizationStatus }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let s = manager.authorizationStatus
+        Task { @MainActor in self.status = s }
     }
 }

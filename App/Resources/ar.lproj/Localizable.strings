@@ -116,3 +116,12 @@
 "Translate" = "ترجمة";
 "Tap when the khutbah begins" = "اضغط عندما تبدأ الخطبة";
 "When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap." = "عندما تضغط على ترجمة، يستمع هاتفك إلى الخطبة ويرسل الصوت إلى خادمنا لتُترجم لكل من في المسجد. لا يستمع أبدًا ما لم تضغط.";
+"So we find your mosque" = "لنجد مسجدك";
+"Open Khutbah shows the khutbah of the mosque you are in. For that it needs your location." = "يعرض Open Khutbah خطبة المسجد الذي أنت فيه. ولهذا يحتاج إلى موقعك.";
+"It finds the mosque you are in, without searching or codes." = "يتعرف على مسجدك دون بحث أو رموز.";
+"Only while you use the app, never in the background." = "فقط أثناء استخدامك للتطبيق، وليس في الخلفية أبدًا.";
+"Never stored with your name or shared." = "لا يُحفظ مع اسمك ولا يُشارك أبدًا.";
+"Allow location" = "السماح بالموقع";
+"Without your location the app can't find your mosque" = "بدون موقعك لا يستطيع التطبيق إيجاد مسجدك";
+"Tap to allow it." = "اضغط للسماح به.";
+"Tap to turn it on in Settings: Location → While Using the App." = "اضغط لتفعيله في الإعدادات: الموقع ← أثناء استخدام التطبيق.";

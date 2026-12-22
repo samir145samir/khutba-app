@@ -116,3 +116,12 @@
 "Translate" = "Übersetzen";
 "Tap when the khutbah begins" = "Tippe, wenn die Khutba beginnt";
 "When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap." = "Wenn du auf Übersetzen tippst, hört dein Handy die Khutba und schickt den Ton an unseren Server, damit sie für alle dort übersetzt wird. Es hört nie zu, ohne dass du tippst.";
+"So we find your mosque" = "Damit wir deine Moschee finden";
+"Open Khutbah shows the khutbah of the mosque you are in. For that it needs your location." = "Open Khutbah zeigt dir die Khutba der Moschee, in der du gerade bist. Dafür braucht die App deinen Standort.";
+"It finds the mosque you are in, without searching or codes." = "Die App erkennt deine Moschee, ohne Suchen und ohne Codes.";
+"Only while you use the app, never in the background." = "Nur während du die App nutzt, nie im Hintergrund.";
+"Never stored with your name or shared." = "Nie mit deinem Namen gespeichert und nie weitergegeben.";
+"Allow location" = "Standort erlauben";
+"Without your location the app can't find your mosque" = "Ohne Standort findet die App deine Moschee nicht";
+"Tap to allow it." = "Tippe, um ihn zu erlauben.";
+"Tap to turn it on in Settings: Location → While Using the App." = "Tippe, um ihn in den Einstellungen einzuschalten: Standort → Beim Verwenden der App.";

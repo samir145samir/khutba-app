@@ -4,6 +4,7 @@ import KhutbaCore
 
 struct LiveView: View {
     @EnvironmentObject private var session: LiveSession
+    @ObservedObject private var gate = LocationGate.shared
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
@@ -21,6 +22,9 @@ struct LiveView: View {
             if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
         .animation(.spring(duration: 0.6), value: showTranscript)
+        .onChange(of: gate.status) {
+            if gate.allowed { Task { await session.start() } }
+        }
         .sheet(isPresented: $showTV) {
             if let links = session.shareLinks { TVLinkSheet(url: links.tv, code: links.code) }
         }
@@ -45,15 +49,23 @@ struct LiveView: View {
 
             Spacer()
             VStack(spacing: 8) {
-                Text(session.locationDenied ? "Allow location to find your mosque" : "Tap when the khutbah begins")
+                Text(noLocation ? "Without your location the app can't find your mosque" : "Tap when the khutbah begins")
                     .font(.title.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.text)
+                if noLocation {
+                    Text(gate.undecided ? "Tap to allow it." : "Tap to turn it on in Settings: Location → While Using the App.")
+                        .font(.callout)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Theme.secondary)
+                        .padding(.top, 4)
+                }
             }
             .padding(.horizontal, 28)
 
             bigButton.padding(.top, 36)
 
+            if !noLocation {
             Button { showSettings = true } label: {
                 Text("\(Languages.target(targetLang).name) · ")
                     .foregroundStyle(Theme.secondary)
@@ -61,8 +73,9 @@ struct LiveView: View {
             }
             .font(.subheadline)
             .padding(.top, 24)
+            }
 
-            if let err = session.errorMessage {
+            if let err = session.errorMessage, !noLocation {
                 Text(err)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
@@ -77,10 +90,14 @@ struct LiveView: View {
 
     /// Always the same button. Behind it every phone listens: one of them
     /// sends the audio, the others keep a backup and take over if it stops.
+    /// Location is required. Without it the middle button leads to it:
+    /// the iOS question if it was never asked, otherwise the Settings app.
+    private var noLocation: Bool { !session.isDemo && (gate.blocked || gate.undecided || session.locationDenied) }
+
     @ViewBuilder private var bigButton: some View {
-        if session.locationDenied {
-            circle(icon: "location.fill", label: String(localized: "Allow")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        if noLocation {
+            circle(icon: "location.slash", label: String(localized: "Allow location")) {
+                if gate.undecided { gate.ask() } else { gate.openSettings() }
             }
         } else {
             circle(icon: "translate", label: String(localized: "Translate")) {

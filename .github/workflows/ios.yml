@@ -78,6 +78,14 @@ jobs:
             xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
           }
           shoot 01-onboarding light
+          shoot 01c-onboarding-dark dark
+          # Location not decided: the start screen leads to it.
+          shoot 01b-no-location dark -skipOnboarding
+          # Launch screen and the fade into the app.
+          xcrun simctl terminate "$UDID" "$BID" || true
+          xcrun simctl launch "$UDID" "$BID" -skipOnboarding
+          sleep 0.25
+          xcrun simctl io "$UDID" screenshot screenshots/00-launch.png
           shoot 02-live-light light -screenshotDemo
           shoot 03-live-dark dark -screenshotDemo
           shoot 04-demo-dark dark -skipOnboarding -demoMode YES

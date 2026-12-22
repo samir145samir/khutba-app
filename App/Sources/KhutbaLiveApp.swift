@@ -17,6 +17,7 @@ struct KhutbaLiveApp: App {
         WindowGroup {
             RootTabs()
                 .environmentObject(session)
+                .overlay { if !screenshotDemo { SplashOverlay() } }
                 .fullScreenCover(isPresented: Binding(get: { !onboarded && !screenshotDemo },
                                                       set: { _ in })) {
                     OnboardingView { onboarded = true }
@@ -26,6 +27,7 @@ struct KhutbaLiveApp: App {
                     if onboarded { Analytics.appOpened(); await session.start() }
                 }
                 .onChange(of: phase) {
+                    if phase == .active { LocationGate.shared.refresh() }
                     if phase == .active && onboarded && !screenshotDemo {
                         Analytics.appOpened()
                         Task { await session.start() }
@@ -57,49 +59,96 @@ struct RootTabs: View {
 
 /// Shown once. Apple requires that people know their phone may record and
 /// send audio for others before it happens.
+/// First start: one short screen that says why the location is needed,
+/// then the iOS question. Whatever the answer, the app opens afterwards;
+/// without the location the start screen shows how to turn it on.
 struct OnboardingView: View {
     let done: () -> Void
+    @ObservedObject private var gate = LocationGate.shared
+    @State private var asked = false
 
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            VStack(spacing: 22) {
+            GlowLight(raised: false)
+            VStack(spacing: 0) {
                 Spacer()
-                Image(systemName: "captions.bubble.fill")
-                    .font(.system(size: 54))
-                    .foregroundStyle(Theme.accent)
-                Text("Understand every khutbah")
+                Image(systemName: "location.fill")
+                    .font(.system(size: 40, weight: .regular))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 112, height: 112)
+                    .glassCircle(clear: true)
+                Text("So we find your mosque")
                     .font(.largeTitle.weight(.bold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.text)
-                Text("Open the app in the mosque and follow the khutbah live in your language. Free for everyone.")
+                    .padding(.top, 28)
+                Text("Open Khutbah shows the khutbah of the mosque you are in. For that it needs your location.")
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.secondary)
+                    .padding(.top, 10)
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "location.fill").foregroundStyle(Theme.accent).frame(width: 22)
-                        Text("Your location is used to find the khutbah in the mosque you are in. It is not stored with your name.")
-                    }
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "mic.fill").foregroundStyle(Theme.accent).frame(width: 22)
-                        Text("When you tap Translate, your phone listens to the khutbah and sends the audio to our server so it can be translated for everyone there. It never listens unless you tap.")
-                    }
+                    point("building.columns", "It finds the mosque you are in, without searching or codes.")
+                    point("hand.raised", "Only while you use the app, never in the background.")
+                    point("person.crop.circle.badge.xmark", "Never stored with your name or shared.")
                 }
-                .font(.callout)
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 4)
+                .padding(.top, 28)
                 Spacer()
-                Button(action: done) {
-                    Text("Continue")
+                Button(action: allow) {
+                    Text("Allow location")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .background(Theme.accent, in: Capsule())
                         .foregroundStyle(.white)
                 }
+                .buttonStyle(PressScale())
             }
             .padding(24)
+        }
+        .onChange(of: gate.status) {
+            if asked && !gate.undecided { done() }
+        }
+    }
+
+    private func allow() {
+        if gate.undecided { asked = true; gate.ask() } else { done() }
+    }
+
+    private func point(_ icon: String, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 24)
+            Text(text).font(.callout).foregroundStyle(Theme.text)
+        }
+    }
+}
+
+/// Continues the launch screen: the same logo on black, then it fades
+/// away into the app, like the big apps do.
+struct SplashOverlay: View {
+    @State private var gone = false
+    @State private var removed = false
+
+    var body: some View {
+        if !removed {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                Image("LaunchLogo")
+                    .scaleEffect(gone ? 1.08 : 1)
+            }
+            .ignoresSafeArea()
+            .opacity(gone ? 0 : 1)
+            .allowsHitTesting(!gone)
+            .task {
+                try? await Task.sleep(for: .milliseconds(450))
+                withAnimation(.easeOut(duration: 0.45)) { gone = true }
+                try? await Task.sleep(for: .milliseconds(500))
+                removed = true
+            }
         }
     }
 }
