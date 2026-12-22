@@ -65,6 +65,10 @@ const bump = (c: Counts, k: string, n = 1) => { if (k) c[k] = (c[k] ?? 0) + n; }
 
 const EVENTS = new Set(["open", "manuscript_saved", "shared_pdf", "shared_text", "shared_link", "tv_link", "summary_viewed",
   "feedback_up", "feedback_down", "mosque_report"]);
+const WEB_EVENTS = new Set(["view", "engaged", "audio", "audio_end", "phone", "bottom", "cta", "mosque", "mail", "vitals"]);
+const WEB_SOURCES = new Set(["w", "i", "qr", "t", "f", "y", "google", "search", "instagram", "facebook", "tiktok", "youtube", "x", "direct", "other"]);
+interface WebDay { ev: Counts; src: Counts; dev: Counts; os: Counts; country: Counts; cta: Counts; ctaSrc: Counts; engSrc: Counts; lcp: Counts; inp: Counts }
+const emptyWeb = (): WebDay => ({ ev: {}, src: {}, dev: {}, os: {}, country: {}, cta: {}, ctaSrc: {}, engSrc: {}, lcp: {}, inp: {} });
 const RETENTION = new Set(["new", "same_week", "last_week", "2_4_weeks", "lapsed"]);
 const READ_WEEK = new Set(["first", "last_week", "earlier", "same_week"]);
 
@@ -76,6 +80,7 @@ export class Stats extends DurableObject<Env> {
     const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
     switch (action) {
       case "event": return this.event(body);
+      case "web": return this.web(body);
       case "session": return this.sessionStart(body);
       case "join": return this.join(body);
       case "host": return this.host(body);
@@ -166,6 +171,28 @@ export class Stats extends DurableObject<Env> {
     }
     await this.ctx.storage.put(key, a);
     await this.scheduleCleanup();
+    return json({ ok: true });
+  }
+
+  /** One event from the website. Counts only; nothing identifies a visitor. */
+  private async web(b: any): Promise<Response> {
+    const e = clean(b?.e, 16);
+    if (!WEB_EVENTS.has(e)) return json({ ok: false }, 400);
+    const key = `web:${dayKey()}`;
+    const w: WebDay = { ...emptyWeb(), ...((await this.ctx.storage.get<WebDay>(key)) ?? {}) };
+    bump(w.ev, e);
+    if (e === "view") {
+      bump(w.src, WEB_SOURCES.has(clean(b?.src, 12)) ? clean(b?.src, 12) : "other");
+      bump(w.dev, clean(b?.dev, 10)); bump(w.os, clean(b?.os, 10)); bump(w.country, clean(b?.country, 4));
+    }
+    if (e === "cta") { bump(w.cta, clean(b?.state, 10) || "soon"); bump(w.ctaSrc, WEB_SOURCES.has(clean(b?.src, 12)) ? clean(b?.src, 12) : "other"); }
+    if (e === "engaged") bump(w.engSrc, WEB_SOURCES.has(clean(b?.src, 12)) ? clean(b?.src, 12) : "other");
+    if (e === "vitals") {
+      const lcp = Number(b?.lcp), inp = Number(b?.inp);
+      if (lcp > 0 && lcp < 60000) bump(w.lcp, lcp <= 2500 ? "good" : lcp <= 4000 ? "ni" : "poor");
+      if (inp > 0 && inp < 60000) bump(w.inp, inp <= 200 ? "good" : inp <= 500 ? "ni" : "poor");
+    }
+    await this.ctx.storage.put(key, w);
     return json({ ok: true });
   }
 
@@ -536,6 +563,8 @@ export class Stats extends DurableObject<Env> {
         fallback: a.err.stt_fallback ?? 0, rw: a.rw ?? {}, ch: a.ch, lang: a.lang }));
     const fr = fridays.map((f) => f.day);
     const mosqueFridays = await this.mosqueFridays(fr.slice(-2));
+    const web: ({ day: string } & WebDay)[] = [];
+    for (let i = 55; i >= 0; i--) { const d = dayKey(Date.now() - i * 86_400_000); web.push({ day: d, ...emptyWeb(), ...((await this.ctx.storage.get<WebDay>(`web:${d}`)) ?? {}) }); }
     const weeks = await this.periods("w", this.weekKeys(12));
     const months = await this.periods("mo", this.monthKeys(6));
     const all = await this.mosqueSummaries(30);
@@ -545,7 +574,7 @@ export class Stats extends DurableObject<Env> {
       days: days.map(({ day, a }) => ({ day, ...a })),
       weeks, months,
       mosques: shown.map(({ created, ...m }) => m),
-      fridays, mosqueFridays,
+      fridays, mosqueFridays, web,
       today: (() => { const t = days[days.length - 1]; return { day: t.day, readers: t.a.readers, sessions: t.a.sessions,
         latAvgMs: t.a.latN ? Math.round(t.a.latSum / t.a.latN) : 0, lat: t.a.lat,
         errors: Object.entries(t.a.err).filter(([k]) => k !== "stt_fallback").reduce((n, [, v]) => n + v, 0), fallback: t.a.err.stt_fallback ?? 0 }; })(),
