@@ -18,8 +18,11 @@ struct LiveView: View {
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            GlowLight(raised: showTranscript)
-            if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
+            if !noLocation { GlowLight(raised: showTranscript) }
+            if noLocation {
+                if gate.undecided { LocationPrimerView { gate.ask() } }
+                else { LocationOffView { gate.openSettings() } }
+            } else if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
         .animation(.spring(duration: 0.6), value: showTranscript)
         .onChange(of: gate.status) {
@@ -49,23 +52,15 @@ struct LiveView: View {
 
             Spacer()
             VStack(spacing: 8) {
-                Text(noLocation ? "Without your location the app can't find your mosque" : "Tap when the khutbah begins")
+                Text("Tap when the khutbah begins")
                     .font(.title.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.text)
-                if noLocation {
-                    Text(gate.undecided ? "Tap to allow it." : "Tap to turn it on in Settings: Location → While Using the App.")
-                        .font(.callout)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(Theme.secondary)
-                        .padding(.top, 4)
-                }
             }
             .padding(.horizontal, 28)
 
             bigButton.padding(.top, 36)
 
-            if !noLocation {
             Button { showSettings = true } label: {
                 Text("\(Languages.target(targetLang).name) · ")
                     .foregroundStyle(Theme.secondary)
@@ -73,9 +68,8 @@ struct LiveView: View {
             }
             .font(.subheadline)
             .padding(.top, 24)
-            }
 
-            if let err = session.errorMessage, !noLocation {
+            if let err = session.errorMessage {
                 Text(err)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
@@ -95,15 +89,9 @@ struct LiveView: View {
     private var noLocation: Bool { !session.isDemo && (gate.blocked || gate.undecided || session.locationDenied) }
 
     @ViewBuilder private var bigButton: some View {
-        if noLocation {
-            circle(icon: "location.slash", label: String(localized: "Allow location")) {
-                if gate.undecided { gate.ask() } else { gate.openSettings() }
-            }
-        } else {
-            circle(icon: "translate", label: String(localized: "Translate")) {
-                reading = true
-                Task { await session.startRecording() }
-            }
+        circle(icon: "translate", label: String(localized: "Translate")) {
+            reading = true
+            Task { await session.startRecording() }
         }
     }
 

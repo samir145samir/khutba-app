@@ -125,3 +125,17 @@
 "Without your location the app can't find your mosque" = "Konum olmadan uygulama camini bulamaz";
 "Tap to allow it." = "İzin vermek için dokun.";
 "Tap to turn it on in Settings: Location → While Using the App." = "Ayarlar'da açmak için dokun: Konum → Uygulamayı Kullanırken.";
+"One phone listens.\nEveryone in the mosque reads along." = "Bir telefon dinler.\nCamideki herkes okur.";
+"For that the app needs your location. That's how it stays free." = "Bunun için uygulama konumuna ihtiyaç duyar. Böylece ücretsiz kalır.";
+"Anonymous. Only while you use it. Never shared." = "Anonim. Yalnızca kullanırken. Asla paylaşılmaz.";
+"Your iPhone will ask next. Tap:" = "Şimdi iPhone'un soracak. Şuna dokun:";
+"Allow Once" = "Bir Kez İzin Ver";
+"Allow While Using App" = "Uygulamayı Kullanırken İzin Ver";
+"Don't Allow" = "İzin Verme";
+"Location is off." = "Konum kapalı.";
+"Without it the app can't find your mosque." = "Konum olmadan uygulama camini bulamaz.";
+"In Settings, under Location:" = "Ayarlar'da, Konum altında:";
+"Never" = "Hiçbir Zaman";
+"Ask Next Time Or When I Share" = "Bir Dahaki Sefere veya Paylaştığımda Sor";
+"While Using the App" = "Uygulamayı Kullanırken";
+"Open Settings" = "Ayarları Aç";

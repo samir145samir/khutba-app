@@ -125,3 +125,17 @@
 "Without your location the app can't find your mosque" = "بدون موقعك لا يستطيع التطبيق إيجاد مسجدك";
 "Tap to allow it." = "اضغط للسماح به.";
 "Tap to turn it on in Settings: Location → While Using the App." = "اضغط لتفعيله في الإعدادات: الموقع ← أثناء استخدام التطبيق.";
+"One phone listens.\nEveryone in the mosque reads along." = "هاتف واحد يستمع.\nوكل من في المسجد يقرأ.";
+"For that the app needs your location. That's how it stays free." = "لذلك يحتاج التطبيق إلى موقعك. وهكذا يبقى مجانيًا.";
+"Anonymous. Only while you use it. Never shared." = "مجهول الهوية. فقط أثناء الاستخدام. لا يُشارك أبدًا.";
+"Your iPhone will ask next. Tap:" = "سيسألك iPhone الآن. اضغط على:";
+"Allow Once" = "السماح مرة واحدة";
+"Allow While Using App" = "السماح أثناء استخدام التطبيق";
+"Don't Allow" = "عدم السماح";
+"Location is off." = "الموقع مغلق.";
+"Without it the app can't find your mosque." = "بدونه لا يستطيع التطبيق إيجاد مسجدك.";
+"In Settings, under Location:" = "في الإعدادات، تحت الموقع:";
+"Never" = "أبدًا";
+"Ask Next Time Or When I Share" = "السؤال في المرة القادمة أو عند المشاركة";
+"While Using the App" = "أثناء استخدام التطبيق";
+"Open Settings" = "فتح الإعدادات";
