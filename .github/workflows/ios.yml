@@ -79,6 +79,7 @@ jobs:
           }
           shoot 01-onboarding light
           shoot 01c-onboarding-dark dark
+          shoot 01f-onboarding-dark-de dark -AppleLanguages "(de)" -AppleLocale de_DE
           # Location not decided: the start screen leads to it.
           shoot 01b-no-location dark -skipOnboarding
           # Launch screen and the fade into the app.
@@ -103,6 +104,7 @@ jobs:
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/04c-ready-record-later.png
           shoot 04d-ready-record-dark dark -skipOnboarding -backendURL http://127.0.0.1:8787
+          shoot 04e-ready-dark-de dark -skipOnboarding -backendURL http://127.0.0.1:8787 -AppleLanguages "(de)" -AppleLocale de_DE
           PLACE="Masjid Al-Iman" node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5209,13.4096 synth 3 1500 14000 > /tmp/host.log 2>&1 &
           sleep 3
           xcrun simctl ui "$UDID" appearance light
@@ -133,6 +135,10 @@ jobs:
           xcrun simctl ui "$UDID" appearance dark
           sleep 2
           xcrun simctl io "$UDID" screenshot screenshots/08b-library-dark.png
+          xcrun simctl terminate "$UDID" "$BID" || true
+          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -initialTab library -AppleLanguages "(de)" -AppleLocale de_DE
+          sleep 5
+          xcrun simctl io "$UDID" screenshot screenshots/08c-library-dark-de.png
           xcrun simctl ui "$UDID" appearance light
 
           xcrun simctl terminate "$UDID" "$BID" || true
