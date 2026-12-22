@@ -68,17 +68,17 @@ jobs:
           LAB_BUDGET_USD: ${{ inputs.budget }}
           N: ${{ inputs.sermons }}
         run: |
-          # room/mode[/translation models/budget for the translation]
-          IFS=/ read -r ROOM MODE MODELS TBUDGET <<< "$RUN"
+          # room/mode[/translation models/budget for the translation/more options]
+          IFS=/ read -r ROOM MODE MODELS TBUDGET EXTRA <<< "$RUN"
           if [ "$MODE" = detect ]; then python lab.py detect --room "$ROOM" --seconds 90 --out r.json 2>&1 | grep -v Warning
           elif [ "$ROOM" = noise ]; then python lab.py noise --mode "$MODE" --out r.json
-          else python lab.py hear --room "$ROOM" --mode "$MODE" --n "$N" --seconds 240 --out r.json; fi 2>&1 | grep -v Warning
+          else python lab.py hear --room "$ROOM" --mode "$MODE" --n "$N" --seconds 240 --out r.json $EXTRA; fi 2>&1 | grep -v Warning
           if [ -n "$MODELS" ]; then
             cp r.json h.json
             LAB_BUDGET_USD="$TBUDGET" node --experimental-strip-types translate.mjs r.json $(echo "$MODELS" | tr , '\n' | sed 's/^/h.json@/') || true
           fi
           # The texts belong to others and this repository is public: encrypted.
-          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$(echo "$RUN" | tr /:,@ ____).enc" results-key.pem
+          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$(echo "$RUN" | tr "/:,@ " _____).enc" results-key.pem
       - uses: actions/upload-artifact@v4
         with: { name: "lab-${{ strategy.job-index }}", path: backend/lab/*.enc, retention-days: 3 }
 

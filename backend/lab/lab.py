@@ -57,6 +57,7 @@ def pcm(data, seconds):
 HEADING = re.compile(r"^\s*(ال)?خ?طبه (ال)?(اولي|ثانيه)\s*$")
 def norm(t):
     """Same spelling for text and recognition: no vowel signs, one alif ..."""
+    t = t.lower()
     t = re.sub(r"[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]", "", t)
     t = re.sub("[أإآٱ]", "ا", t).replace("ى", "ي").replace("ة", "ه").replace("ؤ", "و").replace("ئ", "ي")
     return " ".join(re.sub(r"[^\u0621-\u064Aa-zA-Z\u0600-\u06FF ]|[،؛؟٪٫٬٠-٩۰-۹]", " ", t).split())
@@ -169,7 +170,7 @@ def dereverb(x):
 
 PER_MINUTE = {"gpt-transcribe": 0.0045, "gpt-4o-mini-transcribe": 0.003, "gpt-4o-transcribe": 0.006}
 spent = 0.0
-def paid(x, model, prompt):
+def paid(x, model, prompt, lang="ar"):
     """OpenAI's recognizers; stops at LAB_BUDGET_USD."""
     global spent
     import wave, tempfile
@@ -178,7 +179,7 @@ def paid(x, model, prompt):
     with tempfile.NamedTemporaryFile(suffix=".wav") as f:
         with wave.open(f.name, "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
-        c = ["curl", "-s", "-m", "45", "--retry", "2", "--retry-max-time", "60", "https://api.openai.com/v1/audio/transcriptions", "-H", "@-", "-F", f"file=@{f.name}", "-F", f"model={model}", "-F", "language=ar", "-F", "response_format=json", "-F", "include[]=logprobs"]
+        c = ["curl", "-s", "-m", "45", "--retry", "2", "--retry-max-time", "60", "https://api.openai.com/v1/audio/transcriptions", "-H", "@-", "-F", f"file=@{f.name}", "-F", f"model={model}", *(["-F", f"language={lang}"] if lang else []), "-F", "response_format=json", "-F", "include[]=logprobs"]
         if prompt: c += ["--form-string", f"prompt={prompt}"]
         r = subprocess.run(c, input=f"Authorization: Bearer {os.environ['OPENAI_API_KEY']}\n", capture_output=True, text=True).stdout
     try:
@@ -195,7 +196,7 @@ def hear(x, mode, before=""):
     from faster_whisper import WhisperModel
     if mode.startswith("api:"):
         m, _, rest = mode[4:].partition("+")
-        return paid(x, m, server_prompt() if "prompt" in rest else None), "ar"
+        return paid(x, m, server_prompt() if "prompt" in rest else None, None if "auto" in rest else "ar"), "-"
     if _model is None: _model = WhisperModel("large-v3" if "lv3" in mode else "large-v3-turbo", device="cpu", compute_type="int8")
     if "wpe" in mode: x = dereverb(x)
     prompt = server_prompt() if "prompt" in mode else None
@@ -227,21 +228,29 @@ def nonspeech(rng):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); p.add_argument("what"); p.add_argument("--room", default="clean"); p.add_argument("--mode", default="ar+prompt")
-    p.add_argument("--seconds", type=int, default=300); p.add_argument("--n", type=int, default=len(KHUTBAHS)); p.add_argument("--out")
+    p.add_argument("--seconds", type=int, default=300); p.add_argument("--n", type=int, default=len(KHUTBAHS)); p.add_argument("--out"); p.add_argument("--skip", type=int, default=0)
+    p.add_argument("--spoken", default="ar", help="ar, en, or mixed: first half Arabic, then English")
     a = p.parse_args(); rng = np.random.default_rng(5)
     if a.what == "rooms":
         for k, r in ROOMS.items():
             if r: print(f"{k:8s} C50 {figures(rir(r['dim'], r['rt'], r['dist']))[0]:5} dB, measured reverberation {figures(rir(r['dim'], r['rt'], r['dist']))[1]} s, distance {r['dist']} m, murmur -{r['snr']} dB")
     if a.what == "hear":
         idx, res = index(), []
-        for d, _ in KHUTBAHS[:a.n]:
-            e = idx[d]; x = mosque(pcm(get(e[("ar", "mp3")]), a.seconds), ROOMS[a.room], rng)
+        for d, _ in KHUTBAHS[a.skip:a.skip + a.n]:
+            e = idx[d]; dry = lambda l, t: (lambda y: y / np.sqrt((y ** 2).mean()))(pcm(get(e[(l, "mp3")]), t))
+            half = a.seconds // 2
+            sound = np.concatenate([dry("ar", half), dry("en", half + 60)[60 * SR:]]) if a.spoken == "mixed" else dry(a.spoken, a.seconds)
+            x = mosque(sound, ROOMS[a.room], rng)
             ref, en = reference(docx(get(e[("ar", "doc")]))), docx(get(e[("en", "doc")]))
             cs = chunks(x, 18, 29) if "long" in a.mode else chunks(x); heard = []
             for c, hard, end in cs:
                 t, lang = hear(c, a.mode, heard[-1]["text"] if heard else ""); heard.append(dict(text=t, lp=getattr(paid, "sure", None), lang=lang, hard=hard, end=round(end, 1), sec=round(len(c) / SR, 1)))
             for h, t in zip(heard, cleaned([h["text"] for h in heard])): h["text"] = t
-            er = errors(ref, " ".join(h["text"] for h in heard))
+            if a.spoken == "en": ref = " ".join(en)
+            if a.spoken == "mixed":
+                for h in heard: print(f"   {h['end']:6} {'Arabic' if re.search('[\u0621-\u064A]', h['text']) else 'Latin '} {len(h['text'].split())} words", flush=True)
+                heard_ar = [h for h in heard if h["end"] <= half + 15]
+            er = errors(ref, " ".join(h["text"] for h in (heard_ar if a.spoken == "mixed" else heard)))
             wer = (er["sub"] + er["dele"] + er["ins"]) / max(er["words"], 1)
             print(f"{a.room:8s} {a.mode:10s} {d} WER {wer:6.1%} of {er['words']} words  (wrong {er['sub']}, missing {er['dele']}, extra {er['ins']})  chunks {len(cs)}, cut mid-speech {sum(h for _, h, _ in cs)}, languages {sorted({h['lang'] for h in heard})}", flush=True)
             res.append(dict(date=d, room=a.room, mode=a.mode, **er, wer=wer, heard=heard, ref=ref, en=en))

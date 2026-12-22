@@ -11,6 +11,8 @@ export interface Env {
   TRANSLATE_API_KEY: string;
   TRANSLATE_BASE_URL?: string; // default Groq
   TRANSLATE_MODEL?: string;
+  /** Reasoning effort of the translation model (unset: the model's default). */
+  TRANSLATE_EFFORT?: string;
   RATE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   SESSIONS?: any;
   DIRECTORY?: any;
@@ -99,7 +101,7 @@ async function chat(env: Env, body: Record<string, unknown>, meter?: Meter): Pro
   const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(env.TRANSLATE_EFFORT ? { reasoning_effort: env.TRANSLATE_EFFORT, ...body } : body),
     signal: AbortSignal.timeout(25_000), // a hanging request must not hold up the khutbah
   });
   if (!res.ok) throw new Error(`chat ${res.status}: ${await res.text()}`);

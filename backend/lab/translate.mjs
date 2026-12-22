@@ -11,7 +11,8 @@ const PRICE = { "gpt-5.4-mini": [0.75, 0.075, 4.5], "gpt-6-luna": [0.1, 0.01, 0.
 const JUDGE = "gpt-6.2-sol", LIMIT = Number(process.env.LAB_BUDGET_USD || 0.5);
 let spent = 0;
 const budget = () => { if (spent >= LIMIT) throw new Error(`budget of ${LIMIT} $ reached`); };
-const env = (model) => ({ TRANSLATE_API_KEY: process.env.OPENAI_API_KEY, TRANSLATE_BASE_URL: "https://api.openai.com/v1", TRANSLATE_MODEL: model,
+// "gpt-6-luna:low" = that model with reasoning effort "low"
+const env = (name, [model, effort] = name.split(":")) => ({ TRANSLATE_EFFORT: effort, TRANSLATE_API_KEY: process.env.OPENAI_API_KEY, TRANSLATE_BASE_URL: "https://api.openai.com/v1", TRANSLATE_MODEL: model,
   PRICE_IN: PRICE[model][0], PRICE_CACHED: PRICE[model][1], PRICE_OUT: PRICE[model][2] });
 const metered = async (job) => { budget(); const m = newMeter(); try { return await job(m); } finally { spent += m.usd; } };
 
