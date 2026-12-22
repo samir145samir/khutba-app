@@ -118,6 +118,7 @@ export class Session extends DurableObject<Env> {
       const ch = url.searchParams.get("ch");
       await this.count("join", {
         device, ch: ch === "web" || ch === "tv" ? ch : "app", lang: att.lang, src: att.src,
+        rw: url.searchParams.get("rw") ?? "",
         listeners: this.openSockets().length,
         country: request.headers.get("x-cf-country") ?? "", city: request.headers.get("x-cf-city") ?? "",
       });

@@ -108,6 +108,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
             URLQueryItem(name: "canHost", value: wantsToHost ? "1" : "0"),
             URLQueryItem(name: "ch", value: "app"),
             URLQueryItem(name: "stats", value: Analytics.enabled ? "1" : "0"),
+            URLQueryItem(name: "rw", value: Analytics.enabled ? Analytics.readWeekCategory() : nil),
         ]
         guard let url = comps.url else { return }
         var req = URLRequest(url: url)

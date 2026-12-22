@@ -31,6 +31,7 @@ interface DayAgg {
   latSum: number; latN: number;
   ch: Counts; lang: Counts; src: Counts; hour: Counts; country: Counts; city: Counts;
   ret: Counts; plat: Counts; ver: Counts; ui: Counts; ev: Counts; err: Counts; lat: Counts;
+  rw?: Counts;      // readers' weekly come-back category, first read of the week only
 }
 
 interface Mosque {
@@ -65,6 +66,7 @@ const bump = (c: Counts, k: string, n = 1) => { if (k) c[k] = (c[k] ?? 0) + n; }
 const EVENTS = new Set(["open", "manuscript_saved", "shared_pdf", "shared_text", "shared_link", "tv_link", "summary_viewed",
   "feedback_up", "feedback_down", "mosque_report"]);
 const RETENTION = new Set(["new", "same_week", "last_week", "2_4_weeks", "lapsed"]);
+const READ_WEEK = new Set(["first", "last_week", "earlier", "same_week"]);
 
 export class Stats extends DurableObject<Env> {
 
@@ -233,6 +235,8 @@ export class Stats extends DurableObject<Env> {
       bump(a.city, clean(b?.city));
     }
     if (ch !== "tv") {
+      const rw = clean(b?.rw, 12);
+      if (READ_WEEK.has(rw) && (await this.firstTime(device, "reader-week", weekKey()))) { a.rw = a.rw ?? {}; bump(a.rw, rw); }
       await this.active(device, a, "readers");
       await this.milestone();
     }
@@ -524,6 +528,14 @@ export class Stats extends DurableObject<Env> {
   /** Everything, for the owner's dashboard. Small mosques stay aggregated. */
   private async admin() {
     const days = await this.days(30);
+    const long = await this.days(91);
+    const fridays = long.filter(({ day }) => new Date(day + "T12:00:00Z").getUTCDay() === 5).slice(-12)
+      .map(({ day, a }) => ({ day, readers: a.readers, sessions: a.sessions, minutes: Math.round(a.audioSec / 60),
+        mosques: a.ev?.mosques_active ?? 0, lat: a.lat, latAvgMs: a.latN ? Math.round(a.latSum / a.latN) : 0,
+        errors: Object.entries(a.err).filter(([k]) => k !== "stt_fallback").reduce((n, [, v]) => n + v, 0),
+        fallback: a.err.stt_fallback ?? 0, rw: a.rw ?? {}, ch: a.ch, lang: a.lang }));
+    const fr = fridays.map((f) => f.day);
+    const mosqueFridays = await this.mosqueFridays(fr.slice(-2));
     const weeks = await this.periods("w", this.weekKeys(12));
     const months = await this.periods("mo", this.monthKeys(6));
     const all = await this.mosqueSummaries(30);
@@ -533,6 +545,10 @@ export class Stats extends DurableObject<Env> {
       days: days.map(({ day, a }) => ({ day, ...a })),
       weeks, months,
       mosques: shown.map(({ created, ...m }) => m),
+      fridays, mosqueFridays,
+      today: (() => { const t = days[days.length - 1]; return { day: t.day, readers: t.a.readers, sessions: t.a.sessions,
+        latAvgMs: t.a.latN ? Math.round(t.a.latSum / t.a.latN) : 0, lat: t.a.lat,
+        errors: Object.entries(t.a.err).filter(([k]) => k !== "stt_fallback").reduce((n, [, v]) => n + v, 0), fallback: t.a.err.stt_fallback ?? 0 }; })(),
       smallMosques: { count: small.length, readers: small.reduce((s, m) => s + m.readers, 0) },
       totals30: {
         readers: this.sum(days, (a) => a.readers), hosts: this.sum(days, (a) => a.hosts),
@@ -544,6 +560,24 @@ export class Stats extends DurableObject<Env> {
         latAvgMs: (() => { const n = this.sum(days, (a) => a.latN); return n ? Math.round(this.sum(days, (a) => a.latSum) / n) : 0; })(),
       },
     };
+  }
+
+  /** Readers per mosque on the given Fridays (last one and the one before), for the dashboard table. */
+  private async mosqueFridays(days: string[]) {
+    const ms = await this.ctx.storage.list<Mosque>({ prefix: "m:" });
+    const out = [];
+    for (const m of ms.values()) {
+      const per = [];
+      for (const d of days) per.push((await this.ctx.storage.get<MosqueDay>(`md:${m.id}:${d}`)) ?? null);
+      const last = per[per.length - 1], prev = per.length > 1 ? per[0] : null;
+      if (!last && !prev) continue;
+      const total = (last?.readers ?? 0) + (prev?.readers ?? 0);
+      if (total < MIN_READERS) continue;
+      const langs = Object.entries(last?.lang ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([l]) => l);
+      out.push({ name: m.name, city: m.city, last: last?.readers ?? 0, prev: prev?.readers ?? 0, peak: last?.peak ?? 0,
+                 minutes: Math.round((last?.audioSec ?? 0) / 60), langs });
+    }
+    return out.sort((a, b) => b.last - a.last || b.prev - a.prev);
   }
 
   /** Report for one mosque (link from the app); hidden while it has very few readers. */

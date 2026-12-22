@@ -157,14 +157,16 @@ export class Directory extends DurableObject<Env> {
   /** Costs of the last 7 days and how many khutbahs are live (no personal data). */
   private async stats(n = 7): Promise<Response> {
     const days = [];
-    for (let i = 0; i < Math.min(Math.max(n, 1), 60); i++) {
+    for (let i = 0; i < Math.min(Math.max(n, 1), 91); i++) {
       const d = this.day(i);
       const u = await this.ctx.storage.get<any>(`u:${d}`);
       if (u) days.push({ day: d, usd: Math.round(u.usd * 1000) / 1000, audioMinutes: Math.round(u.audioSec / 60),
                          cachedShare: u.inTok ? Math.round((u.cachedTok / u.inTok) * 100) / 100 : 0, calls: u.calls });
     }
-    const live = (await this.entries()).filter((e) => e.live).length;
-    return json({ dailyBudgetUsd: this.limit(), liveNow: live, days });
+    const liveEntries = (await this.entries()).filter((e) => e.live);
+    const today = await this.ctx.storage.get<any>(`u:${this.day()}`);
+    return json({ dailyBudgetUsd: this.limit(), liveNow: liveEntries.length,
+                  readersNow: liveEntries.reduce((n, e) => n + (e.listeners || 0), 0), usdToday: Math.round((today?.usd ?? 0) * 1000) / 1000, days });
   }
 
   /** Live sessions around a point, for the map. */
