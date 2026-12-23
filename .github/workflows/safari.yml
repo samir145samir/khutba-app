@@ -33,7 +33,9 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           mkdir -p shots
           # Safari's very first start is slow; that is not what is tested here.
-          xcrun simctl openurl "$UDID" "http://127.0.0.1:8787/stats"; sleep 30
+          sleep 60
+          for i in 1 2 3; do xcrun simctl openurl "$UDID" "http://127.0.0.1:8787/stats" && break; sleep 20; done
+          sleep 40
           node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5,13.4 synth 30 2500 0 > /tmp/host.log 2>&1 &
           sleep 8
           SID=$(grep -o "= [a-f0-9-]*" /tmp/host.log | head -1 | cut -c3-)
