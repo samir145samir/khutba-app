@@ -54,7 +54,7 @@
 "How was the translation?" = "كيف كانت الترجمة؟";
 "Good" = "جيدة";
 "Not good" = "ليست جيدة";
-"Anonymous statistics" = "إحصاءات مجهولة الهوية";
+"Usage statistics" = "إحصاءات الاستخدام";
 "Privacy" = "الخصوصية";
 "Test run (detailed log)" = "تشغيل تجريبي (سجل مفصّل)";
 "Share last test recording" = "مشاركة آخر تسجيل تجريبي";
@@ -90,7 +90,7 @@
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Your location shows the app which mosque you are in, so it can open the right khutbah." = "يعرف التطبيق من موقعك في أي مسجد أنت، فيفتح الخطبة الصحيحة.";
-"Only while you use the app. We show it to nobody." = "فقط أثناء استخدامك للتطبيق، ولا نُظهره لأحد.";
+"Only while you use the app. It goes to our server and to Apple Maps, and we show it to nobody." = "فقط أثناء استخدامك للتطبيق. يُرسَل إلى خادمنا وإلى خرائط Apple، ولا نُظهره لأحد.";
 "Enter the code from the TV" = "أدخل الرمز الظاهر على الشاشة";
 "Turn on location in Settings" = "تفعيل الموقع من الإعدادات";
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "لا يستطيع التطبيق العثور على مسجدك تلقائيًا. إذا كان المسجد يعرض الخطبة على شاشة، فأدخل الرمز الظاهر عليها.";
@@ -148,3 +148,4 @@
 "As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "بمجرد أن يضغط أحد في المسجد على «ترجمة» يظهر النص على الشاشة تلقائيًا، ويمكن للجميع مسح الرمز هناك والقراءة بلغتهم.";
 "Try again" = "حاول مرة أخرى";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "لا يعرف هاتفك موقعه بدقة. فعّل الموقع وحاول مرة أخرى في المسجد.";
+"For this the text goes to OpenAI in the USA." = "لهذا يُرسَل النص إلى OpenAI في الولايات المتحدة.";

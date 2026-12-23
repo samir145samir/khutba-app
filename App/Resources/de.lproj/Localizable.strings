@@ -54,7 +54,7 @@
 "How was the translation?" = "Wie war die Übersetzung?";
 "Good" = "Gut";
 "Not good" = "Nicht gut";
-"Anonymous statistics" = "Anonyme Statistik";
+"Usage statistics" = "Nutzungsstatistik";
 "Privacy" = "Datenschutz";
 "Test run (detailed log)" = "Testlauf (ausführliches Protokoll)";
 "Share last test recording" = "Letzte Testaufnahme teilen";
@@ -90,7 +90,7 @@
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Your location shows the app which mosque you are in, so it can open the right khutbah." = "An deinem Standort erkennt die App, in welcher Moschee du bist, und öffnet die richtige Khutba.";
-"Only while you use the app. We show it to nobody." = "Nur während du die App nutzt. Wir zeigen ihn niemandem.";
+"Only while you use the app. It goes to our server and to Apple Maps, and we show it to nobody." = "Nur während du die App nutzt. Er geht an unseren Server und an Apple Karten, und wir zeigen ihn niemandem.";
 "Enter the code from the TV" = "Code vom Fernseher eingeben";
 "Turn on location in Settings" = "Standort in den Einstellungen einschalten";
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "Die App findet deine Moschee nicht von allein. Zeigt die Moschee die Khutba auf einem Fernseher, gib den Code vom Bildschirm ein.";
@@ -148,3 +148,4 @@
 "As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "Sobald jemand in der Moschee auf Übersetzen tippt, erscheint der Text von selbst auf dem Fernseher. Dort kann jeder den Code scannen und in seiner Sprache mitlesen.";
 "Try again" = "Noch einmal versuchen";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "Dein Handy weiß nicht genau, wo es ist. Schalte den Standort ein und versuche es in der Moschee noch einmal.";
+"For this the text goes to OpenAI in the USA." = "Dafür geht der Text an OpenAI in den USA.";

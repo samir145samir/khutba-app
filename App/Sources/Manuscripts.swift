@@ -210,7 +210,7 @@ enum ManuscriptExport {
         if let p = m.place { body += " · \(esc(p))" }
         body += "</p>"
         if let s = m.summary {
-            body += "<div class='summary'><h2>\(esc(String(localized: "Summary")))</h2><p>\(esc(s.summary))</p>"
+            body += "<div class='summary' dir='\(tdir)'><h2>\(esc(String(localized: "Summary")))</h2><p>\(esc(s.summary))</p>"
             if !s.keyPoints.isEmpty {
                 body += "<ul>" + s.keyPoints.map { "<li>\(esc($0))</li>" }.joined() + "</ul>"
             }

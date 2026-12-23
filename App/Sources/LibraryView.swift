@@ -105,6 +105,8 @@ struct ManuscriptView: View {
     @ObservedObject private var store = ManuscriptStore.shared
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
+    /// Agreed that text goes to the AI (asked before the first recording).
+    @AppStorage("agreedToSend") private var agreed = false
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @State private var summarizing = false
     @State private var summaryError: String?
@@ -158,7 +160,7 @@ struct ManuscriptView: View {
                     // Summaries are made once the khutbah is over (or on request).
                     let ended = Date().timeIntervalSince(m.updated) > 180
                     let forced = UserDefaults.standard.bool(forKey: "openFirstManuscript")
-                    if (m.summary == nil || m.summaryIsOutdated) && (ended || forced) { await summarize() }
+                    if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), agreed || forced { await summarize() }
                 }
             } else {
                 Text("This khutbah was deleted.").foregroundStyle(Theme.secondary)
@@ -187,6 +189,7 @@ struct ManuscriptView: View {
             }
             if let s = m.summary {
                 Text(s.summary).font(.system(size: 17 * textScale * unit)).foregroundStyle(Theme.text)
+                    .environment(\.layoutDirection, Languages.target(m.lang ?? "en").isRTL ? .rightToLeft : .leftToRight)
                 ForEach(s.keyPoints, id: \.self) { p in
                     HStack(alignment: .top, spacing: 8) {
                         Circle().fill(Theme.accent).frame(width: 6, height: 6).padding(.top, 7)
@@ -199,6 +202,10 @@ struct ManuscriptView: View {
             } else if !summarizing {
                 Text("A short summary with the main lessons of this khutbah.")
                     .font(.callout).foregroundStyle(Theme.secondary)
+                if !agreed {
+                    Text("For this the text goes to OpenAI in the USA.")
+                        .font(.footnote).foregroundStyle(Theme.secondary)
+                }
                 Button {
                     Task { await summarize() }
                 } label: {

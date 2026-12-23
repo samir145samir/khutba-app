@@ -12,22 +12,22 @@
   // The few fixed words. Other reading languages see English.
   var WORDS = {
     en: { language: "Language", privacy: "Privacy", imprint: "Imprint", connecting: "Connecting…", waiting: "Waiting for the khutbah", live: "Live", paused: "Paused", ended: "The khutbah is over", offline: "No connection",
-      wait1: "The khutbah has not started yet.", wait2: "The text appears here by itself. You can leave this page open.", over: "The khutbah is over. The text stays here as long as this page is open.",
+      soon: "The khutbah is running. The first text is coming.", wait1: "The khutbah has not started yet.", wait2: "The text appears here by itself. You can leave this page open.", over: "The khutbah is over. The text stays here as long as this page is open.",
       nonet: "No connection. The text goes on by itself.", limit: "Today's limit of the free service is reached. The translation goes on tomorrow.", sound: "The sound is not clear right now. The translation goes on as soon as it is better.",
       jump: "Back to the live text", ai: "Translated by an AI. It can make mistakes.", aiVerse: "Quran · AI translation, not verified", quran: "Quran",
       tv1: "Read the khutbah in your language", tv2: "Scan the code with your phone. The translation starts by itself.", scan: "In your language on your phone" },
     de: { language: "Sprache", privacy: "Datenschutz", imprint: "Impressum", connecting: "Verbindet…", waiting: "Wartet auf die Khutba", live: "Live", paused: "Pause", ended: "Die Khutba ist vorbei", offline: "Keine Verbindung",
-      wait1: "Die Khutba hat noch nicht begonnen.", wait2: "Der Text erscheint hier von selbst. Du kannst die Seite offen lassen.", over: "Die Khutba ist vorbei. Der Text bleibt, solange diese Seite offen ist.",
+      soon: "Die Khutba läuft. Der erste Text kommt gleich.", wait1: "Die Khutba hat noch nicht begonnen.", wait2: "Der Text erscheint hier von selbst. Du kannst die Seite offen lassen.", over: "Die Khutba ist vorbei. Der Text bleibt, solange diese Seite offen ist.",
       nonet: "Keine Verbindung. Der Text geht von selbst weiter.", limit: "Das Tageslimit des kostenlosen Dienstes ist erreicht. Morgen geht die Übersetzung weiter.", sound: "Der Ton ist gerade zu undeutlich. Die Übersetzung geht weiter, sobald er besser ist.",
       jump: "Zum Live-Text", ai: "Von einer KI übersetzt. Sie kann Fehler machen.", aiVerse: "Koran · KI-Übersetzung, ungeprüft", quran: "Koran",
       tv1: "Lies die Khutba in deiner Sprache", tv2: "Scanne den Code mit deinem Handy. Die Übersetzung beginnt von selbst.", scan: "In deiner Sprache auf dem Handy" },
     tr: { language: "Dil", privacy: "Gizlilik", imprint: "Künye", connecting: "Bağlanıyor…", waiting: "Hutbe bekleniyor", live: "Canlı", paused: "Duraklatıldı", ended: "Hutbe bitti", offline: "Bağlantı yok",
-      wait1: "Hutbe henüz başlamadı.", wait2: "Metin burada kendiliğinden görünür. Sayfayı açık bırakabilirsin.", over: "Hutbe bitti. Bu sayfa açık kaldığı sürece metin burada durur.",
+      soon: "Hutbe sürüyor. İlk metin birazdan geliyor.", wait1: "Hutbe henüz başlamadı.", wait2: "Metin burada kendiliğinden görünür. Sayfayı açık bırakabilirsin.", over: "Hutbe bitti. Bu sayfa açık kaldığı sürece metin burada durur.",
       nonet: "Bağlantı yok. Metin kendiliğinden devam eder.", limit: "Ücretsiz hizmetin günlük sınırına ulaşıldı. Çeviri yarın devam edecek.", sound: "Ses şu anda net değil. Düzelince çeviri devam eder.",
       jump: "Canlı metne dön", ai: "Yapay zekâ çevirdi. Hata yapabilir.", aiVerse: "Kur'an · yapay zekâ çevirisi, doğrulanmadı", quran: "Kur'an",
       tv1: "Hutbeyi kendi dilinde oku", tv2: "Kodu telefonunla tara. Çeviri kendiliğinden başlar.", scan: "Telefonunda kendi dilinde" },
     ar: { language: "اللغة", privacy: "الخصوصية", imprint: "بيانات الناشر", connecting: "جارٍ الاتصال…", waiting: "في انتظار الخطبة", live: "مباشر", paused: "متوقفة مؤقتًا", ended: "انتهت الخطبة", offline: "لا يوجد اتصال",
-      wait1: "لم تبدأ الخطبة بعد.", wait2: "سيظهر النص هنا تلقائيًا، ويمكنك ترك الصفحة مفتوحة.", over: "انتهت الخطبة. يبقى النص هنا ما دامت هذه الصفحة مفتوحة.",
+      soon: "الخطبة جارية، وسيظهر أول نص بعد قليل.", wait1: "لم تبدأ الخطبة بعد.", wait2: "سيظهر النص هنا تلقائيًا، ويمكنك ترك الصفحة مفتوحة.", over: "انتهت الخطبة. يبقى النص هنا ما دامت هذه الصفحة مفتوحة.",
       nonet: "لا يوجد اتصال. سيتابع النص تلقائيًا.", limit: "بلغت الخدمة المجانية حدّها اليومي. ستستأنف الترجمة غدًا.", sound: "الصوت غير واضح الآن. ستستأنف الترجمة عندما يتحسّن.",
       jump: "العودة إلى النص المباشر", ai: "ترجمة بالذكاء الاصطناعي، وقد تحتوي على أخطاء.", aiVerse: "القرآن · ترجمة بالذكاء الاصطناعي غير مدققة", quran: "القرآن",
       tv1: "اقرأ الخطبة بلغتك", tv2: "امسح الرمز بهاتفك، وستبدأ الترجمة تلقائيًا.", scan: "بلغتك على هاتفك" }
@@ -177,7 +177,7 @@
     $("ai").textContent = w("ai"); $("ai").parentNode.dir = WORDS[lang] && RTL[lang] ? "rtl" : "ltr";
     document.body.className = (TV ? "tv " : "") + s + (segs.length ? " text" : " blank");
     var up = document.querySelectorAll("[data-w]"), i;
-    for (i = 0; i < up.length; i++) { up[i].textContent = w(up[i].getAttribute("data-w")); if (up[i].href) up[i].href = up[i].href.replace(/lang=.*/, "lang=" + (lang === "de" ? "de" : "en")); up[i].dir = WORDS[lang] && RTL[lang] ? "rtl" : "ltr"; }
+    for (i = 0; i < up.length; i++) { var k = up[i].getAttribute("data-w"); up[i].textContent = w(k === "wait1" && live ? "soon" : k); if (up[i].href) up[i].href = up[i].href.replace(/lang=.*/, "lang=" + (lang === "de" ? "de" : "en")); up[i].dir = WORDS[lang] && RTL[lang] ? "rtl" : "ltr"; }
     var n = limit ? "limit" : lost ? "nonet" : badSound && live ? "sound" : s === "ended" && !TV ? "over" : "";
     notice.hidden = !n;
     if (notice.textContent !== (n ? w(n) : "")) notice.textContent = n ? w(n) : "";

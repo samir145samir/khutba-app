@@ -152,7 +152,7 @@ final class UploadPolicyTests: XCTestCase {
     func testServerErrorIsRetriedThenGivenUp() {
         XCTAssertEqual(UploadPolicy.retryDelay(after: .status(502), attempt: 1, age: 0), 1)
         XCTAssertEqual(UploadPolicy.retryDelay(after: .status(429), attempt: 2, age: 1), 2)
-        XCTAssertNil(UploadPolicy.retryDelay(after: .status(502), attempt: UploadPolicy.maxServerAttempts, age: 60))
+        XCTAssertNil(UploadPolicy.retryDelay(after: .status(502), attempt: 12, age: 91))
     }
 
     func testOfflineWaitsForTheNetwork() {

@@ -122,6 +122,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     private var session: URLSession!
     private var task: URLSessionWebSocketTask?
     private var heartbeat: Timer?
+    /// Last answer to a ping (main thread): a dead line can look open for minutes.
+    private var answered = Date()
     private var stopped = false
     /// The person tapped "Start recording"; resent after every reconnect.
     private(set) var wantsToHost = false
@@ -230,10 +232,20 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
 
     private func startHeartbeat() {
         heartbeat?.invalidate()
+        answered = Date()
         heartbeat = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, let t = self.task else { return }
             let level = self.levelProvider?() ?? 0
             t.send(.string("{\"type\":\"heartbeat\",\"level\":\(level)}")) { _ in }
+            if Date().timeIntervalSince(self.answered) > 30 {
+                self.answered = Date()
+                t.cancel(with: .goingAway, reason: nil)   // receive() fails, and the app connects anew
+                return
+            }
+            t.sendPing { [weak self] error in
+                guard error == nil else { return }
+                DispatchQueue.main.async { [weak self] in self?.answered = Date() }
+            }
         }
     }
 

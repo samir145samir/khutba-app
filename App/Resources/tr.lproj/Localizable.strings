@@ -54,7 +54,7 @@
 "How was the translation?" = "Çeviri nasıldı?";
 "Good" = "İyi";
 "Not good" = "İyi değil";
-"Anonymous statistics" = "Anonim istatistik";
+"Usage statistics" = "Kullanım istatistikleri";
 "Privacy" = "Gizlilik";
 "Test run (detailed log)" = "Test çalıştırması (ayrıntılı kayıt)";
 "Share last test recording" = "Son test kaydını paylaş";
@@ -90,7 +90,7 @@
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Your location shows the app which mosque you are in, so it can open the right khutbah." = "Uygulama, hangi camide olduğunu konumundan anlar ve doğru hutbeyi açar.";
-"Only while you use the app. We show it to nobody." = "Yalnızca uygulamayı kullanırken. Kimseye göstermeyiz.";
+"Only while you use the app. It goes to our server and to Apple Maps, and we show it to nobody." = "Yalnızca uygulamayı kullanırken. Sunucumuza ve Apple Haritalar'a gider, kimseye göstermeyiz.";
 "Enter the code from the TV" = "Ekrandaki kodu gir";
 "Turn on location in Settings" = "Konumu Ayarlar'dan aç";
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "Uygulama camini kendiliğinden bulamaz. Cami hutbeyi ekranda gösteriyorsa ekrandaki kodu gir.";
@@ -148,3 +148,4 @@
 "As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "Camide biri Çevir'e dokunur dokunmaz metin televizyonda kendiliğinden görünür. Herkes oradaki kodu tarayıp kendi dilinde okuyabilir.";
 "Try again" = "Yeniden dene";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "Telefonun tam olarak nerede olduğunu bilmiyor. Konumu aç ve camide yeniden dene.";
+"For this the text goes to OpenAI in the USA." = "Bunun için metin ABD'deki OpenAI'ye gönderilir.";

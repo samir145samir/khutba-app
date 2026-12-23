@@ -83,6 +83,13 @@ final class LiveSession: ObservableObject {
     // Automatic end (see AutoStop)
     private var startedAt = Date.distantPast
     private var startedWhere: CLLocation?
+    /// Last position found. iOS gives none to a locked phone, but the search
+    /// must go on when the internet returns.
+    private var lastHere: CLLocation?
+    private var askedPrecise = false
+    /// Text of this khutbah that is hidden from the page but belongs to its
+    /// archive entry (long bad sound, then recorded on).
+    private var earlier: [TranslatedSegment] = []
     private var lastWords = Date.distantPast
     private var lastUpload = Date.distantPast
     /// The imam has begun (before that, the phone waits longer).
@@ -128,12 +135,18 @@ final class LiveSession: ObservableObject {
         func overtaken() -> Bool { mine != search }
         if client == nil { status = .locating }
         do {
-            var here = try await location.currentLocation()
-            if here.horizontalAccuracy > 200, location.isCoarse {
+            var here: CLLocation
+            do { here = try await location.currentLocation() } catch LocationProvider.LocationError.unavailable {
+                guard create, let known = lastHere, Date().timeIntervalSince(known.timestamp) < 10 * 60 else { throw LocationProvider.LocationError.unavailable }
+                here = known
+            }
+            if here.horizontalAccuracy > 200, location.isCoarse, !askedPrecise {
+                askedPrecise = true
                 await location.askForPrecise()
                 here = try await location.currentLocation()
             }
             if overtaken() { return true }
+            lastHere = here
             locationDenied = false
             // Too vague to tell mosques apart. Whoever records starts anyway:
             // better a khutbah of one's own than none.
@@ -213,6 +226,7 @@ final class LiveSession: ObservableObject {
     private func connect(to sessionID: String) {
         if self.sessionID != sessionID {
             assembler.reset()
+            earlier = []
             khutbahID = nil
             publish()
         }
@@ -311,6 +325,7 @@ final class LiveSession: ObservableObject {
     /// begins now: empty page, and no archive entry for what nobody here heard.
     private func hideOldKhutbah() {
         guard wantsToHost, Date().timeIntervalSince(lastActive) > Self.newKhutbah else { return }
+        earlier += assembler.segments
         assembler.reset()
         publish()
         if status == .live { status = .waiting }
@@ -469,6 +484,7 @@ final class LiveSession: ObservableObject {
             khutbahID = khutbah
             lastActive = Date().addingTimeInterval(-idle)
             let old = wantsToHost && idle > Self.newKhutbah
+            earlier = old ? segs : []
             assembler.replaceAll(with: old ? [] : segs, pending: old ? "" : pending)
             publish()
             saveManuscript()
@@ -497,6 +513,7 @@ final class LiveSession: ObservableObject {
             khutbahID = khutbah
             lastActive = Date()
             soundTooPoor = false
+            earlier = []
             assembler.reset()
             publish()
             status = .waiting
@@ -551,7 +568,9 @@ final class LiveSession: ObservableObject {
     /// Every khutbah followed is kept in the archive (updated as it grows).
     private func saveManuscript() {
         guard !isDemo, following || Date() < archiveUntil, let sessionID, let id = archiveID else { return }
-        ManuscriptStore.shared.record(id: id, session: sessionID, khutbah: khutbahID, place: placeName, segments: assembler.segments)
+        // Before the server has said which khutbah this is, it would get an entry of its own.
+        guard khutbahID != nil || ServerConfig.current().fixedSessionID != nil, !assembler.segments.isEmpty else { return }
+        ManuscriptStore.shared.record(id: id, session: sessionID, khutbah: khutbahID, place: placeName, segments: earlier + assembler.segments)
         if awaitsManuscript, !wantsToHost, hasManuscript {
             awaitsManuscript = false
             finish(reason: finished?.reason)

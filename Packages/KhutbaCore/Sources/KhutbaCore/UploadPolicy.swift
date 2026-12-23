@@ -16,8 +16,9 @@ public enum UploadPolicy {
 
     /// Without network, chunks wait this long for the connection to return.
     public static let maxOfflineSeconds: TimeInterval = 10 * 60
-    /// A chunk the server keeps failing on must not block the ones after it.
-    public static let maxServerAttempts = 6
+    /// A chunk the server keeps failing on must not block the ones after it
+    /// for longer than this. Most failures of the AI are over sooner.
+    public static let maxServerSeconds: TimeInterval = 90
 
     /// Seconds until the next try, or nil to give this chunk up.
     /// `attempt` is the number of tries so far, `age` the time since the first.
@@ -27,7 +28,7 @@ public enum UploadPolicy {
         case .network:
             return age < maxOfflineSeconds ? delay : nil
         case .status(let code) where code == 429 || code >= 500:
-            return attempt < maxServerAttempts ? delay : nil
+            return age < maxServerSeconds ? delay : nil
         case .status, .limitReached:
             return nil
         }

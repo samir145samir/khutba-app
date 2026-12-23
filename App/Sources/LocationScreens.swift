@@ -162,7 +162,10 @@ struct LocationPrimerView: View {
             MosqueScene()
         } details: {
             Text("Your location shows the app which mosque you are in, so it can open the right khutbah.")
-            Text("Only while you use the app. We show it to nobody.")
+            Text("Only while you use the app. It goes to our server and to Apple Maps, and we show it to nobody.")
+            Link(destination: WebPages.privacy) { Text("Privacy policy").underline() }
+                .foregroundStyle(Theme.text)
+                .frame(minHeight: 44)
         }
     }
 }

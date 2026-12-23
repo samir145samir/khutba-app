@@ -49,7 +49,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Link("Privacy policy", destination: WebPages.privacy)
-                    Toggle("Anonymous statistics", isOn: $statsEnabled)
+                    Toggle("Usage statistics", isOn: $statsEnabled)
                 } header: {
                     Text("Privacy")
                 } footer: {

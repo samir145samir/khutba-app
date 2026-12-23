@@ -70,8 +70,9 @@ enum Languages {
     /// supported, else English.
     static var currentTarget: String {
         if let v = UserDefaults.standard.string(forKey: "targetLang"), !v.isEmpty { return v }
-        let phone = Locale.current.language.languageCode?.identifier ?? "en"
-        return targets.contains { $0.code == phone } ? phone : "en"
+        // Not Locale.current: that only knows the languages of the app's own buttons.
+        let phone = Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
+        return phone.first { code in targets.contains { $0.code == code } } ?? "en"
     }
 
     static var currentSource: String {
