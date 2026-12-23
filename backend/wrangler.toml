@@ -11,7 +11,8 @@ routes = [
 
 # Secrets (set with `npx wrangler secret put NAME`):
 #   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password),
-#   NTFY_TOPIC (push messages to the owner, see src/notify.ts)
+#   NTFY_TOPIC (push messages to the owner, see src/notify.ts),
+#   OPERATOR (imprint: "name|street|town")
 
 # Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
 # Groq: base URLs https://api.groq.com/openai/v1, models

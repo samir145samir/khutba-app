@@ -28,6 +28,8 @@ export interface Env {
   STT_ENGINE?: string;
   /** Password for the owner's dashboard (/admin). Unset: dashboard off. */
   ADMIN_KEY?: string;
+  /** Who runs this, for the imprint: "name|street|town". Unset: no imprint. */
+  OPERATOR?: string;
 }
 
 export interface ContextPair { arabic: string; english: string }

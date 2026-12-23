@@ -23,7 +23,7 @@ export { Stats } from "./stats";
 import { livePage, messagePage, siteLang, LANGS } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { lab, labKeyOk } from "./lab";
-import { privacyPage, supportPage } from "./legal";
+import { imprintPage, privacyPage, supportPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
 function withPlace(request: Request): Request {
@@ -72,7 +72,8 @@ export default {
       // www -> bare domain. "/" is the landing page in public/ (static assets).
       if (url.hostname.startsWith("www.")) return Response.redirect(`https://${url.hostname.slice(4)}${url.pathname}${url.search}`, 301);
       if (url.pathname === "/stats") return publicPage();
-      if (/^\/(privacy|datenschutz)\/?$/.test(url.pathname)) return privacyPage(request);
+      if (/^\/(privacy|datenschutz)\/?$/.test(url.pathname)) return privacyPage(request, env);
+      if (/^\/(impressum|imprint)\/?$/.test(url.pathname)) return imprintPage(request, env);
       if (/^\/(support|hilfe)\/?$/.test(url.pathname)) return supportPage(request);
       // The code on the mosque's TV -> its khutbah (for people without location).
       if (url.pathname === "/v1/code" && directory) {

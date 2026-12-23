@@ -305,9 +305,9 @@
   "Uygulamayı kullanırken konum"
  ],
  "foot": [
-  "<a href=\"/hilfe\">Hilfe</a><a href=\"/datenschutz\">Datenschutz</a>",
-  "<a href=\"/support?lang=en\">Help</a><a href=\"/privacy?lang=en\">Privacy</a>",
-  "<a href=\"/support?lang=en\">Yardım (İngilizce)</a><a href=\"/privacy?lang=en\">Gizlilik (İngilizce)</a>"
+  "<a href=\"/hilfe\">Hilfe</a><a href=\"/datenschutz\">Datenschutz</a><a href=\"/impressum\">Impressum</a>",
+  "<a href=\"/support?lang=en\">Help</a><a href=\"/privacy?lang=en\">Privacy</a><a href=\"/imprint?lang=en\">Imprint</a>",
+  "<a href=\"/support?lang=en\">Yardım (İngilizce)</a><a href=\"/privacy?lang=en\">Gizlilik (İngilizce)</a><a href=\"/imprint?lang=en\">Künye (İngilizce)</a>"
  ],
  "contact": [
   "Kontakt",

@@ -1,11 +1,15 @@
-/** Privacy policy and help page (German and English), in the look of the website. */
+/** Privacy policy, imprint and help page (German and English), in the look of
+ *  the website. Who runs it is a Cloudflare secret (OPERATOR, "name|street|town"):
+ *  this code is public and keeps every old version forever. */
+
+import type { Env } from "./providers";
 
 type Lang = "de" | "en";
 
 function pick(request: Request): Lang {
   const q = new URL(request.url).searchParams.get("lang");
   if (q === "de" || q === "en") return q;
-  if (/\/(datenschutz|hilfe)/.test(new URL(request.url).pathname)) return "de";
+  if (/\/(datenschutz|hilfe|impressum)/.test(new URL(request.url).pathname)) return "de";
   return /^de\b/i.test(request.headers.get("accept-language") ?? "") ? "de" : "en";
 }
 
@@ -27,12 +31,34 @@ table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:16.5px}td
 
 const MAIL = `<a href="mailto:hallo@openkhutbah.com">hallo@openkhutbah.com</a>`;
 
-export function privacyPage(request: Request): Response {
-  const lang = pick(request);
+const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const operator = (env: Env) => (env.OPERATOR ?? "").split("|").map((x) => escape(x.trim())).filter(Boolean);
+
+export function imprintPage(request: Request, env: Env): Response {
+  const lang = pick(request), who = operator(env);
+  if (!who.length) return new Response("Not found", { status: 404 });
+  const res = lang === "de" ? page(lang, "Impressum", `
+<h1>Impressum</h1>
+<p>Angaben nach § 5 DDG</p>
+<p>${who.join("<br>")}<br>Deutschland</p>
+<h2>Kontakt</h2><p>${MAIL}</p><p><a href="/datenschutz">Datenschutz</a></p>`) : page(lang, "Imprint", `
+<h1>Imprint</h1>
+<p>Information according to § 5 of the German Digital Services Act (DDG)</p>
+<p>${who.join("<br>")}<br>Germany</p>
+<h2>Contact</h2><p>${MAIL}</p><p><a href="/privacy">Privacy</a></p>`);
+  // Findable on the website, but not by searching for the name.
+  res.headers.set("x-robots-tag", "noindex");
+  return res;
+}
+
+export function privacyPage(request: Request, env: Env): Response {
+  const lang = pick(request), name = operator(env)[0];
   if (lang === "de") return page(lang, "Datenschutz", `
 <h1>Was mit deinen Daten passiert</h1>
 <p>Open Khutbah braucht kein Konto, keinen Namen und keine Mailadresse. Es gibt keine Werbung und kein Tracking, und wir verkaufen keine Daten. Damit die Übersetzung funktioniert, müssen aber einige Daten dein Handy verlassen. Hier steht, welche.</p>
-<p class="s">Stand: 23. Dezember 2026. Open Khutbah ist noch im Test. Name und Anschrift des Betreibers stehen hier, bevor die App im App Store erscheint.</p>
+<p class="s">Stand: 23. Dezember 2026. Open Khutbah ist noch im Test.</p>${name ? `
+<h2>Wer verantwortlich ist</h2>
+<p>${name}, ${MAIL}. Die Anschrift steht im <a href="/impressum">Impressum</a>.</p>` : ""}
 <h2>Der Ton</h2>
 <p>Dein Handy hört nur zu, wenn du auf „Übersetzen“ tippst und vorher zugestimmt hast. Dann schickt eines der Handys in der Moschee den Ton in kurzen Stücken an unseren Server. Die anderen halten nur die letzten Sekunden bereit, falls dieses Handy ausfällt.</p>
 <p>Unser Server gibt den Ton an <b>OpenAI</b> (USA) weiter, das daraus Text macht, und an <b>Cloudflare</b>, das die Tonqualität prüft und den Ton in Text umwandelt, wenn OpenAI ausfällt. Wir speichern den Ton nicht. Auch OpenAI bewahrt ihn nach <a href="https://developers.openai.com/api/docs/guides/your-data">eigenen Angaben</a> nicht auf, Cloudflare nur, <a href="https://developers.cloudflare.com/workers-ai/privacy/">solange es für die Verarbeitung nötig ist</a>.</p>
@@ -58,7 +84,9 @@ export function privacyPage(request: Request): Response {
   return page(lang, "Privacy", `
 <h1>What happens to your data</h1>
 <p>Open Khutbah needs no account, no name and no email address. There are no ads and no tracking, and we do not sell data. For the translation to work, some data has to leave your phone. This page says which.</p>
-<p class="s">As of 23 December 2026. Open Khutbah is still being tested. The operator's name and address will be here before the app appears on the App Store.</p>
+<p class="s">As of 23 December 2026. Open Khutbah is still being tested.</p>${name ? `
+<h2>Who is responsible</h2>
+<p>${name}, ${MAIL}. The postal address is in the <a href="/imprint">imprint</a>.</p>` : ""}
 <h2>The sound</h2>
 <p>Your phone only listens when you tap “Translate” and have agreed first. One of the phones in the mosque then sends the sound to our server in short pieces. The others only keep the last seconds ready in case that phone stops.</p>
 <p>Our server passes the sound to <b>OpenAI</b> (USA), which turns it into text, and to <b>Cloudflare</b>, which checks the sound quality and turns it into text when OpenAI fails. We do not store the sound. OpenAI <a href="https://developers.openai.com/api/docs/guides/your-data">says</a> it does not keep it either, and Cloudflare only <a href="https://developers.cloudflare.com/workers-ai/privacy/">as long as processing takes</a>.</p>
