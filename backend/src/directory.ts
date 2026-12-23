@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
-import { notify, dashboardURL } from "./notify";
+import { notify, dashboardURL, type Note } from "./notify";
 
 /**
  * Knows where live khutbahs are happening. A phone sends its position and
@@ -19,7 +19,7 @@ interface Entry {
 }
 
 /** What one internet address did (only in memory, never stored). */
-interface Visitor { opened: number[]; usd: number }
+interface Visitor { opened: number[]; usd: number; screens: number }
 
 /** Home networks get a whole block of IPv6 addresses: count the block. */
 export function network(ip: string | null): string {
@@ -29,7 +29,9 @@ export function network(ip: string | null): string {
 
 /** The screen of a mosque: a fixed code that leads to whatever khutbah runs
  *  there, so the TV is set up once and not every Friday. */
-interface Screen { lat: number; lon: number; last: number; acc: number }
+interface Screen { lat: number; lon: number; last: number; acc: number; home?: [number, number] }
+/** A better position moves a screen at most this far from where it was made. */
+const SCREEN_MOVE_M = 60;
 /** The TV and the recording phone are each a little off, so a screen looks
  *  further than a phone does. */
 const SCREEN_RADIUS_M = 300;
@@ -65,7 +67,7 @@ export class Directory extends DurableObject<Env> {
     if (action === "locate" && request.method === "POST") return this.locate(await request.json(), request.headers);
     if (action === "touch" && request.method === "POST") return this.touch(await request.json());
     if (action === "usage" && request.method === "POST") return this.usage(await request.json());
-    if (action === "budget") return this.budget(url.searchParams.get("session"), url.searchParams.get("ip"));
+    if (action === "budget") return this.budget(url.searchParams.get("session"), url.searchParams.get("ip"), url.searchParams.get("pot"));
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") return this.code(url.searchParams);
     if (action === "screen" && request.method === "POST") {
@@ -76,7 +78,9 @@ export class Directory extends DurableObject<Env> {
         return e ? json({ code: await this.screenAt(e.lat, e.lon) }) : json({ error: "not found" }, 404);
       }
       if (!validCoord(b?.lat, b?.lon)) return json({ error: "bad position" }, 400);
-      return json({ code: await this.screenAt(b.lat, b.lon, Number(b.acc) || 100) });
+      const who = this.visitor(request.headers.get("cf-connecting-ip"));
+      const code = await this.screenAt(b.lat, b.lon, Math.min(1000, Math.max(5, Number(b.acc) || 100)), who);
+      return code ? json({ code }) : json({ error: "too many" }, 429);
     }
     return json({ error: "not found" }, 404);
   }
@@ -89,7 +93,7 @@ export class Directory extends DurableObject<Env> {
     if (this.visitorDay !== this.day()) { this.visitorDay = this.day(); this.visitors.clear(); }
     const key = network(ip);
     let v = this.visitors.get(key);
-    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0 }));
+    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, screens: 0 }));
     return v;
   }
 
@@ -141,7 +145,7 @@ export class Directory extends DurableObject<Env> {
   }
 
   /** The fixed code of this place; the first person who asks creates it. */
-  private async screenAt(lat: number, lon: number, acc = 100): Promise<string> {
+  private async screenAt(lat: number, lon: number, acc = 100, who?: Visitor): Promise<string> {
     const all = await this.ctx.storage.list<Screen>({ prefix: "p:" });
     let best = "", bestDist = Infinity;
     for (const [key, p] of all) {
@@ -151,8 +155,10 @@ export class Directory extends DurableObject<Env> {
     if (best) {
       // Asked again with a better position: keep that one.
       const p = all.get(`p:${best}`)!;
-      if (acc < (p.acc ?? 100)) await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now(), acc } satisfies Screen);
+      const home = p.home ?? [p.lat, p.lon];
+      if (acc < (p.acc ?? 100) && distanceMeters(lat, lon, home[0], home[1]) <= SCREEN_MOVE_M) await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now(), acc, home } satisfies Screen);
     } else {
+      if (who && ++who.screens > this.setting("IP_SCREENS_PER_DAY", 20)) return "";
       const taken = (await this.entries()).map((e) => e.id.replace(/-/g, "").slice(0, 6));
       do best = crypto.randomUUID().slice(0, 6); while (all.has(`p:${best}`) || taken.includes(best));
       await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now(), acc } satisfies Screen);
@@ -224,10 +230,16 @@ export class Directory extends DurableObject<Env> {
       const x = `x:${this.day()}`;
       await this.ctx.storage.put(x, ((await this.ctx.storage.get<number>(x)) ?? 0) + usd);
     }
+    // Summaries for archives have a small pot of their own: nobody needs a
+    // khutbah for them, so they must not stop the live ones.
+    if (m?.pot === "summary") {
+      const y = `y:${this.day()}`;
+      await this.ctx.storage.put(y, ((await this.ctx.storage.get<number>(y)) ?? 0) + usd);
+    }
     const limit = this.limit();
     for (const [share, prio] of [[0.8, 4], [1, 5]] as const) {
       if (u.usd >= limit * share) {
-        await notify(this.env, this.ctx.storage, {
+        this.tell({
           key: `budget${share}:${this.day()}`, cooldownMin: Infinity, priority: prio, tags: ["money_with_wings"],
           title: share === 1 ? "Tagesbudget erreicht: Übersetzung pausiert" : "Tagesbudget zu 80 % verbraucht",
           message: `Heute ${u.usd.toFixed(2)} $ von ${limit} $.` + (share === 1 ? " Bis Mitternacht (UTC) wird nicht mehr übersetzt. Budget anpassen: DAILY_BUDGET_USD." : ""),
@@ -243,18 +255,22 @@ export class Directory extends DurableObject<Env> {
     return Number.isFinite(v) && v > 0 ? v : 10;
   }
 
+  /** A slow message to the owner never holds up a khutbah. */
+  private tell(n: Note) { this.ctx.waitUntil(notify(this.env, this.ctx.storage, n)); }
+
   /** May this khutbah cost anything more today? Nobody can use up the money
    *  of all mosques: one internet address and khutbahs that were never opened
    *  at a place have their own small limits (one khutbah: session.ts). */
-  private async budget(session: string | null, ip: string | null): Promise<Response> {
+  private async budget(session: string | null, ip: string | null, pot: string | null): Promise<Response> {
     const u = await this.ctx.storage.get<any>(`u:${this.day()}`);
     const usd = u?.usd ?? 0;
     let why = usd < this.limit() ? "" : "day";
     if (!why && ip && this.visitor(ip).usd >= this.setting("IP_BUDGET_USD", 4)) why = "network";
     if (!why && session && !(await this.ctx.storage.get(`s:${session}`))
       && ((await this.ctx.storage.get<number>(`x:${this.day()}`)) ?? 0) >= this.setting("UNLISTED_BUDGET_USD", 0.5)) why = "unlisted";
+    if (!why && pot === "summary" && ((await this.ctx.storage.get<number>(`y:${this.day()}`)) ?? 0) >= this.setting("SUMMARY_BUDGET_USD", 1)) return json({ ok: false, usd, limit: this.limit() });
     if (why && why !== "day") {
-      await notify(this.env, this.ctx.storage, {
+      this.tell({
         key: `limit:${why}`, cooldownMin: 360, priority: 4, tags: ["warning"],
         title: "Auffällige Nutzung gebremst",
         message: why === "network" ? "Ein einzelner Internetanschluss hat heute seine Grenze erreicht. Alle anderen Moscheen laufen weiter." : "Jemand hat den Server ohne die App benutzt. Alle Moscheen laufen weiter.",

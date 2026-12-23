@@ -23,6 +23,7 @@ export { Stats } from "./stats";
 import { livePage, messagePage, siteLang, LANGS } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { lab, labKeyOk } from "./lab";
+import { notify, dashboardURL } from "./notify";
 import { imprintPage, privacyPage, supportPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
@@ -46,12 +47,62 @@ const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|sum
 
 export default {
   /** Cron (wrangler.toml): Friday evening report as a push message. */
-  async scheduled(_event: unknown, env: Env): Promise<void> {
+  async scheduled(event: { cron?: string }, env: Env): Promise<void> {
+    if (event?.cron?.startsWith("*/")) return selfCheck(env);
     if (!env.STATS) return;
     await env.STATS.get(env.STATS.idFromName("global")).fetch("https://stats/summary?send=1");
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
+    const u = new URL(request.url);
+    // Never unencrypted (the dashboard password would be readable in a café).
+    if (u.protocol === "http:" && /(^|\.)openkhutbah\.com$/.test(u.hostname)) return Response.redirect(`https://${u.host}${u.pathname}${u.search}`, 308);
+    // HEAD (link checkers): the same answer without the page.
+    const head = request.method === "HEAD";
+    const res = await route(head ? new Request(request, { method: "GET" }) : request, env);
+    if (res.status === 101) return res;
+    const out = new Response(head ? null : res.body, res);
+    for (const [k, v] of Object.entries(SAFE)) out.headers.set(k, v);
+    return out;
+  },
+};
+
+/** For every answer: no foreign page around ours, no guessing of file types. */
+const SAFE = {
+  "strict-transport-security": "max-age=15552000",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "content-security-policy": "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+  "referrer-policy": "strict-origin-when-cross-origin",
+};
+
+/** Fridays every 15 minutes: do storage and the AI key really work? Costs
+ *  nothing (asks only for the names of the models). */
+async function selfCheck(env: Env): Promise<void> {
+  const broken: string[] = [];
+  const works = async (name: string, job: () => Promise<boolean>) => {
+    for (let i = 0; i < 2; i++) {
+      try { if (await job()) return; } catch { /* once more */ }
+      await new Promise((r) => setTimeout(r, 5_000));
+    }
+    broken.push(name);
+  };
+  const ai = (base: string | undefined, key: string, model: string | undefined) => async () =>
+    !base || (await fetch(`${base}/models/${model}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) })).ok;
+  await Promise.all([
+    works("Speicher", async () => (await env.DIRECTORY.get(env.DIRECTORY.idFromName("global")).fetch("https://directory/budget")).ok),
+    works("Spracherkennung (OpenAI)", ai(env.STT_BASE_URL, env.STT_API_KEY, env.STT_MODEL)),
+    works("Übersetzung (OpenAI)", ai(env.TRANSLATE_BASE_URL, env.TRANSLATE_API_KEY, env.TRANSLATE_MODEL)),
+  ]);
+  if (!broken.length) return;
+  const mem = new Map<string, unknown>();   // storage itself may be what is broken
+  await notify(env, { get: async (k: string) => mem.get(k) as any, put: async (k: string, v: unknown) => { mem.set(k, v); } }, {
+    key: "selfcheck", cooldownMin: 0, priority: 5, tags: ["rotating_light"], title: "Störung vor der Khutba",
+    message: `Funktioniert gerade nicht: ${broken.join(", ")}.`, click: dashboardURL(env),
+  });
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, version: (env as any).VERSION ?? "" });
     const labPath = url.pathname.match(/^\/v1\/lab\/(stt|translate|notify|ping|chat)$/);
@@ -65,6 +116,12 @@ export default {
       const lang = url.searchParams.get("l") || !request.headers.get("accept-language") ? "de" : siteLang(request, ["de", "en", "tr"]);
       if (lang !== "de") return new Response(null, { status: 302, headers: { location: `/${lang}/${url.search}`, vary: "accept-language", "cache-control": "no-store" } });
       return env.ASSETS.fetch(request);
+    }
+
+    // Guessing passwords is slow.
+    if (/^\/v1\/(admin|trace|lab)\b/.test(url.pathname) && env.RATE_LIMITER) {
+      const { success } = await env.RATE_LIMITER.limit({ key: "key:" + (request.headers.get("cf-connecting-ip") ?? "x") });
+      if (!success) return json({ error: "rate limited" }, 429);
     }
 
     // Statistics pages and their data.
@@ -177,7 +234,7 @@ export default {
     // The fixed TV address of the mosque where this phone is (set up any day).
     if (url.pathname === "/v1/screen" && request.method === "POST" && directory) {
       if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "screen:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
-      return directory.fetch("https://directory/screen", { method: "POST", body: await request.text() });
+      return directory.fetch("https://directory/screen", { method: "POST", headers: { "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "" }, body: await request.text() });
     }
 
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/stats")) {
@@ -186,6 +243,7 @@ export default {
 
     // Anonymous app events (opened today, manuscript saved, feedback ...).
     if (url.pathname === "/v1/event" && request.method === "POST" && stats) {
+      if (env.EVENT_LIMITER) { const { success } = await env.EVENT_LIMITER.limit({ key: "event:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
       const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
       const cf = (request as any).cf ?? {};
       return stats.fetch("https://stats/event", { method: "POST", body: JSON.stringify({ ...body, device, country: cf.country ?? "" }) });
@@ -193,17 +251,19 @@ export default {
 
     if (url.pathname === "/v1/summarize" && request.method === "POST") {
       const body = (await request.json().catch(() => null)) as { segments?: Segment[]; lang?: string } | null;
-      const segs = Array.isArray(body?.segments) ? body!.segments.slice(0, 1500) : [];
+      const ip = request.headers.get("cf-connecting-ip") ?? "";
+      if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "sum:" + ip }); if (!success) return json({ error: "rate limited" }, 429); }
+      const segs = (Array.isArray(body?.segments) ? body!.segments.slice(0, 1500) : []).filter((s) => typeof s?.english === "string" && s.english.length < 4000 && typeof s?.arabic === "string" && s.arabic.length < 4000);
       if (segs.length < 3) return json({ error: "too short" }, 400);
       try {
         const dir = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
-        const b = dir ? ((await (await dir.fetch(`https://directory/budget?ip=${encodeURIComponent(request.headers.get("cf-connecting-ip") ?? "")}`)).json()) as { ok: boolean }) : { ok: true };
+        const b = dir ? ((await (await dir.fetch(`https://directory/budget?pot=summary&ip=${encodeURIComponent(ip)}`)).json()) as { ok: boolean }) : { ok: true };
         if (!b.ok) return json({ error: "daily limit reached" }, 503);
         const m = newMeter();
         const out = await summarize(env, segs, LANGS.some((l) => l[0] === body?.lang) ? body!.lang! : "en", m);
-        if (dir) await dir.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, ip: request.headers.get("cf-connecting-ip") }) });
+        if (dir) await dir.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, ip, pot: "summary" }) });
         return json(out);
-      } catch (e) { return json({ error: String(e) }, 502); }
+      } catch { return json({ error: "summary failed" }, 502); }
     }
 
     const m = url.pathname.match(SESSION_PATH);
@@ -217,8 +277,7 @@ export default {
       const fwd = withPlace(request);
       fwd.headers.set("x-session-id", m[1]);
       return await stub.fetch(fwd);
-    } catch (e) {
-      return json({ error: String((e as Error).message ?? e) }, 502);
+    } catch {
+      return json({ error: "server error" }, 502);
     }
-  },
-};
+}

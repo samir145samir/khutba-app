@@ -102,7 +102,7 @@ async function startServer() {
 
 function wav(run, from, to) {
   const b = Buffer.alloc(44 + 3200);
-  b.write("RIFF", 0); b.write("WAVE", 8); b.write("data", 36); b.writeUInt32LE(3200, 40);
+  b.write("RIFF", 0); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(3200, 40);
   b.writeInt32LE(run, 44); b.writeInt32LE(from, 48); b.writeInt32LE(to, 52);
   return b;
 }

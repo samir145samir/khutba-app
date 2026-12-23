@@ -28,14 +28,14 @@ main{max-width:720px;margin:0 auto;padding:0 0 20px}
 .tag span{color:var(--quiet);margin-left:12px;text-align:right}
 .ayah{font-family:"Amiri Quran","Geeza Pro",serif;font-size:24px;line-height:2.1}
 .ayah+.tr{margin-top:4px}
-body.blank:not(.tv) footer{display:none}
+body.blank:not(.tv) #ai{display:none}
 .pend{padding:12px 18px;color:var(--quiet);font-family:"Geeza Pro",Naskh,serif;font-size:17px;line-height:1.7}
 .empty{display:none;max-width:520px;margin:0 auto;padding:22vh 28px 0}
 .blank .empty{display:block}
 .empty h1{font-size:28px;line-height:1.2;letter-spacing:-.01em;margin:0 0 10px}
 .empty p{margin:0;color:var(--sec)}
 footer{max-width:720px;margin:0 auto;padding:18px 18px calc(90px + env(safe-area-inset-bottom));color:var(--quiet);font-size:14px}
-footer a{color:var(--sec)}
+footer a{color:var(--sec)}footer nav{margin-top:10px;display:flex;gap:18px}
 #jump{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);height:48px;padding:0 22px;border-radius:24px;border:1px solid var(--line);background:var(--card);color:var(--text);font:600 16px -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.18);cursor:pointer}
 
 /* TV: seen from ten metres, so the sentence of now takes the screen. No flex

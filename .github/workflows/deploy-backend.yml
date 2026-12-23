@@ -19,19 +19,18 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      AI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
-      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
 
       - name: Check secrets
         id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           missing=""
           for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID AI_API_KEY; do
@@ -59,11 +58,22 @@ jobs:
         working-directory: backend
         run: npm run -s sim -- --runs 300 --seed ${{ github.run_number }} --parallel 10
 
+      # Only this step sees the keys: a bad package in the tests could not take them.
       - name: Deploy and store keys on Cloudflare
+        id: publish
         if: steps.check.outputs.ok == 'true'
         working-directory: backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           npx wrangler deploy --var "VERSION:${GITHUB_SHA}" | tee deploy.log
+          echo "live=true" >> "$GITHUB_OUTPUT"
           printf '%s' "$AI_API_KEY" | npx wrangler secret put STT_API_KEY
           printf '%s' "$AI_API_KEY" | npx wrangler secret put TRANSLATE_API_KEY
           # Dashboard password (optional: without it /admin stays off).
@@ -84,5 +94,11 @@ jobs:
 
       - name: Tell the owner if the deploy failed
         if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          bash .github/scripts/push.sh "Deploy fehlgeschlagen" "Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter." "https://github.com/${{ github.repository }}/actions"
+          text="Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter."
+          [ "${{ steps.publish.outputs.live }}" = "true" ] && text="Die neue Server-Version ist wohl schon live, aber danach ging etwas schief. Bitte prüfen, ob openkhutbah.com läuft."
+          bash .github/scripts/push.sh "Deploy fehlgeschlagen" "$text" "https://github.com/${{ github.repository }}/actions"

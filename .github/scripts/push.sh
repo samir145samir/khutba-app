@@ -16,9 +16,9 @@ b={"chat_id":chat,"text":f"🚨 <b>{title}</b>\n{msg}","parse_mode":"HTML"}
 if link: b["reply_markup"]={"inline_keyboard":[[{"text":"Öffnen","url":link}]]}
 print(json.dumps(b))
 PY
-  curl -s "$api/sendMessage" -H 'content-type: application/json' -d @/tmp/tg.json > /dev/null
+  curl -fsS "$api/sendMessage" -H 'content-type: application/json' -d @/tmp/tg.json > /dev/null
 elif [ -n "$NTFY_TOPIC" ]; then
   auth=(); [ -n "$NTFY_TOKEN" ] && auth=(-H "Authorization: Bearer $NTFY_TOKEN")
   python3 -c 'import json,sys;print(json.dumps({"topic":sys.argv[1],"title":sys.argv[2],"message":sys.argv[3],"priority":5,"tags":["rotating_light"],"click":sys.argv[4]}))' "$NTFY_TOPIC" "$title" "$message" "$link" > /tmp/ntfy.json
-  curl -s https://ntfy.sh/ "${auth[@]}" -H 'content-type: application/json' -d @/tmp/ntfy.json > /dev/null
+  curl -fsS https://ntfy.sh/ "${auth[@]}" -H 'content-type: application/json' -d @/tmp/ntfy.json > /dev/null
 fi

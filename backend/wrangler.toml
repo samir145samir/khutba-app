@@ -19,7 +19,8 @@ routes = [
 # whisper-large-v3-turbo and openai/gpt-oss-120b.
 # Friday 19:00 UTC (20:00 in Berlin in winter, 21:00 in summer): push report.
 [triggers]
-crons = ["0 19 * * 5"]
+# Every 15 minutes around Friday prayer (08:00-15:00 UTC): self-check.
+crons = ["0 19 * * 5", "*/15 8-14 * * 5"]
 
 # Landing page (public/). Static files are served before the worker runs.
 [assets]
@@ -58,6 +59,8 @@ SESSION_BUDGET_USD = "1.5"
 IP_BUDGET_USD = "4"
 UNLISTED_BUDGET_USD = "0.5"
 IP_SESSIONS_PER_HOUR = "20"
+# Summaries of old khutbahs from archives (all together, per day).
+SUMMARY_BUDGET_USD = "1"
 PUBLIC_URL = "https://openkhutbah.com"
 # Website App Store button: "soon" (no link), "preorder" or "live" (APP_STORE_URL,
 # ideally with Apple campaign tokens pt=...&ct=website).
@@ -80,6 +83,14 @@ name = "CODE_LIMITER"
 namespace_id = "1002"
   [ratelimits.simple]
   limit = 1500
+  period = 60
+
+# App events: a full mosque shares one internet address.
+[[ratelimits]]
+name = "EVENT_LIMITER"
+namespace_id = "1003"
+  [ratelimits.simple]
+  limit = 200
   period = 60
 
 [[durable_objects.bindings]]

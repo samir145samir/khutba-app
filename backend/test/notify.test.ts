@@ -45,3 +45,23 @@ test("notify: Telegram finds the owner's chat once and sends with a button", asy
     assert.deepEqual(calls, ["getUpdates", "sendMessage", "sendMessage"]);
   } finally { globalThis.fetch = orig; }
 });
+
+test("notify: once ever is sent once, and a failed message is not swallowed", async () => {
+  const orig = globalThis.fetch;
+  let ok = true, calls = 0;
+  globalThis.fetch = (async () => { calls++; return new Response("{}", { status: ok ? 200 : 500 }); }) as any;
+  try {
+    const st = memory(), env = { NTFY_TOPIC: "t" } as any;
+    const n = { key: "budget", title: "T", message: "m", priority: 5 as const, cooldownMin: Infinity };
+    assert.equal(await notify(env, st, n), true);
+    assert.equal(await notify(env, st, n), false);
+    ok = false;
+    const f = { ...n, key: "failed" };
+    assert.equal(await notify(env, st, f), false);
+    ok = true;
+    assert.equal(await notify(env, st, f), false);          // not again at once ...
+    await st.put("nt:failed:tried", Date.now() - 3 * 60_000);
+    assert.equal(await notify(env, st, f), true);           // ... but soon
+    assert.equal(calls, 3);
+  } finally { globalThis.fetch = orig; }
+});

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { transcribe, controlTranscript, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 import { judgeSound, needsControl, type Heard } from "./quality";
 import { LANGS } from "./web";
-import { firstPiece } from "./pieces";
+import { firstPiece, firstSentence } from "./pieces";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
@@ -40,6 +40,8 @@ interface State {
   khutbah?: string;
   /** The AI returned nothing for the waiting text (tried again once). */
   empty?: boolean;
+  /** How often the AI answered this waiting text with something unusable. */
+  refused?: number;
 }
 
 /** Only languages people can choose: every other word would be paid work. */
@@ -79,6 +81,12 @@ export class Session extends DurableObject<Env> {
   /** Somebody records right now (told to everyone: "the khutbah is running"). */
   private recording = false;
 
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // Answered by Cloudflare itself: a page notices a dead connection.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+  }
+
   /** Runs jobs that add to the text strictly one after another (they wait for
    *  the AI in between, and other requests would otherwise slip in). */
   private inOrder<T>(job: () => Promise<T>): Promise<T> {
@@ -96,8 +104,12 @@ export class Session extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const sid = request.headers.get("x-session-id");
-    if (sid && !(await this.ctx.storage.get("id"))) await this.ctx.storage.put("id", sid);
     const action = url.pathname.split("/").pop();
+    if (sid && (action === "ws" || action === "audio") && !(await this.ctx.storage.get("id"))) {
+      await this.ctx.storage.put({ id: sid, openedAt: Date.now() });
+      // Also a khutbah in which nobody ever speaks is forgotten.
+      if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS);
+    }
     if (action === "ws") return this.join(url, request);
     if (action === "audio" && request.method === "POST") return this.audio(request);
     if (action === "end" && request.method === "POST") return this.end(request);
@@ -180,6 +192,9 @@ export class Session extends DurableObject<Env> {
       return;
     }
     if (msg.type === "lang" && typeof msg.value === "string") {
+      const times = (this.switches.get(ws) ?? []).filter((t) => Date.now() - t < 60_000);
+      if (times.length >= 20) return;   // nobody chooses that fast
+      this.switches.set(ws, [...times, Date.now()]);
       att.lang = readingLang(msg.value);
       ws.serializeAttachment(att);
       await this.sendBacklog(ws, att.lang);
@@ -380,6 +395,7 @@ export class Session extends DurableObject<Env> {
     const denied = await this.requireHost(request);
     if (denied) return denied;
     const wav = await request.arrayBuffer();
+    if (!plainWav(wav)) return json({ error: "not a 16 kHz mono wav" }, 400);
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
     this.ip = request.headers.get("cf-connecting-ip") ?? "";
     // When the last word in it was spoken: phones say how long the piece waited.
@@ -414,11 +430,11 @@ export class Session extends DurableObject<Env> {
       // Nothing is stored yet: the phone sends this chunk again.
       await this.count("error", { what: "speech" });
       if (clientTrace) await this.trace({ ...trace, sttMs: Date.now() - started, error: `speech: ${String(e).slice(0, 200)}` });
-      return json({ error: `speech: ${String(e).slice(0, 200)}` }, 502);
+      return json({ error: "speech recognition failed" }, 502);
     }
     const sttMs = Date.now() - started;
     if (text && before && spoken - audioSec * 1000 - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS)) await this.newKhutbah(meter);
-    await this.ctx.storage.put("coveredAt", spoken);
+    await this.ctx.storage.put("coveredAt", Math.max(before, spoken)); // late pieces never turn it back
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     trace.sttMs = sttMs;
     trace.engine = meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
@@ -560,11 +576,24 @@ export class Session extends DurableObject<Env> {
     const now = Date.now();
     if (!st.pending) return false;
 
-    const [piece, rest] = firstPiece(st.pending, this.ms("PIECE_CHARS", PIECE_CHARS));
+    const [piece, rest] = st.refused ? firstSentence(st.pending) : firstPiece(st.pending, this.ms("PIECE_CHARS", PIECE_CHARS));
     const flush = rest ? !!st.empty : final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
     const context: ContextPair[] = st.history.slice(-3).map((s) => ({ arabic: s.arabic, english: s.english }));
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
-    const res = await translate(this.env, { pending: piece, context, target: "en", flush, source: src }, meter);
+    let res;
+    try {
+      res = await translate(this.env, { pending: piece, context, target: "en", flush, source: src }, meter);
+      st.refused = 0;
+    } catch (e) {
+      // Outages are tried again without end. But when the AI answers and
+      // cannot handle this very text, it must not hold up the rest forever.
+      if (!/^Error: (chat 4(00|13|22):|translation was not valid JSON)/.test(String(e))) throw e;
+      st.refused = (st.refused ?? 0) + 1;
+      if (st.refused < 3) { await this.save(st); throw e; }
+      st.refused = 0;
+      await this.count("error", { what: "empty" });
+      res = { segments: [{ arabic: piece, english: "…", isQuran: false }], remainder: "" };
+    }
 
     // If the model returned nothing usable, keep everything pending. When the
     // text is due it gets one more try; after that at least the original shows.
@@ -647,6 +676,26 @@ export class Session extends DurableObject<Env> {
    *  can arrive meanwhile, so positions count from the start of the khutbah
    *  and only the translations are written, never the text itself. */
   private async sendBacklog(ws: WebSocket, lang: string) {
+    // Forty people who open French at once share one translation.
+    let job = this.filling.get(lang);
+    if (!job) {
+      job = this.fill(lang).finally(() => this.filling.delete(lang));
+      this.filling.set(lang, job);
+    }
+    await job.catch(() => undefined);
+    const st = await this.state();
+    // The phone changed its language again meanwhile: that request answers.
+    if ((this.att(ws)?.lang ?? lang) !== lang) return;
+    // "idleMs": how long ago the last words were spoken.
+    const covered = await this.ctx.storage.get<number>("coveredAt");
+    this.safeSend(ws, { type: "backlog", khutbah: st.khutbah, idleMs: covered ? Math.max(0, Date.now() - covered) : 0, segments: this.segmentsIn(st, lang), pending: st.pending });
+  }
+
+  private filling = new Map<string, Promise<void>>();
+  private switches = new WeakMap<WebSocket, number[]>();
+
+  /** Translates what is missing in one language. */
+  private async fill(lang: string) {
     const st = await this.state();
     for (let round = 0; lang !== "en" && round < 100; round++) {
       // Asked first: while waiting, sentences can move to other positions.
@@ -661,20 +710,27 @@ export class Session extends DurableObject<Env> {
         const out = await translateBatch(this.env, idx.map((k) => st.history[k]), lang, m);
         const moved = (st.trimmed ?? 0) - base;
         idx.forEach((k, j) => { if (k - moved >= 0) arr[k - moved] = out[j]; });
-      } catch { break; }
+      } catch { await this.report(m); break; }
       await this.report(m);
+      if (this.mem !== st) break;   // a new khutbah began: never bring the old text back
       await this.save(st);
     }
-    // The phone changed its language again meanwhile: that request answers.
-    if ((this.att(ws)?.lang ?? lang) !== lang) return;
-    // "idleMs": how long ago the last words were spoken.
-    const covered = await this.ctx.storage.get<number>("coveredAt");
-    this.safeSend(ws, { type: "backlog", khutbah: st.khutbah, idleMs: covered ? Math.max(0, Date.now() - covered) : 0, segments: this.segmentsIn(st, lang), pending: st.pending });
   }
 
   /** One AI summary per khutbah, shared by everyone who was there.
    *  Regenerated only when the text has grown noticeably since. */
   private async summary(lang: string, khutbah: string | null): Promise<Response> {
+    let job = this.summing.get(lang);
+    if (!job) {
+      job = this.makeSummary(lang, khutbah).finally(() => this.summing.delete(lang));
+      this.summing.set(lang, job);
+    }
+    try { return (await job).clone(); } catch { return json({ error: "summary failed" }, 502); }
+  }
+
+  private summing = new Map<string, Promise<Response>>();
+
+  private async makeSummary(lang: string, khutbah: string | null): Promise<Response> {
     const st = await this.state();
     if (khutbah && khutbah !== st.khutbah) return json({ error: "another khutbah" }, 404);
     if (st.history.length < 3) return json({ error: "too short" }, 404);
@@ -685,7 +741,7 @@ export class Session extends DurableObject<Env> {
     const m = newMeter();
     const data = await summarize(this.env, st.history, lang, m);
     await this.report(m);
-    await this.ctx.storage.put(key, { count: st.history.length, data });
+    if (this.mem === st) await this.ctx.storage.put(key, { count: st.history.length, data });
     return json(data);
   }
 
@@ -706,6 +762,11 @@ export class Session extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
     const idle = Date.now() - last;
+    if (!last && !this.openSockets().length && Date.now() - ((await this.ctx.storage.get<number>("openedAt")) ?? 0) >= EXPIRE_MS) {
+      this.mem = undefined;
+      await this.ctx.storage.deleteAll();
+      return;
+    }
     const host = await this.hostDevice();
     if (host && (await this.hostLost(host))) {
       await this.electHost();
@@ -730,7 +791,7 @@ export class Session extends DurableObject<Env> {
         await this.report(m);
       });
     }
-    if (!last) return;
+    if (!last) { await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS); return; }
     // Did audio arrive meanwhile? Then its own alarm is already set.
     if (await this.ctx.storage.getAlarm()) return;
     await this.ctx.storage.setAlarm(again ? Date.now() + this.ms("END_FLUSH_MS", END_FLUSH_MS) * 5 : last + EXPIRE_MS);
@@ -764,3 +825,12 @@ function parseTrace(header: string | null): Record<string, unknown> | null {
   } catch { return {}; }
 }
 
+
+/** 16 kHz, 16 bit, mono, uncompressed, as the app sends it. The cost is
+ *  counted from the length, so nothing with hidden hours of sound gets in. */
+function plainWav(b: ArrayBuffer): boolean {
+  if (b.byteLength < 44) return false;
+  const v = new DataView(b), tag = (at: number) => String.fromCharCode(v.getUint8(at), v.getUint8(at + 1), v.getUint8(at + 2), v.getUint8(at + 3));
+  return tag(0) === "RIFF" && tag(8) === "WAVE" && tag(12) === "fmt " && v.getUint16(20, true) === 1
+    && v.getUint16(22, true) === 1 && v.getUint32(24, true) === 16_000 && v.getUint16(34, true) === 16;
+}

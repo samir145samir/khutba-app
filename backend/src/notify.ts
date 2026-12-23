@@ -32,6 +32,9 @@ export function dashboardURL(env: Env, path = "/admin"): string {
   return `${(env as any).PUBLIC_URL ?? "https://openkhutbah.com"}${path}`;
 }
 
+const RETRY_MS = 2 * 60_000;
+const TIMEOUT_MS = 8_000;
+
 /** Sends one message unless the same key was sent within its cooldown. */
 export async function notify(env: Env, storage: Storage, n: Note): Promise<boolean> {
   const e = env as any;
@@ -41,15 +44,19 @@ export async function notify(env: Env, storage: Storage, n: Note): Promise<boole
   if (priority < 5 && (h >= 23 || h < 7)) return false;
   const cooldown = (n.cooldownMin ?? 60) * 60_000;
   const key = `nt:${n.key}`;
-  const last = (await storage.get<number>(key)) ?? 0;
-  if (cooldown > 0 && Date.now() - last < cooldown) return false;
+  const last = await storage.get<number>(key);
+  if (cooldown > 0 && last !== undefined && Date.now() - last < cooldown) return false;
+  const tried = await storage.get<number>(`${key}:tried`);
+  if (tried !== undefined && Date.now() - tried < RETRY_MS) return false;
   await storage.put(key, Date.now());
-  try {
-    if (e.TELEGRAM_BOT_TOKEN) return await telegram(e, storage, n, priority);
-    return await ntfy(e, n, priority);
-  } catch {
-    return false;
+  let sent = false;
+  try { sent = e.TELEGRAM_BOT_TOKEN ? await telegram(e, storage, n, priority) : await ntfy(e, n, priority); } catch { /* below */ }
+  // Not delivered: the cooldown must not swallow it, the next occasion tries again.
+  if (!sent) {
+    await storage.put(key, last);
+    await storage.put(`${key}:tried`, Date.now());
   }
+  return sent;
 }
 
 const ICON: Record<string, string> = {
@@ -63,7 +70,7 @@ async function telegram(e: any, storage: Storage, n: Note, priority: number): Pr
   const api = `https://api.telegram.org/bot${e.TELEGRAM_BOT_TOKEN}`;
   let chat = e.TELEGRAM_CHAT_ID ?? (await storage.get<string>("tgchat"));
   if (!chat) {
-    const r = (await (await fetch(`${api}/getUpdates`)).json()) as any;
+    const r = (await (await fetch(`${api}/getUpdates`, { signal: AbortSignal.timeout(TIMEOUT_MS) })).json()) as any;
     const first = (r?.result ?? []).map((u: any) => u.message?.chat).find((c: any) => c?.type === "private");
     if (!first) return false;
     chat = String(first.id);
@@ -79,7 +86,7 @@ async function telegram(e: any, storage: Storage, n: Note, priority: number): Pr
     disable_web_page_preview: true,
   };
   if (n.click) body.reply_markup = { inline_keyboard: [[{ text: "Öffnen", url: n.click }]] };
-  const res = await fetch(`${api}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`${api}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
   return res.ok;
 }
 
@@ -89,7 +96,7 @@ async function ntfy(e: any, n: Note, priority: number): Promise<boolean> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (e.NTFY_TOKEN) headers.authorization = `Bearer ${e.NTFY_TOKEN}`;
   const res = await fetch("https://ntfy.sh/", {
-    method: "POST", headers,
+    method: "POST", headers, signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify({ topic: e.NTFY_TOPIC, title: n.title, message: n.message, priority, tags: n.tags ?? [], click: n.click }),
   });
   return res.ok;

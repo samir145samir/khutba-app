@@ -70,7 +70,7 @@ ${at.tv ? `<section class="wait"><div class="qr"></div><div><h1 data-w="tv1"></h
     : `<section class="empty"><h1 data-w="wait1"></h1><p data-w="wait2"></p></section>`}
 <main id="list" aria-live="off"></main>
 <button id="jump" data-w="jump" hidden></button>
-<footer><span id="ai"></span></footer>
+<footer><span id="ai"></span>${at.tv ? "" : `<nav><a href="/privacy?lang=en" data-w="privacy">Privacy</a><a href="/imprint?lang=en" data-w="imprint">Imprint</a></nav>`}</footer>
 <noscript><p style="padding:18px">Please turn on JavaScript to read along.</p></noscript>
 <script>window.KHUTBA=${JSON.stringify(config).replace(/</g, "\\u003c")}</script>
 <script src="/assets/quran.js"></script>${at.tv ? `<script src="/assets/qrcode.js"></script>` : ""}

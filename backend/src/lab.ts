@@ -8,7 +8,7 @@
  *        engine: "openai" (the live setup) or "cf:<Workers AI model id>"
  */
 import { notify } from "./notify";
-import { json, transcribe, translate, systemPrompt, parseTranslation, WHISPER_PROMPT, newMeter, type Env, type ContextPair } from "./providers";
+import { json, transcribe, translate, systemPrompt, parseTranslation, WHISPER_PROMPT, newMeter, type Meter, type Env, type ContextPair } from "./providers";
 
 const LAB_KEY_SHA256 = "e0cb7433926c27e5a38105f5b75494d8973c5a3846fac11a9393f891e3dc84fa";
 
@@ -33,6 +33,10 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
   if (!(await labKeyOk(request))) return json({ error: "not found" }, 404);
   const url = new URL(request.url);
   const t0 = Date.now();
+  // The test bench spends from the same daily budget.
+  const dir = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
+  const paid = async (m: Meter) => { await dir?.fetch("https://directory/usage", { method: "POST", body: JSON.stringify(m) }); };
+  if ((action === "stt" || action === "translate") && dir && !((await (await dir.fetch("https://directory/budget")).json()) as { ok: boolean }).ok) return json({ error: "daily limit reached" }, 503);
 
   if (action === "stt" && request.method === "POST") {
     const wav = await request.arrayBuffer();
@@ -46,6 +50,7 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
       }
       const m = newMeter();
       const text = await transcribe({ ...env, STT_ENGINE: "openai" }, wav, "ar", m);
+      await paid(m);
       return json({ text, ms: Date.now() - t0, usd: m.usd });
     } catch (e) { return json({ error: String(e) }, 502); }
   }
@@ -57,6 +62,7 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
       if (b.engine === "openai") {
         const m = newMeter();
         const out = await translate(env, req, m);
+        await paid(m);
         return json({ text: out.segments.map((s) => s.english).join(" "), ms: Date.now() - t0, usage: m });
       }
       const model = b.engine.replace(/^cf:/, "");

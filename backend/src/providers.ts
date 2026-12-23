@@ -16,6 +16,8 @@ export interface Env {
   RATE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   /** For pages that wait for a khutbah (many phones behind one address). */
   CODE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
+  /** App events per internet address (a full mosque shares one). */
+  EVENT_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   SESSIONS?: any;
   DIRECTORY?: any;
   STATS?: any;

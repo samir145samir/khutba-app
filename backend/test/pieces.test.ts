@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstPiece } from "../src/pieces.ts";
+import { firstPiece, firstSentence } from "../src/pieces.ts";
 
 test("short text stays whole", () => assert.deepEqual(firstPiece("a b c", 100), ["a b c", ""]));
 test("long text is cut after a sentence and nothing is lost", () => {
@@ -12,3 +12,8 @@ test("long text is cut after a sentence and nothing is lost", () => {
   assert.ok(out[0].endsWith("."));
 });
 test("text without spaces still ends", () => assert.equal(firstPiece("x".repeat(3000), 1000)[0].length, 1000));
+
+test("first sentence alone, nothing lost", () => {
+  assert.deepEqual(firstSentence("واحد. اثنان؟ ثلاثة"), ["واحد.", "اثنان؟ ثلاثة"]);
+  assert.deepEqual(firstSentence("بلا نهاية"), ["بلا نهاية", ""]);
+});

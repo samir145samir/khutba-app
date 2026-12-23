@@ -24,7 +24,7 @@ const BASE_CSS = `
   h2 { font-size:15px; margin:0 0 10px; }
   .sub { color:var(--sec); margin:0 0 18px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:12px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap:12px; }
   .card { background:var(--card); border-radius:16px; padding:16px; }
   .tile .v { font-size:30px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums; }
   .tile .l { color:var(--sec); font-size:13px; margin-top:4px; }
@@ -150,13 +150,13 @@ export function mosquePage(id: string): Response {
 <h1 id="name">Mosque report</h1>
 <p class="sub" id="place"></p>
 <div id="content"></div>
-<footer id="foot">Counted anonymously: how many phones read along, never who. Mosques appear only once at least 5 people have read along.</footer>`, `
+<footer id="foot">Counted anonymously: how many phones read along, never who. Mosques appear only once at least 5 readers were counted.</footer>`, `
 const ID = ${JSON.stringify(id)};
 const de = (navigator.language || "").startsWith("de");
 const T = de ? { readers: "Leser insgesamt", fridays: "Khutbas", langs: "Sprachen", perDay: "Leser pro Khutba", byLang: "Gelesen auf", day: "Datum", min: "Minuten", peak: "gleichzeitig", ch: { app: "App", web: "Browser", tv: "TV" },
-  hidden: "Dieser Bericht erscheint, sobald mindestens 5 Personen mitgelesen haben.", nf: "Moschee nicht gefunden.", foot: "Anonym gezählt: wie viele Handys mitlesen, nie wer. Moscheen erscheinen erst ab 5 Lesern.", title: "Moschee-Bericht" }
+  hidden: "Dieser Bericht erscheint, sobald mindestens 5 Leser gezählt wurden.", nf: "Moschee nicht gefunden.", foot: "Anonym gezählt: wie viele Handys mitlesen, nie wer. Moscheen erscheinen erst ab 5 Lesern.", title: "Moschee-Bericht" }
   : { readers: "readers in total", fridays: "khutbahs", langs: "languages", perDay: "Readers per khutbah", byLang: "Read in", day: "Date", min: "Minutes", peak: "at once", ch: { app: "App", web: "Browser", tv: "TV" },
-  hidden: "This report appears once at least 5 people have read along.", nf: "Mosque not found.", foot: document.getElementById("foot").textContent, title: "Mosque report" };
+  hidden: "This report appears once at least 5 readers were counted.", nf: "Mosque not found.", foot: document.getElementById("foot").textContent, title: "Mosque report" };
 document.getElementById("foot").textContent = T.foot;
 (async () => {
   const r = await fetch("/v1/mosque/" + ID).then(r => r.json());
