@@ -16,11 +16,10 @@ interface Entry {
   last: number;        // last activity (join, audio)
   listeners: number;
   live: boolean;       // someone is recording right now
-  away?: number;       // people here who said that this is not their khutbah
 }
 
 /** What one internet address did (only in memory, never stored). */
-interface Visitor { opened: number[]; usd: number; away: Set<string> }
+interface Visitor { opened: number[]; usd: number }
 
 /** Home networks get a whole block of IPv6 addresses: count the block. */
 export function network(ip: string | null): string {
@@ -90,7 +89,7 @@ export class Directory extends DurableObject<Env> {
     if (this.visitorDay !== this.day()) { this.visitorDay = this.day(); this.visitors.clear(); }
     const key = network(ip);
     let v = this.visitors.get(key);
-    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, away: new Set() }));
+    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0 }));
     return v;
   }
 
@@ -112,11 +111,10 @@ export class Directory extends DurableObject<Env> {
     return out;
   }
 
-  /** The nearest khutbah. One that runs right now comes before one that is
-   *  over, and one that several people here turned away from comes last. */
+  /** The nearest khutbah. One that runs right now comes before one that is over. */
   private nearest(list: Entry[], lat: number, lon: number, radius = JOIN_RADIUS_M): Entry | null {
-    const near = list.map((e) => ({ e, d: distanceMeters(lat, lon, e.lat, e.lon), left: (e.away ?? 0) >= 2 ? 1 : 0 })).filter((x) => x.d <= radius);
-    near.sort((a, b) => Number(b.e.live) - Number(a.e.live) || a.left - b.left || a.d - b.d);
+    const near = list.map((e) => ({ e, d: distanceMeters(lat, lon, e.lat, e.lon) })).filter((x) => x.d <= radius);
+    near.sort((a, b) => Number(b.e.live) - Number(a.e.live) || a.d - b.d);
     return near[0]?.e ?? null;
   }
 
@@ -168,20 +166,9 @@ export class Directory extends DurableObject<Env> {
   private async locate(body: any, headers: Headers): Promise<Response> {
     const { lat, lon, create } = body ?? {};
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
-    const not: string[] = Array.isArray(body?.not) ? body.not.filter((x: unknown) => typeof x === "string").slice(0, 10) : [];
-    const ip = headers.get("cf-connecting-ip"), who = this.visitor(ip);
-    const all = await this.entries();
-    // "This is not our khutbah": this phone looks past it, and once two
-    // networks here say so, everybody who comes later does too.
-    for (const e of all) {
-      if (!not.includes(e.id) || who.away.has(e.id) || distanceMeters(lat, lon, e.lat, e.lon) > JOIN_RADIUS_M) continue;
-      who.away.add(e.id);
-      e.away = (e.away ?? 0) + 1;
-      await this.ctx.storage.put(`s:${e.id}`, e);
-    }
-    let best = this.nearest(all.filter((e) => !not.includes(e.id)), lat, lon);
+    let best = this.nearest(await this.entries(), lat, lon);
     if (!best && create === true) {
-      const now = Date.now();
+      const now = Date.now(), who = this.visitor(headers.get("cf-connecting-ip"));
       who.opened = who.opened.filter((t) => now - t < 3_600_000);
       if (who.opened.length >= this.setting("IP_SESSIONS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
       who.opened.push(now);

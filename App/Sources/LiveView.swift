@@ -16,7 +16,6 @@ struct LiveView: View {
     @State private var showCode = false
     @State private var showTextSize = false
     @State private var askToStop = false
-    @State private var askNotOurs = false
     /// The text follows the imam until the person scrolls back.
     @State private var atEnd = true
     @State private var scrolledBack = false
@@ -222,20 +221,8 @@ struct LiveView: View {
                         ShareLink(item: session.exportText) { Label("Share text so far", systemImage: "text.alignleft") }
                             .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
                     }
-                    if session.canTurnAway {
-                        Divider()
-                        Button { askNotOurs = true } label: {
-                            Label("This is not our khutbah", systemImage: "questionmark.bubble")
-                        }
-                    }
                 } label: { headerIcon("square.and.arrow.up") }
                     .accessibilityLabel(Text("Share"))
-                    .confirmationDialog("Does the text belong to another khutbah?", isPresented: $askNotOurs, titleVisibility: .visible) {
-                        Button("Look for another one") { Task { await session.notOurKhutbah() } }
-                        Button("Stay here", role: .cancel) {}
-                    } message: {
-                        Text("For example from the mosque next door. Single wrong sentences are mistakes of the AI, changing does not help there.")
-                    }
             }
             Button {
                 if session.wantsToHost && (!session.items.isEmpty || session.hasUnsentSound) { askToStop = true } else { session.close() }
@@ -606,7 +593,6 @@ extension LiveSession.Problem {
         case .noPosition: return "Your position is not found yet. The app keeps trying."
         case .imprecise: return "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings."
         case .micFailed: return "The microphone could not be started. Please try again."
-        case .noOther: return "No other khutbah is running here. Tap Translate, then your phone listens itself."
         case .noServer: return "No server is set up yet. Turn on Demo mode in Settings to try the app."
         }
     }

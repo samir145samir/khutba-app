@@ -13,7 +13,7 @@ final class LiveSession: ObservableObject {
     enum Status: Equatable { case idle, locating, noSession, connecting, waiting, live }
 
     /// Something the person should know, shown at the top (never in the text).
-    enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer, noOther }
+    enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer }
 
     /// A recording that just ended: the start screen says where it is now.
     struct Finished: Equatable { let manuscript: String?; let reason: AutoStop.Reason? }
@@ -155,8 +155,7 @@ final class LiveSession: ObservableObject {
                 }
             }
             let res = try await Directory.locate(config, lat: here.coordinate.latitude, lon: here.coordinate.longitude,
-                                                 create: create, place: placeName, isMosque: placeIsMosque,
-                                                 not: turnedAway())
+                                                 create: create, place: placeName, isMosque: placeIsMosque)
             if overtaken() { return true }
             if problem == .offline || problem == .noPosition || problem == .imprecise || problem == .server { problem = nil }
             guard let sid = res.session else {
@@ -170,7 +169,6 @@ final class LiveSession: ObservableObject {
                 status = .noSession
                 return false
             }
-            if problem == .noOther { problem = nil }
             startedWhere = here
             locatedAt = Date()
             placed = true
@@ -196,40 +194,6 @@ final class LiveSession: ObservableObject {
         }
         if client == nil { status = .noSession }
         return false
-    }
-
-    /// Khutbahs of which the person said "not ours" (and when).
-    private var rejected: [String: Date] = [:]
-
-    private func turnedAway() -> [String] {
-        rejected = rejected.filter { Date().timeIntervalSince($0.value) < 3 * 60 * 60 }
-        return Array(rejected.keys)
-    }
-
-    /// Only somebody who found the khutbah by location can say it is another
-    /// one; the phone that sends the sound is by itself the khutbah here.
-    var canTurnAway: Bool {
-        !isDemo && !joinedByCode && !isHost && sessionID != nil && ServerConfig.current().fixedSessionID == nil
-    }
-
-    /// The text belongs to something else (the mosque next door, or somebody
-    /// playing a trick): look past it. A phone that already listens opens its
-    /// own khutbah; otherwise the start screen says what to do.
-    func notOurKhutbah() async {
-        guard canTurnAway, let sessionID else { return }
-        rejected[sessionID] = Date()
-        lookTask?.cancel()
-        disconnect()
-        locatedAt = .distantPast
-        placed = false
-        reachedServer = false
-        status = .connecting
-        if await look(create: wantsToHost) { return }
-        if !wantsToHost {
-            following = false
-            problem = problem ?? .noOther
-        }
-        keepLooking()
     }
 
     /// While nothing is found, look again: now and then on the start screen,

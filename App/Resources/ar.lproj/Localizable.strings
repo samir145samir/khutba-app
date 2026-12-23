@@ -148,9 +148,3 @@
 "As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "بمجرد أن يضغط أحد في المسجد على «ترجمة» يظهر النص على الشاشة تلقائيًا، ويمكن للجميع مسح الرمز هناك والقراءة بلغتهم.";
 "Try again" = "حاول مرة أخرى";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "لا يعرف هاتفك موقعه بدقة. فعّل الموقع وحاول مرة أخرى في المسجد.";
-"This is not our khutbah" = "هذه ليست خطبتنا";
-"Does the text belong to another khutbah?" = "هل النص لخطبة أخرى؟";
-"Look for another one" = "ابحث عن خطبة أخرى";
-"Stay here" = "البقاء هنا";
-"For example from the mosque next door. Single wrong sentences are mistakes of the AI, changing does not help there." = "مثلًا من المسجد المجاور. أما الجمل الخاطئة المتفرقة فهي أخطاء من الذكاء الاصطناعي ولن يفيد التغيير فيها.";
-"No other khutbah is running here. Tap Translate, then your phone listens itself." = "لا توجد هنا خطبة أخرى. اضغط «ترجمة» ليستمع هاتفك بنفسه.";

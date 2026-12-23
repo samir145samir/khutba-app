@@ -47,8 +47,7 @@ Not covered: the real microphone, a locked screen, battery and heat.
 ## Limits (backend/wrangler.toml)
 
 Per day: 10 $ for everyone, 4 $ per internet address, 0.5 $ for khutbahs that were never opened at a place; 1.5 $ per khutbah.
-Addresses are only counted in memory and never stored. "This is not our khutbah" in the app looks past a session (or opens an
-own one); after two networks said so, later phones do too.
+Addresses are only counted in memory and never stored.
 
 ## Audio lab
 

@@ -344,11 +344,6 @@ async function strangers() {
   while (answer === 200 && sent < 20) { sent++; answer = (await post(`/v1/session/${session}/audio`, big, secret)).status; }
   if (answer !== 503 || sent < 3 || sent > 8) errors.push(`limit of one khutbah: ${sent} pieces, then ${answer}`);
   if ((await post(`/v1/session/${run2}/audio`, wav(9001, 0, 5), "b")).status === 503) errors.push("the limit of one khutbah stops another mosque");
-  // "This is not our khutbah": look past it, or open an own one.
-  const q = { lat: 33.5, lon: 44.5, stats: false }, loc = async (b, id) => (await (await post("/v1/locate", { ...q, ...b }, id)).json()).session;
-  const false1 = await loc({ create: true }, "x"), none = await loc({ not: [false1] }, "y"), own = await loc({ not: [false1], create: true }, "y");
-  if (none !== null || own === false1 || !own) errors.push("cannot leave a wrong khutbah");
-  if ((await loc({ not: [own] }, "z")) !== false1) errors.push("cannot go back to the other khutbah");
   ws.close();
   return errors;
 }
