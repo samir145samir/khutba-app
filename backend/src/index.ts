@@ -3,7 +3,6 @@
  * Holds the provider API keys so the app never contains them.
  *
  *   POST /v1/locate              { lat, lon, create } -> nearest session (or new one)
- *   GET  /v1/nearby?lat&lon&km   live sessions around a point (map)
  *   POST /v1/summarize           { segments } -> summary (khutbahs whose session expired)
  *   GET  /v1/session/:id/ws      WebSocket: live text for everyone
  *   POST /v1/session/:id/audio   audio/wav chunk from the current host
@@ -51,7 +50,7 @@ export default {
 
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json({ ok: true });
+    if (url.pathname === "/health") return json({ ok: true, version: (env as any).VERSION ?? "" });
     const labPath = url.pathname.match(/^\/v1\/lab\/(stt|translate|notify|ping|chat)$/);
     if (labPath) return lab(request, env as any, labPath[1]);
     const stats = env.STATS?.get(env.STATS.idFromName("global"));
@@ -151,7 +150,7 @@ export default {
       if (!success) return json({ error: "rate limited" }, 429);
     }
 
-    if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/nearby" || url.pathname === "/v1/stats")) {
+    if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/stats")) {
       return directory.fetch(withPlace(request));
     }
 

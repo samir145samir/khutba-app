@@ -39,7 +39,11 @@ interface DayAgg {
 
 interface Mosque {
   id: string; lat: number; lon: number; name: string; city: string; country: string; created: number; last: number;
+  /** Apple Maps knows a mosque here. Older entries can hold a street: never shown. */
+  sure?: boolean;
 }
+
+const shownName = (m: Mosque) => (m.sure ? m.name : "");
 
 interface TraceMeta { session: string; code: string; started: number; last: number; n: number }
 
@@ -215,9 +219,9 @@ export class Stats extends DurableObject<Env> {
     if (!best) {
       isNew = true;
       best = { id: crypto.randomUUID().replace(/-/g, "").slice(0, 10), lat: Math.round(lat * 1000) / 1000,
-               lon: Math.round(lon * 1000) / 1000, name, city: clean(b?.city), country: clean(b?.country, 4), created: now, last: now };
+               lon: Math.round(lon * 1000) / 1000, name, sure: !!name, city: clean(b?.city), country: clean(b?.country, 4), created: now, last: now };
     }
-    if (!best.name && name) best.name = name;
+    if (name && !shownName(best)) { best.name = name; best.sure = true; }
     if (!best.city) best.city = clean(b?.city);
     if (!best.country) best.country = clean(b?.country, 4);
     best.last = now;
@@ -227,9 +231,9 @@ export class Stats extends DurableObject<Env> {
     await this.day((a) => { a.sessions += 1; });
     if (isNew) {
       await notify(this.env, this.ctx.storage, {
-        key: `newmosque:${best.id}`, cooldownMin: Infinity, priority: 3, tags: ["tada"],
+        key: "newmosque", cooldownMin: 10, priority: 3, tags: ["tada"],
         title: "Neue Moschee",
-        message: `${best.name || "Eine neue Moschee"}${best.city ? ` (${best.city})` : ""} hat gerade die erste Khutba gestartet.`,
+        message: `Erste Khutba: ${shownName(best) || "neuer Ort"}${best.city ? ` (${best.city})` : ""}`,
         click: dashboardURL(this.env),
       });
     }
@@ -607,7 +611,7 @@ export class Stats extends DurableObject<Env> {
       const total = (last?.readers ?? 0) + (prev?.readers ?? 0);
       if (total < MIN_READERS) continue;
       const langs = Object.entries(last?.lang ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([l]) => l);
-      out.push({ name: m.name, city: m.city, last: last?.readers ?? 0, prev: prev?.readers ?? 0, peak: last?.peak ?? 0,
+      out.push({ name: shownName(m), city: m.city, last: last?.readers ?? 0, prev: prev?.readers ?? 0, peak: last?.peak ?? 0,
                  minutes: Math.round((last?.audioSec ?? 0) / 60), langs });
     }
     return out.sort((a, b) => b.last - a.last || b.prev - a.prev);
@@ -623,7 +627,7 @@ export class Stats extends DurableObject<Env> {
       .sort((a, b) => (a.day < b.day ? 1 : -1))
       .slice(0, 26);
     const total = list.reduce((s, d) => s + d.readers, 0);
-    if (total < MIN_READERS) return { found: true, hidden: true, name: m.name, city: m.city, minReaders: MIN_READERS };
-    return { found: true, hidden: false, name: m.name, city: m.city, country: m.country, days: list, total };
+    if (total < MIN_READERS) return { found: true, hidden: true, minReaders: MIN_READERS };
+    return { found: true, hidden: false, name: shownName(m), city: m.city, country: m.country, days: list, total };
   }
 }

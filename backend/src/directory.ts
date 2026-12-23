@@ -36,6 +36,9 @@ function validCoord(lat: unknown, lon: unknown): lat is number {
   return typeof lat === "number" && typeof lon === "number" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 }
 
+/** About 10 m: enough to tell mosques apart, no more is stored. */
+const coarse = (x: number) => Math.round(x * 1e4) / 1e4;
+
 export class Directory extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
@@ -52,10 +55,6 @@ export class Directory extends DurableObject<Env> {
       if (!/^[0-9a-f]{6}$/.test(code)) return json({ session: null });
       const hit = (await this.entries()).find((e) => e.id.replace(/-/g, "").startsWith(code));
       return json({ session: hit?.id ?? null });
-    }
-    if (action === "nearby") {
-      return this.nearby(Number(url.searchParams.get("lat")), Number(url.searchParams.get("lon")),
-                         Number(url.searchParams.get("km") ?? "50"));
     }
     return json({ error: "not found" }, 404);
   }
@@ -86,15 +85,18 @@ export class Directory extends DurableObject<Env> {
     }
     if (!best && create === true) {
       const now = Date.now();
-      best = { id: crypto.randomUUID(), lat, lon, created: now, last: now, listeners: 0, live: false };
+      best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
       await this.ctx.storage.put(`s:${best.id}`, best);
+      if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + STALE_MS);
       bestDist = 0;
       // Statistics: which mosque this khutbah belongs to (city level, no person).
-      if (this.env.STATS) {
+      // Nothing at all when the person turned statistics off; a name only if
+      // Apple Maps knows a mosque there, never a street.
+      if (this.env.STATS && body?.stats !== false) {
         try {
           await this.env.STATS.get(this.env.STATS.idFromName("global")).fetch("https://stats/session", {
             method: "POST",
-            body: JSON.stringify({ session: best.id, lat, lon, place: body?.place ?? "",
+            body: JSON.stringify({ session: best.id, lat, lon, place: body?.mosque === true ? body?.place ?? "" : "",
                                    city: headers.get("x-cf-city") ?? "", country: headers.get("x-cf-country") ?? "" }),
           });
         } catch { /* not critical */ }
@@ -169,16 +171,8 @@ export class Directory extends DurableObject<Env> {
                   readersNow: liveEntries.reduce((n, e) => n + (e.listeners || 0), 0), usdToday: Math.round((today?.usd ?? 0) * 1000) / 1000, days });
   }
 
-  /** Live sessions around a point, for the map. */
-  private async nearby(lat: number, lon: number, km: number): Promise<Response> {
-    if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
-    const limit = Math.min(Math.max(km, 1), 500) * 1000;
-    const sessions = (await this.entries())
-      .map((e) => ({ e, d: distanceMeters(lat, lon, e.lat, e.lon) }))
-      .filter((x) => x.d <= limit && Date.now() - x.e.last < 60 * 60_000)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 200)
-      .map(({ e, d }) => ({ id: e.id, lat: e.lat, lon: e.lon, live: e.live, listeners: e.listeners, distance: Math.round(d) }));
-    return json({ sessions });
+  /** Positions are forgotten once a khutbah is over, also when nobody asks. */
+  async alarm(): Promise<void> {
+    if ((await this.entries()).length) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
   }
 }

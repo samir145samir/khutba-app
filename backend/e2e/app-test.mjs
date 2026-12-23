@@ -163,7 +163,7 @@ async function scenario(udid, name) {
   // The recording starts when the app becomes the recording phone.
   const state = async () => (await fetch(`http://127.0.0.1:${WORKER}/v1/session/${sid}/state`)).json();
   let t0 = 0;
-  for (let i = 0; i < 600 && !t0; i++) { if ((await state()).host) t0 = Date.now(); else await sleep(100); }
+  for (let i = 0; i < 600 && !t0; i++) { if ((await state()).recording) t0 = Date.now(); else await sleep(100); }
   if (!t0) { reader.close(); return ["the app never started recording"]; }
   const at = (s) => sleep(Math.max(0, t0 + (s / sc.speed) * 1000 - Date.now()));
   const memory = () => { try { return Math.round(Number(execFileSync("ps", ["-o", "rss=", "-p", pid], { encoding: "utf8" })) / 1024); } catch { return 0; } };
@@ -191,9 +191,9 @@ async function scenario(udid, name) {
   if (got.some((x, i) => i && x < got[i - 1])) errors.push("wrong order");
   if (reader.pending) errors.push("last sentence never translated");
   // The app may take up to 8 s to hand in the last audio before it lets go.
-  let released = !(await state()).host;
+  let released = !(await state()).recording;
   const since = Date.now();
-  while (!released && Date.now() - since < 15_000) { await sleep(250); released = !(await state()).host; }
+  while (!released && Date.now() - since < 15_000) { await sleep(250); released = !(await state()).recording; }
   if (!released) errors.push("still recording 15 s after Stop");
   if (memEnd - memStart > 150) errors.push(`memory grew from ${memStart} to ${memEnd} MB`);
   // What the app itself shows and saved in the archive.

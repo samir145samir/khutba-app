@@ -275,10 +275,38 @@ async function khutbah(seed, run) {
   return { run, story, errors, words: want.size };
 }
 
+// MARK: What strangers must never get (checked before every deploy)
+
+async function strangers() {
+  const errors = [], post = (path, body, id) => fetch(BASE + path, { method: "POST", headers: id ? { "x-device-id": id } : {}, body: typeof body === "string" ? body : body instanceof Buffer ? body : JSON.stringify(body) });
+  const at = { lat: 52.51234567, lon: 13.41234567 }, secret = `phone-${randomUUID()}`;
+  const { session } = await (await post("/v1/locate", { ...at, create: true, place: "Musterstraße, Berlin" }, secret)).json();
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${session}/ws?device=${secret}&canHost=1`);
+  await new Promise((ok) => (ws.onopen = ok)); await sleep(200);
+  const seen = [];
+  for (const path of [`/v1/session/${session}/state`, `/v1/nearby?lat=${at.lat}&lon=${at.lon}&km=500`, "/v1/stats", "/v1/public", "/stats", `/s/${session}`]) seen.push([path, await (await fetch(BASE + path)).text()]);
+  const r = await fetch(`${BASE}/r/${session}`, { redirect: "manual" }), m = r.headers.get("location")?.split("/").pop();
+  if (!m) errors.push("no mosque report"); else seen.push(["mosque report", await (await fetch(`${BASE}/v1/mosque/${m}`)).text()]);
+  for (const [path, text] of seen) {
+    if (text.includes(secret)) errors.push(`${path} gives away the recording phone's id`);
+    if (/52\.51|13\.41/.test(text)) errors.push(`${path} gives away the position`);
+    if (text.includes("Musterstra")) errors.push(`${path} gives away the street`);
+  }
+  if ((await post(`/v1/session/${session}/audio`, wav(1, 0, 20), "stranger")).status !== 409) errors.push("a stranger can send audio");
+  if ((await post(`/v1/session/${session}/end`, "", "stranger")).status !== 409) errors.push("a stranger can end the khutbah");
+  if ((await post(`/v1/session/${session}/testmark`, "{}", "stranger")).status !== 403) errors.push("a stranger can start test runs");
+  const off = await (await post("/v1/locate", { lat: 10, lon: 10, create: true, place: "X", mosque: true, stats: false }, secret)).json();
+  if ((await fetch(`${BASE}/r/${off.session}`, { redirect: "manual" })).status !== 404) errors.push("statistics turned off, but the place was stored");
+  ws.close();
+  return errors;
+}
+
 await startAI();
 const stop = await startServer();
 let failed = 0, words = 0; const byStory = {};
 try {
+  const leaks = ONLY ? [] : await strangers();
+  if (leaks.length) { failed++; console.log(`✗ strangers\n    ${leaks.join("\n    ")}`); } else if (!ONLY) console.log("✓ strangers learn and change nothing");
   const list = ONLY ? [ONLY.split("-").map(Number)] : Array.from({ length: RUNS }, (_, i) => [SEED, i + 1]);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(PAR, list.length) }, async () => {

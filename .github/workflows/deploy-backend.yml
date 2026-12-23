@@ -6,8 +6,18 @@ on:
     paths: ["backend/**", ".github/workflows/deploy-backend.yml"]
   workflow_dispatch:
 
+# One at a time, newest last. Only main may replace the live server.
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash   # with pipefail: a failed "wrangler deploy | tee" stops the job
+
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -53,7 +63,7 @@ jobs:
         if: steps.check.outputs.ok == 'true'
         working-directory: backend
         run: |
-          npx wrangler deploy | tee deploy.log
+          npx wrangler deploy --var "VERSION:${GITHUB_SHA}" | tee deploy.log
           printf '%s' "$AI_API_KEY" | npx wrangler secret put STT_API_KEY
           printf '%s' "$AI_API_KEY" | npx wrangler secret put TRANSLATE_API_KEY
           # Dashboard password (optional: without it /admin stays off).
@@ -63,10 +73,14 @@ jobs:
           if [ -n "$NTFY_TOKEN" ]; then printf '%s' "$NTFY_TOKEN" | npx wrangler secret put NTFY_TOKEN; fi
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN; fi
           echo "Deployed: https://openkhutbah.com (and the workers.dev address)" >> "$GITHUB_STEP_SUMMARY"
-          sleep 5
-          for URL in https://openkhutbah.com $(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.log | head -1); do
-            echo "$URL: $(curl -s -m 15 "$URL/health" || echo 'not reachable yet')"
+          # Only a success when the live server answers with this very version.
+          for i in $(seq 1 24); do
+            live=$(curl -s -m 15 https://openkhutbah.com/health || true)
+            if echo "$live" | grep -q "$GITHUB_SHA"; then echo "live: $live"; exit 0; fi
+            sleep 5
           done
+          echo "the live server still answers: $live"
+          exit 1
 
       - name: Tell the owner if the deploy failed
         if: failure()

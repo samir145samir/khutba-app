@@ -82,12 +82,15 @@ export class Session extends DurableObject<Env> {
     if (action === "testmark" && request.method === "POST") {
       // Test run started or stopped on the recording phone (before any speech arrives).
       const b = (await request.json().catch(() => ({}))) as { event?: string };
+      const dev = request.headers.get("x-device-id");
+      if (!dev || !this.ctx.getWebSockets().some((w) => { const a = this.att(w); return a?.device === dev && a.canHost; })) return json({ error: "not recording" }, 403);
       const ev = b.event === "stop" ? "stop" : "start";
       await this.trace({ at: Date.now(), event: ev, client: parseTrace(request.headers.get("x-test-trace")) ?? {} });
       return json({ ok: true });
     }
     if (action === "summary" && request.method === "POST") return this.summary(url.searchParams.get("lang") ?? "en");
-    if (action === "state") return json({ host: await this.hostDevice(), listeners: this.ctx.getWebSockets().length });
+    // Never who records: a phone's id is what lets it send audio.
+    if (action === "state") return json({ recording: !!(await this.hostDevice()), listeners: this.ctx.getWebSockets().length });
     return json({ error: "not found" }, 404);
   }
 
