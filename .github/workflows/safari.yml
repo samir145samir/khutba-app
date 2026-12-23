@@ -1,0 +1,53 @@
+name: Safari check
+
+# The reading page in the iPhone's Safari during a (fake) khutbah: three
+# pictures as an artifact and on the branch "safari-output". Start by hand or
+# by changing the page.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/safari.yml", "backend/public/assets/live.*", "backend/public/assets/quran.js", "backend/src/web.ts"]
+
+permissions:
+  contents: write
+
+jobs:
+  safari:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Server with fake AI
+        run: |
+          cd backend
+          npm ci --no-audit --no-fund
+          printf 'STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:8788\nTRANSLATE_BASE_URL=http://127.0.0.1:8788\n' > .dev.vars
+          nohup node e2e/mock-provider.mjs > /tmp/mock.log 2>&1 &
+          nohup npx wrangler dev --env ci --port 8787 --ip 127.0.0.1 > /tmp/wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/health && break; sleep 2; done
+      - name: Pictures
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p shots
+          # Safari's very first start is slow; that is not what is tested here.
+          xcrun simctl openurl "$UDID" "http://127.0.0.1:8787/stats"; sleep 30
+          node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5,13.4 synth 30 2500 0 > /tmp/host.log 2>&1 &
+          sleep 8
+          SID=$(grep -o "= [a-f0-9-]*" /tmp/host.log | head -1 | cut -c3-)
+          : > /tmp/mark; wc -l < /tmp/wrangler.log > /tmp/mark
+          xcrun simctl openurl "$UDID" "http://127.0.0.1:8787/s/$SID?lang=de"
+          for s in 4 8 16; do sleep $((s / 2)); xcrun simctl io "$UDID" screenshot "shots/safari-$s.png"; done
+          tail -n +$(cat /tmp/mark) /tmp/wrangler.log | grep -E "GET|error" | tail -30
+      - uses: actions/upload-artifact@v4
+        with: { name: safari, path: shots }
+      - name: Publish the pictures
+        run: |
+          mkdir -p /tmp/out && cp shots/*.png /tmp/out/ && cd /tmp/out
+          git init -q -b safari-output
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "Safari pictures for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" safari-output
