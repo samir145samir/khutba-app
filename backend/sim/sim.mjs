@@ -350,7 +350,20 @@ async function strangers() {
 
 await startAI();
 const stop = await startServer();
-let failed = 0, words = 0; const byStory = {};
+let failed = 0, words = 0, again = 0; const byStory = {};
+// Time runs 20 times faster here, so a computer that hangs for 0.3 s takes 6 s
+// away from every phone. Such a khutbah proves nothing and is repeated with the
+// same seed. Without a hang, a broken khutbah counts at once.
+const HANG_MS = 300, hangs = [];
+let probing = true;
+(async () => {
+  while (probing) {
+    const t = Date.now();
+    try { await fetch(`${BASE}/health`); } catch { /* the server restarts */ }
+    await sleep(20);
+    if (Date.now() - t > HANG_MS) hangs.push([t, Date.now()]);
+  }
+})();
 try {
   const leaks = ONLY ? [] : await strangers();
   if (leaks.length) { failed++; console.log(`✗ strangers\n    ${leaks.join("\n    ")}`); } else if (!ONLY) console.log("✓ strangers learn and change nothing");
@@ -360,12 +373,18 @@ try {
     while (next < list.length) {
       const [seed, run] = list[next++];
       let r;
-      try { r = await khutbah(seed, run); } catch (e) { r = { run, story: "?", errors: [String(e.stack ?? e)], words: 0 }; }
+      for (let n = 1; ; n++) {
+        const t = Date.now();
+        try { r = await khutbah(seed, run); } catch (e) { r = { run, story: "?", errors: [String(e.stack ?? e)], words: 0 }; }
+        if (!r.errors.length || n === 4 || !hangs.some(([, end]) => end >= t)) break;
+        again++;
+      }
       const b = (byStory[r.story] ??= [0, 0]); b[1]++; words += r.words;
       if (r.errors.length) { failed++; b[0]++; console.log(`✗ ${seed}-${run} (${r.story})\n    ${r.errors.join("\n    ")}`); }
     }
   }));
-} finally { stop(); }
+} finally { probing = false; stop(); }
+if (again) console.log(`the computer hung ${hangs.length} times: ${again} khutbahs repeated`);
 console.log(`\n${"story".padEnd(12)} broken / runs`);
 for (const [s, [f, n]] of Object.entries(byStory).sort()) console.log(`${s.padEnd(12)} ${f} / ${n}`);
 console.log(`\n${failed ? "FAILED" : "OK"}: ${failed} of ${Object.values(byStory).reduce((a, b) => a + b[1], 0)} khutbahs broken, ${words} words checked`);

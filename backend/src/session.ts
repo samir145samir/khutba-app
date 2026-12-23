@@ -502,6 +502,7 @@ export class Session extends DurableObject<Env> {
   /** Someone speaks again after a long silence (second Friday prayer, a
    *  lesson later that day): empty page, new id, same place. */
   private async newKhutbah(meter: Meter) {
+    await this.ctx.storage.put("spent", 0);
     if (!(await this.state()).history.length) return;
     try { await this.process(true, meter); } catch { /* the old rest stays untranslated */ }
     const chunks = this.mem?.chunks;
@@ -648,10 +649,12 @@ export class Session extends DurableObject<Env> {
   private async sendBacklog(ws: WebSocket, lang: string) {
     const st = await this.state();
     for (let round = 0; lang !== "en" && round < 100; round++) {
+      // Asked first: while waiting, sentences can move to other positions.
+      if (st.history.some((_, i) => !st.tr?.[lang]?.[i]) && (await this.overBudget())) break;
       const arr = ((st.tr ??= {})[lang] ??= []);
       while (arr.length < st.history.length) arr.push("");
       const idx = arr.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0).slice(0, 40);
-      if (!idx.length || (await this.overBudget())) break;
+      if (!idx.length) break;
       const base = st.trimmed ?? 0;
       const m = newMeter();
       try {
