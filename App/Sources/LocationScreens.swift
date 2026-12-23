@@ -6,6 +6,8 @@ import SwiftUI
 /// `outside` shows your own phone standing outside, without a connection.
 struct MosqueScene: View {
     var outside = false
+    /// False: the phone in the middle hears nothing, no text travels.
+    var listening = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let box = CGSize(width: 240, height: 172)
@@ -17,7 +19,7 @@ struct MosqueScene: View {
             let t = reduceMotion ? 1.3 : tl.date.timeIntervalSinceReferenceDate
             ZStack {
                 building
-                if outside { outsideScene(t) } else { sharingScene(t) }
+                if outside { outsideScene(t) } else if listening { sharingScene(t) } else { silentScene }
             }
             .frame(width: Self.box.width, height: Self.box.height)
         }
@@ -65,6 +67,10 @@ struct MosqueScene: View {
                 .position(p(140, 158))
             phone(at: p(140, 158), filled: true)
         }
+    }
+
+    private var silentScene: some View {
+        ForEach([CGFloat(70), 105, 140, 175, 210], id: \.self) { x in phone(at: p(x, 158), filled: false) }
     }
 
     // MARK: Outside: no location, no connection
@@ -144,135 +150,52 @@ struct MosqueScene: View {
     }
 }
 
-// MARK: - Little preview of the iOS choice
-
-/// A small, plainly drawn list of the iOS options with the right one marked.
-/// Deliberately not a copy of the real alert.
-struct ChoicePreview: View {
-    let caption: LocalizedStringKey
-    let options: [LocalizedStringKey]
-    let pick: Int
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Text(caption).font(.caption).foregroundStyle(Theme.tertiary)
-            VStack(spacing: 0) {
-                ForEach(options.indices, id: \.self) { i in
-                    HStack {
-                        Text(options[i])
-                            .font(.footnote.weight(i == pick ? .semibold : .regular))
-                            .foregroundStyle(i == pick ? Theme.text : Theme.tertiary)
-                        if i == pick {
-                            Spacer(minLength: 6)
-                            Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: i == pick ? .leading : .center)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 12)
-                    .overlay {
-                        if i == pick {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.accent, lineWidth: 1.5)
-                        }
-                    }
-                }
-            }
-            .padding(4)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .padding(.horizontal, 28)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 // MARK: - Before the iOS question
 
 /// Shown before the iOS location question. One button only, and it always
-/// leads to the question (Apple's rule for screens like this).
+/// leads to the question (Apple's rule); it never suggests an answer.
 struct LocationPrimerView: View {
     let onContinue: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            MosqueScene().frame(maxWidth: .infinity)
-            Text("One phone listens.\nEveryone in the mosque reads along.")
-                .font(.system(size: 26, weight: .semibold))
-                .tracking(-0.4)
-                .foregroundStyle(Theme.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 22)
-            Text("For that the app needs your location. That's how it stays free.")
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
-            Text("Anonymous. Only while you use it. Never shared.")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.accent)
-                .padding(.top, 8)
-            ChoicePreview(caption: "Your iPhone will ask next. Tap:",
-                          options: ["Allow Once", "Allow While Using App", "Don't Allow"], pick: 1)
-                .padding(.top, 24)
-            Spacer(minLength: 20)
-            Button(action: onContinue) {
-                Text("Continue")
-                    .font(.headline)
-                    .foregroundStyle(Theme.text)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .glassCapsule()
-            }
-            .buttonStyle(PressScale())
+        GuideScreen(title: "One phone listens.\nEveryone in the mosque reads along.", button: "Continue", action: onContinue) {
+            MosqueScene()
+        } details: {
+            Text("Your location shows the app which mosque you are in, so it can open the right khutbah.")
+            Text("Only while you use the app. Nobody else can see it.")
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .padding(.bottom, 20)
     }
 }
 
 // MARK: - Location turned off
 
-/// The app does not work without the location. A tap anywhere opens the
-/// app's page in Settings; coming back with it on shows Translate again.
+/// Without the location the code on the mosque's TV leads to the khutbah;
+/// settings and the archive stay open.
 struct LocationOffView: View {
     let openSettings: () -> Void
+    let enterCode: () -> Void
+    let settings: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            MosqueScene(outside: true).frame(maxWidth: .infinity)
-            Text("Location is off.")
-                .font(.system(size: 26, weight: .semibold))
-                .tracking(-0.4)
-                .foregroundStyle(Theme.text)
-                .padding(.top, 22)
-            Text("Without it the app can't find your mosque.")
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
-            Text("Anonymous. Only while you use it. Never shared.")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.accent)
-                .padding(.top, 8)
-            ChoicePreview(caption: "In Settings, under Location:",
-                          options: ["Never", "Ask Next Time Or When I Share", "While Using the App"], pick: 2)
-                .padding(.top, 22)
-            Spacer(minLength: 20)
-            Button(action: openSettings) {
-                Text("Open Settings")
-                    .font(.headline)
-                    .foregroundStyle(Theme.text)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .glassCapsule()
-            }
-            .buttonStyle(PressScale())
+        GuideScreen(title: "Location is off.", button: "Enter the code from the TV", action: enterCode,
+                    second: "Turn on location in Settings", secondAction: openSettings) {
+            MosqueScene(outside: true)
+        } details: {
+            Text("The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen.")
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .padding(.bottom, 12)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: openSettings)
+        .overlay(alignment: .topTrailing) {
+            Button(action: settings) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 36, height: 36)
+                    .glassCircle()
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(Text("Settings"))
+            .padding(.trailing, 14)
+            .padding(.top, 6)
+        }
     }
 }
 

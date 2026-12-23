@@ -1,29 +1,43 @@
+import CoreMotion
 import Foundation
 import KhutbaCore
-import UIKit
 import MapKit
+import UIKit
 
 /// Finds the live khutbah where the phone is (by location) and shows its
-/// text. Recording only starts when the person taps "Start recording"; the
-/// server then lets exactly one phone per place upload audio.
+/// text. Recording only starts when the person taps "Translate"; the server
+/// then lets exactly one phone per place upload audio.
 @MainActor
 final class LiveSession: ObservableObject {
 
     enum Status: Equatable { case idle, locating, noSession, connecting, waiting, live }
 
+    /// Something the person should know, shown at the top (never in the text).
+    enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer }
+
+    /// A recording that just ended: the start screen says where it is now.
+    struct Finished: Equatable { let manuscript: String?; let reason: AutoStop.Reason? }
+
     @Published private(set) var status: Status = .idle
     @Published private(set) var isHost = false
-    /// The person tapped "Start recording" (may still wait for another host).
+    /// The person tapped "Translate" (may still be the backup phone).
     @Published private(set) var wantsToHost = false
+    /// The person reads this khutbah: text on screen, kept in the archive.
+    @Published private(set) var following = UserDefaults.standard.bool(forKey: "autoRead")
+    /// Somebody records at this place right now.
+    @Published private(set) var isRunning = false
     @Published private(set) var listeners = 0
     @Published private(set) var items: [TranscriptItem] = []
     @Published private(set) var pendingArabic: String = ""
-    @Published private(set) var level: Float = 0
-    @Published var errorMessage: String?
+    @Published private(set) var problem: Problem?
+    @Published private(set) var micDenied = false
+    @Published private(set) var finished: Finished?
     /// Too much echo or murmur: the server translates nothing until it is better.
     @Published private(set) var soundTooPoor = false
     @Published private(set) var isDemo = false
     @Published private(set) var locationDenied = false
+    /// Opened with the code on the mosque's TV instead of the location.
+    @Published private(set) var joinedByCode = false
 
     private let assembler = TranscriptAssembler(quran: .shared)
     private let location = LocationProvider()
@@ -31,81 +45,136 @@ final class LiveSession: ObservableObject {
     private var audio: AudioCapture?
     private var pipe: ChunkPipe?
     private var uploader: Task<Void, Never>?
-    private var uploaderSession: String?
     /// Recordings whose last chunks are not at the server yet.
     private var uploadsRunning = 0
     /// A call or Siri has the microphone; recording goes on afterwards.
     private var micPaused = false
     private var pausedTask = UIBackgroundTaskIdentifier.invalid
     private var demoTask: Task<Void, Never>?
-    private var pollTask: Task<Void, Never>?
+    private var lookTask: Task<Void, Never>?
+    /// Answers of a search that was given up in between are ignored.
+    private var search = 0
     private let levelBox = LevelBox()
     @Published private(set) var sessionID: String?
+    /// Which khutbah at this place (a later one gets its own archive entry).
+    private var khutbahID: String?
+    /// After Stop, the last sentences still belong into the archive.
+    private var archiveUntil = Date.distantPast
     /// Code of the running test run (Settings › Advanced › Test run).
     @Published private(set) var testCode: String?
     private var testRun: TestRun?
     /// Name of the mosque (Apple Maps) or street of the running khutbah.
     @Published private(set) var placeName: String?
+    private var placeIsMosque = false
+    /// When and where this phone last looked for the khutbah.
+    private var locatedAt = Date.distantPast
+
+    // Automatic end (see AutoStop)
+    private var startedAt = Date.distantPast
+    private var startedWhere: CLLocation?
+    private var lastWords = Date.distantPast
+    private var watchTask: Task<Void, Never>?
+    private let motion = MotionWatch()
 
     // MARK: Finding the session
 
-    /// Called when the app comes to the foreground: read along if a khutbah
-    /// is live nearby. Never records by itself.
+    /// Called when the app opens: read along if a khutbah is live nearby.
+    /// Never records by itself.
     func start() async {
         guard status == .idle || status == .noSession else { return }
-        errorMessage = nil
         if UserDefaults.standard.bool(forKey: "demoMode") { startDemo(); return }
         let config = ServerConfig.current()
-        guard config.isConfigured else {
-            errorMessage = String(localized: "No server is set up yet. Turn on Demo mode in Settings to try the app.")
-            return
-        }
+        guard config.isConfigured else { problem = .noServer; return }
         if let fixed = config.fixedSessionID { connect(to: fixed); return }
         // The iOS question only ever comes after the explainer screen.
         guard LocationGate.shared.allowed else { return }
-        await findSession(create: false)
+        if !(await look(create: false)) { keepLooking() }
     }
 
-    private func findSession(create: Bool) async {
+    /// Back in the app. After a while the phone may be in another mosque, or
+    /// the khutbah it was connected to may be last week's.
+    func foreground() async {
+        if micDenied && AudioCapture.isAllowed { micDenied = false }
+        guard !isDemo else { return }
+        if wantsToHost { await checkStillThere(); return }
+        if status == .idle || status == .noSession { await start(); return }
+        guard !joinedByCode, ServerConfig.current().fixedSessionID == nil, LocationGate.shared.allowed,
+              Date().timeIntervalSince(locatedAt) > 10 * 60 else { return }
+        _ = await look(create: false)
+    }
+
+    /// One search: position, then the khutbah there. True once connected.
+    private func look(create: Bool) async -> Bool {
         let config = ServerConfig.current()
-        if status != .noSession { status = .locating }
+        search += 1
+        let mine = search
+        if client == nil { status = .locating }
         do {
-            let here = try await location.currentLocation()
+            var here = try await location.currentLocation()
+            if here.horizontalAccuracy > 200, location.isCoarse {
+                await location.askForPrecise()
+                here = try await location.currentLocation()
+            }
+            guard mine == search else { return client != nil }
             locationDenied = false
-            if placeName == nil {
-                // Recording starts a new khutbah: its mosque name is needed right away.
-                if create { placeName = await Self.namePlace(here) }
-                else { Task { self.placeName = await Self.namePlace(here) } }
+            // Too vague to tell mosques apart. Whoever records starts anyway:
+            // better a khutbah of one's own than none.
+            if here.horizontalAccuracy > 500 && !create {
+                problem = .imprecise
+                if client == nil { status = .noSession }
+                return client != nil
             }
-            let res = try await Directory.locate(config, lat: here.coordinate.latitude,
-                                                 lon: here.coordinate.longitude, create: create, place: placeName)
-            if let sid = res.session {
-                connect(to: sid)
-            } else {
+            if placeName == nil || startedWhere == nil || here.distance(from: startedWhere!) > 150 {
+                if create {
+                    // The microphone already listens, so nothing is lost here.
+                    let p = await Self.namePlace(here)
+                    placeName = p?.name; placeIsMosque = p?.isMosque ?? false
+                } else {
+                    Task {
+                        let p = await Self.namePlace(here)
+                        if mine == self.search { self.placeName = p?.name; self.placeIsMosque = p?.isMosque ?? false }
+                    }
+                }
+            }
+            let res = try await Directory.locate(config, lat: here.coordinate.latitude, lon: here.coordinate.longitude,
+                                                 create: create, place: placeName, isMosque: placeIsMosque)
+            guard mine == search else { return client != nil }
+            startedWhere = here
+            locatedAt = Date()
+            if problem == .offline || problem == .noPosition || problem == .imprecise || problem == .server { problem = nil }
+            guard let sid = res.session else {
+                // Nothing here (any more): let go of what was live elsewhere.
+                if client != nil && !wantsToHost { disconnect() }
                 status = .noSession
-                pollForSession()
+                return false
             }
+            if sid == sessionID, let client {
+                if wantsToHost { client.setCanHost(true) }
+            } else {
+                connect(to: sid)
+            }
+            return true
         } catch let e as LocationProvider.LocationError {
+            guard mine == search else { return client != nil }
             locationDenied = e == .denied
-            errorMessage = e.localizedDescription
-            status = .noSession
+            if e != .denied { problem = .noPosition }
         } catch {
-            errorMessage = String(localized: "Could not reach the server. Check your internet connection.")
-            status = .noSession
-            pollForSession()
+            guard mine == search else { return client != nil }
+            problem = (error as? URLError)?.code == .badServerResponse ? .server : .offline
         }
+        if client == nil { status = .noSession }
+        return client != nil
     }
 
-    /// While nothing is live nearby, look again now and then, so the text
-    /// appears as soon as someone starts recording.
-    private func pollForSession() {
-        pollTask?.cancel()
-        pollTask = Task { [weak self] in
+    /// While nothing is found, look again: now and then on the start screen,
+    /// every few seconds while the microphone is already listening.
+    private func keepLooking() {
+        lookTask?.cancel()
+        lookTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
-                guard let self, !Task.isCancelled, self.status == .noSession, !self.wantsToHost else { return }
-                await self.findSession(create: false)
-                if self.status != .noSession { return }
+                try? await Task.sleep(nanoseconds: self?.wantsToHost == true ? 4_000_000_000 : 15_000_000_000)
+                guard let self, !Task.isCancelled, self.client == nil, !self.isDemo else { return }
+                if await self.look(create: self.wantsToHost) { return }
             }
         }
     }
@@ -113,55 +182,121 @@ final class LiveSession: ObservableObject {
     private func connect(to sessionID: String) {
         if self.sessionID != sessionID {
             assembler.reset()
+            khutbahID = nil
             publish()
         }
         self.sessionID = sessionID
-        pollTask?.cancel()
+        lookTask?.cancel()
         client?.disconnect()
         var cfg = ServerConfig.current()
         cfg.sessionID = sessionID
         let c = SessionClient(config: cfg)
         let box = levelBox
         c.levelProvider = { box.value }
-        c.onMessage = { [weak self] msg in Task { @MainActor in self?.handle(msg) } }
-        c.onConnectionChange = { [weak self] up in
+        c.onMessage = { [weak self, weak c] msg in
             Task { @MainActor in
-                guard let self else { return }
-                if !up && self.status != .idle { self.status = .connecting }
+                guard let self, let c, c === self.client else { return }
+                self.handle(msg)
+            }
+        }
+        c.onConnectionChange = { [weak self, weak c] up in
+            Task { @MainActor in
+                guard let self, let c, c === self.client else { return }
+                if up {
+                    if self.problem == .offline { self.problem = nil }
+                } else if self.status != .idle {
+                    self.status = .connecting
+                    self.isRunning = false
+                    self.connectionLost(c)
+                }
             }
         }
         client = c
         status = .connecting
-        c.connect()
         if wantsToHost { c.setCanHost(true) }
+        c.connect()
     }
 
-    // MARK: Start / stop recording (the only button)
+    /// Says "no internet" only when the connection stays away for a moment.
+    private func connectionLost(_ c: SessionClient) {
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard let self, c === self.client, self.status == .connecting else { return }
+            self.problem = .offline
+        }
+    }
 
+    /// Reads along with the code the mosque shows on its TV (for people who
+    /// do not share their location). False: no khutbah with this code.
+    func join(code: String) async throws -> Bool {
+        guard let sid = try await Directory.find(code: code, ServerConfig.current()) else { return false }
+        leave()
+        joinedByCode = true
+        following = true
+        finished = nil
+        connect(to: sid)
+        return true
+    }
+
+    // MARK: Start / stop (the only button)
+
+    /// The microphone listens from the first moment and keeps everything
+    /// until the server is found, so no word waits for the network.
     func startRecording() async {
-        errorMessage = nil
-        guard await AudioCapture.requestPermission() else {
-            errorMessage = String(localized: "Microphone access is off. Turn it on in Settings › Open Khutbah.")
-            return
-        }
+        finished = nil
+        problem = nil
+        guard await AudioCapture.requestPermission() else { micDenied = true; return }
+        micDenied = false
+        following = true
         wantsToHost = true
-        if let client {
-            client.setCanHost(true)
-            capture(uploading: isHost)
+        startedAt = Date()
+        lastWords = Date()
+        soundTooPoor = false
+        guard capture(uploading: false) else { wantsToHost = false; return }
+        watch()
+        if let fixed = ServerConfig.current().fixedSessionID {
+            if let client { client.setCanHost(true) } else { connect(to: fixed) }
             return
         }
-        let config = ServerConfig.current()
-        if let fixed = config.fixedSessionID { connect(to: fixed); return }
-        await findSession(create: true)
+        // Just opened: this is the place. Otherwise look where the phone is now.
+        if let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
+            client.setCanHost(true)
+            return
+        }
+        lookTask?.cancel()
+        if !(await look(create: true)) && wantsToHost { keepLooking() }
+    }
+
+    /// Reads along without the microphone.
+    func readAlong() {
+        finished = nil
+        micDenied = false
+        following = true
+        saveManuscript()
+    }
+
+    /// Closes the text; a running recording ends first.
+    func close() {
+        if isDemo { endDemo(); return }
+        if wantsToHost { stopRecording(); return }
+        following = false
+        if joinedByCode { leave() } else if hasManuscript { finished = Finished(manuscript: archiveID, reason: nil) }
     }
 
     /// The last words go to the server first; only then may another phone
     /// take over. The other way round the server would refuse them.
-    func stopRecording() {
+    func stopRecording(reason: AutoStop.Reason? = nil) {
+        guard wantsToHost else { return }
         wantsToHost = false
+        following = false
+        archiveUntil = Date().addingTimeInterval(45)
+        watchTask?.cancel(); watchTask = nil
+        motion.stop()
         let client = client
         endCapture()
         micPaused = false
+        if problem == .call { problem = nil }
+        finished = Finished(manuscript: hasManuscript ? archiveID : nil, reason: reason)
         guard uploadsRunning > 0 else { client?.setCanHost(false); return }
         // Keeps running for a moment if the phone is locked right after Stop.
         let app = UIApplication.shared
@@ -179,61 +314,125 @@ final class LiveSession: ObservableObject {
         }
     }
 
-    func leave() {
-        micPaused = false
-        soundTooPoor = false
+    func dismissFinished() { finished = nil }
+
+    private func disconnect() {
+        client?.disconnect(); client = nil
         sessionID = nil
+        khutbahID = nil
+        isHost = false
+        isRunning = false
+        listeners = 0
+        soundTooPoor = false
+        assembler.reset()
+        publish()
+    }
+
+    func leave() {
+        search += 1
+        micPaused = false
         placeName = nil
         demoTask?.cancel(); demoTask = nil
-        pollTask?.cancel(); pollTask = nil
+        lookTask?.cancel(); lookTask = nil
+        watchTask?.cancel(); watchTask = nil
+        motion.stop()
         endCapture()
         wantsToHost = false
-        client?.disconnect(); client = nil
+        disconnect()
+        locatedAt = .distantPast
+        problem = nil
         status = .idle
         isDemo = false
-        isHost = false
+        joinedByCode = false
     }
 
     func restart() async {
+        // Settings were changed; a running recording goes on undisturbed.
+        guard !wantsToHost else { return }
+        if joinedByCode, let sessionID, !UserDefaults.standard.bool(forKey: "demoMode") { connect(to: sessionID); return }
         leave()
-        assembler.reset()
-        publish()
         await start()
     }
 
+    // MARK: The recording ends by itself (AutoStop)
+
+    private func watch() {
+        watchTask?.cancel()
+        motion.start()
+        watchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard let self, !Task.isCancelled, self.wantsToHost else { return }
+                // Silence only counts while text could arrive.
+                if self.status == .connecting || self.client == nil || self.micPaused || self.soundTooPoor
+                    || self.problem != nil { self.lastWords = Date() }
+                self.endIfOver(moved: nil)
+            }
+        }
+    }
+
+    private func endIfOver(moved: Double?) {
+        let now = Date()
+        if let why = AutoStop.reason(recordedFor: now.timeIntervalSince(startedAt),
+                                     silentFor: now.timeIntervalSince(lastWords),
+                                     movedMeters: moved, walkedAway: motion.walkedAway) {
+            stopRecording(reason: why)
+        }
+    }
+
+    /// The app is opened again while it records: still in the mosque?
+    private func checkStillThere() async {
+        guard let from = startedWhere, !joinedByCode, LocationGate.shared.allowed,
+              Date().timeIntervalSince(startedAt) > 5 * 60,
+              let here = try? await location.currentLocation(), here.horizontalAccuracy <= 100, wantsToHost else { return }
+        endIfOver(moved: here.distance(from: from))
+    }
+
+    // MARK: Messages from the server
+
     private func handle(_ msg: ServerMessage) {
         switch msg {
-        case .role(let host):
+        case .role(let host, let gap):
             isHost = host
-            if host && wantsToHost { capture(uploading: true) }
+            if host && wantsToHost { _ = capture(uploading: true, gap: gap) }
             else if host { client?.setCanHost(false) }
-            else if wantsToHost { capture(uploading: false) }   // backup phone
+            else if wantsToHost { _ = capture(uploading: false, found: true) }   // backup phone
             else { endCapture() }
             if status == .connecting { status = items.isEmpty ? .waiting : .live }
-        case .backlog(let segs, let pending):
+        case .backlog(let segs, let pending, let khutbah):
+            khutbahID = khutbah
             assembler.replaceAll(with: segs, pending: pending)
             publish()
             saveManuscript()
             status = items.isEmpty && pending.isEmpty ? .waiting : .live
         case .segments(let segs):
+            lastWords = Date()
             assembler.ingest(segs)
             publish()
             saveManuscript()
             status = .live
+            if problem == .server || problem == .offline { problem = nil }
         case .pending(let text):
             assembler.setPending(text)
             pendingArabic = text
-            if !text.isEmpty { status = .live }
-        case .listeners(let n):
+            if !text.isEmpty { status = .live; lastWords = Date() }
+        case .listeners(let n, let live):
             listeners = n
+            isRunning = live
         case .sound(let ok):
             soundTooPoor = !ok
-        case .notice(let text):
-            errorMessage = text
-        case .reset:
+        case .limit:
+            problem = .limit
+        case .reset(let khutbah):
+            khutbahID = khutbah
             assembler.reset()
             publish()
             status = .waiting
+        case .gone:
+            guard ServerConfig.current().fixedSessionID == nil, !joinedByCode, !wantsToHost else { return }
+            disconnect()
+            status = .idle
+            Task { await start() }
         }
     }
 
@@ -245,28 +444,28 @@ final class LiveSession: ObservableObject {
         return (base.appendingPathComponent("j/\(code)"), base.appendingPathComponent("tv/\(code)"), code)
     }
 
-    /// Statistics page of the mosque where this khutbah takes place.
-    var mosqueReportURL: URL? {
+    // MARK: Archive
+
+    /// Every khutbah has its own entry, also a second one at the same place.
+    private var archiveID: String? {
         guard let sessionID else { return nil }
-        return ServerConfig.current().baseURL?.appendingPathComponent("r/\(sessionID)")
+        return khutbahID.map { "\(sessionID)-\($0)" } ?? sessionID
     }
 
-    /// Every khutbah followed is kept in the library (updated as it grows).
+    private var hasManuscript: Bool { archiveID.flatMap { ManuscriptStore.shared.manuscript($0) } != nil }
+
+    /// Every khutbah followed is kept in the archive (updated as it grows).
     private func saveManuscript() {
-        guard !isDemo, let sessionID else { return }
-        ManuscriptStore.shared.record(sessionID: sessionID, place: placeName, segments: assembler.segments)
+        guard !isDemo, following || Date() < archiveUntil, let sessionID, let id = archiveID else { return }
+        ManuscriptStore.shared.record(id: id, session: sessionID, khutbah: khutbahID, place: placeName, segments: assembler.segments)
+        if let f = finished, f.manuscript == nil, hasManuscript { finished = Finished(manuscript: id, reason: f.reason) }
     }
 
-    /// Read along with a live khutbah chosen on the map (no microphone).
-    func readAlong(sessionID: String, place: String?) async {
-        guard sessionID != self.sessionID else { return }
-        leave()
-        placeName = place
-        connect(to: sessionID)
-    }
+    struct Place: Sendable { let name: String; let isMosque: Bool }
 
     /// Name of the mosque at this position (Apple Maps), else the street.
-    static func namePlace(_ loc: CLLocation) async -> String? {
+    /// The street is only shown on this phone, never sent.
+    static func namePlace(_ loc: CLLocation) async -> Place? {
         let req = MKLocalSearch.Request()
         req.naturalLanguageQuery = "mosque"
         req.resultTypes = .pointOfInterest
@@ -277,10 +476,10 @@ final class LiveSession: ObservableObject {
                                                           longitude: $0.placemark.coordinate.longitude))) }
                 .filter { $0.1 < 250 }
                 .min { $0.1 < $1.1 }
-            if let name = near?.0.name { return name }
+            if let name = near?.0.name { return Place(name: name, isMosque: true) }
         }
         if let pm = try? await CLGeocoder().reverseGeocodeLocation(loc).first {
-            return [pm.thoroughfare, pm.locality].compactMap { $0 }.joined(separator: ", ")
+            return Place(name: [pm.thoroughfare, pm.locality].compactMap { $0 }.joined(separator: ", "), isMosque: false)
         }
         return nil
     }
@@ -290,25 +489,23 @@ final class LiveSession: ObservableObject {
         pendingArabic = assembler.pending
     }
 
-    // MARK: Audio capture (host uploads; a backup phone only keeps the last 10 s)
+    // MARK: Audio capture (host uploads; a backup phone only keeps the last 45 s)
 
     /// Starts the microphone if needed and sets whether chunks are uploaded.
-    /// A backup phone records into a 10 s ring buffer; when it becomes host
-    /// that buffer goes out first, so nothing is lost in the switch.
-    private func capture(uploading: Bool) {
+    /// When this phone becomes the recording one, what the server is missing
+    /// (`gap` seconds) goes out first, so nothing is lost in the switch.
+    private func capture(uploading: Bool, gap: Double? = nil, found: Bool = false) -> Bool {
         if let pipe {
-            pipe.setUploading(uploading)
+            if found { pipe.serverFound() }
+            pipe.setUploading(uploading, gap: gap)
             markTestStart(uploading)
-            return
+            return true
         }
         let (stream, cont) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
-        let pipe = ChunkPipe(onChunk: { cont.yield(TimedChunk(samples: $0, at: Date())) },
+        let pipe = ChunkPipe(onChunk: { cont.yield(TimedChunk(samples: $0, at: $1)) },
                              onPaused: { cont.yield(TimedChunk(samples: [], at: Date(), handOver: true)) },
-                             onLevel: { [weak self] lvl in
-                                 box.value = lvl
-                                 Task { @MainActor in self?.level = lvl }
-                             },
+                             onLevel: { box.value = $0 },
                              onEnd: { cont.finish() })
         let capture = AudioCapture()
         capture.onSamples = pipe.feed
@@ -320,13 +517,12 @@ final class LiveSession: ObservableObject {
         do {
             try capture.start()
         } catch {
-            errorMessage = String(localized: "Could not start the microphone: \(error.localizedDescription)")
-            return
+            problem = .micFailed
+            return false
         }
         audio = capture
         self.pipe = pipe
-        pipe.setUploading(uploading)
-        UIApplication.shared.isIdleTimerDisabled = true
+        pipe.setUploading(uploading, gap: gap)
         let run: TestRun? = TestRun.enabled ? TestRun() : nil
         testRun = run
         testMarked = false
@@ -337,15 +533,15 @@ final class LiveSession: ObservableObject {
         // The connection is kept here too, so the last chunk still goes out
         // when the person leaves the khutbah. After "Stop" and "Translate"
         // the chunks of the first recording go out before the new ones.
-        let current = client
-        let previous = uploaderSession == sessionID ? uploader : nil
-        uploaderSession = sessionID
+        let previous = uploader
         uploadsRunning += 1
         uploader = Task { [weak self] in
             defer { self?.uploadsRunning -= 1 }
             await previous?.value
+            var known: SessionClient?
             for await chunk in stream {
-                guard let client = current ?? self?.client else { continue }
+                if known == nil { known = self?.client }
+                guard let client = known else { continue }
                 if chunk.handOver {
                     // Everything heard before the call is at the server: now a
                     // backup phone may record (unless the call is over already).
@@ -365,23 +561,37 @@ final class LiveSession: ObservableObject {
                 sending: while true {
                     attempt += 1
                     let sent = Date()
-                    let result = await client.upload(wav: wav, chunkID: id, trace: trace)
+                    let result = await client.upload(wav: wav, chunkID: id, spokenAt: chunk.at, trace: trace)
                     run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
                     switch result {
                     case .ok:
-                        self?.errorMessage = nil
+                        self?.uploadWorked()
                         break sending
                     case .notHost:
-                        self?.pipe?.setUploading(false)
+                        self?.pipe?.setUploading(false, gap: nil)
                         break sending
-                    case .failed(let msg, let failure):
-                        self?.errorMessage = msg
+                    case .failed(let failure):
+                        self?.uploadFailed(failure)
                         guard let wait = UploadPolicy.retryDelay(after: failure, attempt: attempt,
                                                                  age: Date().timeIntervalSince(first)) else { break sending }
                         try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                     }
                 }
             }
+        }
+        return true
+    }
+
+    private func uploadWorked() {
+        if problem == .offline || problem == .server || problem == .limit { problem = nil }
+    }
+
+    private func uploadFailed(_ f: UploadPolicy.Failure) {
+        guard wantsToHost, problem != .call else { return }
+        switch f {
+        case .network: problem = .offline
+        case .limitReached: problem = .limit
+        case .status: problem = .server
         }
     }
 
@@ -390,9 +600,8 @@ final class LiveSession: ObservableObject {
     private func microphoneTaken() {
         guard wantsToHost, let pipe else { return }
         micPaused = true
-        level = 0
         levelBox.value = 0
-        errorMessage = String(localized: "The microphone is in use, for example by a call. Listening continues afterwards.")
+        problem = .call
         pipe.pause()
         let app = UIApplication.shared
         endPausedTask()
@@ -402,7 +611,7 @@ final class LiveSession: ObservableObject {
     private func microphoneBack() {
         guard micPaused else { return }
         micPaused = false
-        errorMessage = nil
+        if problem == .call { problem = nil }
         endPausedTask()
         client?.setCanHost(true)
     }
@@ -434,9 +643,7 @@ final class LiveSession: ObservableObject {
         if let run, let client { Task { await client.testMark("stop", trace: run.header(chunk: [], queuedMs: 0)) } }
         // Let the last chunk reach the file before it is closed.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { run?.finish() }
-        level = 0
         levelBox.value = 0
-        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     var exportText: String { assembler.exportText() }
@@ -448,15 +655,13 @@ final class LiveSession: ObservableObject {
         status = .waiting
         demoTask = Task { [weak self] in
             for (arabic, response) in DemoScript.responses {
+                try? await Task.sleep(nanoseconds: 1_400_000_000)
                 guard let self, !Task.isCancelled else { return }
-                for step in 0..<12 {
-                    try? await Task.sleep(nanoseconds: 120_000_000)
-                    self.level = Float.random(in: 0.25...0.8) * (step % 3 == 0 ? 0.6 : 1)
-                }
                 self.assembler.setPending(arabic)
                 self.pendingArabic = arabic
                 self.status = .live
                 try? await Task.sleep(nanoseconds: 600_000_000)
+                guard !Task.isCancelled else { return }
                 self.assembler.setPending("")
                 self.assembler.ingest(response.segments)
                 self.publish()
@@ -464,22 +669,76 @@ final class LiveSession: ObservableObject {
         }
     }
 
+    /// Closing the sample khutbah also turns demo mode off.
+    private func endDemo() {
+        UserDefaults.standard.set(false, forKey: "demoMode")
+        leave()
+        Task { await start() }
+    }
+
     /// Fills the screen at once; used by the screenshot job.
     func loadDemoInstantly() {
         leave()
-        assembler.reset()
         for (_, response) in DemoScript.responses { assembler.ingest(response.segments) }
         publish()
         pendingArabic = "واعلموا رحمكم الله أن"
         status = .live
         isHost = true
         wantsToHost = true
+        following = true
         listeners = 37
-        level = 0.55
+    }
+
+    #if DEBUG
+    /// Screenshots of states that are hard to bring about in the simulator.
+    func show(state: String) {
+        leave()
+        lookTask?.cancel()
+        func text() { for (_, r) in DemoScript.responses { assembler.ingest(r.segments) }; publish(); status = .live }
+        switch state {
+        case "waiting": following = true; wantsToHost = true; status = .waiting
+        case "offline": text(); following = true; wantsToHost = true; status = .connecting; problem = .offline
+        case "sound": text(); following = true; wantsToHost = true; soundTooPoor = true
+        case "call": text(); following = true; wantsToHost = true; problem = .call
+        case "mic": following = false; micDenied = true
+        case "finished": following = false; status = .noSession; finished = Finished(manuscript: ManuscriptStore.shared.all.first?.id ?? "none", reason: .silence)
+        case "running": following = false; status = .live; isRunning = true
+        default: break
+        }
+    }
+    #endif
+}
+
+/// The phone's raw motion while it records, to notice that it is carried
+/// home. iOS needs no permission for this and nothing leaves the phone.
+final class MotionWatch: @unchecked Sendable {
+    private let manager = CMMotionManager()
+    private let queue: OperationQueue = { let q = OperationQueue(); q.maxConcurrentOperationCount = 1; return q }()
+    private let lock = NSLock()
+    private var walked = false
+
+    var walkedAway: Bool { lock.lock(); defer { lock.unlock() }; return walked }
+
+    func start() {
+        stop()
+        guard manager.isAccelerometerAvailable else { return }
+        manager.accelerometerUpdateInterval = 0.1
+        var detector = WalkDetector(samplesPerSecond: 10)
+        manager.startAccelerometerUpdates(to: queue) { [weak self] data, _ in
+            guard let self, let a = data?.acceleration else { return }
+            if detector.add((a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()) {
+                self.lock.lock(); self.walked = true; self.lock.unlock()
+            }
+        }
+    }
+
+    func stop() {
+        manager.stopAccelerometerUpdates()
+        lock.lock(); walked = false; lock.unlock()
     }
 }
 
-/// One chunk of speech and when it was cut (to measure waiting time).
+/// One chunk of speech and when its last word was spoken.
 struct TimedChunk: Sendable {
     let samples: [Float]
     let at: Date
@@ -498,19 +757,20 @@ final class LevelBox: @unchecked Sendable {
 }
 
 /// Runs the chunker off the main thread, fed straight from the audio callback.
-/// While not uploading (backup phone) it only keeps the last 10 seconds.
+/// While not uploading it only keeps the last sound (see SoundBuffer).
 final class ChunkPipe: @unchecked Sendable {
     private let queue = DispatchQueue(label: "khutba.audio")
     private let chunker = SpeechChunker()
-    private let onChunk: @Sendable ([Float]) -> Void
+    private let onChunk: @Sendable ([Float], Date) -> Void
     private let onLevel: @Sendable (Float) -> Void
     private let onPaused: @Sendable () -> Void
     private let onEnd: @Sendable () -> Void
     private var uploading = false
-    private var ring: [Float] = []
-    private let ringLimit = 16_000 * 10
+    private var buffer = SoundBuffer()
+    /// Until the server is found, everything is kept.
+    private var keep = SoundBuffer.startSeconds
 
-    init(onChunk: @escaping @Sendable ([Float]) -> Void,
+    init(onChunk: @escaping @Sendable ([Float], Date) -> Void,
          onPaused: @escaping @Sendable () -> Void,
          onLevel: @escaping @Sendable (Float) -> Void,
          onEnd: @escaping @Sendable () -> Void) {
@@ -523,37 +783,43 @@ final class ChunkPipe: @unchecked Sendable {
     func feed(_ samples: [Float]) {
         queue.async {
             if self.uploading {
-                for c in self.chunker.append(samples) { self.onChunk(c) }
+                for c in self.chunker.append(samples) { self.onChunk(c, Date()) }
                 self.onLevel(self.chunker.level)
             } else {
-                self.ring.append(contentsOf: samples)
-                if self.ring.count > self.ringLimit { self.ring.removeFirst(self.ring.count - self.ringLimit) }
+                self.buffer.add(samples, keep: self.keep)
                 self.measure(samples)
             }
         }
     }
 
     /// Level while buffering (the chunker is idle then).
-    private var standbyLevel: Float = 0
     private func measure(_ samples: [Float]) {
         guard !samples.isEmpty else { return }
         var sum: Float = 0
         for x in samples { sum += x * x }
-        standbyLevel = min(1, (sum / Float(samples.count)).squareRoot() * 12)
-        onLevel(standbyLevel)
+        onLevel(min(1, (sum / Float(samples.count)).squareRoot() * 12))
     }
 
-    func setUploading(_ on: Bool) {
+    /// Another phone records: from now on the last seconds are enough.
+    func serverFound() { queue.async { self.keep = SoundBuffer.backupSeconds } }
+
+    func setUploading(_ on: Bool, gap: Double?) {
         queue.async {
             guard on != self.uploading else { return }
             self.uploading = on
-            if on {
-                // Becoming host: what the backup heard comes first.
-                let buffered = self.ring
-                self.ring = []
-                for c in self.chunker.append(buffered) { self.onChunk(c) }
-            } else {
-                self.chunker.reset()
+            guard on else { self.chunker.reset(); return }
+            self.keep = SoundBuffer.backupSeconds
+            // Taking over: what the server is missing comes first. Each piece
+            // carries the time it was spoken, not the time it was cut.
+            let missed = self.buffer.take(gapSeconds: gap), rate = self.buffer.rate, now = Date()
+            let step = Int(rate / 2)
+            var i = 0
+            while i < missed.count {
+                let end = min(i + step, missed.count)
+                for c in self.chunker.append(Array(missed[i..<end])) {
+                    self.onChunk(c, now.addingTimeInterval(-Double(missed.count - end) / rate))
+                }
+                i = end
             }
         }
     }
@@ -561,15 +827,15 @@ final class ChunkPipe: @unchecked Sendable {
     /// The microphone was taken away: do not wait for the end of the sentence.
     func pause() {
         queue.async {
-            if self.uploading, let rest = self.chunker.flush() { self.onChunk(rest) }
-            self.ring = []   // from before the call; would be out of place later
+            if self.uploading, let rest = self.chunker.flush() { self.onChunk(rest, Date()) }
+            self.buffer.clear()   // from before the call; would be out of place later
             self.onPaused()
         }
     }
 
     func finish() {
         queue.async {
-            if self.uploading, let rest = self.chunker.flush() { self.onChunk(rest) }
+            if self.uploading, let rest = self.chunker.flush() { self.onChunk(rest, Date()) }
             self.onEnd()
         }
     }

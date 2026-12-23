@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { transcribe, controlTranscript, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 import { judgeSound, type Heard } from "./quality";
+import { firstPiece } from "./pieces";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
@@ -33,6 +34,11 @@ interface State {
   heard?: Heard[];
   badSound?: boolean; // hopeless sound: nothing is translated until it is better
   trimmed?: number; // sentences dropped at the start (very long sessions)
+  /** Which khutbah this is: a later one at the same place gets a new id, so
+   *  phones keep both in the archive. */
+  khutbah?: string;
+  /** The AI returned nothing for the waiting text (tried again once). */
+  empty?: boolean;
 }
 
 const MAX_HISTORY = 1500;
@@ -42,6 +48,12 @@ const MAX_PENDING_CHARS = 600;
 const IDLE_FLUSH_MS = 40_000;
 /** A session is forgotten this long after the last audio. */
 const EXPIRE_MS = 90 * 60_000;
+/** Speech after a silence this long is a new khutbah, not the same one. */
+const NEW_KHUTBAH_MS = 20 * 60_000;
+/** A recording phone that lost the connection may come back this long. */
+const HOST_GRACE_MS = 10_000;
+/** Long waiting text (after an AI outage) is translated in pieces. */
+const PIECE_CHARS = 1000;
 /** Nobody records any more: finish the last sentence after this long. */
 const END_FLUSH_MS = 3_000;
 /** A recording phone that is silent this long is replaced by a backup phone
@@ -56,6 +68,8 @@ export class Session extends DurableObject<Env> {
    *  and changes this same copy, so nobody can write back an old one. */
   private mem?: State;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Somebody records right now (told to everyone: "the khutbah is running"). */
+  private recording = false;
 
   /** Runs jobs that add to the text strictly one after another (they wait for
    *  the AI in between, and other requests would otherwise slip in). */
@@ -88,7 +102,7 @@ export class Session extends DurableObject<Env> {
       await this.trace({ at: Date.now(), event: ev, client: parseTrace(request.headers.get("x-test-trace")) ?? {} });
       return json({ ok: true });
     }
-    if (action === "summary" && request.method === "POST") return this.summary(url.searchParams.get("lang") ?? "en");
+    if (action === "summary" && request.method === "POST") return this.summary(url.searchParams.get("lang") ?? "en", url.searchParams.get("khutbah"));
     // Never who records: a phone's id is what lets it send audio.
     if (action === "state") return json({ recording: !!(await this.hostDevice()), listeners: this.ctx.getWebSockets().length });
     return json({ error: "not found" }, 404);
@@ -116,12 +130,15 @@ export class Session extends DurableObject<Env> {
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(att);
+    if (device === (await this.hostDevice())) await this.ctx.storage.delete("hostLeft");
 
     await this.sendBacklog(server, att.lang);
     if ((await this.state()).badSound) this.safeSend(server, soundNotice(true));
     await this.electHost();
     this.broadcastStats();
-    await this.touchDirectory(true);
+    // Forgotten in the directory (hours later): nobody else can find this
+    // session any more, so the app looks for the khutbah here again.
+    if (!(await this.touchDirectory(true))) this.safeSend(server, { type: "gone" });
     if (att.stats) {
       const ch = url.searchParams.get("ch");
       await this.count("join", {
@@ -170,7 +187,7 @@ export class Session extends DurableObject<Env> {
       att.seen = Date.now();
       ws.serializeAttachment(att);
       const host = await this.hostDevice();
-      if (!host || (host !== att.device && att.canHost && (await this.hostSilent(host)))) await this.electHost();
+      if (!host || (host !== att.device && att.canHost && (await this.hostLost(host)))) await this.electHost();
     }
   }
 
@@ -179,8 +196,13 @@ export class Session extends DurableObject<Env> {
 
   private async dropped(ws: WebSocket) {
     const device = this.att(ws)?.device;
-    if (device && device === (await this.hostDevice())) {
-      await this.ctx.storage.delete("host");
+    if (device && device === (await this.hostDevice()) && !this.openSockets(ws).some((w) => this.att(w)?.device === device)) {
+      // A short network drop: the phone goes on recording and comes back. Only
+      // then nothing is lost, so the others wait a moment before taking over.
+      await this.ctx.storage.put("hostLeft", Date.now());
+      const grace = Date.now() + this.ms("HOST_GRACE_MS", HOST_GRACE_MS);
+      const alarm = await this.ctx.storage.getAlarm();
+      if (!alarm || alarm > grace) await this.ctx.storage.setAlarm(grace + 50);
     }
     await this.electHost(ws);
     await this.finishSoon();
@@ -218,22 +240,23 @@ export class Session extends DurableObject<Env> {
 
   /** Keeps this session findable in the directory (at most every 30 s,
    *  unless something important changed). */
-  private async touchDirectory(force: boolean, except?: WebSocket) {
-    if (!this.env.DIRECTORY) return;
+  private async touchDirectory(force: boolean, except?: WebSocket): Promise<boolean> {
+    if (!this.env.DIRECTORY) return true;
     const id = await this.ctx.storage.get<string>("id");
-    if (!id) return;
+    if (!id) return true;
     const now = Date.now();
     const last = (await this.ctx.storage.get<number>("lastTouch")) ?? 0;
-    if (!force && now - last < 30_000) return;
+    if (!force && now - last < 30_000) return true;
     await this.ctx.storage.put("lastTouch", now);
     const live = !!(await this.hostDevice());
     const dir = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("global"));
     try {
-      await dir.fetch("https://directory/touch", {
+      const r = await dir.fetch("https://directory/touch", {
         method: "POST",
         body: JSON.stringify({ id, listeners: this.openSockets(except).length, live }),
       });
-    } catch { /* not critical */ }
+      return ((await r.json()) as { ok?: boolean }).ok !== false;
+    } catch { return true; /* not critical */ }
   }
 
   private att(ws: WebSocket): Attachment | null {
@@ -255,6 +278,13 @@ export class Session extends DurableObject<Env> {
     return Date.now() - Math.max(0, audio, ...seen) > this.ms("HOST_SILENT_MS", HOST_SILENT_MS);
   }
 
+  /** The recording phone is gone for good, or connected but silent. */
+  private async hostLost(host: string, except?: WebSocket): Promise<boolean> {
+    if (this.openSockets(except).some((w) => this.att(w)?.device === host)) return this.hostSilent(host);
+    const left = (await this.ctx.storage.get<number>("hostLeft")) ?? 0;
+    return Date.now() - left > this.ms("HOST_GRACE_MS", HOST_GRACE_MS);
+  }
+
   /** Nobody records any more: translate the unfinished rest soon. */
   private async finishSoon() {
     if (await this.hostDevice()) return;
@@ -266,11 +296,13 @@ export class Session extends DurableObject<Env> {
   private async electHost(except?: WebSocket) {
     const sockets = this.openSockets(except);
     let host = await this.hostDevice();
-    const silent = !!host && (await this.hostSilent(host));
+    const wasHost = host;
+    const here = !!host && sockets.some((w) => this.att(w)?.device === host);
+    const lost = !!host && (await this.hostLost(host, except));
     const awake = (a: Attachment) => Date.now() - (a.seen ?? Date.now()) <= this.ms("HOST_SILENT_MS", HOST_SILENT_MS);
     const others = sockets.map((w) => this.att(w)).filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== host);
-    if (!host || !sockets.some((w) => this.att(w)?.device === host) || (silent && others.length)) {
-      const gone = silent ? host : null;
+    if (!host || (lost && (!here || others.length))) {
+      const gone = lost ? host : null;
       const candidates = sockets
         .map((w) => this.att(w))
         .filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== gone)
@@ -284,15 +316,21 @@ export class Session extends DurableObject<Env> {
       }
       else await this.ctx.storage.delete("host");
     }
+    const changed = this.recording !== !!host || wasHost !== host;
+    this.recording = !!host;
+    if (changed) this.broadcastStats(except);
     for (const w of sockets) {
       const role = this.att(w)?.device === host ? "host" : "reader";
-      this.safeSend(w, { type: "role", role });
+      // "gapMs": how long ago the last sound that arrived was spoken. A phone
+      // that takes over sends exactly what is missing from its own buffer.
+      const covered = role === "host" ? await this.ctx.storage.get<number>("coveredAt") : undefined;
+      this.safeSend(w, { type: "role", role, ...(covered ? { gapMs: Date.now() - covered } : {}) });
     }
   }
 
   private broadcastStats(except?: WebSocket) {
     const sockets = this.openSockets(except);
-    for (const w of sockets) this.safeSend(w, { type: "stats", listeners: sockets.length });
+    for (const w of sockets) this.safeSend(w, { type: "stats", listeners: sockets.length, live: this.recording });
   }
 
   private broadcast(data: unknown) {
@@ -323,10 +361,13 @@ export class Session extends DurableObject<Env> {
     if (denied) return denied;
     const wav = await request.arrayBuffer();
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
-    return this.inOrder(() => this.takeIn(request, wav));
+    // When the last word in it was spoken: phones say how long the piece waited.
+    const age = Number(request.headers.get("x-audio-age-ms") ?? NaN);
+    const spoken = Date.now() - (age >= 0 && age < 3_600_000 ? age : 2_000);
+    return this.inOrder(() => this.takeIn(request, wav, spoken));
   }
 
-  private async takeIn(request: Request, wav: ArrayBuffer): Promise<Response> {
+  private async takeIn(request: Request, wav: ArrayBuffer, spoken: number): Promise<Response> {
     const chunk = request.headers.get("x-chunk-id")?.slice(0, 64);
     if (chunk && (await this.state()).chunks?.includes(chunk)) return json({ text: "", segments: [], duplicate: true });
     // Test runs: the phone sends its own measurements; everything is recorded.
@@ -334,12 +375,14 @@ export class Session extends DurableObject<Env> {
     const audioSec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
     const trace: Record<string, unknown> = { at: Date.now(), audioSec: round(audioSec, 1), client: clientTrace };
     if (await this.overBudget()) {
-      this.broadcast({ type: "notice", text: "Translation is paused: today's limit for the free service is reached." });
+      this.broadcast({ type: "notice", code: "limit", text: "Translation is paused: today's limit for the free service is reached." });
       if (clientTrace) await this.trace({ ...trace, error: "daily budget reached" });
-      return json({ error: "Today's translation limit is reached. Please try again tomorrow." }, 503);
+      return json({ error: "Today's translation limit is reached. Please try again tomorrow.", code: "limit" }, 503);
     }
     const meter = newMeter();
     const started = Date.now();
+    // When the last words that arrived were spoken (failed attempts don't count).
+    const before = (await this.ctx.storage.get<number>("coveredAt")) ?? 0;
     await this.ctx.storage.put("lastAudio", Date.now());
     await this.touchDirectory(false);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
@@ -353,6 +396,8 @@ export class Session extends DurableObject<Env> {
       return json({ error: `speech: ${String(e).slice(0, 200)}` }, 502);
     }
     const sttMs = Date.now() - started;
+    if (text && before && spoken - audioSec * 1000 - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS)) await this.newKhutbah(meter);
+    await this.ctx.storage.put("coveredAt", spoken);
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     trace.sttMs = sttMs;
     trace.engine = meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
@@ -425,6 +470,20 @@ export class Session extends DurableObject<Env> {
     await saved;
   }
 
+  /** Someone speaks again after a long silence (second Friday prayer, a
+   *  lesson later that day): empty page, new id, same place. */
+  private async newKhutbah(meter: Meter) {
+    if (!(await this.state()).history.length) return;
+    try { await this.process(true, meter); } catch { /* the old rest stays untranslated */ }
+    const chunks = this.mem?.chunks;
+    this.mem = { ...freshState(), chunks };
+    await this.save(this.mem);
+    const old = [...(await this.ctx.storage.list({ prefix: "summary:" })).keys()];
+    if (old.length) await this.ctx.storage.delete(old);
+    await this.ctx.storage.delete("lastUploader");
+    this.broadcast({ type: "reset", khutbah: this.mem.khutbah });
+  }
+
   /** One line of a test run's record (kept 7 days, see stats.ts). */
   private async trace(entry: Record<string, unknown>) {
     await this.count("trace", { entry });
@@ -456,21 +515,43 @@ export class Session extends DurableObject<Env> {
   /** Translates whatever forms complete sentences (`final`: everything).
    *  Only called through inOrder(). */
   private async process(final: boolean, meter: Meter = newMeter()): Promise<Segment[]> {
+    const added: Segment[] = [];
+    for (let i = 0; i < 40; i++) {
+      const more = await this.step(final, meter, added);
+      if (!more) break;
+    }
+    return added;
+  }
+
+  /** One request to the AI. True: there is more waiting text to do now. */
+  private async step(final: boolean, meter: Meter, added: Segment[]): Promise<boolean> {
     const st = await this.state();
     const now = Date.now();
-    if (!st.pending) return [];
+    if (!st.pending) return false;
 
-    const flush = final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
+    const [piece, rest] = firstPiece(st.pending, this.ms("PIECE_CHARS", PIECE_CHARS));
+    const flush = rest ? !!st.empty : final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
     const context: ContextPair[] = st.history.slice(-3).map((s) => ({ arabic: s.arabic, english: s.english }));
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
-    const res = await translate(this.env, { pending: st.pending, context, target: "en", flush, source: src }, meter);
+    const res = await translate(this.env, { pending: piece, context, target: "en", flush, source: src }, meter);
 
-    const remainder = flush ? "" : res.remainder;
-    // If the model returned nothing usable, keep everything pending (unless forced).
-    if (res.segments.length === 0 && !flush) {
-      this.broadcast({ type: "pending", arabic: st.pending });
-      return [];
+    // If the model returned nothing usable, keep everything pending. When the
+    // text is due it gets one more try; after that at least the original shows.
+    if (res.segments.length === 0) {
+      if (!flush && !rest) {
+        this.broadcast({ type: "pending", arabic: st.pending });
+        return false;
+      }
+      if (!st.empty) {
+        st.empty = true;
+        await this.save(st);
+        return true;
+      }
+      await this.count("error", { what: "empty" });
+      if (piece.split(/\s+/).length >= 3) res.segments.push({ arabic: piece, english: "…", isQuran: false });
     }
+    st.empty = false;
+    const remainder = [flush ? "" : res.remainder, rest].filter(Boolean).join(" ");
     // Every other language someone here reads: translate the new sentences once.
     // All languages at the same time, so more languages add no delay.
     const langs = this.readerLanguages();
@@ -493,7 +574,7 @@ export class Session extends DurableObject<Env> {
       for (const k of Object.keys(tr)) tr[k].splice(0, cut);
     }
     st.pending = remainder;
-    st.pendingSince = remainder ? now : 0;
+    st.pendingSince = rest ? st.pendingSince : remainder ? now : 0;
     st.updated = now;
     const saved = this.save(st);
     const waiting: [WebSocket, string][] = [];
@@ -509,7 +590,8 @@ export class Session extends DurableObject<Env> {
     this.broadcast({ type: "pending", arabic: st.pending });
     await saved;
     for (const [w, lang] of waiting) this.ctx.waitUntil(this.sendBacklog(w, lang));
-    return res.segments;
+    added.push(...res.segments);
+    return !!rest;
   }
 
   /** Languages (other than English) that connected phones read in. */
@@ -552,13 +634,14 @@ export class Session extends DurableObject<Env> {
     }
     // The phone changed its language again meanwhile: that request answers.
     if ((this.att(ws)?.lang ?? lang) !== lang) return;
-    this.safeSend(ws, { type: "backlog", segments: this.segmentsIn(st, lang), pending: st.pending });
+    this.safeSend(ws, { type: "backlog", khutbah: st.khutbah, segments: this.segmentsIn(st, lang), pending: st.pending });
   }
 
   /** One AI summary per khutbah, shared by everyone who was there.
    *  Regenerated only when the text has grown noticeably since. */
-  private async summary(lang: string): Promise<Response> {
+  private async summary(lang: string, khutbah: string | null): Promise<Response> {
     const st = await this.state();
+    if (khutbah && khutbah !== st.khutbah) return json({ error: "another khutbah" }, 404);
     if (st.history.length < 3) return json({ error: "too short" }, 404);
     const key = `summary:${lang}`;
     const cached = await this.ctx.storage.get<{ count: number; data: Summary }>(key);
@@ -573,7 +656,8 @@ export class Session extends DurableObject<Env> {
   private async state(): Promise<State> {
     if (!this.mem) {
       const stored = await this.ctx.storage.get<State>("state");
-      this.mem ??= stored ?? { pending: "", pendingSince: 0, history: [], updated: 0 };
+      this.mem ??= stored ?? freshState();
+      this.mem.khutbah ??= crypto.randomUUID().slice(0, 8);
     }
     return this.mem;
   }
@@ -586,10 +670,20 @@ export class Session extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
     const idle = Date.now() - last;
-    if (idle >= EXPIRE_MS) {
+    const host = await this.hostDevice();
+    if (host && (await this.hostLost(host))) {
+      await this.electHost();
+      await this.touchDirectory(true);
+    }
+    if (last && idle >= EXPIRE_MS) {
       this.mem = undefined;
       await this.ctx.storage.deleteAll();
-      this.broadcast({ type: "reset" });
+      this.broadcast({ type: "reset", khutbah: (await this.state()).khutbah });
+      return;
+    }
+    if (last && idle < IDLE_FLUSH_MS && (await this.hostDevice())) {
+      // Still being recorded: the sentence goes on.
+      await this.ctx.storage.setAlarm(last + IDLE_FLUSH_MS);
       return;
     }
     let again = false;
@@ -600,11 +694,14 @@ export class Session extends DurableObject<Env> {
         await this.report(m);
       });
     }
+    if (!last) return;
     // Did audio arrive meanwhile? Then its own alarm is already set.
     if (await this.ctx.storage.getAlarm()) return;
     await this.ctx.storage.setAlarm(again ? Date.now() + this.ms("END_FLUSH_MS", END_FLUSH_MS) * 5 : last + EXPIRE_MS);
   }
 }
+
+const freshState = (): State => ({ pending: "", pendingSince: 0, history: [], updated: 0, khutbah: crypto.randomUUID().slice(0, 8) });
 
 /** Shown in the reader's language by the app and the web page ("code"). */
 function soundNotice(bad: boolean) {

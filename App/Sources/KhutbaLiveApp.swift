@@ -26,6 +26,7 @@ struct KhutbaLiveApp: App {
                     if screenshotDemo { session.loadDemoInstantly(); return }
                     if onboarded { Analytics.appOpened(); await session.start() }
                     #if DEBUG
+                    if let state = UserDefaults.standard.string(forKey: "showState") { session.show(state: state) }
                     if onboarded { await AppTest.run(session) }
                     #endif
                 }
@@ -33,7 +34,7 @@ struct KhutbaLiveApp: App {
                     if phase == .active { LocationGate.shared.refresh() }
                     if phase == .active && onboarded && !screenshotDemo {
                         Analytics.appOpened()
-                        Task { await session.start() }
+                        Task { await session.foreground() }
                     }
                 }
         }
@@ -44,11 +45,10 @@ enum AppTab: Hashable { case live, library }
 
 /// Two screens: Live and Archive. On iOS 26 the tab bar is Liquid Glass.
 struct RootTabs: View {
-    @State private var tab: AppTab =
-        UserDefaults.standard.string(forKey: "initialTab") == "library" ? .library : .live
+    @ObservedObject private var router = Router.shared
 
     var body: some View {
-        TabView(selection: $tab) {
+        TabView(selection: $router.tab) {
             LiveView()
                 .tabItem { Label("Live", systemImage: "dot.radiowaves.left.and.right") }
                 .tag(AppTab.live)
@@ -60,10 +60,9 @@ struct RootTabs: View {
     }
 }
 
-/// Shown once. Apple requires that people know their phone may record and
-/// send audio for others before it happens.
 /// First start: the location explainer, then the iOS question. Whatever
-/// the answer, the app opens; without the location it shows how to turn it on.
+/// the answer, the app opens. Before the microphone is used for the first time,
+/// ConsentView says where the sound goes.
 struct OnboardingView: View {
     let done: () -> Void
     @ObservedObject private var gate = LocationGate.shared

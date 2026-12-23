@@ -101,7 +101,8 @@ async function chat(env: Env, body: Record<string, unknown>, meter?: Meter): Pro
   const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify(env.TRANSLATE_EFFORT ? { reasoning_effort: env.TRANSLATE_EFFORT, ...body } : body),
+    // store: false = OpenAI keeps no copy for later use (only its 30-day abuse log).
+    body: JSON.stringify({ ...(env.TRANSLATE_BASE_URL?.includes("api.openai.com") ? { store: false } : {}), ...(env.TRANSLATE_EFFORT ? { reasoning_effort: env.TRANSLATE_EFFORT, ...body } : body) }),
     signal: AbortSignal.timeout(25_000), // a hanging request must not hold up the khutbah
   });
   if (!res.ok) throw new Error(`chat ${res.status}: ${await res.text()}`);

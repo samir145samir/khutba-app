@@ -105,6 +105,26 @@ jobs:
           xcrun simctl io "$UDID" screenshot screenshots/04c-ready-record-later.png
           shoot 04d-ready-record-dark dark -skipOnboarding -backendURL http://127.0.0.1:8787
           shoot 04e-ready-dark-de dark -skipOnboarding -backendURL http://127.0.0.1:8787 -AppleLanguages "(de)" -AppleLocale de_DE
+          # The app guides through the khutbah: consent, first hint, every problem, the end.
+          L=(-skipOnboarding -backendURL http://127.0.0.1:8787)
+          shoot 20-consent light "${L[@]}" -showConsent YES
+          shoot 20b-consent-dark-de dark "${L[@]}" -showConsent YES -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 21-waiting-hints light "${L[@]}" -showState waiting
+          shoot 21b-waiting-hints-dark-de dark "${L[@]}" -showState waiting -AppleLanguages "(de)" -AppleLocale de_DE
+          for S in offline sound call mic finished running; do
+            shoot "22-$S" light "${L[@]}" -showState $S
+            shoot "22-$S-dark-de" dark "${L[@]}" -showState $S -AppleLanguages "(de)" -AppleLocale de_DE
+          done
+          shoot 23-code light "${L[@]}" -showCode YES
+          shoot 24-arabic-reader dark "${L[@]}" -showState sound -targetLang ar -AppleLanguages "(ar)"
+          # Very large text (iOS setting) and the largest size in the app.
+          xcrun simctl ui "$UDID" content_size accessibility-large || true
+          shoot 25-large-live light -screenshotDemo
+          shoot 25b-large-consent light "${L[@]}" -showConsent YES -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 25c-large-location light -skipOnboarding -fakeLocationOff YES -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 25d-large-ready light "${L[@]}" -showState finished -AppleLanguages "(de)" -AppleLocale de_DE
+          xcrun simctl ui "$UDID" content_size large || true
+          shoot 26-largest-in-app light -screenshotDemo -textScale 2.4
           PLACE="Masjid Al-Iman" node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5209,13.4096 synth 3 1500 14000 > /tmp/host.log 2>&1 &
           sleep 3
           xcrun simctl ui "$UDID" appearance light
@@ -191,6 +211,9 @@ jobs:
             -sdk iphoneos -configuration Release -derivedDataPath build/device \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -30
+          # Apple rejects the app without these.
+          test -f build/device/Build/Products/Release-iphoneos/KhutbaLive.app/PrivacyInfo.xcprivacy
+          plutil -p build/device/Build/Products/Release-iphoneos/KhutbaLive.app/Info.plist | grep -E "UsageDescription|DeviceFamily|FindMosque" -A2
           mkdir -p ipa/Payload
           cp -R build/device/Build/Products/Release-iphoneos/KhutbaLive.app ipa/Payload/
           (cd ipa && zip -qry ../KhutbaLive-unsigned.ipa Payload)

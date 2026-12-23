@@ -8,6 +8,7 @@
  *   POST /v1/session/:id/audio   audio/wav chunk from the current host
  *   POST /v1/session/:id/end     host stopped: translate what is left
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
+ *   GET  /v1/code?c=ABC123       code on the TV -> session
  *   POST /v1/event               anonymous app event (opened, saved, feedback)
  *   GET  /v1/public, /stats      public numbers; /m/:id mosque report; /admin dashboard
  *
@@ -21,6 +22,7 @@ export { Stats } from "./stats";
 import { livePage } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { lab, labKeyOk } from "./lab";
+import { privacyPage, supportPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
 function withPlace(request: Request): Request {
@@ -61,6 +63,14 @@ export default {
       // www -> bare domain. "/" is the landing page in public/ (static assets).
       if (url.hostname.startsWith("www.")) return Response.redirect(`https://${url.hostname.slice(4)}${url.pathname}${url.search}`, 301);
       if (url.pathname === "/stats") return publicPage();
+      if (/^\/(privacy|datenschutz)\/?$/.test(url.pathname)) return privacyPage(request);
+      if (/^\/(support|hilfe)\/?$/.test(url.pathname)) return supportPage(request);
+      // The code on the mosque's TV -> its khutbah (for people without location).
+      if (url.pathname === "/v1/code" && directory) {
+        const ip = request.headers.get("cf-connecting-ip") ?? "x";
+        if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "code:" + ip }); if (!success) return json({ error: "rate limited" }, 429); }
+        return directory.fetch(`https://directory/code?c=${encodeURIComponent(url.searchParams.get("c") ?? "")}`);
+      }
       if (url.pathname === "/admin") return adminPage();
       const tp = url.pathname.match(/^\/admin\/test\/([A-Za-z0-9-]{6,64})$/);
       if (tp) return testPage(tp[1]);

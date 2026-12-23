@@ -11,7 +11,10 @@ struct KhutbaSummary: Codable, Hashable {
 /// A saved khutbah: everything that was translated, plus an AI summary.
 /// Stored on the phone as one JSON file per khutbah.
 struct Manuscript: Codable, Identifiable, Hashable {
-    let id: String              // the live session id
+    let id: String              // live session and khutbah
+    /// The live session and which khutbah in it (for the shared summary).
+    var session: String?
+    var khutbah: String?
     var date: Date
     var updated: Date
     var place: String?
@@ -71,12 +74,12 @@ final class ManuscriptStore: ObservableObject {
     func manuscript(_ id: String) -> Manuscript? { all.first { $0.id == id } }
 
     /// Saves the live text of a session (called as it grows).
-    func record(sessionID: String, place: String?, segments: [TranslatedSegment]) {
+    func record(id: String, session: String, khutbah: String?, place: String?, segments: [TranslatedSegment]) {
         guard segments.count >= 2 else { return }
-        let existing = manuscript(sessionID)
+        let existing = manuscript(id)
         if existing == nil { Analytics.track(.manuscriptSaved) }
         var m = existing
-            ?? Manuscript(id: sessionID, date: Date(), updated: Date(), place: place, segments: [], summary: nil)
+            ?? Manuscript(id: id, session: session, khutbah: khutbah, date: Date(), updated: Date(), place: place, segments: [], summary: nil)
         m.segments = segments
         m.lang = Languages.currentTarget
         m.updated = Date()
@@ -99,7 +102,19 @@ final class ManuscriptStore: ObservableObject {
         Analytics.track(good ? .feedbackUp : .feedbackDown)
     }
 
+    /// The entry just deleted, for "Undo".
+    @Published private(set) var lastDeleted: Manuscript?
+
+    func undoDelete() {
+        guard let m = lastDeleted else { return }
+        lastDeleted = nil
+        save(m)
+    }
+
+    func forgetDeleted() { lastDeleted = nil }
+
     func delete(_ m: Manuscript) {
+        lastDeleted = m
         try? FileManager.default.removeItem(at: file(m.id))
         all.removeAll { $0.id == m.id }
     }
@@ -107,7 +122,7 @@ final class ManuscriptStore: ObservableObject {
     /// Asks the server for the AI summary. The live session caches one summary
     /// for everyone who was there; for older khutbahs the text is sent along.
     func summarize(_ id: String) async throws {
-        guard var m = manuscript(id) else { return }
+        guard let m = manuscript(id) else { return }
         let config = ServerConfig.current()
         guard let base = config.baseURL else { throw URLError(.badURL) }
 
@@ -126,16 +141,21 @@ final class ManuscriptStore: ObservableObject {
         }
 
         let lang = m.lang ?? "en"
-        var summary = try? await post("v1/session/\(id)/summary?lang=\(lang)", body: nil)
+        var summary: KhutbaSummary?
+        if let s = m.session {
+            summary = try? await post("v1/session/\(s)/summary?lang=\(lang)\(m.khutbah.map { "&khutbah=\($0)" } ?? "")", body: nil)
+        }
         if summary == nil {
             struct Body: Encodable { let segments: [TranslatedSegment]; let lang: String }
             let body = try JSONEncoder().encode(Body(segments: m.segments, lang: lang))
             summary = try await post("v1/summarize", body: body)
         }
         guard let summary else { throw URLError(.badServerResponse) }
-        m.summary = summary
-        m.summarizedCount = m.segments.count
-        save(m)
+        // The khutbah may have gone on meanwhile, or have been deleted.
+        guard var now = manuscript(id) else { return }
+        now.summary = summary
+        now.summarizedCount = m.segments.count
+        save(now)
     }
 }
 
@@ -153,20 +173,24 @@ enum ManuscriptExport {
         if let p = m.place { out += " · \(p)" }
         out += "\n\n"
         if let s = m.summary {
-            out += "SUMMARY\n\(s.summary)\n\n"
+            out += "\(String(localized: "Summary").uppercased())\n\(s.summary)\n\n"
             if !s.keyPoints.isEmpty { out += s.keyPoints.map { "• \($0)" }.joined(separator: "\n") + "\n\n" }
         }
-        out += "TRANSCRIPT\n\n"
+        out += "\(String(localized: "Manuscript").uppercased())\n\n"
         for item in m.items {
             switch item {
             case .speech(_, let ar, let en): out += "\(en)\n\(ar)\n\n"
-            case .unverifiedQuran(_, let ar, let en): out += "[Quran] \(en)\n\(ar)\n\n"
+            case .unverifiedQuran(_, let ar, let en): out += "[\(String(localized: "Quran recitation")), \(String(localized: "AI translation"))] \(en)\n\(ar)\n\n"
             case .quran(_, let vs):
                 for v in vs { out += "[\(v.reference)] \(verseText(v, m).0)\n\(v.arabic)\n\n" }
             }
         }
-        out += "Translated live with Open Khutbah. Khutbah translations are made by AI and can contain mistakes."
+        out += footer
         return out
+    }
+
+    private static var footer: String {
+        String(localized: "Translated live with Open Khutbah. An AI made the translation, it can contain mistakes.")
     }
 
     private static func esc(_ s: String) -> String {
@@ -181,19 +205,19 @@ enum ManuscriptExport {
         if let p = m.place { body += " · \(esc(p))" }
         body += "</p>"
         if let s = m.summary {
-            body += "<div class='summary'><h2>Summary</h2><p>\(esc(s.summary))</p>"
+            body += "<div class='summary'><h2>\(esc(String(localized: "Summary")))</h2><p>\(esc(s.summary))</p>"
             if !s.keyPoints.isEmpty {
                 body += "<ul>" + s.keyPoints.map { "<li>\(esc($0))</li>" }.joined() + "</ul>"
             }
             body += "</div>"
         }
-        body += "<h2>Transcript</h2>"
+        body += "<h2>\(esc(String(localized: "Manuscript")))</h2>"
         for item in m.items {
             switch item {
             case .speech(_, let ar, let en):
                 body += "<div class='seg'><p class='en' dir='\(tdir)'>\(esc(en))</p><p class='ar' dir='\(odir(ar))'>\(esc(ar))</p></div>"
             case .unverifiedQuran(_, let ar, let en):
-                body += "<div class='quran'><p class='ref'>Quran recitation (AI translation)</p><p class='ar' dir='\(odir(ar))'>\(esc(ar))</p><p class='en' dir='\(tdir)'>\(esc(en))</p></div>"
+                body += "<div class='quran'><p class='ref'>\(esc(String(localized: "Quran recitation"))) · \(esc(String(localized: "AI translation")))</p><p class='ar' dir='\(odir(ar))'>\(esc(ar))</p><p class='en' dir='\(tdir)'>\(esc(en))</p></div>"
             case .quran(_, let vs):
                 body += "<div class='quran'>"
                 for v in vs {
@@ -203,22 +227,22 @@ enum ManuscriptExport {
                 body += "</div>"
             }
         }
-        body += "<p class='foot'>Translated live with Open Khutbah. Khutbah translations are made by AI and can contain mistakes.</p>"
+        body += "<p class='foot'>\(esc(footer))</p>"
         return """
         <html><head><meta charset='utf-8'><style>
-        body { font-family: -apple-system, Helvetica; font-size: 11pt; color: #1E2430; }
-        h1 { font-family: 'New York', Georgia, serif; font-size: 22pt; margin-bottom: 2pt; }
-        h2 { font-size: 13pt; color: #A9782C; margin-top: 18pt; }
-        .meta { color: #6B6458; margin-top: 0; }
-        .summary { background: #FBF5E8; padding: 10pt 14pt; border-radius: 8pt; }
+        body { font-family: -apple-system, Helvetica; font-size: 11pt; color: #13201A; }
+        h1 { font-size: 22pt; margin-bottom: 2pt; }
+        h2 { font-size: 13pt; color: #0A7A4B; margin-top: 18pt; }
+        .meta { color: #4F6157; margin-top: 0; }
+        .summary { background: #E8EEEA; padding: 10pt 14pt; border-radius: 8pt; }
         .seg { margin-bottom: 10pt; }
         .en { margin: 0 0 3pt 0; }
-        .ar { margin: 0; color: #6B6458; font-size: 11pt; }
+        .ar { margin: 0; color: #4F6157; font-size: 11pt; }
         [dir=rtl] { text-align: right; }
-        .ar.q { color: #1E2430; font-size: 14pt; }
-        .quran { border-left: 3pt solid #A9782C; padding: 4pt 10pt; margin: 10pt 0; background: #FBF5E8; }
-        .ref { color: #A9782C; font-weight: 600; font-size: 9pt; margin: 4pt 0; }
-        .foot { color: #6B6458; font-size: 8pt; margin-top: 20pt; }
+        .ar.q { color: #13201A; font-size: 14pt; }
+        .quran { padding: 6pt 12pt; margin: 10pt 0; background: #E8EEEA; border-radius: 8pt; }
+        .ref { color: #0A7A4B; font-weight: 600; font-size: 9pt; margin: 4pt 0; }
+        .foot { color: #4F6157; font-size: 8pt; margin-top: 20pt; }
         </style></head><body>\(body)</body></html>
         """
     }

@@ -137,6 +137,8 @@ class Phone {
 const SCENARIOS = {
   /** Start, talk, Stop in the middle of a sentence. */
   normal: { seconds: 150, speed: 4, stop: 118 },
+  /** The app is opened and started without internet: nothing may be lost. */
+  offlineStart: { seconds: 210, speed: 4, stop: 180, offlineFor: 14_000 },
   /** AI fails, later the internet is gone for a while. */
   outage: { seconds: 210, speed: 4, stop: 180, async during(at) { await at(40); aiDown = true; await sleep(4000); aiDown = false; await at(90); cut(true); await sleep(8000); cut(false); } },
   /** AirPods: iOS stops the audio engine. */
@@ -157,6 +159,7 @@ async function scenario(udid, name) {
   const wav = speechFile(sc.seconds, sc.rate ?? 48000);
   const reader = new Phone(sid, `reader-${sid}`);
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
+  if (sc.offlineFor) { cut(true); setTimeout(() => cut(false), sc.offlineFor); }
   const out = simctl("launch", udid, BID, "-skipOnboarding", "-backendURL", `http://127.0.0.1:${FRONT}`, "-sessionID", sid,
     "-testAudio", wav, "-testSpeed", String(sc.speed), "-testStopAt", String(sc.stop), ...(sc.args ?? []));
   const pid = out.trim().split(": ")[1];
@@ -199,7 +202,12 @@ async function scenario(udid, name) {
   // What the app itself shows and saved in the archive.
   await sleep(1000);
   try {
-    const saved = JSON.parse(fs.readFileSync(path.join(simctl("get_app_container", udid, BID, "data").trim(), "Documents/manuscripts", `${sid}.json`), "utf8"));
+    const saved = (() => {
+      const dir = path.join(simctl("get_app_container", udid, BID, "data").trim(), "Documents/manuscripts");
+      const files = fs.readdirSync(dir).filter((f) => f.startsWith(sid)); // session-khutbah.json
+      if (files.length > 1) errors.push(`${files.length} archive entries for one khutbah`);
+      return JSON.parse(fs.readFileSync(path.join(dir, files[0] ?? `${sid}.json`), "utf8"));
+    })();
     if (saved.segments.map((s) => s.arabic).join("|") !== reader.segs.map((s) => s.arabic).join("|")) errors.push(`archive differs: ${saved.segments.length} sentences instead of ${reader.segs.length}`);
   } catch (e) { errors.push(`nothing in the archive (${e.code ?? e.message})`); }
   if (errors.length) { try { simctl("io", udid, "screenshot", `screenshots/failed-${name}.png`); } catch { /* optional */ } }

@@ -11,6 +11,9 @@ struct SettingsView: View {
     @AppStorage("sourceLang") private var sourceLang = "auto"
     @AppStorage("statsEnabled") private var statsEnabled = true
     @AppStorage("testRun") private var testRun = false
+    /// Server address and test runs: tap the version five times.
+    @AppStorage("showTestSettings") private var showTests = false
+    @State private var versionTaps = 0
 
     var body: some View {
         NavigationStack {
@@ -31,22 +34,24 @@ struct SettingsView: View {
                     Toggle("Show original text", isOn: $showArabic)
                     VStack(alignment: .leading) {
                         Text("Text size")
-                        Slider(value: $textScale, in: 0.8...1.6, step: 0.1)
+                        Slider(value: $textScale, in: 0.8...2.4, step: 0.1) { Text("Text size") }
+                        Text("This is how the khutbah looks.").font(.system(size: 18 * textScale, weight: .medium))
                     }
                 }
                 Section {
+                    Link("Privacy policy", destination: WebPages.privacy)
                     Toggle("Anonymous statistics", isOn: $statsEnabled)
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Helps us see how many people read along, in which languages and cities. Counted anonymously: no name, no account, never where your phone is, never what you read. Recordings are not stored.")
+                    Text("Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. Turned off, neither your phone nor the mosque where you start a khutbah is counted.")
                 }
                 Section {
                     Toggle("Demo mode", isOn: $demoMode)
                 } footer: {
                     Text("Plays a sample khutbah without using the microphone.")
                 }
-                Section {
+                if showTests { Section {
                     TextField("Server address", text: $backendURL)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
@@ -59,12 +64,21 @@ struct SettingsView: View {
                     Text("Advanced")
                 } footer: {
                     Text("For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone.")
+                } }
+                Section("Help") {
+                    Link("Questions and answers", destination: WebPages.support)
+                    Link("Write to us", destination: WebPages.mail)
                 }
                 Section("About") {
                     Text("Quran text and the verified Quran translations come from QuranEnc (Russian: Elmir Kuliev via Tanzil) and are stored on your phone. Translations of the khutbah itself are made by AI and can contain mistakes.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            versionTaps += 1
+                            if versionTaps >= 5 { versionTaps = 0; showTests.toggle() }
+                        }
                 }
             }
             .scrollContentBackground(.hidden)

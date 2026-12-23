@@ -4,6 +4,7 @@ import KhutbaCore
 /// All khutbahs followed on this phone: a plain list, newest first.
 struct LibraryView: View {
     @ObservedObject private var store = ManuscriptStore.shared
+    @ObservedObject private var router = Router.shared
     @State private var path: [String] = []
     @State private var query = ""
 
@@ -41,15 +42,44 @@ struct LibraryView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .searchable(text: $query, prompt: Text("Search"))
+                    .overlay {
+                        if shown.isEmpty { Text("Nothing found").foregroundStyle(Theme.secondary) }
+                    }
                 }
             }
             .navigationTitle("Archive")
             .navigationDestination(for: String.self) { ManuscriptView(id: $0) }
             .tint(Theme.accent)
+            .overlay(alignment: .bottom) { undoBar }
+            .onChange(of: router.manuscript, initial: true) {
+                if let id = router.manuscript { path = [id]; router.manuscript = nil }
+            }
             .onAppear {
                 if UserDefaults.standard.bool(forKey: "openFirstManuscript"), let first = store.all.first {
                     path = [first.id]
                 }
+            }
+        }
+    }
+
+    /// A swipe deletes at once; this brings it back.
+    @ViewBuilder private var undoBar: some View {
+        if let m = store.lastDeleted {
+            HStack {
+                Text("Khutbah deleted").foregroundStyle(Theme.text)
+                Spacer()
+                Button { withAnimation { store.undoDelete() } } label: {
+                    Text("Undo").fontWeight(.semibold).foregroundStyle(Theme.accent).frame(minWidth: 44, minHeight: 44)
+                }
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 18)
+            .glassCapsule()
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+            .task(id: m.id) {
+                try? await Task.sleep(for: .seconds(7))
+                if !Task.isCancelled { withAnimation { store.forgetDeleted() } }
             }
         }
     }
@@ -75,6 +105,7 @@ struct ManuscriptView: View {
     @ObservedObject private var store = ManuscriptStore.shared
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @State private var summarizing = false
     @State private var summaryError: String?
     @State private var pdfURL: URL?
@@ -155,11 +186,11 @@ struct ManuscriptView: View {
                 if summarizing { ProgressView().controlSize(.small) }
             }
             if let s = m.summary {
-                Text(s.summary).font(.system(size: 17 * textScale)).foregroundStyle(Theme.text)
+                Text(s.summary).font(.system(size: 17 * textScale * unit)).foregroundStyle(Theme.text)
                 ForEach(s.keyPoints, id: \.self) { p in
                     HStack(alignment: .top, spacing: 8) {
                         Circle().fill(Theme.accent).frame(width: 6, height: 6).padding(.top, 7)
-                        Text(p).font(.system(size: 16 * textScale)).foregroundStyle(Theme.text)
+                        Text(p).font(.system(size: 16 * textScale * unit)).foregroundStyle(Theme.text)
                     }
                 }
                 if m.summaryIsOutdated && !summarizing {
@@ -175,12 +206,12 @@ struct ManuscriptView: View {
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(Theme.accent, in: Capsule())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onAccent)
                 }
                 .buttonStyle(.plain)
             }
             if let summaryError {
-                Text(summaryError).font(.caption).foregroundStyle(Theme.live)
+                Text(summaryError).font(.caption).foregroundStyle(Theme.text)
             }
         }
         .padding(16)
@@ -197,9 +228,9 @@ struct ManuscriptView: View {
             } else {
                 Text("How was the translation?").font(.footnote).foregroundStyle(Theme.secondary)
                 Spacer()
-                Button { store.rate(m.id, good: true) } label: { Image(systemName: "hand.thumbsup") }
+                Button { store.rate(m.id, good: true) } label: { Image(systemName: "hand.thumbsup").frame(width: 44, height: 44) }
                     .accessibilityLabel(Text("Good"))
-                Button { store.rate(m.id, good: false) } label: { Image(systemName: "hand.thumbsdown") }
+                Button { store.rate(m.id, good: false) } label: { Image(systemName: "hand.thumbsdown").frame(width: 44, height: 44) }
                     .accessibilityLabel(Text("Not good"))
             }
         }

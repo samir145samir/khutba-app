@@ -1,0 +1,98 @@
+/** Privacy policy and help page (German and English), in the look of the website. */
+
+type Lang = "de" | "en";
+
+function pick(request: Request): Lang {
+  const q = new URL(request.url).searchParams.get("lang");
+  if (q === "de" || q === "en") return q;
+  if (/\/(datenschutz|hilfe)/.test(new URL(request.url).pathname)) return "de";
+  return /^de\b/i.test(request.headers.get("accept-language") ?? "") ? "de" : "en";
+}
+
+function page(lang: Lang, title: string, body: string): Response {
+  const other = lang === "de" ? "en" : "de";
+  const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${title} · Open Khutbah</title><meta name="theme-color" content="#0a0f0d"><style>
+@font-face{font-family:Atkinson;src:url(/assets/atk-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Atkinson;src:url(/assets/atk-700.woff2) format("woff2");font-weight:700}
+*{box-sizing:border-box}body{margin:0;background:#0a0f0d;color:#e9eeeb;font:18px/1.6 Atkinson,-apple-system,system-ui,sans-serif}
+main,header{max-width:680px;margin:0 auto;padding:0 22px}header{display:flex;align-items:center;justify-content:space-between;padding-top:26px}
+header img{height:34px;display:block}header a{color:#a9b5ae}main{padding-bottom:90px}
+h1{font-size:clamp(32px,7vw,46px);line-height:1.12;letter-spacing:-.02em;margin:56px 0 18px}h2{font-size:22px;line-height:1.3;margin:46px 0 8px}
+p,ul{margin:0 0 14px}ul{padding-left:20px}li{margin:6px 0}a{color:#4fd488}.s{color:#a9b5ae}
+table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:16.5px}td{padding:12px 0;border-top:1px solid #24302a;vertical-align:top}td:first-child{width:36%;padding-right:16px;font-weight:700}
+</style></head><body><header><a href="/"><img src="/assets/logo-light.png" alt="Open Khutbah"></a><a href="?lang=${other}" hreflang="${other}">${other === "de" ? "Deutsch" : "English"}</a></header><main>${body}</main></body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "accept-language" } });
+}
+
+const MAIL = `<a href="mailto:hallo@openkhutbah.com">hallo@openkhutbah.com</a>`;
+
+export function privacyPage(request: Request): Response {
+  const lang = pick(request);
+  if (lang === "de") return page(lang, "Datenschutz", `
+<h1>Was mit deinen Daten passiert</h1>
+<p>Open Khutbah braucht kein Konto, keinen Namen und keine Mailadresse. Es gibt keine Werbung und kein Tracking, und wir verkaufen keine Daten. Damit die Übersetzung funktioniert, müssen aber einige Daten dein Handy verlassen. Hier steht, welche.</p>
+<p class="s">Stand: 23. Dezember 2026. Open Khutbah ist noch im Test. Name und Anschrift des Betreibers stehen hier, bevor die App im App Store erscheint.</p>
+<h2>Der Ton</h2>
+<p>Dein Handy hört nur zu, wenn du auf „Übersetzen“ tippst und vorher zugestimmt hast. Dann schickt eines der Handys in der Moschee den Ton in kurzen Stücken an unseren Server. Die anderen halten nur die letzten Sekunden bereit, falls dieses Handy ausfällt.</p>
+<p>Unser Server gibt den Ton an <b>OpenAI</b> (USA) weiter, das daraus Text macht, und zur Kontrolle der Tonqualität an <b>Cloudflare</b>. Wir speichern den Ton nicht. Auch OpenAI bewahrt ihn nach <a href="https://developers.openai.com/api/docs/guides/your-data">eigenen Angaben</a> nicht auf, Cloudflare nur, <a href="https://developers.cloudflare.com/workers-ai/privacy/">solange es für die Verarbeitung nötig ist</a>.</p>
+<h2>Der Text</h2>
+<p>OpenAI übersetzt den Text und schreibt auf Wunsch die Zusammenfassung. Der Text kann dort bis zu 30 Tage in Protokollen gegen Missbrauch liegen. Zum Trainieren von KI werden diese Daten nach Angaben von OpenAI nicht benutzt.</p>
+<p>Auf unserem Server bleibt der Text einer Khutba, bis 90 Minuten lang niemand mehr gesprochen hat. Alle, die am selben Ort mitlesen oder den Link haben, können ihn sehen. Dein Archiv liegt nur auf deinem Handy. Löschst du dort eine Khutba, ist sie weg.</p>
+<h2>Der Standort</h2>
+<p>Dein Standort dient dazu, die Khutba in deiner Moschee zu finden. Er geht an unseren Server und an Apple Karten, das den Namen der Moschee kennt. Gespeichert wird nur der Ort, an dem eine Khutba beginnt, auf etwa zehn Meter gerundet und bis einige Stunden nach der letzten Aktivität. Andere können ihn nicht abfragen. Ohne Standort kannst du den Code eingeben, den der Fernseher in der Moschee zeigt.</p>
+<h2>Die Statistik</h2>
+<p>Wir zählen, wie viele Handys mitlesen, in welchen Sprachen, Ländern und Städten, und wie oft Funktionen benutzt werden. Dazu gehört der Ort der Moschee, auf etwa 100 Meter gerundet, für bis zu 400 Tage. Tagessummen bleiben ohne feste Frist, enthalten aber keine Person und kein Handy. In den Einstellungen kannst du die Statistik ausschalten. Dann zählen wir dein Handy nicht mit und speichern auch den Ort einer Khutba nicht, die du startest.</p>
+<h2>Die Geräte-Kennung</h2>
+<p>Dein Handy erzeugt eine zufällige Kennung, damit der Server weiß, welches Handy gerade zuhört. Sie enthält weder Namen noch Telefonnummer. Löschst du die App, ist sie weg.</p>
+<h2>Wer die Daten verarbeitet</h2>
+<table><tr><td>Cloudflare</td><td>Server, Schutz vor Überlastung, Kontrolle der Tonqualität</td></tr><tr><td>OpenAI, USA</td><td>Ton zu Text, Übersetzung, Zusammenfassung</td></tr><tr><td>Apple</td><td>Suche nach dem Namen der Moschee</td></tr><tr><td>Telegram</td><td>Kurze Meldungen an uns, zum Beispiel bei Störungen oder einer neuen Moschee, ohne Angaben zu Personen</td></tr></table>
+<p>Die Website setzt keine Cookies. Sie zählt Aufrufe, ohne dich wiederzuerkennen. Die Leseseite im Browser merkt sich deine Sprache und eine zufällige Kennung. Sie lädt ein Hilfsprogramm für den QR-Code von cdnjs (Cloudflare).</p>
+<h2>Deine Rechte</h2>
+<p>Grundlage für Ton und Standort ist deine Zustimmung. Du kannst sie jederzeit in den iPhone-Einstellungen unter Open Khutbah zurücknehmen. Du kannst Auskunft, Berichtigung und Löschung verlangen und dich bei einer Datenschutzbehörde beschweren. Weil wir dich nicht kennen, brauchen wir dafür Ort und Uhrzeit der Khutba. Schreib uns an ${MAIL}.</p>
+<h2>Für Moscheen</h2>
+<p>Bitte sprecht mit dem Imam, bevor ihr seine Khutba übersetzen lasst.</p>`);
+  return page(lang, "Privacy", `
+<h1>What happens to your data</h1>
+<p>Open Khutbah needs no account, no name and no email address. There are no ads and no tracking, and we do not sell data. For the translation to work, some data has to leave your phone. This page says which.</p>
+<p class="s">As of 23 December 2026. Open Khutbah is still being tested. The operator's name and address will be here before the app appears on the App Store.</p>
+<h2>The sound</h2>
+<p>Your phone only listens when you tap “Translate” and have agreed first. One of the phones in the mosque then sends the sound to our server in short pieces. The others only keep the last seconds ready in case that phone stops.</p>
+<p>Our server passes the sound to <b>OpenAI</b> (USA), which turns it into text, and to <b>Cloudflare</b> to check the sound quality. We do not store the sound. OpenAI <a href="https://developers.openai.com/api/docs/guides/your-data">says</a> it does not keep it either, and Cloudflare only <a href="https://developers.cloudflare.com/workers-ai/privacy/">as long as processing takes</a>.</p>
+<h2>The text</h2>
+<p>OpenAI translates the text and writes the summary. The text can stay there for up to 30 days in logs against abuse. OpenAI says this data is not used to train AI.</p>
+<p>On our server the text of a khutbah stays until nobody has spoken for 90 minutes. Everyone who reads along at the same place or has the link can see it. Your archive is only on your phone. If you delete a khutbah there, it is gone.</p>
+<h2>Your location</h2>
+<p>Your location is used to find the khutbah in your mosque. It goes to our server and to Apple Maps, which knows the name of the mosque. Only the place where a khutbah starts is stored, rounded to about ten metres, until a few hours after the last activity. Nobody else can look it up. Without location you can enter the code shown on the mosque's TV.</p>
+<h2>Statistics</h2>
+<p>We count how many phones read along, in which languages, countries and cities, and how often features are used. This includes the place of the mosque, rounded to about 100 metres, for up to 400 days. Daily totals are kept without a fixed limit but contain no person and no phone. You can turn statistics off in Settings. We then do not count your phone, and we do not store the place of a khutbah you start.</p>
+<h2>Device number</h2>
+<p>Your phone creates a random number so the server knows which phone is listening. It contains no name and no phone number. If you delete the app, it is gone.</p>
+<h2>Who processes the data</h2>
+<table><tr><td>Cloudflare</td><td>Server, protection against overload, sound quality check</td></tr><tr><td>OpenAI, USA</td><td>Sound to text, translation, summary</td></tr><tr><td>Apple</td><td>Finding the name of the mosque</td></tr><tr><td>Telegram</td><td>Short messages to us, for example about faults or a new mosque, without details about people</td></tr></table>
+<p>The website sets no cookies. It counts visits without recognising you. The reading page in the browser remembers your language and a random number. It loads a small helper for the QR code from cdnjs (Cloudflare).</p>
+<h2>Your rights</h2>
+<p>Sound and location are processed because you agreed. You can withdraw that at any time in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
+<h2>For mosques</h2>
+<p>Please talk to the imam before you have his khutbah translated.</p>`);
+}
+
+export function supportPage(request: Request): Response {
+  const lang = pick(request);
+  if (lang === "de") return page(lang, "Hilfe", `
+<h1>Hilfe</h1>
+<h2>Es kommt kein Text</h2><p>Oben in der App steht, was gerade passiert. „Mikrofon an“ heißt, dass dein Handy zuhört. Der erste Text braucht etwa 15 bis 30 Sekunden. Leg das Handy offen hin, möglichst nah an einen Lautsprecher.</p>
+<h2>Die App findet meine Moschee nicht</h2><p>Prüfe in den iPhone-Einstellungen unter Open Khutbah, ob Standort und „Genauer Standort“ an sind. Du kannst auch den Code eingeben, den der Fernseher in der Moschee zeigt.</p>
+<h2>Muss ich das Handy entsperrt lassen?</h2><p>Nein. Einmal gestartet, hört es auch gesperrt weiter zu. Es hört auf, wenn du es beendest, wenn zehn Minuten lang niemand spricht, wenn du weggehst oder nach zwei Stunden.</p>
+<h2>Ein Satz ist falsch übersetzt</h2><p>Die Übersetzung macht eine KI, und sie macht Fehler, vor allem bei viel Hall. Koranverse erkennt die App und zeigt dafür in den meisten Sprachen eine geprüfte Übersetzung. Frag im Zweifel den Imam.</p>
+<h2>Android</h2><p>Eine App gibt es noch nicht. Mitlesen geht im Browser, über den Link oder den QR-Code auf dem Fernseher.</p>
+<h2>Kontakt</h2><p>${MAIL}</p><p><a href="/datenschutz">Datenschutz</a></p>`);
+  return page(lang, "Help", `
+<h1>Help</h1>
+<h2>No text appears</h2><p>The top of the app says what is happening. “Microphone on” means your phone is listening. The first text takes about 15 to 30 seconds. Put the phone down in the open, as close to a loudspeaker as you can.</p>
+<h2>The app does not find my mosque</h2><p>Check in the iPhone Settings under Open Khutbah that Location and “Precise Location” are on. You can also enter the code shown on the mosque's TV.</p>
+<h2>Do I have to keep the phone unlocked?</h2><p>No. Once started, it keeps listening while locked. It stops when you end it, when nobody speaks for ten minutes, when you walk away, or after two hours.</p>
+<h2>A sentence is translated wrongly</h2><p>An AI translates, and it makes mistakes, especially in rooms with a lot of echo. The app recognises Quran verses and shows a verified translation for them in most languages. If in doubt, ask the imam.</p>
+<h2>Android</h2><p>There is no app yet. You can read along in the browser, with the link or the QR code on the TV.</p>
+<h2>Contact</h2><p>${MAIL}</p><p><a href="/privacy">Privacy</a></p>`);
+}

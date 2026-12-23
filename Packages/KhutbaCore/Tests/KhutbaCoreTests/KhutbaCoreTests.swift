@@ -209,4 +209,54 @@ final class ChunkerTests: XCTestCase {
         // Over New Year (ISO week 53 / week 1).
         XCTAssertEqual(Retention.category(lastActive: d("2026-12-31"), now: d("2027-01-08"), timeZone: utc), "last_week")
     }
+
+    // MARK: End of the recording
+
+    func testRecordingEndsByItself() {
+        func r(_ rec: Double, _ silent: Double, _ moved: Double? = nil, _ walked: Bool = false) -> AutoStop.Reason? {
+            AutoStop.reason(recordedFor: rec, silentFor: silent, movedMeters: moved, walkedAway: walked)
+        }
+        XCTAssertNil(r(40 * 60, 9 * 60, 120))
+        XCTAssertEqual(r(40 * 60, 10 * 60), .silence)
+        XCTAssertEqual(r(40 * 60, 0, 400), .left)
+        XCTAssertEqual(r(40 * 60, 0, nil, true), .left)
+        XCTAssertEqual(r(120 * 60, 0), .tooLong)
+    }
+
+    func testWalkingAwayIsNoticedButPrayerIsNot() {
+        var rng = SystemRandomNumberGenerator()
+        func minutes(_ n: Double, _ d: inout WalkDetector, _ f: (Int) -> Double) -> Bool {
+            var hit = false
+            for i in 0..<Int(n * 600) { if d.add(f(i)) { hit = true } }
+            return hit
+        }
+        var lying = WalkDetector()
+        XCTAssertFalse(minutes(45, &lying) { _ in 1 + Double.random(in: -0.02...0.02, using: &rng) })
+        // Prayer in a pocket: a few seconds of bowing and standing up, then still.
+        var prayer = WalkDetector()
+        XCTAssertFalse(minutes(20, &prayer) { i in i % 300 < 40 ? 1 + 0.5 * sin(Double(i)) : 1 })
+        // Two minutes to another place in the mosque.
+        var moving = WalkDetector()
+        XCTAssertFalse(minutes(2, &moving) { i in 1 + 0.35 * sin(Double(i) * 1.2) })
+        XCTAssertFalse(minutes(10, &moving) { _ in 1 })
+        var home = WalkDetector()
+        XCTAssertTrue(minutes(4, &home) { i in 1 + 0.35 * sin(Double(i) * 1.2) })
+    }
+
+    // MARK: Sound kept for a takeover
+
+    func testBufferGivesExactlyWhatIsMissing() {
+        var b = SoundBuffer(rate: 100)
+        for s in 0..<200 { b.add([Float](repeating: Float(s), count: 100), keep: SoundBuffer.backupSeconds) }
+        XCTAssertLessThanOrEqual(b.samples.count, 5_000)
+        XCTAssertGreaterThanOrEqual(b.samples.count, 4_500)
+        var c = b
+        let all = c.take(gapSeconds: nil)
+        XCTAssertEqual(all.count, b.samples.count)
+        XCTAssertTrue(c.samples.isEmpty)
+        let gap = b.take(gapSeconds: 10)
+        XCTAssertEqual(gap.count, 1_300)          // 10 s missing + 3 s margin
+        XCTAssertEqual(gap.last, 199)
+        XCTAssertEqual(gap.first, 187)
+    }
 }

@@ -1,2 +1,3 @@
-"NSMicrophoneUsageDescription" = "عندما تضغط «ابدأ التسجيل» يستمع Open Khutbah إلى الخطبة لتُترجم لجميع من في المسجد.";
+"NSMicrophoneUsageDescription" = "عندما تضغط «ترجمة» يستمع Open Khutbah إلى الخطبة ويرسل الصوت إلى خادمنا لترجمتها.";
 "NSLocationWhenInUseUsageDescription" = "يستخدم Open Khutbah موقعك للعثور على الخطبة المباشرة في المسجد الذي أنت فيه.";
+"FindMosque" = "يساعد موقعك الدقيق على التمييز بين المساجد المتقاربة.";

@@ -97,7 +97,7 @@ const isArabicScript = t => /[\\u0600-\\u06FF]/.test(t);
 function card(s) {
   const d = document.createElement("div");
   d.className = "seg" + (s.isQuran ? " q" : "");
-  if (s.isQuran) { const t = document.createElement("div"); t.className = "tag"; t.textContent = "Quran"; d.appendChild(t); }
+  if (s.isQuran) { const t = document.createElement("div"); t.className = "tag"; t.textContent = "Quran · AI translation"; d.appendChild(t); }
   const tr = document.createElement("div"); tr.className = "tr"; tr.textContent = s.english;
   tr.dir = RTL.has(lang) ? "rtl" : "ltr"; d.appendChild(tr);
   if (s.arabic) { const or = document.createElement("div"); or.className = "or"; or.textContent = s.arabic; or.dir = isArabicScript(s.arabic) ? "rtl" : "ltr"; d.appendChild(or); }

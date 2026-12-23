@@ -44,7 +44,7 @@ struct LocateResult: Decodable {
 enum Directory {
     /// Finds the live session within reach of this position; with `create`
     /// a new one is opened when there is none (used when starting to record).
-    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil) async throws -> LocateResult {
+    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil, isMosque: Bool = false) async throws -> LocateResult {
         guard let url = config.baseURL?.appendingPathComponent("v1/locate") else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -52,24 +52,43 @@ enum Directory {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
-        var body: [String: Any] = ["lat": lat, "lon": lon, "create": create]
-        // Mosque name for the statistics (only sent by the phone that records).
-        if create, Analytics.enabled, let place { body["place"] = place }
+        var body: [String: Any] = ["lat": lat, "lon": lon, "create": create, "stats": Analytics.enabled]
+        // Mosque name for the statistics (only sent by the phone that records,
+        // and never a street).
+        if create, Analytics.enabled, isMosque, let place { body["place"] = place; body["mosque"] = true }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(LocateResult.self, from: data)
     }
+
+    /// The code a mosque shows on its TV -> the khutbah it belongs to.
+    static func find(code: String, _ config: ServerConfig) async throws -> String? {
+        guard let base = config.baseURL?.appendingPathComponent("v1/code"),
+              var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else { throw URLError(.badURL) }
+        comps.queryItems = [URLQueryItem(name: "c", value: code)]
+        guard let url = comps.url else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 15
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode(LocateResult.self, from: data).session
+    }
 }
 
 enum ServerMessage {
-    case role(isHost: Bool)
-    case backlog([TranslatedSegment], pending: String)
+    /// `gap`: seconds since the last sound that reached the server was spoken.
+    case role(isHost: Bool, gap: Double?)
+    case backlog([TranslatedSegment], pending: String, khutbah: String?)
     case segments([TranslatedSegment])
     case pending(String)
-    case listeners(Int)
-    case reset
-    case notice(String)
+    case listeners(Int, live: Bool)
+    /// A new khutbah begins at the same place.
+    case reset(khutbah: String?)
+    /// Today's budget of the free service is used up.
+    case limit
+    /// The server forgot this place (hours later): look for the khutbah again.
+    case gone
     case sound(ok: Bool)
 }
 
@@ -158,13 +177,14 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         }
         let msg: ServerMessage?
         switch type {
-        case "role": msg = .role(isHost: (obj["role"] as? String) == "host")
-        case "backlog": msg = .backlog(segments("segments"), pending: obj["pending"] as? String ?? "")
+        case "role": msg = .role(isHost: (obj["role"] as? String) == "host", gap: (obj["gapMs"] as? Double).map { $0 / 1000 })
+        case "backlog": msg = .backlog(segments("segments"), pending: obj["pending"] as? String ?? "", khutbah: obj["khutbah"] as? String)
         case "segments": msg = .segments(segments("segments"))
         case "pending": msg = .pending(obj["arabic"] as? String ?? "")
-        case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0)
-        case "reset": msg = .reset
-        case "notice": msg = .notice(obj["text"] as? String ?? "")
+        case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0, live: obj["live"] as? Bool ?? false)
+        case "reset": msg = .reset(khutbah: obj["khutbah"] as? String)
+        case "notice": msg = .limit
+        case "gone": msg = .gone
         case "sound": msg = .sound(ok: obj["ok"] as? Bool ?? true)
         default: msg = nil
         }
@@ -201,12 +221,12 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
 
     // MARK: Host uploads
 
-    enum UploadResult { case ok, notHost, failed(String, UploadPolicy.Failure) }
+    enum UploadResult { case ok, notHost, failed(UploadPolicy.Failure) }
 
     /// `chunkID` stays the same when a chunk is sent again, so the server
     /// never counts it twice.
-    func upload(wav: Data, chunkID: String, trace: String? = nil) async -> UploadResult {
-        await post("audio", body: wav, contentType: "audio/wav", trace: trace, chunkID: chunkID)
+    func upload(wav: Data, chunkID: String, spokenAt: Date, trace: String? = nil) async -> UploadResult {
+        await post("audio", body: wav, contentType: "audio/wav", trace: trace, chunkID: chunkID, spokenAt: spokenAt)
     }
 
     /// Test run: marks the start/stop on the server right away (before any speech).
@@ -219,8 +239,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     }
 
     private func post(_ action: String, body: Data, contentType: String, trace: String? = nil,
-                      chunkID: String? = nil) async -> UploadResult {
-        guard let url = config.url(action) else { return .failed("no server", .status(404)) }
+                      chunkID: String? = nil, spokenAt: Date? = nil) async -> UploadResult {
+        guard let url = config.url(action) else { return .failed(.status(404)) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.timeoutInterval = 45
@@ -230,18 +250,18 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
         if let trace { req.setValue(trace, forHTTPHeaderField: "X-Test-Trace") }
         if let chunkID { req.setValue(chunkID, forHTTPHeaderField: "X-Chunk-ID") }
+        if let spokenAt { req.setValue(String(max(0, Int(Date().timeIntervalSince(spokenAt) * 1000))), forHTTPHeaderField: "X-Audio-Age-Ms") }
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             if code == 409 { return .notHost }
             if (200..<300).contains(code) { return .ok }
-            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let message = obj["error"] as? String, code == 503 || code == 429 {
-                return .failed(message, code == 503 ? .limitReached : .status(code))
+            if code == 503, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["code"] as? String == "limit" {
+                return .failed(.limitReached)
             }
-            return .failed("Server error \(code). The translation will continue when it recovers.", .status(code))
+            return .failed(.status(code))
         } catch {
-            return .failed(error.localizedDescription, .network)
+            return .failed(.network)
         }
     }
 }

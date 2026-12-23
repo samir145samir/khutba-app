@@ -15,7 +15,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     private let manager = CLLocationManager()
-    private var continuation: CheckedContinuation<CLLocation, Error>?
+    /// Everyone who waits for the current search (starting to record can fall
+    /// into the search of the start screen: both get the same answer).
+    private var waiting: [CheckedContinuation<CLLocation, Error>] = []
     private var best: CLLocation?
     private var timeout: DispatchWorkItem?
 
@@ -30,11 +32,22 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         return s == .denied || s == .restricted
     }
 
+    /// "Precise Location" is off: iOS only gives an area of a few kilometres.
+    var isCoarse: Bool { manager.accuracyAuthorization == .reducedAccuracy }
+
+    /// Asks (iOS dialog) for the exact position this one time.
+    @MainActor
+    func askForPrecise() async {
+        guard isCoarse else { return }
+        try? await manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "FindMosque")
+    }
+
     @MainActor
     func currentLocation() async throws -> CLLocation {
         if isDenied { throw LocationError.denied }
         return try await withCheckedThrowingContinuation { cont in
-            self.continuation = cont
+            self.waiting.append(cont)
+            guard self.waiting.count == 1 else { return }
             self.best = nil
             if self.manager.authorizationStatus == .notDetermined {
                 self.manager.requestWhenInUseAuthorization()
@@ -57,13 +70,13 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private func finish(_ result: Result<CLLocation, Error>) {
         timeout?.cancel()
         manager.stopUpdatingLocation()
-        guard let cont = continuation else { return }
-        continuation = nil
-        cont.resume(with: result)
+        let all = waiting
+        waiting = []
+        all.forEach { $0.resume(with: result) }
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        guard continuation != nil else { return }
+        guard !waiting.isEmpty else { return }
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways: begin()
         case .denied, .restricted: finish(.failure(LocationError.denied))

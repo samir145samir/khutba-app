@@ -35,6 +35,8 @@ final class AudioCapture {
     var testInput: FileInput?
     #endif
 
+    static var isAllowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
+
     static func requestPermission() async -> Bool {
         await withCheckedContinuation { cont in
             AVAudioApplication.requestRecordPermission { cont.resume(returning: $0) }

@@ -8,8 +8,13 @@ enum Theme {
     /// Slightly lifted surface: Quran box, settings rows, search field.
     static let card = dynamic(light: 0xF4F7F5, dark: 0x1C1C1E)
     static let text = dynamic(light: 0x13201A, dark: 0xF2F2F7)
-    static let secondary = dynamic(light: 0x5C6F65, dark: 0x98989F)
-    static let tertiary = dynamic(light: 0x8A9B92, dark: 0x636366)
+    static let secondary = dynamic(light: 0x4F6157, dark: 0xA6A6AD)
+    /// The quietest text. Still 4.5:1 on every surface (older eyes, dim screens).
+    static let tertiary = dynamic(light: 0x5C6F65, dark: 0x98989F)
+    /// Text and symbols on the accent colour.
+    static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x000000)
+    /// Behind warnings at the top of the khutbah.
+    static let warning = dynamic(light: 0xF6E3B8, dark: 0x3D2F0B)
     static let hairline = dynamic(light: 0xD3DDD7, dark: 0x38383A)
     static let accent = dynamic(light: 0x0A7A4B, dark: 0x30D158)
     /// Soft accent tint behind Quran verses and the selected tab.

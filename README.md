@@ -33,9 +33,16 @@ It runs before every deploy: if one khutbah breaks, the old server version stays
 ## The app itself, without a mosque
 
 Every iPhone build also runs `backend/e2e/app-test.mjs`: the app in the simulator listens to a file instead of the
-microphone (`App/Sources/AppTest.swift`, not in the release) and starts, stops and saves by itself. Scenarios: normal,
-AI and internet outage, AirPods, a call (with and without the end being reported, with a backup phone), 45 minutes.
+microphone (`App/Sources/AppTest.swift`, not in the release) and starts, stops and saves by itself. Scenarios: normal, start
+without internet, AI and internet outage, AirPods, a call (with and without the end being reported, with a backup phone), 45 minutes.
 Not covered: the real microphone, a locked screen, battery and heat.
+
+## What the app promises
+
+- The microphone listens from the first tap; without internet it keeps up to 10 minutes and sends them later.
+- A recording ends by itself after 10 minutes without speech, when the phone leaves the mosque, or after 2 hours (`AutoStop.swift`).
+- Nothing is sent before the person agreed (`ConsentView`). Privacy and help pages: `backend/src/legal.ts`.
+- Test settings (server address, test run) appear after five taps on the version number in Settings.
 
 ## Audio lab
 

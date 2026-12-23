@@ -21,8 +21,9 @@ const RUNS = Number(arg("runs", "300")), SEED = Number(arg("seed", "1")), PAR = 
 const ONLY = arg("only", null);
 const PORT = 8797, AI_PORT = 8798, BASE = `http://127.0.0.1:${PORT}`;
 const WORD = 20;            // ms per spoken word (0.4 s in reality)
-const RING = 25;            // a backup phone keeps the last 10 s = 25 words
-const HOST_SILENT_MS = 1000, END_FLUSH_MS = 300;
+const RING = 112;           // a backup phone keeps the last 45 s = 112 words
+const MARGIN = 8;           // and sends about 3 s more than what is missing
+const HOST_SILENT_MS = 1000, END_FLUSH_MS = 300, HOST_GRACE_MS = 500, NEW_KHUTBAH_MS = 6000, PIECE_CHARS = 200;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Seeded random numbers: the same seed gives the same khutbah and faults. */
@@ -72,7 +73,7 @@ function startAI() {
       const run = Math.floor((indexOf(0, words[0])) / 5000), plan = runs.get(run);
       if (!plan) { s.statusCode = 400; return s.end("unknown khutbah"); }
       await sleep(80 + plan.hash(words.length) * 150);
-      if (plan.translateFails(indexOf(run, words[0])) >= hits(`t${run}:${words[0]}`)) return fail();
+      if (plan.down || plan.translateFails(indexOf(run, words[0])) >= hits(`t${run}:${words[0]}`)) return fail();
       const pieces = user.pending.split(".").map((x) => x.trim());
       let rest = pieces.pop();
       if (user.flush && rest) { pieces.push(rest); rest = ""; }
@@ -86,7 +87,7 @@ function startAI() {
 async function startServer() {
   const dir = mkdtempSync(join(tmpdir(), "khutba-sim-"));
   const env = join(dir, "vars");
-  writeFileSync(env, `STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:${AI_PORT}\nTRANSLATE_BASE_URL=http://127.0.0.1:${AI_PORT}\nHOST_SILENT_MS=${HOST_SILENT_MS}\nEND_FLUSH_MS=${END_FLUSH_MS}\nDAILY_BUDGET_USD=100000\n`);
+  writeFileSync(env, `STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:${AI_PORT}\nTRANSLATE_BASE_URL=http://127.0.0.1:${AI_PORT}\nHOST_SILENT_MS=${HOST_SILENT_MS}\nEND_FLUSH_MS=${END_FLUSH_MS}\nHOST_GRACE_MS=${HOST_GRACE_MS}\nNEW_KHUTBAH_MS=${NEW_KHUTBAH_MS}\nPIECE_CHARS=${PIECE_CHARS}\nDAILY_BUDGET_USD=100000\n`);
   const p = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--ip", "127.0.0.1", "--env-file", env, "--persist-to", dir, "--log-level", "error"],
     { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
@@ -121,16 +122,18 @@ class Phone {
   }
   say(o) { try { this.ws.send(JSON.stringify(o)); } catch { /* closed */ } }
   handle(m) {
-    if (m.type === "backlog") { this.segs = [...m.segments]; this.pending = m.pending; }
+    if (m.type === "backlog") { this.segs = [...m.segments]; this.pending = m.pending; this.khutbah = m.khutbah; }
+    if (m.type === "reset") { this.old = this.segs; this.segs = []; this.pending = ""; this.khutbah = m.khutbah; }
     if (m.type === "segments") this.segs.push(...m.segments);
     if (m.type === "pending") this.pending = m.arabic;
-    if (m.type === "role" && this.wants) this.setUploading(m.role === "host");
+    if (m.type === "role" && this.wants) this.setUploading(m.role === "host", m.gapMs);
   }
   record() { this.wants = true; this.heard = this.k.now(); this.say({ type: "canHost", value: true }); this.loop ??= this.cutter(); this.up ??= this.uploader(); }
-  setUploading(on) {
+  setUploading(on, gapMs) {
     if (on === this.uploading) return;
     this.uploading = on;
-    if (on) this.from = Math.max(this.heard, this.k.now() - RING); // what the backup heard comes first
+    // Taking over: exactly what is missing comes first, from the own buffer.
+    if (on) this.from = Math.max(this.heard, this.k.now() - RING, gapMs === undefined ? 0 : this.k.now() - Math.ceil(gapMs / WORD) - MARGIN);
   }
   cut() {
     const to = this.k.now();
@@ -161,11 +164,11 @@ class Phone {
   }
   async post(c) {
     if (this.dead) return 0;
-    if (this.silent) return 0;
+    if (this.silent || this.offline) return 0;
     const net = this.k.net();
     if (net === "unsent") return 0;
     try {
-      const r = await fetch(`${BASE}/v1/session/${this.k.sid}/audio`, { method: "POST", headers: { "x-device-id": this.id, "x-chunk-id": c.id }, body: wav(this.k.run, c.from, c.to) });
+      const r = await fetch(`${BASE}/v1/session/${this.k.sid}/audio`, { method: "POST", headers: { "x-device-id": this.id, "x-chunk-id": c.id, "x-audio-age-ms": String(Math.max(0, (this.k.now() - c.to) * WORD)) }, body: wav(this.k.run, c.from, c.to) });
       await r.text();
       if (this.silent) return 0;
       return net === "answerLost" ? 0 : r.status;
@@ -207,13 +210,13 @@ async function khutbah(seed, run) {
     sttFails: (from) => (hash(from + 1e5) < badAI ? 1 + Math.floor(hash(from + 2e5) * 2) : 0),
     translateFails: (w) => (hash(w + 3e5) < badAI ? 1 + Math.floor(hash(w + 4e5) * 2) : 0),
   });
-  const story = pick(["calm", "stop", "stopOldApp", "handover", "dies", "goesSilent", "pause", "reconnect"]);
+  const story = pick(["calm", "stop", "stopOldApp", "handover", "dies", "goesSilent", "pause", "reconnect", "flaky", "aiDown", "second"]);
   const late = 1 + Math.floor(rand() * 4), length = 220 + Math.floor(rand() * 120);
   const at = async (w) => { while (k.now() < w) await sleep(5); };
 
   const host = new Phone(k, "host", pick(LANGS)), readers = [], all = [host];
   await host.open(); k.t0 = Date.now(); host.record();
-  const needsBackup = ["handover", "dies", "goesSilent"].includes(story);
+  const needsBackup = ["handover", "dies", "goesSilent", "flaky"].includes(story);
   let backup = null;
   const jobs = [];
   if (needsBackup) jobs.push((async () => { await at(20); backup = new Phone(k, "backup", pick(LANGS)); all.push(backup); await backup.open(); backup.record(); })());
@@ -234,10 +237,16 @@ async function khutbah(seed, run) {
     if (story === "dies") { crash = true; host.die(); last = backup; }
     if (story === "goesSilent") { crash = true; host.silent = true; last = backup; }
     if (story === "pause") { await host.stop(); await sleep(200); host.record(); }
+    if (story === "aiDown") { runs.get(run).down = true; await sleep(150 * WORD); runs.get(run).down = false; }
+    // A short network drop at the recording phone while a backup phone listens.
+    if (story === "flaky") { crash = true; host.offline = true; host.ws.close(); await sleep(60 + rand() * 1200); host.offline = false; await host.open(); }
+    // Long silence, then somebody speaks again: a new khutbah.
+    if (story === "second") { await host.stop(); await sleep(NEW_KHUTBAH_MS + 600); k.second = k.now(); host.record(); }
     if (story === "reconnect") { host.ws.close(); await sleep(100); await host.open(); }
   })());
   await Promise.all(jobs);
-  await at(length);
+  await at(Math.max(length, (k.second ?? 0) + 60));
+  if (story === "flaky") { await host.stop(); last = backup; }
   await last.stop({ oldApp: story === "stopOldApp" });
   await sleep(END_FLUSH_MS + 500);
 
@@ -245,23 +254,32 @@ async function khutbah(seed, run) {
   const errors = [], check = new Phone(k, "check", "en");
   await check.open(); await sleep(150);
   // The AI may fail twice on the last sentence too: the server tries again.
-  for (let i = 0; i < 60 && check.pending; i++) await sleep(100);
+  for (let i = 0; i < (story === "aiDown" ? 250 : 60) && check.pending; i++) await sleep(100);
   await sleep(400);
   const wordsOf = (p, withPending) => [...p.segs.map((s) => s.arabic), withPending ? p.pending : ""].join(" ").replace(/\./g, " ").trim().split(/\s+/).filter(Boolean).map((w) => indexOf(run, w));
   const ranges = (a) => a.reduce((o, x) => { const l = o.at(-1); if (l && x === l[1] + 1) l[1] = x; else o.push([x, x]); return o; }, []).map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(", ");
   const got = wordsOf(check, true), want = new Set();
-  for (const c of k.accepted) for (let i = c.from; i < c.to; i++) want.add(i);
+  for (const c of k.accepted) if (c.from >= (k.second ?? 0)) for (let i = c.from; i < c.to; i++) want.add(i);
   const lost = [...want].sort((a, b) => a - b).filter((i) => !got.includes(i));
   const seen = new Set(), twice = got.filter((x) => seen.has(x) || !seen.add(x));
   if (lost.length) errors.push(`words lost: ${ranges(lost)}`);
   // One or two repeated words at a handover cannot be told apart from normal speech.
   if (twice.length > (needsBackup ? 2 : 0)) errors.push(`words twice: ${ranges(twice)}`);
   if (!twice.length && got.some((x, i) => i && x < got[i - 1])) errors.push("words in the wrong order");
-  if (check.pending) errors.push("last sentence never translated");
+  if (check.pending) errors.push(`last sentence never translated (${check.pending.split(" ").length} words wait)`);
   if (!crash && k.refused.length) errors.push(`recording refused: ${k.refused.map((c) => `${c.phone} ${c.from}-${c.to - 1}`).join(", ")}`);
   if (story === "handover" && slowHandover < RING - 5) {
     const gap = []; for (let i = Math.min(...want); i < Math.max(...want); i++) if (!want.has(i)) gap.push(i);
     if (gap.length) errors.push(`gap at the handover: ${ranges(gap)}`);
+  }
+  if (story === "flaky") {
+    // Nothing the mosque heard may be missing, whoever recorded it.
+    const gap = []; for (let i = Math.min(...want); i < Math.max(...want); i++) if (!got.includes(i)) gap.push(i);
+    if (gap.length) errors.push(`gap after a network drop: ${ranges(gap)}`);
+  }
+  if (story === "second") {
+    if (got.some((i) => i < k.second)) errors.push("the second khutbah still contains the first");
+    if (!host.old?.length) errors.push("phones were not told that a new khutbah began");
   }
   if ((story === "dies" || story === "goesSilent") && Math.max(...want) < length - 5) errors.push("backup phone did not take over");
   const truth = check.segs.map((s) => s.arabic).join("|");
