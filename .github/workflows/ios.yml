@@ -80,6 +80,7 @@ jobs:
           shoot 01-onboarding light
           shoot 01c-onboarding-dark dark
           shoot 01f-onboarding-dark-de dark -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 01g-onboarding-dark-tr dark -AppleLanguages "(tr)" -AppleLocale tr_TR
           # Location not decided: the start screen leads to it.
           shoot 01b-no-location dark -skipOnboarding
           # Launch screen and the fade into the app.
@@ -116,6 +117,10 @@ jobs:
             shoot "22-$S-dark-de" dark "${L[@]}" -showState $S -AppleLanguages "(de)" -AppleLocale de_DE
           done
           shoot 23-code light "${L[@]}" -showCode YES
+          shoot 27-tv light "${L[@]}" -showTV YES
+          shoot 27b-tv-dark-de dark "${L[@]}" -showTV YES -AppleLanguages "(de)" -AppleLocale de_DE
+          # For the Turkish start page.
+          shoot 04f-ready-dark-tr dark "${L[@]}" -AppleLanguages "(tr)" -AppleLocale tr_TR
           shoot 24-arabic-reader dark "${L[@]}" -showState sound -targetLang ar -AppleLanguages "(ar)"
           # Very large text (iOS setting) and the largest size in the app.
           xcrun simctl ui "$UDID" content_size accessibility-large || true
@@ -159,6 +164,10 @@ jobs:
           xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -initialTab library -AppleLanguages "(de)" -AppleLocale de_DE
           sleep 5
           xcrun simctl io "$UDID" screenshot screenshots/08c-library-dark-de.png
+          xcrun simctl terminate "$UDID" "$BID" || true
+          xcrun simctl launch "$UDID" "$BID" -skipOnboarding -backendURL http://127.0.0.1:8787 -initialTab library -AppleLanguages "(tr)" -AppleLocale tr_TR
+          sleep 5
+          xcrun simctl io "$UDID" screenshot screenshots/08d-library-dark-tr.png
           xcrun simctl ui "$UDID" appearance light
 
           xcrun simctl terminate "$UDID" "$BID" || true

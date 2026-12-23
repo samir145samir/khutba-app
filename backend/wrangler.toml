@@ -23,6 +23,15 @@ crons = ["0 19 * * 5"]
 # Landing page (public/). Static files are served before the worker runs.
 [assets]
 directory = "./public"
+binding = "ASSETS"
+# "/" goes through the worker first: it picks the visitor's language.
+run_worker_first = ["/"]
+
+# Start pages (de, en, tr) and the Quran data for browsers are made from
+# site/ and Packages/KhutbaCore before every deploy and local start.
+[build]
+command = "node site/build.mjs"
+watch_dir = ["src", "site"]
 
 # Workers AI: Whisper as reserve and as second opinion on the sound.
 [ai]

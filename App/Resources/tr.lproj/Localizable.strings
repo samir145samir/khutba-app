@@ -20,7 +20,6 @@
 "Live khutbah, %lld reading" = "Canlı hutbe, %lld kişi okuyor";
 "Manuscript" = "Metin";
 "No khutbahs yet" = "Henüz hutbe yok";
-"Open this address in the browser of a smart TV, laptop or tablet connected to a projector. It shows the translation in large text, with a code people can scan to read on their own phone." = "Bu adresi bir akıllı TV’nin ya da projeksiyona bağlı bir dizüstü bilgisayarın veya tabletin tarayıcısında aç. Çeviri büyük yazıyla, insanların kendi telefonlarında okumak için tarayabileceği bir kodla birlikte gösterilir.";
 "Plays a sample khutbah without using the microphone." = "Mikrofonu kullanmadan örnek bir hutbe oynatır.";
 "Quran text and the verified Quran translations come from QuranEnc (Russian: Elmir Kuliev via Tanzil) and are stored on your phone. Translations of the khutbah itself are made by AI and can contain mistakes." = "Kur’an metni ve doğrulanmış mealler QuranEnc’ten gelir (Rusça: Tanzil üzerinden Elmir Kuliev) ve telefonunda saklanır. Hutbenin çevirileri yapay zekâ tarafından yapılır ve hata içerebilir.";
 "Read along" = "Takip et";
@@ -32,7 +31,6 @@
 "Share live link" = "Canlı bağlantıyı paylaş";
 "Share text so far" = "Şimdiye kadarki metni paylaş";
 "Show original text" = "Orijinal metni göster";
-"Show on a TV screen" = "TV ekranında göster";
 "Start recording" = "Kaydı başlat";
 "Text size" = "Yazı boyutu";
 "This khutbah was deleted." = "Bu hutbe silindi.";
@@ -143,3 +141,10 @@
 "Summary" = "Özet";
 "Translated live with Open Khutbah. An AI made the translation, it can contain mistakes." = "Open Khutbah ile canlı çevrildi. Çeviriyi yapay zekâ yaptı, hatalar içerebilir.";
 "What your phone has heard is not sent yet and would be lost." = "Telefonunun duydukları henüz gönderilmedi ve kaybolur.";
+"TV in the mosque" = "Camideki televizyon";
+"For mosques" = "Camiler için";
+"Shows the translation in large text in the prayer hall. Set it up once while you are in the mosque." = "Çeviriyi namaz salonunda büyük yazıyla gösterir. Camideyken bir kez ayarla.";
+"Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week." = "Bu adresi bir kez televizyonun tarayıcısında ya da projektöre bağlı bir dizüstünde aç. Her hafta aynı kalır.";
+"As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "Camide biri Çevir'e dokunur dokunmaz metin televizyonda kendiliğinden görünür. Herkes oradaki kodu tarayıp kendi dilinde okuyabilir.";
+"Try again" = "Yeniden dene";
+"Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "Telefonun tam olarak nerede olduğunu bilmiyor. Konumu aç ve camide yeniden dene.";

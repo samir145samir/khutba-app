@@ -45,7 +45,7 @@ public final class QuranIndex: @unchecked Sendable {
         for s in file.surahs {
             for (i, pair) in s.v.enumerated() where pair.count == 2 {
                 vs.append(QuranVerse(surah: s.n, ayah: i + 1, surahName: s.name,
-                                     arabic: pair[0], english: pair[1], number: vs.count))
+                                     arabic: Self.readable(pair[0]), english: pair[1], number: vs.count))
             }
         }
         verses = vs
@@ -55,6 +55,22 @@ public final class QuranIndex: @unchecked Sendable {
         for (k, set) in bigramSets.enumerated() {
             for b in set { index[b, default: []].append(k) }
         }
+    }
+
+    /// The source writes the open tanween with signs that only its own font
+    /// draws as tanween; the iPhone would show another vowel. Same reading,
+    /// with the ordinary signs.
+    static func readable(_ text: String) -> String {
+        var out = String.UnicodeScalarView()
+        for s in text.unicodeScalars {
+            switch s.value {
+            case 0x0657: out.append("\u{064B}")
+            case 0x065E: out.append("\u{064C}")
+            case 0x0656: out.append("\u{064D}")
+            default: out.append(s)
+            }
+        }
+        return String(out)
     }
 
     static func bigrams(_ w: [String]) -> Set<Bigram> {

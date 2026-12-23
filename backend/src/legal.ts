@@ -12,7 +12,7 @@ function pick(request: Request): Lang {
 function page(lang: Lang, title: string, body: string): Response {
   const other = lang === "de" ? "en" : "de";
   const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${title} · Open Khutbah</title><meta name="theme-color" content="#0a0f0d"><style>
+<title>${title} · Open Khutbah</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><meta name="theme-color" content="#0a0f0d"><style>
 @font-face{font-family:Atkinson;src:url(/assets/atk-400.woff2) format("woff2");font-weight:400}
 @font-face{font-family:Atkinson;src:url(/assets/atk-700.woff2) format("woff2");font-weight:700}
 *{box-sizing:border-box}body{margin:0;background:#0a0f0d;color:#e9eeeb;font:18px/1.6 Atkinson,-apple-system,system-ui,sans-serif}
@@ -41,13 +41,14 @@ export function privacyPage(request: Request): Response {
 <p>Auf unserem Server bleibt der Text einer Khutba, bis 90 Minuten lang niemand mehr gesprochen hat. Alle, die am selben Ort mitlesen oder den Link haben, können ihn sehen. Dein Archiv ist auf deinem Handy gespeichert, nicht bei uns. Löschst du dort eine Khutba, ist sie weg.</p>
 <h2>Der Standort</h2>
 <p>Dein Standort dient dazu, die Khutba in deiner Moschee zu finden. Er geht an unseren Server und an Apple Karten, das den Namen der Moschee kennt. Gespeichert wird nur der Ort, an dem eine Khutba beginnt, auf etwa zehn Meter gerundet und bis einige Stunden nach der letzten Aktivität. Wir zeigen ihn niemandem. Ohne Standort kannst du den Code eingeben, den der Fernseher in der Moschee zeigt.</p>
+<p>Richtest du für eine Moschee die feste Adresse für den Fernseher ein, speichern wir diesen Ort, ebenfalls auf etwa zehn Meter gerundet und ohne Angaben zu dir. Wir löschen ihn, wenn die Adresse 400 Tage lang niemand geöffnet hat.</p>
 <h2>Die Statistik</h2>
 <p>Wir zählen, wie viele Handys mitlesen, in welchen Sprachen, Ländern und Städten, und wie oft Funktionen benutzt werden. Dazu gehört der Ort der Moschee, auf etwa 100 Meter gerundet. Wir löschen ihn 400 Tage nach der letzten Khutba dort. Tagessummen bleiben ohne feste Frist, enthalten aber keine Person und kein Handy. In den Einstellungen kannst du die Statistik ausschalten. Dann zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest. Der Ort der Khutba wird dann nur so lange gespeichert, wie andere sie finden sollen (siehe Standort).</p>
 <h2>Die Geräte-Kennung</h2>
 <p>Dein Handy erzeugt eine zufällige Kennung, damit der Server weiß, welches Handy gerade zuhört. Sie enthält weder Namen noch Telefonnummer. Löschst du die App, ist sie weg.</p>
 <h2>Wer die Daten verarbeitet</h2>
 <table><tr><td>Cloudflare</td><td>Server, Schutz vor Überlastung, Kontrolle der Tonqualität, Ersatz für OpenAI bei Ausfall</td></tr><tr><td>OpenAI, USA</td><td>Ton zu Text, Übersetzung, Zusammenfassung</td></tr><tr><td>Apple</td><td>Suche nach dem Namen der Moschee</td></tr><tr><td>Telegram</td><td>Kurze Meldungen an uns, zum Beispiel bei Störungen oder einer neuen Moschee, ohne Angaben zu Personen</td></tr></table>
-<p>Die Website setzt keine Cookies. Sie zählt Aufrufe, ohne dich wiederzuerkennen. Die Leseseite im Browser merkt sich deine Sprache und eine zufällige Kennung. Sie lädt ein Hilfsprogramm für den QR-Code von cdnjs (Cloudflare).</p>
+<p>Die Website setzt keine Cookies. Sie zählt Aufrufe, ohne dich wiederzuerkennen. Die Leseseite im Browser merkt sich deine Sprache und eine zufällige Kennung.</p>
 <h2>Deine Rechte</h2>
 <p>Grundlage für Ton und Standort ist deine Zustimmung. Du kannst sie jederzeit in den iPhone-Einstellungen unter Open Khutbah zurücknehmen. Du kannst Auskunft, Berichtigung und Löschung verlangen und dich bei einer Datenschutzbehörde beschweren. Weil wir dich nicht kennen, brauchen wir dafür Ort und Uhrzeit der Khutba. Schreib uns an ${MAIL}.</p>
 <h2>Für Moscheen</h2>
@@ -64,13 +65,14 @@ export function privacyPage(request: Request): Response {
 <p>On our server the text of a khutbah stays until nobody has spoken for 90 minutes. Everyone who reads along at the same place or has the link can see it. Your archive is stored on your phone, not with us. If you delete a khutbah there, it is gone.</p>
 <h2>Your location</h2>
 <p>Your location is used to find the khutbah in your mosque. It goes to our server and to Apple Maps, which knows the name of the mosque. Only the place where a khutbah starts is stored, rounded to about ten metres, until a few hours after the last activity. We show it to nobody. Without location you can enter the code shown on the mosque's TV.</p>
+<p>If you set up the fixed TV address for a mosque, we store that place, also rounded to about ten metres and without anything about you. We delete it when nobody has opened the address for 400 days.</p>
 <h2>Statistics</h2>
 <p>We count how many phones read along, in which languages, countries and cities, and how often features are used. This includes the place of the mosque, rounded to about 100 metres. We delete it 400 days after the last khutbah there. Daily totals are kept without a fixed limit but contain no person and no phone. You can turn statistics off in Settings. We then count neither your phone nor the mosque where you start a khutbah. The place of the khutbah is then only stored as long as others need to find it (see Your location).</p>
 <h2>Device number</h2>
 <p>Your phone creates a random number so the server knows which phone is listening. It contains no name and no phone number. If you delete the app, it is gone.</p>
 <h2>Who processes the data</h2>
 <table><tr><td>Cloudflare</td><td>Server, protection against overload, sound quality check, replacement when OpenAI fails</td></tr><tr><td>OpenAI, USA</td><td>Sound to text, translation, summary</td></tr><tr><td>Apple</td><td>Finding the name of the mosque</td></tr><tr><td>Telegram</td><td>Short messages to us, for example about faults or a new mosque, without details about people</td></tr></table>
-<p>The website sets no cookies. It counts visits without recognising you. The reading page in the browser remembers your language and a random number. It loads a small helper for the QR code from cdnjs (Cloudflare).</p>
+<p>The website sets no cookies. It counts visits without recognising you. The reading page in the browser remembers your language and a random number.</p>
 <h2>Your rights</h2>
 <p>Sound and location are processed because you agreed. You can withdraw that at any time in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
 <h2>For mosques</h2>

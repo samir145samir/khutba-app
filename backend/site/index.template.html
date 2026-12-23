@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Open Khutbah · Die Freitagspredigt live übersetzt</title>
-<meta name="description" content="Open Khutbah übersetzt die Freitagspredigt live, Satz für Satz. Kostenlos für immer. Keine Werbung, keine Käufe, sichere Daten.">
+<title>{{title}}</title>
+{{head}}
+<link rel="canonical" href="https://openkhutbah.com{{path}}"><link rel="alternate" hreflang="de" href="https://openkhutbah.com/?l=de"><link rel="alternate" hreflang="en" href="https://openkhutbah.com/en/"><link rel="alternate" hreflang="tr" href="https://openkhutbah.com/tr/"><link rel="alternate" hreflang="x-default" href="https://openkhutbah.com/">
 <meta name="theme-color" content="#070a09">
 <style>
-@font-face{font-family:Naskh;src:url(assets/naskh.woff2) format("woff2")}
-@font-face{font-family:"Amiri Quran";src:url(assets/amiri-quran.woff2) format("woff2")}
-@font-face{font-family:Atkinson;src:url(assets/atk-400.woff2) format("woff2");font-weight:400}
-@font-face{font-family:Atkinson;src:url(assets/atk-700.woff2) format("woff2");font-weight:700}
-@font-face{font-family:Kufi;src:url(assets/reem-600.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Naskh;src:url(/assets/naskh.woff2) format("woff2")}
+@font-face{font-family:"Amiri Quran";src:url(/assets/amiri-quran.woff2) format("woff2")}
+@font-face{font-family:Atkinson;src:url(/assets/atk-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Atkinson;src:url(/assets/atk-700.woff2) format("woff2");font-weight:700}
+@font-face{font-family:Kufi;src:url(/assets/reem-600.woff2) format("woff2");font-weight:600}
 *{box-sizing:border-box;margin:0}
 html,body{background:#070a09;color:#eef0ea;font-family:Atkinson,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 .stage{position:relative;height:100svh;overflow:hidden;background:#0d1311}
@@ -207,12 +208,37 @@ body{background:#000}
 .soon{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 16px;border-radius:21px;background:#f2f2f7;color:#000;font-weight:600;font-size:15px}
 .glassbar nav{margin-left:auto;display:flex;gap:18px;padding-right:8px}.glassbar nav a{color:#98989f;text-decoration:none;font-size:14px}
 .fbar .c{text-align:center;color:#636366;font-size:13px;margin-top:18px}
-@media (max-width:760px){.tvw{grid-template-columns:1fr}.ap{padding-top:90px}.glassbar{border-radius:28px;justify-content:center}.glassbar nav{margin-left:0}}
+@media (max-width:760px){.tvw{grid-template-columns:minmax(0,1fr)}.ap{padding-top:90px}.glassbar{border-radius:28px;justify-content:center}.glassbar nav{margin-left:0}}
 a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
+
+/* The sentence that says what this is, there from the first moment. */
+.stage::before{content:"";position:absolute;z-index:2;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(5,8,7,.92),rgba(5,8,7,.62) 55%,rgba(5,8,7,0));pointer-events:none}
+.top{align-items:flex-start}.tnav{display:flex;gap:18px;align-items:center;margin-top:4px}.tnav .sw{color:#a9b3ad;font-size:14px;text-decoration:none}
+.head{position:absolute;z-index:4;left:24px;right:24px;top:84px;transition:opacity .5s}
+.head h1{font-family:Kufi,"Turk",sans-serif;font-weight:600;font-size:clamp(26px,8vw,40px);line-height:1.1;color:#f3f1ea;text-wrap:balance}
+.head p{font-size:17px;line-height:1.4;color:#c6cec9;margin-top:10px}
+.cine{top:232px}.cine .ar{text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 18px rgba(0,0,0,.8)}
+.head h1,.end h2{word-spacing:.1em}
+#story{overflow-x:clip}
+.play{left:24px;top:auto;bottom:calc(52px + env(safe-area-inset-bottom));transform:none}
+.play.gone{display:none}
+.hint{left:24px;transform:none;animation:none}
+.end{visibility:hidden;transition:opacity .8s,visibility 0s .8s}.end.on{visibility:visible;transition:opacity .8s}
+.end h2{font-family:Kufi,sans-serif;font-weight:600;font-size:clamp(36px,6vw,68px);line-height:1.05}
+@media (min-aspect-ratio:1/1){.head{left:max(24px,5vw);right:auto;width:min(36vw,560px);top:16vh}.head h1{font-size:clamp(34px,4vw,60px)}.head p{font-size:clamp(17px,1.4vw,21px)}.cine{top:calc(24% + 4px);left:46%;padding:0 22px 0 0}.play,.hint{left:max(24px,5vw)}.stage::before{height:100%;background:linear-gradient(90deg,rgba(5,8,7,.86),rgba(5,8,7,.5) 34%,rgba(5,8,7,0) 52%)}}
+.store:not([href]),.soon:not([href]){background:none;color:#eef0ea;padding:0}
+.langs{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:28px;font-size:clamp(20px,2.4vw,28px);line-height:1.45;font-weight:600;color:#d6d9d6}
+.steps3{list-style:none;padding:0;margin:34px 0 0;max-width:680px;counter-reset:s}
+.steps3 li{counter-increment:s;position:relative;padding:16px 0 16px 44px;border-top:1px solid #2c2c2e;font-size:18px;line-height:1.45;color:#d6d9d6}
+.steps3 li::before{content:counter(s);position:absolute;left:0;top:16px;color:#30d158;font-weight:700}
+.tv2{width:100%;min-width:0}.cap{height:auto;min-height:52px;padding:10px 20px}
+.tvi.cur{border-left:0;box-shadow:inset 4px 0 0 #30d158}.tvi.cur .t{font-size:clamp(20px,3.2vw,38px);line-height:1.15}.tvi{border-bottom:0}
+.note{color:#98989f}.glassbar nav a{padding:6px 0}.glassbar nav{flex-wrap:wrap}.fbar .c{color:#8e8e93}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="story" id="story"><section class="stage pin" aria-label="Eine Khutba in einer Moschee, mit Untertiteln, die vom Arabischen in andere Sprachen wechseln">
+<div class="story" id="story"><section class="stage pin" aria-label="{{sceneLabel}}">
 <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 <defs>
  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1210"/><stop offset=".7" stop-color="#18211d"/><stop offset="1" stop-color="#1b2520"/></linearGradient>
@@ -272,14 +298,14 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 <g id="dust" fill="#fff6dc"></g>
 <rect width="1600" height="900" fill="url(#vig)"/>
 </svg>
-<div class="top"><img src="assets/logo-light.png" alt="Open Khutbah"><a class="nav" href="#moscheen">Für Moscheen</a></div>
-<button class="play" id="play"><div class="c"><svg width="30" height="30" viewBox="0 0 24 24" fill="#eef0ea" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></div><span>Mit Ton ansehen · 35 Sek.</span></button>
-<div class="tag" id="tag">Echte Khutba · Ausschnitt</div>
-<button class="mute" id="mute" aria-label="Ton aus"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+<div class="top"><img src="/assets/logo-light.png" alt="Open Khutbah"><nav class="tnav"><a class="nav" href="#moscheen">{{forMosques}}</a>{{switch}}</nav></div>
+<div class="head" id="head"><h1>{{h1}}</h1><p>{{h1sub}}</p></div>
+<button class="play" id="play"><div class="c"><svg width="30" height="30" viewBox="0 0 24 24" fill="#eef0ea" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></div><span>{{play}}</span></button>
+<button class="mute" id="mute" aria-label="{{mute}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16 9a4 4 0 0 1 0 6"/></svg></button>
 <div class="end" id="end"><div class="w">
- <h1>Ein Handy hört zu. Alle in der Moschee lesen mit.</h1>
- <p>Kostenlos. Für immer. Keine Werbung. Keine Käufe.</p>
- <div class="row"><a class="store cta" data-cta><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg><span class="ctl">Bald im App Store</span></a><button class="again" id="again">Nochmal ansehen</button></div>
+ <h2>{{end}}</h2>
+ <p>{{endsub}}</p>
+ <div class="row"><a class="store cta" data-cta><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg><span class="ctl">{{soon}}</span></a><button class="again" id="again">{{again}}</button></div>
 </div></div>
 <div class="cine" id="cine"><div class="ar" id="car"></div></div>
 <div class="fg" id="fg">
@@ -301,65 +327,80 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
  <div class="scr" id="scr"></div>
 </div>
 <div class="dim" id="dim"></div>
-<div class="iph" id="iph" aria-label="Die App Open Khutbah übersetzt die Khutba live">
+<div class="iph" id="iph" aria-label="{{phoneLabel}}">
  <div class="scrn" id="scrn">
   <div class="aglow"></div>
   <div class="sbar"><span>9:41</span><i class="isl"></i><span class="sic"><svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><path d="M9 2.2a10 10 0 0 1 7.3 3.1l1.2-1.2A11.7 11.7 0 0 0 9 .5 11.7 11.7 0 0 0 .5 4.1l1.2 1.2A10 10 0 0 1 9 2.2zm0 3.4a6.6 6.6 0 0 1 4.9 2.1l1.2-1.2A8.3 8.3 0 0 0 9 3.9 8.3 8.3 0 0 0 2.9 6.5l1.2 1.2A6.6 6.6 0 0 1 9 5.6zm0 3.4a3.2 3.2 0 0 1 2.5 1.1L9 12.6 6.5 10.1A3.2 3.2 0 0 1 9 9z"/></svg><i class="bat"><b></b></i></span></div>
   <div class="ahd"><i class="gdot"></i><b>Masjid Al-Iman</b><span class="gb"><svg width="17" height="20" viewBox="0 0 17 20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 13V1.5M4.5 5.5l4-4 4 4M5 8.5H2.5v10h12v-10H12"/></svg></span><span class="gb"><svg width="14" height="14" viewBox="0 0 14 14" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></span></div>
   <div class="afeed" id="feed"></div>
-  <div class="lis"><i></i><i></i><i></i><span>Hört zu…</span></div>
-  <div class="tabb"><div class="tb on"><svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="#30d158" stroke-width="2.2" stroke-linecap="round"><circle cx="15" cy="11" r="2.6" fill="#30d158" stroke="none"/><path d="M10.5 6.5a6.4 6.4 0 0 0 0 9M19.5 6.5a6.4 6.4 0 0 1 0 9M7 3a11 11 0 0 0 0 16M23 3a11 11 0 0 1 0 16"/></svg><span>Live</span></div><div class="tb"><svg width="26" height="22" viewBox="0 0 26 22" fill="#fff"><rect x="2" y="2" width="5" height="18" rx="1"/><rect x="9" y="5" width="5" height="15" rx="1"/><path d="M16 4.5l4.5-1.3 4.4 15.6-4.5 1.3z"/></svg><span>Archiv</span></div></div>
+  <div class="lis"><i></i><i></i><i></i><span>{{listening}}</span></div>
+  <div class="tabb"><div class="tb on"><svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="#30d158" stroke-width="2.2" stroke-linecap="round"><circle cx="15" cy="11" r="2.6" fill="#30d158" stroke="none"/><path d="M10.5 6.5a6.4 6.4 0 0 0 0 9M19.5 6.5a6.4 6.4 0 0 1 0 9M7 3a11 11 0 0 0 0 16M23 3a11 11 0 0 1 0 16"/></svg><span>{{tabLive}}</span></div><div class="tb"><svg width="26" height="22" viewBox="0 0 26 22" fill="#fff"><rect x="2" y="2" width="5" height="18" rx="1"/><rect x="9" y="5" width="5" height="15" rx="1"/><path d="M16 4.5l4.5-1.3 4.4 15.6-4.5 1.3z"/></svg><span>{{tabArchive}}</span></div></div>
  </div>
  <svg class="hands" viewBox="0 0 226 420" aria-hidden="true"><path d="M-22 344C-8 314 18 322 24 354L28 470L-36 470Z" fill="#030505"/><path d="M202 324C228 314 246 336 238 374L222 470L172 470Z" fill="#030505"/></svg>
 </div>
-<div class="hint" id="hint">Weiter scrollen<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+<div class="hint" id="hint">{{scroll}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
 </section></div>
 <section class="ap screens">
- <h2>Mehr braucht es nicht.</h2>
+ <h2>{{s1}}</h2>
  <div class="row3">
-  <figure><img src="assets/app-one-phone.jpg" alt="Erklärbildschirm der App: Ein Handy hört zu, alle in der Moschee lesen mit" loading="lazy"><figcaption><b>Ein Handy hört zu.</b>Alle in der Moschee teilen sich eine Übersetzung. Fällt eins aus, springt das nächste ein.</figcaption></figure>
-  <figure><img src="assets/app-start.jpg" alt="Startbildschirm der App mit dem Knopf Übersetzen" loading="lazy"><figcaption><b>Ein Knopf.</b>Tippe auf Übersetzen, wenn die Khutba beginnt. Kein Code, kein Konto.</figcaption></figure>
-  <figure><img src="assets/app-archive.jpg" alt="Archiv der App mit gespeicherten Khutbas" loading="lazy"><figcaption><b>Dein Archiv.</b>Jede Khutba, die du mitgelesen hast, bleibt auf deinem Handy.</figcaption></figure>
+  <figure><img src="/assets/app-one-phone-{{pics}}.jpg" alt="{{p1alt}}" loading="lazy"><figcaption><b>{{p1}}</b>{{p1t}}</figcaption></figure>
+  <figure><img src="/assets/app-start-{{pics}}.jpg" alt="{{p2alt}}" loading="lazy"><figcaption><b>{{p2}}</b>{{p2t}}</figcaption></figure>
+  <figure><img src="/assets/app-archive-{{pics}}.jpg" alt="{{p3alt}}" loading="lazy"><figcaption><b>{{p3}}</b>{{p3t}}</figcaption></figure>
  </div>
 </section>
 <section class="ap">
- <h2>Unser Versprechen</h2>
- <p class="sub">Andere islamische Apps haben Standortdaten ihrer Nutzer weiterverkauft. Bei uns gibt es nichts zu verkaufen: Wer du bist, wissen wir nicht.</p>
+ <h2>{{langsH}}</h2>
+ <p class="langs">{{langlist}}</p>
+</section>
+<section class="ap">
+ <h2>{{aiH}}</h2>
+ <p class="sub">{{ai1}}</p>
+ <p class="sub">{{ai2}}</p>
+</section>
+<section class="ap">
+ <h2>{{promise}}</h2>
+ <p class="sub">{{promiseSub}}</p>
  <div class="grp">
-  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5c-2.2-2.2-5.5-.8-5.5 2.5s3.3 4.7 5.5 2.5L15.5 9.5c2.2-2.2 5.5-.8 5.5 2.5s-3.3 4.7-5.5 2.5z"/></svg></i><div><b>Kostenlos, für immer</b><span>Kein Abo, keine Probezeit, keine Bezahlversion.</span></div></div>
-  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg></i><div><b>Keine Werbung</b><span>Keine Werbenetzwerke, kein Tracking.</span></div></div>
-  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.5l2.2 10.5h10.8L20.5 7H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg></i><div><b>Keine Käufe</b><span>Nichts zum Freischalten. Alles für alle.</span></div></div>
-  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></i><div><b>Sichere Daten</b><span>Kein Konto, kein Datenverkauf. Wie viele mitlesen, steht anonym auf <a href="/stats">openkhutbah.com/stats</a>.</span></div></div>
+  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5c-2.2-2.2-5.5-.8-5.5 2.5s3.3 4.7 5.5 2.5L15.5 9.5c2.2-2.2 5.5-.8 5.5 2.5s-3.3 4.7-5.5 2.5z"/></svg></i><div><b>{{c1}}</b><span>{{c1t}}</span></div></div>
+  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/></svg></i><div><b>{{c2}}</b><span>{{c2t}}</span></div></div>
+  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.5l2.2 10.5h10.8L20.5 7H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg></i><div><b>{{c3}}</b><span>{{c3t}}</span></div></div>
+  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></i><div><b>{{c4}}</b><span>{{c4t}}</span></div></div>
  </div>
 </section>
 <section class="ap" id="moscheen">
- <h2>Für Moscheen: ein Bildschirm reicht.</h2>
- <p class="sub">Zeig die Übersetzung auf dem Fernseher im Gebetsraum, für alle ohne Handy. Über den QR-Code liest jeder auf dem eigenen Handy in seiner Sprache mit. Kein Gerät, kein Vertrag, keine Kosten.</p>
+ <h2>{{mH}}</h2>
+ <p class="sub">{{mSub}}</p>
  <div class="tvw">
-  <div class="tv2" role="img" aria-label="Fernseher im Gebetsraum zeigt die Übersetzung im Stil der App">
-   <div class="tvh"><i class="gdot"></i>Masjid Al-Iman<span>48 lesen mit</span></div>
-   <div class="tvi"><div class="o">إن الدنيا حلوة خضرة</div><div class="t">Diese Welt ist süß und grün.</div></div>
-   <div class="tvi cur"><div class="o">وإن الله مستخلفكم فيها فينظر كيف تعملون</div><div class="t">Allah hat euch darin eingesetzt und sieht, wie ihr handelt.</div></div>
+  <div class="tv2" role="img" aria-label="{{tvLabel}}">
+   <div class="tvh"><i class="gdot"></i>Open Khutbah<span>{{tvEx}}</span></div>
+   <div class="tvi"><div class="o">إن الدنيا حلوة خضرة</div><div class="t">{{tvline1}}</div></div>
+   <div class="tvi cur"><div class="o">وإن الله مستخلفكم فيها فينظر كيف تعملون</div><div class="t">{{tvline2}}</div></div>
   </div>
-  <div class="qrc"><span class="qrb"><svg viewBox="0 0 25 25" shape-rendering="crispEdges" aria-hidden="true"><path d="M0,0h1v1h-1zM1,0h1v1h-1zM2,0h1v1h-1zM3,0h1v1h-1zM4,0h1v1h-1zM5,0h1v1h-1zM6,0h1v1h-1zM9,0h1v1h-1zM11,0h1v1h-1zM12,0h1v1h-1zM16,0h1v1h-1zM18,0h1v1h-1zM19,0h1v1h-1zM20,0h1v1h-1zM21,0h1v1h-1zM22,0h1v1h-1zM23,0h1v1h-1zM24,0h1v1h-1zM0,1h1v1h-1zM6,1h1v1h-1zM10,1h1v1h-1zM11,1h1v1h-1zM12,1h1v1h-1zM15,1h1v1h-1zM18,1h1v1h-1zM24,1h1v1h-1zM0,2h1v1h-1zM2,2h1v1h-1zM3,2h1v1h-1zM4,2h1v1h-1zM6,2h1v1h-1zM8,2h1v1h-1zM11,2h1v1h-1zM14,2h1v1h-1zM18,2h1v1h-1zM20,2h1v1h-1zM21,2h1v1h-1zM22,2h1v1h-1zM24,2h1v1h-1zM0,3h1v1h-1zM2,3h1v1h-1zM3,3h1v1h-1zM4,3h1v1h-1zM6,3h1v1h-1zM8,3h1v1h-1zM10,3h1v1h-1zM12,3h1v1h-1zM13,3h1v1h-1zM14,3h1v1h-1zM15,3h1v1h-1zM18,3h1v1h-1zM20,3h1v1h-1zM21,3h1v1h-1zM22,3h1v1h-1zM24,3h1v1h-1zM0,4h1v1h-1zM2,4h1v1h-1zM3,4h1v1h-1zM4,4h1v1h-1zM6,4h1v1h-1zM8,4h1v1h-1zM10,4h1v1h-1zM11,4h1v1h-1zM13,4h1v1h-1zM16,4h1v1h-1zM18,4h1v1h-1zM20,4h1v1h-1zM21,4h1v1h-1zM22,4h1v1h-1zM24,4h1v1h-1zM0,5h1v1h-1zM6,5h1v1h-1zM8,5h1v1h-1zM10,5h1v1h-1zM11,5h1v1h-1zM15,5h1v1h-1zM18,5h1v1h-1zM24,5h1v1h-1zM0,6h1v1h-1zM1,6h1v1h-1zM2,6h1v1h-1zM3,6h1v1h-1zM4,6h1v1h-1zM5,6h1v1h-1zM6,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1zM12,6h1v1h-1zM14,6h1v1h-1zM16,6h1v1h-1zM18,6h1v1h-1zM19,6h1v1h-1zM20,6h1v1h-1zM21,6h1v1h-1zM22,6h1v1h-1zM23,6h1v1h-1zM24,6h1v1h-1zM8,7h1v1h-1zM9,7h1v1h-1zM11,7h1v1h-1zM12,7h1v1h-1zM15,7h1v1h-1zM16,7h1v1h-1zM0,8h1v1h-1zM2,8h1v1h-1zM3,8h1v1h-1zM4,8h1v1h-1zM5,8h1v1h-1zM6,8h1v1h-1zM9,8h1v1h-1zM11,8h1v1h-1zM13,8h1v1h-1zM15,8h1v1h-1zM16,8h1v1h-1zM18,8h1v1h-1zM19,8h1v1h-1zM20,8h1v1h-1zM21,8h1v1h-1zM22,8h1v1h-1zM0,9h1v1h-1zM4,9h1v1h-1zM5,9h1v1h-1zM8,9h1v1h-1zM9,9h1v1h-1zM10,9h1v1h-1zM13,9h1v1h-1zM16,9h1v1h-1zM17,9h1v1h-1zM19,9h1v1h-1zM23,9h1v1h-1zM0,10h1v1h-1zM2,10h1v1h-1zM3,10h1v1h-1zM4,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM10,10h1v1h-1zM11,10h1v1h-1zM13,10h1v1h-1zM14,10h1v1h-1zM15,10h1v1h-1zM16,10h1v1h-1zM18,10h1v1h-1zM19,10h1v1h-1zM20,10h1v1h-1zM21,10h1v1h-1zM23,10h1v1h-1zM24,10h1v1h-1zM3,11h1v1h-1zM4,11h1v1h-1zM5,11h1v1h-1zM7,11h1v1h-1zM8,11h1v1h-1zM15,11h1v1h-1zM16,11h1v1h-1zM18,11h1v1h-1zM19,11h1v1h-1zM20,11h1v1h-1zM24,11h1v1h-1zM0,12h1v1h-1zM4,12h1v1h-1zM6,12h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM12,12h1v1h-1zM13,12h1v1h-1zM14,12h1v1h-1zM15,12h1v1h-1zM16,12h1v1h-1zM17,12h1v1h-1zM18,12h1v1h-1zM20,12h1v1h-1zM22,12h1v1h-1zM23,12h1v1h-1zM24,12h1v1h-1zM0,13h1v1h-1zM2,13h1v1h-1zM5,13h1v1h-1zM9,13h1v1h-1zM10,13h1v1h-1zM16,13h1v1h-1zM19,13h1v1h-1zM21,13h1v1h-1zM23,13h1v1h-1zM0,14h1v1h-1zM3,14h1v1h-1zM6,14h1v1h-1zM7,14h1v1h-1zM8,14h1v1h-1zM9,14h1v1h-1zM11,14h1v1h-1zM12,14h1v1h-1zM13,14h1v1h-1zM15,14h1v1h-1zM17,14h1v1h-1zM18,14h1v1h-1zM19,14h1v1h-1zM20,14h1v1h-1zM21,14h1v1h-1zM23,14h1v1h-1zM24,14h1v1h-1zM0,15h1v1h-1zM2,15h1v1h-1zM5,15h1v1h-1zM7,15h1v1h-1zM8,15h1v1h-1zM9,15h1v1h-1zM11,15h1v1h-1zM14,15h1v1h-1zM15,15h1v1h-1zM17,15h1v1h-1zM18,15h1v1h-1zM19,15h1v1h-1zM20,15h1v1h-1zM24,15h1v1h-1zM0,16h1v1h-1zM4,16h1v1h-1zM6,16h1v1h-1zM7,16h1v1h-1zM8,16h1v1h-1zM10,16h1v1h-1zM11,16h1v1h-1zM13,16h1v1h-1zM14,16h1v1h-1zM16,16h1v1h-1zM17,16h1v1h-1zM18,16h1v1h-1zM19,16h1v1h-1zM20,16h1v1h-1zM22,16h1v1h-1zM8,17h1v1h-1zM9,17h1v1h-1zM12,17h1v1h-1zM13,17h1v1h-1zM15,17h1v1h-1zM16,17h1v1h-1zM20,17h1v1h-1zM21,17h1v1h-1zM0,18h1v1h-1zM1,18h1v1h-1zM2,18h1v1h-1zM3,18h1v1h-1zM4,18h1v1h-1zM5,18h1v1h-1zM6,18h1v1h-1zM13,18h1v1h-1zM14,18h1v1h-1zM16,18h1v1h-1zM18,18h1v1h-1zM20,18h1v1h-1zM22,18h1v1h-1zM23,18h1v1h-1zM24,18h1v1h-1zM0,19h1v1h-1zM6,19h1v1h-1zM8,19h1v1h-1zM9,19h1v1h-1zM12,19h1v1h-1zM14,19h1v1h-1zM16,19h1v1h-1zM20,19h1v1h-1zM21,19h1v1h-1zM23,19h1v1h-1zM0,20h1v1h-1zM2,20h1v1h-1zM3,20h1v1h-1zM4,20h1v1h-1zM6,20h1v1h-1zM8,20h1v1h-1zM9,20h1v1h-1zM10,20h1v1h-1zM12,20h1v1h-1zM13,20h1v1h-1zM14,20h1v1h-1zM15,20h1v1h-1zM16,20h1v1h-1zM17,20h1v1h-1zM18,20h1v1h-1zM19,20h1v1h-1zM20,20h1v1h-1zM22,20h1v1h-1zM23,20h1v1h-1zM24,20h1v1h-1zM0,21h1v1h-1zM2,21h1v1h-1zM3,21h1v1h-1zM4,21h1v1h-1zM6,21h1v1h-1zM8,21h1v1h-1zM9,21h1v1h-1zM13,21h1v1h-1zM16,21h1v1h-1zM17,21h1v1h-1zM18,21h1v1h-1zM20,21h1v1h-1zM21,21h1v1h-1zM22,21h1v1h-1zM23,21h1v1h-1zM24,21h1v1h-1zM0,22h1v1h-1zM2,22h1v1h-1zM3,22h1v1h-1zM4,22h1v1h-1zM6,22h1v1h-1zM8,22h1v1h-1zM9,22h1v1h-1zM11,22h1v1h-1zM12,22h1v1h-1zM14,22h1v1h-1zM15,22h1v1h-1zM16,22h1v1h-1zM21,22h1v1h-1zM22,22h1v1h-1zM24,22h1v1h-1zM0,23h1v1h-1zM6,23h1v1h-1zM9,23h1v1h-1zM10,23h1v1h-1zM11,23h1v1h-1zM14,23h1v1h-1zM15,23h1v1h-1zM16,23h1v1h-1zM17,23h1v1h-1zM19,23h1v1h-1zM20,23h1v1h-1zM21,23h1v1h-1zM24,23h1v1h-1zM0,24h1v1h-1zM1,24h1v1h-1zM2,24h1v1h-1zM3,24h1v1h-1zM4,24h1v1h-1zM5,24h1v1h-1zM6,24h1v1h-1zM8,24h1v1h-1zM9,24h1v1h-1zM10,24h1v1h-1zM11,24h1v1h-1zM12,24h1v1h-1zM19,24h1v1h-1zM20,24h1v1h-1zM21,24h1v1h-1zM22,24h1v1h-1zM23,24h1v1h-1zM24,24h1v1h-1z" fill="#000"/></svg></span><b>Scannen und mitlesen</b><span>Der Code steht neben dem Text auf dem Fernseher.</span><a href="mailto:hallo@openkhutbah.com">hallo@openkhutbah.com</a></div>
+  <div class="qrc"><span class="qrb"><svg viewBox="0 0 25 25" shape-rendering="crispEdges" aria-hidden="true"><path d="M0,0h1v1h-1zM1,0h1v1h-1zM2,0h1v1h-1zM3,0h1v1h-1zM4,0h1v1h-1zM5,0h1v1h-1zM6,0h1v1h-1zM9,0h1v1h-1zM11,0h1v1h-1zM12,0h1v1h-1zM16,0h1v1h-1zM18,0h1v1h-1zM19,0h1v1h-1zM20,0h1v1h-1zM21,0h1v1h-1zM22,0h1v1h-1zM23,0h1v1h-1zM24,0h1v1h-1zM0,1h1v1h-1zM6,1h1v1h-1zM10,1h1v1h-1zM11,1h1v1h-1zM12,1h1v1h-1zM15,1h1v1h-1zM18,1h1v1h-1zM24,1h1v1h-1zM0,2h1v1h-1zM2,2h1v1h-1zM3,2h1v1h-1zM4,2h1v1h-1zM6,2h1v1h-1zM8,2h1v1h-1zM11,2h1v1h-1zM14,2h1v1h-1zM18,2h1v1h-1zM20,2h1v1h-1zM21,2h1v1h-1zM22,2h1v1h-1zM24,2h1v1h-1zM0,3h1v1h-1zM2,3h1v1h-1zM3,3h1v1h-1zM4,3h1v1h-1zM6,3h1v1h-1zM8,3h1v1h-1zM10,3h1v1h-1zM12,3h1v1h-1zM13,3h1v1h-1zM14,3h1v1h-1zM15,3h1v1h-1zM18,3h1v1h-1zM20,3h1v1h-1zM21,3h1v1h-1zM22,3h1v1h-1zM24,3h1v1h-1zM0,4h1v1h-1zM2,4h1v1h-1zM3,4h1v1h-1zM4,4h1v1h-1zM6,4h1v1h-1zM8,4h1v1h-1zM10,4h1v1h-1zM11,4h1v1h-1zM13,4h1v1h-1zM16,4h1v1h-1zM18,4h1v1h-1zM20,4h1v1h-1zM21,4h1v1h-1zM22,4h1v1h-1zM24,4h1v1h-1zM0,5h1v1h-1zM6,5h1v1h-1zM8,5h1v1h-1zM10,5h1v1h-1zM11,5h1v1h-1zM15,5h1v1h-1zM18,5h1v1h-1zM24,5h1v1h-1zM0,6h1v1h-1zM1,6h1v1h-1zM2,6h1v1h-1zM3,6h1v1h-1zM4,6h1v1h-1zM5,6h1v1h-1zM6,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1zM12,6h1v1h-1zM14,6h1v1h-1zM16,6h1v1h-1zM18,6h1v1h-1zM19,6h1v1h-1zM20,6h1v1h-1zM21,6h1v1h-1zM22,6h1v1h-1zM23,6h1v1h-1zM24,6h1v1h-1zM8,7h1v1h-1zM9,7h1v1h-1zM11,7h1v1h-1zM12,7h1v1h-1zM15,7h1v1h-1zM16,7h1v1h-1zM0,8h1v1h-1zM2,8h1v1h-1zM3,8h1v1h-1zM4,8h1v1h-1zM5,8h1v1h-1zM6,8h1v1h-1zM9,8h1v1h-1zM11,8h1v1h-1zM13,8h1v1h-1zM15,8h1v1h-1zM16,8h1v1h-1zM18,8h1v1h-1zM19,8h1v1h-1zM20,8h1v1h-1zM21,8h1v1h-1zM22,8h1v1h-1zM0,9h1v1h-1zM4,9h1v1h-1zM5,9h1v1h-1zM8,9h1v1h-1zM9,9h1v1h-1zM10,9h1v1h-1zM13,9h1v1h-1zM16,9h1v1h-1zM17,9h1v1h-1zM19,9h1v1h-1zM23,9h1v1h-1zM0,10h1v1h-1zM2,10h1v1h-1zM3,10h1v1h-1zM4,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM10,10h1v1h-1zM11,10h1v1h-1zM13,10h1v1h-1zM14,10h1v1h-1zM15,10h1v1h-1zM16,10h1v1h-1zM18,10h1v1h-1zM19,10h1v1h-1zM20,10h1v1h-1zM21,10h1v1h-1zM23,10h1v1h-1zM24,10h1v1h-1zM3,11h1v1h-1zM4,11h1v1h-1zM5,11h1v1h-1zM7,11h1v1h-1zM8,11h1v1h-1zM15,11h1v1h-1zM16,11h1v1h-1zM18,11h1v1h-1zM19,11h1v1h-1zM20,11h1v1h-1zM24,11h1v1h-1zM0,12h1v1h-1zM4,12h1v1h-1zM6,12h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM12,12h1v1h-1zM13,12h1v1h-1zM14,12h1v1h-1zM15,12h1v1h-1zM16,12h1v1h-1zM17,12h1v1h-1zM18,12h1v1h-1zM20,12h1v1h-1zM22,12h1v1h-1zM23,12h1v1h-1zM24,12h1v1h-1zM0,13h1v1h-1zM2,13h1v1h-1zM5,13h1v1h-1zM9,13h1v1h-1zM10,13h1v1h-1zM16,13h1v1h-1zM19,13h1v1h-1zM21,13h1v1h-1zM23,13h1v1h-1zM0,14h1v1h-1zM3,14h1v1h-1zM6,14h1v1h-1zM7,14h1v1h-1zM8,14h1v1h-1zM9,14h1v1h-1zM11,14h1v1h-1zM12,14h1v1h-1zM13,14h1v1h-1zM15,14h1v1h-1zM17,14h1v1h-1zM18,14h1v1h-1zM19,14h1v1h-1zM20,14h1v1h-1zM21,14h1v1h-1zM23,14h1v1h-1zM24,14h1v1h-1zM0,15h1v1h-1zM2,15h1v1h-1zM5,15h1v1h-1zM7,15h1v1h-1zM8,15h1v1h-1zM9,15h1v1h-1zM11,15h1v1h-1zM14,15h1v1h-1zM15,15h1v1h-1zM17,15h1v1h-1zM18,15h1v1h-1zM19,15h1v1h-1zM20,15h1v1h-1zM24,15h1v1h-1zM0,16h1v1h-1zM4,16h1v1h-1zM6,16h1v1h-1zM7,16h1v1h-1zM8,16h1v1h-1zM10,16h1v1h-1zM11,16h1v1h-1zM13,16h1v1h-1zM14,16h1v1h-1zM16,16h1v1h-1zM17,16h1v1h-1zM18,16h1v1h-1zM19,16h1v1h-1zM20,16h1v1h-1zM22,16h1v1h-1zM8,17h1v1h-1zM9,17h1v1h-1zM12,17h1v1h-1zM13,17h1v1h-1zM15,17h1v1h-1zM16,17h1v1h-1zM20,17h1v1h-1zM21,17h1v1h-1zM0,18h1v1h-1zM1,18h1v1h-1zM2,18h1v1h-1zM3,18h1v1h-1zM4,18h1v1h-1zM5,18h1v1h-1zM6,18h1v1h-1zM13,18h1v1h-1zM14,18h1v1h-1zM16,18h1v1h-1zM18,18h1v1h-1zM20,18h1v1h-1zM22,18h1v1h-1zM23,18h1v1h-1zM24,18h1v1h-1zM0,19h1v1h-1zM6,19h1v1h-1zM8,19h1v1h-1zM9,19h1v1h-1zM12,19h1v1h-1zM14,19h1v1h-1zM16,19h1v1h-1zM20,19h1v1h-1zM21,19h1v1h-1zM23,19h1v1h-1zM0,20h1v1h-1zM2,20h1v1h-1zM3,20h1v1h-1zM4,20h1v1h-1zM6,20h1v1h-1zM8,20h1v1h-1zM9,20h1v1h-1zM10,20h1v1h-1zM12,20h1v1h-1zM13,20h1v1h-1zM14,20h1v1h-1zM15,20h1v1h-1zM16,20h1v1h-1zM17,20h1v1h-1zM18,20h1v1h-1zM19,20h1v1h-1zM20,20h1v1h-1zM22,20h1v1h-1zM23,20h1v1h-1zM24,20h1v1h-1zM0,21h1v1h-1zM2,21h1v1h-1zM3,21h1v1h-1zM4,21h1v1h-1zM6,21h1v1h-1zM8,21h1v1h-1zM9,21h1v1h-1zM13,21h1v1h-1zM16,21h1v1h-1zM17,21h1v1h-1zM18,21h1v1h-1zM20,21h1v1h-1zM21,21h1v1h-1zM22,21h1v1h-1zM23,21h1v1h-1zM24,21h1v1h-1zM0,22h1v1h-1zM2,22h1v1h-1zM3,22h1v1h-1zM4,22h1v1h-1zM6,22h1v1h-1zM8,22h1v1h-1zM9,22h1v1h-1zM11,22h1v1h-1zM12,22h1v1h-1zM14,22h1v1h-1zM15,22h1v1h-1zM16,22h1v1h-1zM21,22h1v1h-1zM22,22h1v1h-1zM24,22h1v1h-1zM0,23h1v1h-1zM6,23h1v1h-1zM9,23h1v1h-1zM10,23h1v1h-1zM11,23h1v1h-1zM14,23h1v1h-1zM15,23h1v1h-1zM16,23h1v1h-1zM17,23h1v1h-1zM19,23h1v1h-1zM20,23h1v1h-1zM21,23h1v1h-1zM24,23h1v1h-1zM0,24h1v1h-1zM1,24h1v1h-1zM2,24h1v1h-1zM3,24h1v1h-1zM4,24h1v1h-1zM5,24h1v1h-1zM6,24h1v1h-1zM8,24h1v1h-1zM9,24h1v1h-1zM10,24h1v1h-1zM11,24h1v1h-1zM12,24h1v1h-1zM19,24h1v1h-1zM20,24h1v1h-1zM21,24h1v1h-1zM22,24h1v1h-1zM23,24h1v1h-1zM24,24h1v1h-1z" fill="#000"/></svg></span><b>{{qr1}}</b><span>{{qr2}}</span></div>
  </div>
+ <ol class="steps3">
+  <li>{{st1}}</li>
+  <li>{{st2}}</li>
+  <li>{{st3}}</li>
+ </ol>
+ <p class="note">{{mail}}<a href="mailto:hallo@openkhutbah.com" style="color:#30d158">hallo@openkhutbah.com</a></p>
 </section>
 <section class="ap">
- <h2>Was du brauchst</h2>
- <div class="caps"><span class="cap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#30d158" stroke-width="2" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>iPhone ab iOS 17</span><span class="cap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#30d158" stroke-width="2" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.5a9 9 0 0 1 12 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1" fill="#30d158"/></svg>Internet in der Moschee</span><span class="cap"><svg viewBox="0 0 24 24" width="18" height="18" fill="#30d158"><path d="M20.5 3.5L3 10.8l7.4 2.8 2.8 7.4z"/></svg>Standort beim Verwenden</span></div>
- <p class="note">Android folgt später.</p>
+ <h2>{{need}}</h2>
+ <div class="caps"><span class="cap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#30d158" stroke-width="2" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>{{n1}}</span><span class="cap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#30d158" stroke-width="2" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.5a9 9 0 0 1 12 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1" fill="#30d158"/></svg>{{n2}}</span><span class="cap"><svg viewBox="0 0 24 24" width="18" height="18" fill="#30d158"><path d="M20.5 3.5L3 10.8l7.4 2.8 2.8 7.4z"/></svg>{{n3}}</span></div>
+ <p class="note">{{n4}}</p>
 </section>
 <section class="ap">
  <div class="card who">
-  <h3>Wer macht das?</h3>
-  <p>Open Khutbah wird von Muslimen in Deutschland gebaut. Ohne Investoren und ohne Werbung, damit jeder die Khutba versteht, egal welche Sprache er spricht.</p>
-  <p class="dim2">Warum das kostenlos bleiben kann: Alle in einer Moschee teilen sich eine einzige Übersetzung. So bleiben die Kosten klein, und die tragen wir selbst.</p>
+  <h3>{{whoH}}</h3>
+  <p>{{who1}}</p>
+  <p class="dim2">{{who2}}</p>
  </div>
 </section>
-<footer class="fbar"><div class="glassbar"><img src="assets/logo-light.png" alt="Open Khutbah"><a class="soon cta" data-cta><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg><span class="ctl">Bald im App Store</span></a><nav><a href="/stats">Offene Zahlen</a><a href="/hilfe">Hilfe</a><a href="/datenschutz">Datenschutz</a><a href="mailto:hallo@openkhutbah.com">Kontakt</a></nav></div><p class="c">© 2026 Open Khutbah</p></footer>
+<footer class="fbar"><div class="glassbar"><img src="/assets/logo-light.png" alt="Open Khutbah"><a class="soon cta" data-cta><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg><span class="ctl">{{soon}}</span></a><nav>{{foot}}<a href="mailto:hallo@openkhutbah.com">{{contact}}</a></nav></div><p class="c">© 2026 Open Khutbah</p></footer>
 <audio id="au" preload="none"></audio>
 <script>
-const SUBS=[{"s": 0.4, "e": 1.6, "ar": "عباد الله", "de": "Ihr Diener Allahs.", "tr": "Allah'ın kulları.", "en": "Servants of Allah.", "ur": "اللہ کے بندو!"}, {"s": 2.1, "e": 4.8, "ar": "أوصيكم بتقوى الله عز وجل", "de": "Ich ermahne euch zur Gottesfurcht vor Allah, dem Erhabenen.", "tr": "Size, aziz ve celil olan Allah'a takvayı tavsiye ediyorum.", "en": "I urge you to be mindful of Allah, the Mighty and Majestic.", "ur": "میں تمہیں اللہ عزوجل کے تقویٰ کی نصیحت کرتا ہوں۔"}, {"s": 5.4, "e": 9.0, "ar": "فهي وصية الله للأولين والآخرين", "de": "Denn sie ist Allahs Vermächtnis an die Früheren und die Späteren.", "tr": "Çünkü o, Allah'ın öncekilere ve sonrakilere vasiyetidir.", "en": "For it is Allah's counsel to the first and to the last.", "ur": "کیونکہ یہی اللہ کی وصیت ہے اگلوں اور پچھلوں کے لیے۔"}, {"s": 9.6, "e": 16.6, "q": "4:131", "ar": "وَلَقَدْ وَصَّيْنَا ٱلَّذِينَ أُوتُوا۟ ٱلْكِتَـٰبَ مِن قَبْلِكُمْ وَإِيَّاكُمْ أَنِ ٱتَّقُوا۟ ٱللَّهَ", "de": "Und Wir haben bereits denjenigen, denen vor euch die Schrift gegeben wurde, und euch anbefohlen: Fürchtet Allah!", "tr": "And olsun ki, sizden önce Kitap verilenlere ve size, Allah'tan sakınmanızı tavsiye ettik.", "en": "And We have instructed those who were given the Scripture before you and yourselves to fear Allāh.", "src": {"de": "Bubenheim", "tr": "Diyanet", "en": "Sahih International", "ur": "Junagarhi"}, "ur": "اور واقعی ہم نے ان لوگوں کو جو تم سے پہلے کتاب دیئے گئے تھے اور تم کو بھی یہی حکم کیا ہے کہ اللہ سے ڈرتے رہو"}, {"s": 17.8, "e": 18.9, "ar": "أيها الناس", "de": "O ihr Menschen.", "tr": "Ey insanlar.", "en": "O people.", "ur": "اے لوگو!"}, {"s": 20.0, "e": 22.6, "ar": "إن الدنيا حلوة خضرة", "de": "Diese Welt ist süß und grün.", "tr": "Dünya tatlı ve yemyeşildir.", "en": "This world is sweet and green.", "ur": "یہ دنیا میٹھی اور سرسبز ہے۔"}, {"s": 23.8, "e": 28.4, "ar": "وإن الله مستخلفكم فيها فينظر كيف تعملون", "de": "Allah hat euch darin eingesetzt und sieht, wie ihr handelt.", "tr": "Allah sizi orada halife kılmıştır ve nasıl amel ettiğinize bakar.", "en": "Allah has placed you in it as stewards, and sees how you act.", "ur": "اللہ نے تمہیں اس میں جانشین بنایا ہے اور دیکھتا ہے کہ تم کیسے عمل کرتے ہو۔"}, {"s": 29.5, "e": 31.4, "ar": "فاتقوا فتنة الدنيا", "de": "So hütet euch vor der Versuchung dieser Welt,", "tr": "Dünyanın fitnesinden sakının,", "en": "So beware the trial of this world,", "ur": "پس دنیا کے فتنے سے بچو،"}, {"s": 32.5, "e": 35.0, "ar": "فإنها متاع الغرور", "de": "denn sie ist nur ein trügerischer Genuss.", "tr": "çünkü o, aldatıcı bir metadır.", "en": "for it is only the enjoyment of delusion.", "ur": "کیونکہ یہ محض دھوکے کا سامان ہے۔"}], ENV=[0.0, 0.0, 0.01, 0.01, 0.01, 0.01, 0.02, 0.24, 0.64, 0.79, 0.81, 0.62, 0.86, 0.78, 0.83, 0.67, 0.66, 0.91, 0.94, 0.86, 0.95, 0.92, 0.83, 0.83, 0.54, 0.25, 0.19, 0.15, 0.15, 0.16, 0.12, 0.12, 0.11, 0.1, 0.11, 0.07, 0.08, 0.06, 0.07, 0.06, 0.04, 0.05, 0.77, 0.93, 0.9, 0.93, 0.68, 0.27, 0.73, 0.92, 0.89, 0.97, 0.26, 0.57, 0.92, 0.81, 0.9, 0.79, 0.85, 0.68, 0.34, 0.89, 0.61, 0.2, 0.9, 0.88, 0.9, 0.81, 0.78, 0.79, 0.9, 0.83, 0.84, 0.83, 0.9, 0.81, 0.76, 0.79, 1.0, 0.64, 0.5, 0.91, 0.87, 0.92, 0.91, 0.94, 0.58, 0.87, 0.86, 0.78, 0.65, 0.59, 0.65, 0.51, 0.29, 0.16, 0.15, 0.12, 0.1, 0.12, 0.08, 0.09, 0.09, 0.07, 0.07, 0.05, 0.05, 0.05, 0.06, 0.55, 0.93, 0.95, 0.76, 0.76, 0.81, 0.85, 0.92, 0.78, 0.97, 0.72, 0.22, 0.78, 0.85, 0.91, 0.89, 0.83, 0.91, 0.65, 0.2, 0.8, 0.84, 0.84, 0.88, 0.85, 0.93, 0.83, 0.95, 0.92, 0.79, 0.69, 0.71, 0.66, 0.84, 0.81, 0.72, 0.87, 0.96, 0.99, 0.92, 0.92, 0.91, 0.8, 0.71, 0.71, 0.72, 0.8, 0.84, 0.83, 0.95, 0.91, 0.88, 0.83, 0.88, 0.76, 0.78, 0.8, 0.44, 0.24, 0.77, 0.72, 0.64, 0.79, 0.87, 0.8, 0.85, 0.82, 0.76, 0.65, 0.66, 0.43, 0.19, 0.12, 0.11, 0.1, 0.1, 0.08, 0.08, 0.07, 0.06, 0.07, 0.05, 0.12, 0.65, 1.0, 0.91, 0.84, 0.83, 0.85, 0.7, 0.15, 0.81, 0.89, 0.78, 0.79, 0.99, 1.0, 0.89, 0.62, 0.21, 0.16, 0.18, 0.74, 0.84, 0.71, 0.74, 0.85, 0.98, 0.86, 0.86, 0.74, 0.73, 0.79, 0.88, 0.89, 0.62, 0.73, 0.73, 0.76, 0.8, 0.81, 0.83, 0.82, 0.71, 0.98, 0.9, 0.95, 1.0, 0.99, 0.53, 0.21, 0.98, 0.95, 0.8, 0.81, 0.29, 0.62, 0.83, 0.62, 0.21, 0.94, 0.84, 0.82, 0.81, 0.83, 0.51, 0.94, 0.83, 0.91, 0.83, 0.81, 0.8, 0.82, 0.84, 0.72, 0.14, 0.61, 0.86, 0.92, 0.66, 0.98, 0.93, 0.89, 0.87, 0.72, 0.24, 0.65, 0.95, 0.85, 0.87, 0.91, 0.81, 0.94, 0.87, 0.85, 0.71, 0.89, 0.94, 0.94, 0.94, 0.96, 0.85, 0.85, 0.89, 0.86, 0.8, 0.86, 0.3, 0.29, 0.77, 0.97, 0.84, 0.81, 0.82, 0.75, 0.77, 0.65, 0.16, 0.74, 0.94, 0.88, 0.88, 0.84, 0.25, 0.14, 0.13, 0.29, 0.94, 0.8, 0.13, 0.74, 0.95, 1.0, 0.94, 0.98, 0.99, 0.9, 0.85, 0.88, 0.86, 0.76, 0.33, 0.23, 0.19, 0.17, 0.18, 0.13, 0.13, 0.16, 0.11, 0.1, 0.08, 0.09, 0.07, 0.06, 0.06, 0.06, 0.05, 0.05, 0.05, 0.04, 0.04, 0.04, 0.04, 0.03, 0.03, 0.02, 0.87, 0.84, 0.8, 0.74, 0.84, 0.93, 0.93, 0.92, 0.82, 0.93, 1.0, 1.0, 0.88, 0.85, 0.85, 0.85, 0.34, 0.14, 0.16, 0.15, 0.14, 0.16, 0.1, 0.08, 0.1, 0.09, 0.08, 0.07, 0.06, 0.06, 0.05, 0.06, 0.04, 0.04, 0.04, 0.04, 0.05, 0.05, 0.04, 0.04, 0.04, 0.04, 0.03, 0.03, 0.03, 0.75, 0.82, 0.89, 1.0, 0.97, 0.86, 0.84, 0.88, 0.68, 0.41, 0.34, 0.32, 0.94, 0.91, 0.89, 0.93, 0.88, 0.77, 0.75, 0.89, 0.89, 0.81, 0.81, 0.77, 0.3, 0.59, 0.91, 1.0, 0.98, 1.0, 1.0, 0.97, 0.96, 0.68, 0.23, 0.91, 0.89, 0.84, 0.97, 0.53, 0.6, 0.85, 0.86, 0.81, 0.84, 0.82, 0.86, 0.87, 0.7, 0.41, 0.3, 0.2, 0.16, 0.14, 0.14, 0.13, 0.12, 0.09, 0.1, 0.09, 0.07, 0.06, 0.07, 0.05, 0.05, 0.05, 0.05, 0.04, 0.04, 0.04, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.78, 1.0, 0.95, 0.89, 0.89, 1.0, 0.96, 0.91, 0.93, 0.93, 0.96, 0.96, 0.92, 0.92, 0.85, 0.83, 0.72, 0.92, 0.9, 0.83, 0.84, 0.58, 0.22, 0.17, 0.79, 0.92, 0.42, 0.41, 0.95, 0.89, 1.0, 0.49, 0.75, 0.98, 0.83, 0.29, 0.91, 0.87, 0.83, 0.89, 0.62, 0.63, 0.87, 0.86, 0.89, 0.93, 0.81, 0.82, 0.69, 0.8, 0.76, 0.15, 0.7, 1.0, 0.88, 0.93, 0.83, 0.83, 0.87, 0.79, 0.87, 0.93, 0.8, 0.87, 0.77, 0.19, 0.82, 0.9, 0.9, 0.72, 0.72, 0.89, 0.29, 0.66, 0.86, 0.84, 0.92, 0.98, 0.89, 0.83, 0.98, 0.9, 0.89, 0.82, 0.87, 0.86, 0.84, 0.74, 0.71, 0.68, 0.54, 0.2, 0.16, 0.11, 0.13, 0.1, 0.09, 0.11, 0.09, 0.09, 0.06, 0.06, 0.06, 0.05, 0.06, 0.04, 0.04, 0.03, 0.04, 0.03, 0.03, 0.04, 0.07, 0.75, 0.88, 0.14, 0.09, 0.09, 0.9, 0.9, 0.49, 0.29, 1.0, 1.0, 1.0, 0.8, 0.69, 0.99, 0.47, 0.4, 1.0, 0.89, 0.92, 0.27, 0.8, 0.87, 0.51, 0.33, 0.37, 1.0, 1.0, 1.0, 0.91, 0.91, 0.92, 0.85, 0.75, 0.79, 0.81, 0.6, 0.35, 0.2, 0.15, 0.14, 0.14, 0.16, 0.11, 0.1, 0.08, 0.08, 0.07, 0.06, 0.06, 0.05, 0.05, 0.06, 0.04, 0.04, 0.04, 0.04, 0.03, 0.03, 0.07, 0.8, 0.99, 0.62, 0.82, 0.84, 0.94, 0.89, 0.83, 0.84, 0.84, 0.84, 0.82, 0.83, 0.79, 0.77, 0.84, 0.82, 0.82, 0.92, 0.18, 0.63, 0.93, 0.8, 0.84, 0.75, 0.88, 0.95, 0.89, 0.78, 1.0, 0.95, 0.93, 0.94, 0.99, 0.96, 0.96, 0.88, 0.78, 0.7, 0.64, 0.51, 0.32, 0.22, 0.16, 0.11, 0.11, 0.1, 0.08, 0.06, 0.05, 0.05, 0.03, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01, 0.01, 0.0, 0.0, 0.0], DUR=35.6, LANGS=["de","tr","en"], LNAME={de:"Deutsch",tr:"Türkçe",en:"English",ur:"اردو"};
+const SUBS=[{"s": 0.4, "e": 1.6, "ar": "عباد الله", "de": "Ihr Diener Allahs.", "tr": "Allah'ın kulları.", "en": "Servants of Allah.", "ur": "اللہ کے بندو!"}, {"s": 2.1, "e": 4.8, "ar": "أوصيكم بتقوى الله عز وجل", "de": "Ich ermahne euch zur Gottesfurcht vor Allah, dem Erhabenen.", "tr": "Size, aziz ve celil olan Allah'a takvayı tavsiye ediyorum.", "en": "I urge you to be mindful of Allah, the Mighty and Majestic.", "ur": "میں تمہیں اللہ عزوجل کے تقویٰ کی نصیحت کرتا ہوں۔"}, {"s": 5.4, "e": 9.0, "ar": "فهي وصية الله للأولين والآخرين", "de": "Denn sie ist Allahs Vermächtnis an die Früheren und die Späteren.", "tr": "Çünkü o, Allah'ın öncekilere ve sonrakilere vasiyetidir.", "en": "For it is Allah's counsel to the first and to the last.", "ur": "کیونکہ یہی اللہ کی وصیت ہے اگلوں اور پچھلوں کے لیے۔"}, {"s": 9.6, "e": 16.6, "q": "4:131", "ar": "وَلَقَدْ وَصَّيْنَا ٱلَّذِينَ أُوتُوا۟ ٱلْكِتَـٰبَ مِن قَبْلِكُمْ وَإِيَّاكُمْ أَنِ ٱتَّقُوا۟ ٱللَّهَ", "de": "Und Wir haben bereits denjenigen, denen vor euch die Schrift gegeben wurde, und euch anbefohlen: Fürchtet Allah!", "tr": "Sizden önce kendilerine kitap verilenlere de, size de Allah’tan korkun diye tavsiye ettik.", "en": "And We have instructed those who were given the Scripture before you and yourselves to fear Allah.", "src": {"de": "Bubenheim", "tr": "Rowwad", "en": "Saheeh International", "ur": "Junagarhi"}, "ur": "اور واقعی ہم نے ان لوگوں کو جو تم سے پہلے کتاب دیئے گئے تھے اور تم کو بھی یہی حکم کیا ہے کہ اللہ سے ڈرتے رہو"}, {"s": 17.8, "e": 18.9, "ar": "أيها الناس", "de": "O ihr Menschen.", "tr": "Ey insanlar.", "en": "O people.", "ur": "اے لوگو!"}, {"s": 20.0, "e": 22.6, "ar": "إن الدنيا حلوة خضرة", "de": "Diese Welt ist süß und grün.", "tr": "Dünya tatlı ve yemyeşildir.", "en": "This world is sweet and green.", "ur": "یہ دنیا میٹھی اور سرسبز ہے۔"}, {"s": 23.8, "e": 28.4, "ar": "وإن الله مستخلفكم فيها فينظر كيف تعملون", "de": "Allah hat euch darin eingesetzt und sieht, wie ihr handelt.", "tr": "Allah sizi orada halife kılmıştır ve nasıl amel ettiğinize bakar.", "en": "Allah has placed you in it as stewards, and sees how you act.", "ur": "اللہ نے تمہیں اس میں جانشین بنایا ہے اور دیکھتا ہے کہ تم کیسے عمل کرتے ہو۔"}, {"s": 29.5, "e": 31.4, "ar": "فاتقوا فتنة الدنيا", "de": "So hütet euch vor der Versuchung dieser Welt,", "tr": "Dünyanın fitnesinden sakının,", "en": "So beware the trial of this world,", "ur": "پس دنیا کے فتنے سے بچو،"}, {"s": 32.5, "e": 35.0, "ar": "فإنها متاع الغرور", "de": "denn sie ist nur ein trügerischer Genuss.", "tr": "çünkü o, aldatıcı bir metadır.", "en": "for it is only the enjoyment of delusion.", "ur": "کیونکہ یہ محض دھوکے کا سامان ہے۔"}], ENV=[0.0, 0.0, 0.01, 0.01, 0.01, 0.01, 0.02, 0.24, 0.64, 0.79, 0.81, 0.62, 0.86, 0.78, 0.83, 0.67, 0.66, 0.91, 0.94, 0.86, 0.95, 0.92, 0.83, 0.83, 0.54, 0.25, 0.19, 0.15, 0.15, 0.16, 0.12, 0.12, 0.11, 0.1, 0.11, 0.07, 0.08, 0.06, 0.07, 0.06, 0.04, 0.05, 0.77, 0.93, 0.9, 0.93, 0.68, 0.27, 0.73, 0.92, 0.89, 0.97, 0.26, 0.57, 0.92, 0.81, 0.9, 0.79, 0.85, 0.68, 0.34, 0.89, 0.61, 0.2, 0.9, 0.88, 0.9, 0.81, 0.78, 0.79, 0.9, 0.83, 0.84, 0.83, 0.9, 0.81, 0.76, 0.79, 1.0, 0.64, 0.5, 0.91, 0.87, 0.92, 0.91, 0.94, 0.58, 0.87, 0.86, 0.78, 0.65, 0.59, 0.65, 0.51, 0.29, 0.16, 0.15, 0.12, 0.1, 0.12, 0.08, 0.09, 0.09, 0.07, 0.07, 0.05, 0.05, 0.05, 0.06, 0.55, 0.93, 0.95, 0.76, 0.76, 0.81, 0.85, 0.92, 0.78, 0.97, 0.72, 0.22, 0.78, 0.85, 0.91, 0.89, 0.83, 0.91, 0.65, 0.2, 0.8, 0.84, 0.84, 0.88, 0.85, 0.93, 0.83, 0.95, 0.92, 0.79, 0.69, 0.71, 0.66, 0.84, 0.81, 0.72, 0.87, 0.96, 0.99, 0.92, 0.92, 0.91, 0.8, 0.71, 0.71, 0.72, 0.8, 0.84, 0.83, 0.95, 0.91, 0.88, 0.83, 0.88, 0.76, 0.78, 0.8, 0.44, 0.24, 0.77, 0.72, 0.64, 0.79, 0.87, 0.8, 0.85, 0.82, 0.76, 0.65, 0.66, 0.43, 0.19, 0.12, 0.11, 0.1, 0.1, 0.08, 0.08, 0.07, 0.06, 0.07, 0.05, 0.12, 0.65, 1.0, 0.91, 0.84, 0.83, 0.85, 0.7, 0.15, 0.81, 0.89, 0.78, 0.79, 0.99, 1.0, 0.89, 0.62, 0.21, 0.16, 0.18, 0.74, 0.84, 0.71, 0.74, 0.85, 0.98, 0.86, 0.86, 0.74, 0.73, 0.79, 0.88, 0.89, 0.62, 0.73, 0.73, 0.76, 0.8, 0.81, 0.83, 0.82, 0.71, 0.98, 0.9, 0.95, 1.0, 0.99, 0.53, 0.21, 0.98, 0.95, 0.8, 0.81, 0.29, 0.62, 0.83, 0.62, 0.21, 0.94, 0.84, 0.82, 0.81, 0.83, 0.51, 0.94, 0.83, 0.91, 0.83, 0.81, 0.8, 0.82, 0.84, 0.72, 0.14, 0.61, 0.86, 0.92, 0.66, 0.98, 0.93, 0.89, 0.87, 0.72, 0.24, 0.65, 0.95, 0.85, 0.87, 0.91, 0.81, 0.94, 0.87, 0.85, 0.71, 0.89, 0.94, 0.94, 0.94, 0.96, 0.85, 0.85, 0.89, 0.86, 0.8, 0.86, 0.3, 0.29, 0.77, 0.97, 0.84, 0.81, 0.82, 0.75, 0.77, 0.65, 0.16, 0.74, 0.94, 0.88, 0.88, 0.84, 0.25, 0.14, 0.13, 0.29, 0.94, 0.8, 0.13, 0.74, 0.95, 1.0, 0.94, 0.98, 0.99, 0.9, 0.85, 0.88, 0.86, 0.76, 0.33, 0.23, 0.19, 0.17, 0.18, 0.13, 0.13, 0.16, 0.11, 0.1, 0.08, 0.09, 0.07, 0.06, 0.06, 0.06, 0.05, 0.05, 0.05, 0.04, 0.04, 0.04, 0.04, 0.03, 0.03, 0.02, 0.87, 0.84, 0.8, 0.74, 0.84, 0.93, 0.93, 0.92, 0.82, 0.93, 1.0, 1.0, 0.88, 0.85, 0.85, 0.85, 0.34, 0.14, 0.16, 0.15, 0.14, 0.16, 0.1, 0.08, 0.1, 0.09, 0.08, 0.07, 0.06, 0.06, 0.05, 0.06, 0.04, 0.04, 0.04, 0.04, 0.05, 0.05, 0.04, 0.04, 0.04, 0.04, 0.03, 0.03, 0.03, 0.75, 0.82, 0.89, 1.0, 0.97, 0.86, 0.84, 0.88, 0.68, 0.41, 0.34, 0.32, 0.94, 0.91, 0.89, 0.93, 0.88, 0.77, 0.75, 0.89, 0.89, 0.81, 0.81, 0.77, 0.3, 0.59, 0.91, 1.0, 0.98, 1.0, 1.0, 0.97, 0.96, 0.68, 0.23, 0.91, 0.89, 0.84, 0.97, 0.53, 0.6, 0.85, 0.86, 0.81, 0.84, 0.82, 0.86, 0.87, 0.7, 0.41, 0.3, 0.2, 0.16, 0.14, 0.14, 0.13, 0.12, 0.09, 0.1, 0.09, 0.07, 0.06, 0.07, 0.05, 0.05, 0.05, 0.05, 0.04, 0.04, 0.04, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.78, 1.0, 0.95, 0.89, 0.89, 1.0, 0.96, 0.91, 0.93, 0.93, 0.96, 0.96, 0.92, 0.92, 0.85, 0.83, 0.72, 0.92, 0.9, 0.83, 0.84, 0.58, 0.22, 0.17, 0.79, 0.92, 0.42, 0.41, 0.95, 0.89, 1.0, 0.49, 0.75, 0.98, 0.83, 0.29, 0.91, 0.87, 0.83, 0.89, 0.62, 0.63, 0.87, 0.86, 0.89, 0.93, 0.81, 0.82, 0.69, 0.8, 0.76, 0.15, 0.7, 1.0, 0.88, 0.93, 0.83, 0.83, 0.87, 0.79, 0.87, 0.93, 0.8, 0.87, 0.77, 0.19, 0.82, 0.9, 0.9, 0.72, 0.72, 0.89, 0.29, 0.66, 0.86, 0.84, 0.92, 0.98, 0.89, 0.83, 0.98, 0.9, 0.89, 0.82, 0.87, 0.86, 0.84, 0.74, 0.71, 0.68, 0.54, 0.2, 0.16, 0.11, 0.13, 0.1, 0.09, 0.11, 0.09, 0.09, 0.06, 0.06, 0.06, 0.05, 0.06, 0.04, 0.04, 0.03, 0.04, 0.03, 0.03, 0.04, 0.07, 0.75, 0.88, 0.14, 0.09, 0.09, 0.9, 0.9, 0.49, 0.29, 1.0, 1.0, 1.0, 0.8, 0.69, 0.99, 0.47, 0.4, 1.0, 0.89, 0.92, 0.27, 0.8, 0.87, 0.51, 0.33, 0.37, 1.0, 1.0, 1.0, 0.91, 0.91, 0.92, 0.85, 0.75, 0.79, 0.81, 0.6, 0.35, 0.2, 0.15, 0.14, 0.14, 0.16, 0.11, 0.1, 0.08, 0.08, 0.07, 0.06, 0.06, 0.05, 0.05, 0.06, 0.04, 0.04, 0.04, 0.04, 0.03, 0.03, 0.07, 0.8, 0.99, 0.62, 0.82, 0.84, 0.94, 0.89, 0.83, 0.84, 0.84, 0.84, 0.82, 0.83, 0.79, 0.77, 0.84, 0.82, 0.82, 0.92, 0.18, 0.63, 0.93, 0.8, 0.84, 0.75, 0.88, 0.95, 0.89, 0.78, 1.0, 0.95, 0.93, 0.94, 0.99, 0.96, 0.96, 0.88, 0.78, 0.7, 0.64, 0.51, 0.32, 0.22, 0.16, 0.11, 0.11, 0.1, 0.08, 0.06, 0.05, 0.05, 0.03, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01, 0.01, 0.0, 0.0, 0.0], DUR=35.6, LANGS=["de","tr","en"], LNAME={de:"Deutsch",tr:"Türkçe",en:"English",ur:"اردو"};
 const NS="http://www.w3.org/2000/svg", $=id=>document.getElementById(id);
 const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -425,8 +466,8 @@ const du=$('dust'),motes=[];for(let i=0;i<46;i++){const m=el('circle',{r:(rnd()*
 
 // story: the visitor can't read the Arabic either -> phone -> his language, Quran recognised
 const PHONE_UP=4.4, SCREEN_ON=5.1, FIRST_PHONE=2, END=35.2, LOOP=DUR+6;
-const NAV=(navigator.language||'de').slice(0,2), ORDER=['de','tr','en'];
-let off=Math.max(0,ORDER.indexOf(NAV));const langOf=k=>ORDER[(off+k-FIRST_PHONE)%ORDER.length];let lang=langOf(FIRST_PHONE);
+// One phone reads in one language, as in the app.
+const PAGE=document.documentElement.lang, langOf=()=>PAGE;let lang=langOf(FIRST_PHONE);
 const car=$('car'),cine=$('cine'),scr=$('scr'),glow=$('glow'),feed=$('feed'),endc=$('end'),iph=$('iph'),scrn=$('scrn');let SCROLLP=0;
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function segAt(t){let i=0;for(let k=0;k<SUBS.length;k++)if(t>=SUBS[k].s-.15)i=k;return i}
@@ -434,11 +475,11 @@ const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
 let built=-1,builtLang='';
 const BOOK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#30d158" stroke-width="2"><path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3z"/><path d="M5 18a3 3 0 0 1 3-3h11"/></svg>';
 function buildFeed(upto){lang=langOf(upto);feed.innerHTML=SUBS.slice(FIRST_PHONE,upto+1).map((q,j)=>{const k=FIRST_PHONE+j,cur=k===upto,lg=langOf(k);
- if(q.q)return `<div class="aqb"><div class="h">${BOOK}<span>Koran · An-Nisāʾ ${esc(q.q)}</span><span class="tr">${esc(q.src[lg])}</span></div><div class="o">${esc(q.ar)}</div><div class="t">${esc(q[lg])}</div></div>`;
+ if(q.q)return `<div class="aqb"><div class="h">${BOOK}<span>{{quran}} · An-Nisa ${esc(q.q)}</span><span class="tr">${esc(q.src[lg])}</span></div><div class="o">${esc(q.ar)}</div><div class="t">${esc(q[lg])}</div></div>`;
  return cur?`<div class="ait cur"><div class="o">${q.ar.split(' ').map(w=>'<span>'+esc(w)+'</span>').join(' ')}</div><div class="t"><span class="w"></span><i class="caret"></i><span class="rest"></span></div></div>`:`<div class="ait"><div class="o">${esc(q.ar)}</div><div class="t">${esc(q[lg])}</div></div>`}).join('');
  built=upto;builtLang=lang;}
 function story(t){
- const ended=t>=END&&SCROLLP<.01; endc.classList.toggle('on',ended); iph.style.visibility=ended?'hidden':''; if(ended)return;
+ const ended=t>=END&&SCROLLP<.01; endc.classList.toggle('on',ended);$('head').style.opacity=ended?0:''; iph.style.visibility=ended?'hidden':''; if(ended)return;
  const i=segAt(t),s=SUBS[i],pre=i<FIRST_PHONE;
  // act 1: large Arabic, no help
  cine.style.opacity=pre?1:0;
@@ -475,9 +516,10 @@ const svg=$('scene');function framing(){const r=innerWidth/innerHeight;if(r<0.9)
 framing();addEventListener('resize',framing);
 // loop
 const au=$('au'),play=$('play'),mute=$('mute');
-fetch('assets/khutba.mp3').then(r=>r.blob()).then(b=>{au.src=URL.createObjectURL(b)}).catch(()=>{au.src='assets/khutba.mp3'});let start=performance.now(),withAudio=false;
+let start=performance.now(),withAudio=false;
 const fixed=P.has('t')?parseFloat(P.get('t')):null;
-function clock(){if(fixed!==null)return fixed;if(withAudio&&!au.paused)return au.currentTime;return ((performance.now()-start)/1000)%LOOP}
+function clock(){if(fixed!==null)return fixed;if(reduce&&!withAudio)return 27; // less motion: a still picture with the text
+ if(withAudio&&!au.paused)return au.currentTime;return ((performance.now()-start)/1000)%LOOP}
 function frame(){const t=clock(),T=performance.now()/1000;
  story(t);nphones.forEach(n=>{const v=t>n.at&&t<END;n.r.setAttribute("opacity",v?.55:0);n.tx.setAttribute("opacity",v?.9:0)});
  const e=ENV[Math.min(ENV.length-1,Math.floor(t*20))]||0;
@@ -492,8 +534,14 @@ function frame(){const t=clock(),T=performance.now()/1000;
  }
  if(fixed===null)requestAnimationFrame(frame)}
 frame();
-play.onclick=()=>{au.currentTime=0;au.play().then(()=>{withAudio=true;play.classList.add('gone');mute.style.display='grid'}).catch(()=>{})};
-au.onended=()=>{withAudio=false;start=performance.now()-END*1000;play.classList.remove('gone');mute.style.display='none'};
+// The sound (350 KB) is only loaded for people who tap. iPhones allow sound only
+// inside the tap, so a silent moment opens the player until the file is here.
+let sound=null;
+play.onclick=()=>{const go=()=>au.play().then(()=>{withAudio=true;play.classList.add('gone');mute.style.display='grid'}).catch(()=>{});
+ if(sound){au.currentTime=0;go();return}
+ au.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';au.play().catch(()=>{});
+ fetch('/assets/khutba.mp3').then(r=>r.blob()).then(b=>{sound=URL.createObjectURL(b);au.src=sound;go()}).catch(()=>{})};
+au.onended=()=>{if(!sound||!withAudio)return;withAudio=false;start=performance.now()-END*1000;play.classList.remove('gone');mute.style.display='none'};
 mute.onclick=()=>{au.muted=!au.muted;$('wave').style.display=au.muted?'none':''};
 
 // one app, two places: in his hand, then big in the middle while you scroll
@@ -503,13 +551,14 @@ function placePhone(){const A=rectHand(),B=rectBig(),z=ease(Math.min(1,SCROLLP))
  const x=A.x+(B.x-A.x)*z,y=A.y+(B.y-A.y)*z,w=A.w+(B.w-A.w)*z,h=w*874/402;
  iph.style.width=w+'px';iph.style.height=h+'px';iph.style.transform=`translate(${x}px,${y}px) rotate(${-3*(1-z)}deg)`;
  scrn.style.transform=`scale(${w/402})`;scrn.style.boxShadow=z>.02?'':'0 0 0 9px #1a201e';
- iph.querySelector('.hands').style.opacity=1-z*2;}
+ iph.querySelector('.hands').style.opacity=1-z*2;feed.style.bottom=(200+(1-z)*110)+'px'; // in his hand the thumb covers the lower part
+ }
 {const story=$('story'),dim=$('dim'),hint=$('hint'),fg=$('fg');
  function onScroll(){SCROLLP=Math.min(1,Math.max(0,-story.getBoundingClientRect().top/innerHeight));const z=ease(SCROLLP);
   if(SCROLLP>0&&clock()<6&&!withAudio)start=performance.now()-12000;
   dim.style.opacity=z*.8;svg.style.transformOrigin='70% 70%';svg.style.transform=z?`scale(${1+z*.3})`:'';
   fg.style.opacity=1-z;hint.style.opacity=Math.max(0,1-SCROLLP*8);
-  ['play','tag','cine','end'].forEach(i=>$(i).style.visibility=SCROLLP>.05?'hidden':'');placePhone()}
+  ['play','head','cine','end'].forEach(i=>$(i).style.visibility=SCROLLP>.05?'hidden':'');placePhone()}
  addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',onScroll);onScroll();}
 
 // anonymous website counter: no cookie, no ID, nothing stored on the device
@@ -523,7 +572,7 @@ function placePhone(){const A=rectHand(),B=rectBig(),z=ease(Math.min(1,SCROLLP))
  const sent={},post=b=>{try{const j=JSON.stringify(b);if(navigator.sendBeacon&&navigator.sendBeacon('/v1/web',new Blob([j],{type:'application/json'})))return;fetch('/v1/web',{method:'POST',headers:{'content-type':'application/json'},body:j,keepalive:true}).catch(()=>{})}catch(e){}};
  const send=(e,x)=>{if(sent[e])return;sent[e]=1;post(Object.assign({e,src},x||{}))};
  let cta='soon';
- const LBL={soon:'Bald im App Store',preorder:'Jetzt vorbestellen',live:'Im App Store laden'};
+ const LBL={soon:'{{soon}}',preorder:'{{pre}}',live:'{{get}}'};
  function applyCta(c){if(!c)return;cta=c.state||'soon';document.querySelectorAll('[data-cta]').forEach(a=>{a.querySelector('.ctl').textContent=LBL[cta]||LBL.soon;if(cta!=='soon'&&c.url){a.href=c.url;a.target='_blank';a.rel='noopener'}else a.removeAttribute('href')})}
  sent.view=1;fetch('/v1/web',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:'view',src})}).then(r=>r.json()).then(d=>applyCta(d.cta)).catch(()=>{});
  let vis=0,last=document.visibilityState==='visible'?performance.now():0;
@@ -532,7 +581,7 @@ function placePhone(){const A=rectHand(),B=rectBig(),z=ease(Math.min(1,SCROLLP))
  document.querySelectorAll('[data-cta]').forEach(a=>a.addEventListener('click',()=>{post({e:'cta',src,state:cta})}));
  document.querySelectorAll('a[href="#moscheen"]').forEach(a=>a.addEventListener('click',()=>send('mosque')));
  document.querySelectorAll('a[href^="mailto:"]').forEach(a=>a.addEventListener('click',()=>send('mail')));
- $('play').addEventListener('click',()=>send('audio'));au.addEventListener('ended',()=>send('audio_end'));
+ $('play').addEventListener('click',()=>send('audio'));au.addEventListener('ended',()=>{if(sound)send('audio_end')});
  addEventListener('scroll',()=>{if(SCROLLP>=.97)send('phone')},{passive:true});
  const foot=document.querySelector('.fbar');if(foot&&'IntersectionObserver' in window){const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){send('bottom');io.disconnect()}});io.observe(foot)}
  let lcp=0,inp=0;try{new PerformanceObserver(l=>{for(const e of l.getEntries())lcp=e.startTime}).observe({type:'largest-contentful-paint',buffered:true})}catch(e){}

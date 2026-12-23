@@ -1,10 +1,10 @@
 /**
  * Read the live khutbah in a browser (any phone, Android included) and a big
- * screen view for a TV in the mosque. Both are one HTML page each, served by
- * the worker, talking to the same live session WebSocket as the app.
+ * screen view for a TV in the mosque. The pages themselves are in
+ * public/assets/live.js and live.css; here is only the frame around them.
  */
 
-const LANGS: [string, string][] = [
+export const LANGS: [string, string][] = [
   ["en", "English"], ["de", "Deutsch"], ["tr", "Türkçe"], ["fa", "دری / فارسی"], ["ps", "پښتو"], ["ur", "اردو"],
   ["ar", "العربية"], ["bs", "Bosanski"], ["sq", "Shqip"], ["ku", "Kurdî"], ["nl", "Nederlands"], ["fr", "Français"],
   ["es", "Español"], ["it", "Italiano"], ["ru", "Русский"], ["uz", "Oʻzbekcha"], ["az", "Azərbaycanca"],
@@ -12,141 +12,94 @@ const LANGS: [string, string][] = [
   ["so", "Soomaali"], ["sw", "Kiswahili"], ["ha", "Hausa"], ["zh", "中文"],
 ];
 
+/** Who translated the verses (as in the app, QuranIndex.swift). */
+export const TRANSLATORS: Record<string, string> = {
+  en: "Saheeh International", de: "Frank Bubenheim", tr: "Rowwad Translation Center", fa: "Rowwad Translation Center",
+  ps: "Rowwad Translation Center", ur: "Muhammad Junagarhi", bs: "Muhammad Mahanovic", sq: "Hassan Nahi",
+  nl: "Rowwad Translation Center", so: "Abdullah Hasan Yaqoub", id: "Ministry of Religious Affairs", bn: "Rowwad Translation Center",
+  fr: "Noor International Center", es: "Noor International Center", sw: "Ali Mohsin Al-Barwani", ha: "Abu Bakr Jumi",
+  ku: "Muhammad Salih Bamoki", zh: "Muhammad Makeen", ru: "Elmir Kuliev",
+};
+
 export function shortCode(sessionId: string): string {
   return sessionId.replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
-export function livePage(sessionId: string, mode: "reader" | "tv"): Response {
-  const html = `<!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Open Khutbah${mode === "tv" ? " · TV" : ""}</title>
-<style>
-  :root { --bg:#F4EEE3; --card:#fff; --qcard:#FBF5E8; --text:#1E2430; --sec:#6B6458; --gold:#A9782C; --line:#E6DCCB; --live:#C2402F; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0C1726; --card:#14243A; --qcard:#1A2A40; --text:#F1ECE2; --sec:#9AA6B8; --gold:#D8AE5A; --line:#22344E; --live:#E2604E; } }
-  body.tv { --bg:#0C1726; --card:#14243A; --qcard:#1A2A40; --text:#F1ECE2; --sec:#9AA6B8; --gold:#D8AE5A; --line:#22344E; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.5 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
-  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; align-items:center; gap:10px; z-index:2; }
-  header h1 { font:600 18px Georgia, serif; margin:0; flex:1; }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--sec); }
-  .dot.live { background:var(--live); animation:pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity:.35 } }
-  select { font:inherit; font-size:15px; padding:6px 8px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); }
-  main { max-width:760px; margin:0 auto; padding:14px 16px 120px; }
-  .seg { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin:0 0 12px; }
-  .seg.q { background:var(--qcard); border-color:var(--gold); }
-  .tag { color:var(--gold); font-weight:600; font-size:13px; margin-bottom:6px; }
-  .tr { font-size:1.1em; }
-  .or { color:var(--sec); font-size:.92em; margin-top:6px; }
-  .pending { color:var(--sec); font-style:italic; padding:4px 6px; }
-  .empty { text-align:center; color:var(--sec); margin-top:80px; }
-  .status { font-size:13px; color:var(--sec); }
-  /* TV */
-  body.tv { overflow:hidden; }
-  body.tv header { padding:2vh 3vw; }
-  body.tv header h1 { font-size:3vh; }
-  body.tv .status { font-size:2.2vh; }
-  body.tv main { max-width:none; padding:2vh 3vw; height:calc(100vh - 9vh); overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; }
-  body.tv .seg { font-size:4.2vh; line-height:1.35; padding:2vh 2.5vw; border-radius:2vh; }
-  body.tv .or { font-size:2.6vh; }
-  body.tv .tag { font-size:2.2vh; }
-  body.tv .pending { font-size:2.6vh; }
-  #join { display:none; }
-  body.tv #join { display:flex; position:fixed; right:3vw; top:11vh; background:#fff; color:#1E2430; border-radius:2vh; padding:1.5vh; gap:1.5vh; align-items:center; box-shadow:0 1vh 4vh rgba(0,0,0,.4); }
-  #join .txt { font-size:2vh; max-width:20vw; }
-  #join b { font-size:2.2vh; word-break:break-all; }
-  /* Landscape TV: the join box gets its own column, text never runs under it. */
-  @media (orientation: landscape) { body.tv main { padding-right:33vw; } }
-  /* Portrait screens: join box sits above the text instead of on top of it. */
-  @media (orientation: portrait) {
-    body.tv #join { position:static; margin:1.5vh 3vw 0; }
-    body.tv main { height:calc(100vh - 30vh); }
-    #join .txt { max-width:none; }
-  }
-</style>
-</head>
-<body class="${mode === "tv" ? "tv" : ""}">
-<header>
-  <span id="dot" class="dot"></span>
-  <h1>Open Khutbah</h1>
-  <span id="status" class="status">Connecting…</span>
-  <select id="lang" aria-label="Language"></select>
-</header>
-<div id="join"><div id="qr"></div><div class="txt">Read on your phone in your language<br><b id="code"></b></div></div>
-<div id="notice" hidden style="padding:12px 18px;text-align:center;font-weight:600"></div>
-<main id="list"><p class="empty" id="empty">The translation appears here as soon as the khutbah is being recorded.</p></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>
-const SID = ${JSON.stringify(sessionId)};
-const MODE = ${JSON.stringify(mode)};
-const LANGS = ${JSON.stringify(LANGS)};
-const RTL = new Set(["ar","fa","ps","ur"]);
-const params = new URLSearchParams(location.search);
-const saved = (() => { try { return localStorage.getItem("kl-lang"); } catch { return null; } })();
-const nav = (navigator.language || "en").slice(0, 2);
-let lang = params.get("lang") || saved || (LANGS.some(l => l[0] === nav) ? nav : "en");
-const device = (() => { try { let d = localStorage.getItem("kl-device"); if (!d) { d = "web-" + crypto.randomUUID(); localStorage.setItem("kl-device", d); } return d; } catch { return "web-" + Math.random().toString(36).slice(2, 10); } })();
-const list = document.getElementById("list"), sel = document.getElementById("lang");
-for (const [c, n] of LANGS) { const o = document.createElement("option"); o.value = c; o.textContent = n; sel.appendChild(o); }
-sel.value = lang;
-let ws, pendingEl, retry = 1000;
+export type SiteLang = "de" | "en" | "tr" | "ar";
 
-const isArabicScript = t => /[\\u0600-\\u06FF]/.test(t);
-function card(s) {
-  const d = document.createElement("div");
-  d.className = "seg" + (s.isQuran ? " q" : "");
-  if (s.isQuran) { const t = document.createElement("div"); t.className = "tag"; t.textContent = "Quran · AI translation"; d.appendChild(t); }
-  const tr = document.createElement("div"); tr.className = "tr"; tr.textContent = s.english;
-  tr.dir = RTL.has(lang) ? "rtl" : "ltr"; d.appendChild(tr);
-  if (s.arabic) { const or = document.createElement("div"); or.className = "or"; or.textContent = s.arabic; or.dir = isArabicScript(s.arabic) ? "rtl" : "ltr"; d.appendChild(or); }
-  return d;
+/** Language of the visitor among the ones we have texts for. */
+export function siteLang(request: Request, among: SiteLang[] = ["de", "en", "tr", "ar"]): SiteLang {
+  for (const part of (request.headers.get("accept-language") ?? "").toLowerCase().split(",")) {
+    const l = part.trim().slice(0, 2) as SiteLang;
+    if (among.includes(l)) return l;
+  }
+  return "en";
 }
-function setPending(t) {
-  if (!pendingEl) { pendingEl = document.createElement("div"); pendingEl.className = "pending"; }
-  pendingEl.textContent = t ? "… " + t : "";
-  pendingEl.dir = isArabicScript(t) ? "rtl" : "ltr";
-  list.appendChild(pendingEl);
+
+/** Icons and the picture messengers show for a shared link. */
+export function headTags(title: string, description: string, lang: string): string {
+  const pic = `https://openkhutbah.com/assets/share-${["de", "tr"].includes(lang) ? lang : "en"}.jpg`;
+  return `<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/assets/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="description" content="${description}"><meta property="og:type" content="website"><meta property="og:site_name" content="Open Khutbah">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="${pic}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
 }
-function add(segs) {
-  document.getElementById("empty")?.remove();
-  for (const s of segs) list.insertBefore(card(s), pendingEl && pendingEl.parentNode ? pendingEl : null);
-  if (MODE === "tv") { while (list.children.length > 8) list.removeChild(list.firstChild); }
-  else window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-}
-let limit = false;
-function connect() {
-  const u = new URL("/v1/session/" + SID + "/ws", location.href);
-  u.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  u.search = new URLSearchParams({ device, canHost: "0", lang, ch: MODE === "tv" ? "tv" : "web" }).toString();
-  ws = new WebSocket(u);
-  ws.onopen = () => { retry = 1000; document.getElementById("status").textContent = "Connected"; };
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.type === "backlog") { list.innerHTML = ""; pendingEl = null; if (m.segments.length) add(m.segments); else list.innerHTML = '<p class="empty" id="empty">The translation appears here as soon as the khutbah is being recorded.</p>'; setPending(m.pending || ""); }
-    if (m.type === "notice") { limit = true; const n = document.getElementById("notice"); n.textContent = m.text || ""; n.hidden = false; }
-    if (m.type === "segments") { if (limit) { limit = false; document.getElementById("notice").hidden = true; } add(m.segments); document.getElementById("dot").classList.add("live"); }
-    if (m.type === "pending") { setPending(m.arabic || ""); if (m.arabic) document.getElementById("dot").classList.add("live"); }
-    if (m.type === "stats") document.getElementById("status").textContent = m.listeners + " reading";
-    if (m.type === "sound") { const n = document.getElementById("notice"); n.textContent = m.text || ""; n.hidden = !!m.ok; }
-    if (m.type === "reset") { list.innerHTML = ""; pendingEl = null; }
-  };
-  ws.onclose = () => { document.getElementById("status").textContent = "Reconnecting…"; document.getElementById("dot").classList.remove("live"); setTimeout(connect, retry); retry = Math.min(retry * 2, 15000); };
-}
-sel.onchange = () => {
-  lang = sel.value;
-  try { localStorage.setItem("kl-lang", lang); } catch {}
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "lang", value: lang }));
+
+const SHARE: Record<SiteLang, [string, string]> = {
+  de: ["Khutba live mitlesen", "Die Freitagspredigt Satz für Satz in deiner Sprache. Kostenlos, ohne App."],
+  en: ["Read the khutbah live", "The Friday sermon sentence by sentence in your language. Free, no app needed."],
+  tr: ["Hutbeyi canlı oku", "Cuma hutbesi cümle cümle kendi dilinde. Ücretsiz, uygulama gerekmez."],
+  ar: ["اقرأ الخطبة مباشرةً", "خطبة الجمعة جملةً جملة بلغتك. مجانًا ومن دون تطبيق."],
 };
-if (MODE === "tv") {
-  const code = ${JSON.stringify(shortCode(sessionId))};
-  const url = location.origin + "/j/" + code;
-  document.getElementById("code").textContent = location.host + "/j/" + code;
-  try { new QRCode(document.getElementById("qr"), { text: url, width: Math.round(innerHeight * 0.16), height: Math.round(innerHeight * 0.16) }); } catch {}
-}
-connect();
-</script>
+
+/** `session`: a khutbah that is known. `code`: the fixed address of a mosque's
+ *  screen, which waits for the next khutbah there by itself. */
+export function livePage(request: Request, at: { session: string | null; code: string | null; tv: boolean }): Response {
+  const lang = siteLang(request), [title, text] = SHARE[lang];
+  const config = { session: at.session, code: at.code, short: at.session ? shortCode(at.session) : "", tv: at.tv, langs: LANGS, translators: TRANSLATORS };
+  const html = `<!DOCTYPE html>
+<html lang="${lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${title} · Open Khutbah</title><meta name="robots" content="noindex">
+${headTags(title, text, lang)}
+<link rel="stylesheet" href="/assets/live.css"></head>
+<body class="${at.tv ? "tv " : ""}blank">
+<header><i id="dot" class="dot"></i><div class="name"><b>Open Khutbah</b><span id="status" aria-live="polite"></span></div>
+<select id="lang" aria-label="Language"></select>${at.tv ? `<div class="join"><div><span data-w="scan"></span><span class="addr"></span></div><div class="qr"></div></div>` : ""}</header>
+<div id="notice" role="status" hidden></div>
+${at.tv ? `<section class="wait"><div class="qr"></div><div><h1 data-w="tv1"></h1><p data-w="tv2"></p><p class="addr"></p></div></section>`
+    : `<section class="empty"><h1 data-w="wait1"></h1><p data-w="wait2"></p></section>`}
+<main id="list" aria-live="off"></main>
+<button id="jump" data-w="jump" hidden></button>
+<footer><span id="ai"></span></footer>
+<noscript><p style="padding:18px">Please turn on JavaScript to read along.</p></noscript>
+<script>window.KHUTBA=${JSON.stringify(config).replace(/</g, "\\u003c")}</script>
+<script src="/assets/quran.js"></script>${at.tv ? `<script src="/assets/qrcode.js"></script>` : ""}
+<script src="/assets/live.js"></script>
 </body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
+const MESSAGES: Record<"over" | "missing", Record<SiteLang, [string, string, string]>> = {
+  over: {
+    de: ["Diese Khutba ist vorbei.", "Der Link galt nur für diese eine Khutba. Beim nächsten Mal bekommst du in der Moschee einen neuen.", "Was ist Open Khutbah?"],
+    en: ["This khutbah is over.", "The link was only for that one khutbah. Next time you will get a new one in the mosque.", "What is Open Khutbah?"],
+    tr: ["Bu hutbe sona erdi.", "Bağlantı yalnızca o hutbe içindi. Bir dahaki sefere camide yenisini alırsın.", "Open Khutbah nedir?"],
+    ar: ["انتهت هذه الخطبة.", "كان الرابط خاصًا بتلك الخطبة فقط، وستحصل في المرة القادمة على رابط جديد في المسجد.", "ما هو Open Khutbah؟"],
+  },
+  missing: {
+    de: ["Diese Seite gibt es nicht.", "Vielleicht ist die Adresse nicht ganz richtig.", "Zur Startseite"],
+    en: ["This page does not exist.", "Maybe the address is not quite right.", "Go to the start page"],
+    tr: ["Böyle bir sayfa yok.", "Adres tam doğru olmayabilir.", "Ana sayfaya git"],
+    ar: ["هذه الصفحة غير موجودة.", "ربما يكون العنوان غير صحيح تمامًا.", "إلى الصفحة الرئيسية"],
+  },
+};
+
+/** What people see instead of a bare error: an old link from last Friday, or
+ *  a mistyped address. */
+export function messagePage(request: Request, kind: "over" | "missing"): Response {
+  const lang = siteLang(request), [title, text, link] = MESSAGES[kind][lang];
+  const html = `<!DOCTYPE html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${title} · Open Khutbah</title><meta name="robots" content="noindex">${headTags(title, text, lang)}
+<link rel="stylesheet" href="/assets/live.css"></head><body class="blank"><section class="empty"><h1>${title}</h1><p>${text}</p><p style="margin-top:26px"><a href="/" style="color:var(--green);font-weight:600">${link}</a></p></section></body></html>`;
+  return new Response(html, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept-language" } });
 }

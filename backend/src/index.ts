@@ -8,7 +8,8 @@
  *   POST /v1/session/:id/audio   audio/wav chunk from the current host
  *   POST /v1/session/:id/end     host stopped: translate what is left
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
- *   GET  /v1/code?c=ABC123       code on the TV -> session
+ *   GET  /v1/code?c=ABC123       code on the TV -> session (running now?)
+ *   POST /v1/screen              { lat, lon } -> fixed code for the TV of this mosque
  *   POST /v1/event               anonymous app event (opened, saved, feedback)
  *   GET  /v1/public, /stats      public numbers; /m/:id mosque report; /admin dashboard
  *
@@ -19,7 +20,7 @@ import { json, summarize, newMeter, type Env, type Segment } from "./providers";
 export { Session } from "./session";
 export { Directory } from "./directory";
 export { Stats } from "./stats";
-import { livePage } from "./web";
+import { livePage, messagePage, siteLang } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { lab, labKeyOk } from "./lab";
 import { privacyPage, supportPage } from "./legal";
@@ -57,6 +58,14 @@ export default {
     if (labPath) return lab(request, env as any, labPath[1]);
     const stats = env.STATS?.get(env.STATS.idFromName("global"));
     const directory = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
+
+    // The start page in the visitor's language. A redirect (not a script)
+    // keeps the referrer for the visit counter. "?l=de" stays in German.
+    if (url.pathname === "/" && env.ASSETS && !url.hostname.startsWith("www.") && /^(GET|HEAD)$/.test(request.method)) {
+      const lang = url.searchParams.get("l") || !request.headers.get("accept-language") ? "de" : siteLang(request, ["de", "en", "tr"]);
+      if (lang !== "de") return new Response(null, { status: 302, headers: { location: `/${lang}/${url.search}`, vary: "accept-language", "cache-control": "no-store" } });
+      return env.ASSETS.fetch(request);
+    }
 
     // Statistics pages and their data.
     if (request.method === "GET") {
@@ -115,22 +124,24 @@ export default {
     // (/tv/<id or code>), short join links (/j/<code>).
     const page = url.pathname.match(/^\/(s|tv|j)\/([A-Za-z0-9-]{6,64})$/);
     if (page && request.method === "GET" && env.DIRECTORY) {
-      let id = page[2].toLowerCase();
-      if (id.length === 6) {
-        const dir = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
-        const r = (await (await dir.fetch(`https://directory/code?c=${id}`)).json()) as { session: string | null };
-        if (!r.session) return new Response("This live khutbah was not found or has ended.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
-        id = r.session;
-      }
-      if (!/^[a-z0-9-]{1,64}$/.test(id)) return json({ error: "not found" }, 404);
-      if (page[1] === "j") return Response.redirect(`${url.origin}/s/${id}${url.search}`, 302);
-      return livePage(id, page[1] === "tv" ? "tv" : "reader");
+      const id = page[2].toLowerCase(), tv = page[1] === "tv";
+      const r = (await (await directory.fetch(`https://directory/code?${id.length === 6 ? "c" : "id"}=${id}${tv ? "&screen=1" : ""}`)).json()) as { session: string | null; code: string | null };
+      // A mosque's fixed address waits for the next khutbah by itself.
+      if (r.code && id === r.code.toLowerCase()) return livePage(request, { session: null, code: r.code, tv });
+      if (!r.session) return messagePage(request, "over");
+      // A TV opened with the code of one khutbah moves to the fixed address,
+      // so it can simply stay on until next Friday.
+      if (tv) return r.code ? Response.redirect(`${url.origin}/tv/${r.code}${url.search}`, 302) : livePage(request, { session: r.session, code: null, tv });
+      if (page[1] === "j") return Response.redirect(`${url.origin}/s/${r.session}${url.search}`, 302);
+      return livePage(request, { session: r.session, code: null, tv });
     }
 
     // Short entry links for sharing (WhatsApp and QR codes send no referrer):
     // the channel goes to the page as ?k=, the page counts it and removes it.
     const short = url.pathname.match(/^\/(w|i|qr|t|f|y)\/?$/);
     if (short && request.method === "GET") return Response.redirect(`${url.origin}/?k=${short[1]}`, 302);
+
+    if (request.method === "GET" && !url.pathname.startsWith("/v1/") && (request.headers.get("accept") ?? "").includes("text/html")) return messagePage(request, "missing");
 
     // Website counter: anonymous events from the landing page. No cookie, no
     // ID, nothing stored on the device; the IP is only used for rate limiting
@@ -158,6 +169,12 @@ export default {
     if (env.RATE_LIMITER && request.method === "POST") {
       const { success } = await env.RATE_LIMITER.limit({ key: device });
       if (!success) return json({ error: "rate limited" }, 429);
+    }
+
+    // The fixed TV address of the mosque where this phone is (set up any day).
+    if (url.pathname === "/v1/screen" && request.method === "POST" && directory) {
+      if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "screen:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
+      return directory.fetch("https://directory/screen", { method: "POST", body: await request.text() });
     }
 
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/stats")) {

@@ -13,3 +13,8 @@ testaudio/
 backend/lab/*.json
 backend/lab/*.enc
 __pycache__/
+# made by backend/site/build.mjs
+backend/public/index.html
+backend/public/en/
+backend/public/tr/
+backend/public/assets/quran/

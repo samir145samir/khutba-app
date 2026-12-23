@@ -1,0 +1,317 @@
+{
+ "title": [
+  "Open Khutbah · Die Freitagspredigt live in deiner Sprache",
+  "Open Khutbah · The Friday sermon live in your language",
+  "Open Khutbah · Cuma hutbesi canlı olarak kendi dilinde"
+ ],
+ "sceneLabel": [
+  "Eine Khutba in einer Moschee. Ein Besucher versteht kein Arabisch und liest die Übersetzung auf seinem Handy.",
+  "A khutbah in a mosque. A visitor does not understand Arabic and reads the translation on his phone.",
+  "Bir camide hutbe. Arapça bilmeyen bir ziyaretçi çeviriyi telefonundan okuyor."
+ ],
+ "forMosques": [
+  "Für Moscheen",
+  "For mosques",
+  "Camiler için"
+ ],
+ "h1": [
+  "Die Freitagspredigt live in deiner Sprache.",
+  "The Friday sermon, live in your language.",
+  "Cuma hutbesi, canlı olarak kendi dilinde."
+ ],
+ "h1sub": [
+  "Open Khutbah ist eine kostenlose App für dein iPhone.",
+  "Open Khutbah is a free app for your iPhone.",
+  "Open Khutbah, iPhone için ücretsiz bir uygulama."
+ ],
+ "play": [
+  "Mit Ton",
+  "With sound",
+  "Sesli izle"
+ ],
+ "mute": [
+  "Ton aus",
+  "Sound off",
+  "Sesi kapat"
+ ],
+ "end": [
+  "Ein Handy hört zu. Alle in der Moschee lesen mit.",
+  "One phone listens. Everyone in the mosque reads along.",
+  "Bir telefon dinler. Camideki herkes okur."
+ ],
+ "endsub": [
+  "Kostenlos, für immer. Keine Werbung, keine Käufe.",
+  "Free, forever. No ads, no purchases.",
+  "Sonsuza dek ücretsiz. Reklam yok, satın alma yok."
+ ],
+ "again": [
+  "Nochmal ansehen",
+  "Watch again",
+  "Tekrar izle"
+ ],
+ "phoneLabel": [
+  "Die App Open Khutbah übersetzt die Khutba live",
+  "The Open Khutbah app translates the khutbah live",
+  "Open Khutbah uygulaması hutbeyi canlı çeviriyor"
+ ],
+ "listening": [
+  "Hört zu…",
+  "Listening…",
+  "Dinliyor…"
+ ],
+ "tabLive": [
+  "Live",
+  "Live",
+  "Canlı"
+ ],
+ "tabArchive": [
+  "Archiv",
+  "Archive",
+  "Arşiv"
+ ],
+ "scroll": [
+  "Weiter scrollen",
+  "Scroll on",
+  "Aşağı kaydır"
+ ],
+ "s1": [
+  "Mehr braucht es nicht.",
+  "That is all it takes.",
+  "Hepsi bu kadar."
+ ],
+ "p1alt": [
+  "Erklärbildschirm der App: Ein Handy hört zu, alle in der Moschee lesen mit",
+  "Screen of the app: one phone listens, everyone in the mosque reads along",
+  "Uygulama ekranı: bir telefon dinler, camideki herkes okur"
+ ],
+ "p1": [
+  "Ein Handy hört zu.",
+  "One phone listens.",
+  "Bir telefon dinler."
+ ],
+ "p1t": [
+  "Alle in der Moschee teilen sich eine Übersetzung. Fällt eins aus, springt das nächste ein.",
+  "Everyone in the mosque shares one translation. If one phone stops, the next takes over.",
+  "Camideki herkes aynı çeviriyi paylaşır. Biri durursa sıradaki devralır."
+ ],
+ "p2alt": [
+  "Startbildschirm der App mit dem Knopf Übersetzen",
+  "Start screen of the app with the Translate button",
+  "Çevir düğmesiyle uygulamanın başlangıç ekranı"
+ ],
+ "p2": [
+  "Ein Knopf.",
+  "One button.",
+  "Tek düğme."
+ ],
+ "p2t": [
+  "Tippe auf Übersetzen, wenn die Khutba beginnt. Du brauchst kein Konto.",
+  "Tap Translate when the khutbah begins. You need no account.",
+  "Hutbe başlayınca Çevir’e dokun. Hesap gerekmez."
+ ],
+ "p3alt": [
+  "Archiv der App mit gespeicherten Khutbas",
+  "Archive of the app with saved khutbahs",
+  "Kaydedilmiş hutbelerle uygulamanın arşivi"
+ ],
+ "p3": [
+  "Dein Archiv.",
+  "Your archive.",
+  "Arşivin."
+ ],
+ "p3t": [
+  "Jede Khutba, die du mitgelesen hast, bleibt auf deinem Handy.",
+  "Every khutbah you followed stays on your phone.",
+  "Takip ettiğin her hutbe telefonunda kalır."
+ ],
+ "langsH": [
+  "26 Sprachen. Jeder liest in seiner.",
+  "26 languages. Everyone reads in their own.",
+  "26 dil. Herkes kendi dilinde okur."
+ ],
+ "aiH": [
+  "Eine KI übersetzt, und sie macht Fehler.",
+  "An AI translates, and it makes mistakes.",
+  "Yapay zekâ çevirir ve hata yapabilir."
+ ],
+ "ai1": [
+  "Bei viel Hall versteht sie manches falsch. Ist der Ton zu schlecht, hält Open Khutbah die Übersetzung an, statt etwas zu erfinden. Frag im Zweifel den Imam.",
+  "With a lot of echo it gets some things wrong. If the sound is too poor, Open Khutbah pauses the translation rather than make something up. If in doubt, ask the imam.",
+  "Yankı çoksa bazı şeyleri yanlış anlar. Ses çok kötüyse Open Khutbah uydurmak yerine çeviriyi durdurur. Emin değilsen imama sor."
+ ],
+ "ai2": [
+  "Koranverse erkennt sie. In 19 Sprachen steht dann eine geprüfte Übersetzung da, mit dem Namen des Übersetzers.",
+  "It recognises Quran verses. In 19 languages a verified translation then appears, with the name of the translator.",
+  "Kur’an ayetlerini tanır. 19 dilde, çevirmenin adıyla birlikte doğrulanmış bir meal gösterilir."
+ ],
+ "promise": [
+  "Unser Versprechen",
+  "Our promise",
+  "Sözümüz"
+ ],
+ "promiseSub": [
+  "Bei uns gibt es nichts zu verkaufen. Wer du bist, wissen wir nicht.",
+  "We have nothing to sell. We do not know who you are.",
+  "Satacak hiçbir şeyimiz yok. Kim olduğunu bilmiyoruz."
+ ],
+ "c1": [
+  "Kostenlos, für immer",
+  "Free, forever",
+  "Sonsuza dek ücretsiz"
+ ],
+ "c1t": [
+  "Kein Abo, keine Probezeit, keine Bezahlversion.",
+  "No subscription, no trial, no paid version.",
+  "Abonelik yok, deneme süresi yok, ücretli sürüm yok."
+ ],
+ "c2": [
+  "Keine Werbung",
+  "No ads",
+  "Reklam yok"
+ ],
+ "c2t": [
+  "Keine Werbenetzwerke, kein Tracking.",
+  "No ad networks, no tracking.",
+  "Reklam ağı yok, takip yok."
+ ],
+ "c3": [
+  "Keine Käufe",
+  "No purchases",
+  "Satın alma yok"
+ ],
+ "c3t": [
+  "Es gibt nichts zum Freischalten.",
+  "There is nothing to unlock.",
+  "Açılacak ek özellik yok."
+ ],
+ "c4": [
+  "Sichere Daten",
+  "Safe data",
+  "Güvenli veri"
+ ],
+ "c4t": [
+  "Kein Konto, kein Datenverkauf. <a href=\"/datenschutz\">Was mit dem Ton und deinem Standort passiert</a>",
+  "No account, no selling of data. <a href=\"/privacy?lang=en\">What happens to the sound and your location</a>",
+  "Hesap yok, veri satışı yok. <a href=\"/privacy?lang=en\">Ses ve konum verilerine ne olur? (İngilizce)</a>"
+ ],
+ "mH": [
+  "Für Moscheen: ein Handy und ein Fernseher.",
+  "For mosques: one phone and one TV.",
+  "Camiler için: bir telefon ve bir televizyon."
+ ],
+ "mSub": [
+  "Der Fernseher zeigt die Übersetzung groß im Gebetsraum. Über den QR-Code liest jeder auf dem eigenen Handy in seiner Sprache mit, auch mit Android. Das kostet nichts, und es gibt keinen Vertrag.",
+  "The TV shows the translation in large text in the prayer hall. With the QR code everyone reads along on their own phone in their language, on Android too. It costs nothing and there is no contract.",
+  "Televizyon çeviriyi namaz salonunda büyük yazıyla gösterir. QR kodla herkes kendi telefonunda, kendi dilinde okur, Android’de de. Ücret yok, sözleşme yok."
+ ],
+ "tvLabel": [
+  "Beispiel: Fernseher im Gebetsraum mit der Übersetzung",
+  "Example: TV in the prayer hall with the translation",
+  "Örnek: namaz salonunda çeviriyi gösteren televizyon"
+ ],
+ "tvEx": [
+  "Beispiel",
+  "Example",
+  "Örnek"
+ ],
+ "need": [
+  "Was du brauchst",
+  "What you need",
+  "Neye ihtiyacın var"
+ ],
+ "n1": [
+  "Ein iPhone ab iOS 17, das zuhört",
+  "One iPhone with iOS 17 or later that listens",
+  "Dinleyecek bir iPhone (iOS 17 veya üstü)"
+ ],
+ "n2": [
+  "Internet in der Moschee",
+  "Internet in the mosque",
+  "Camide internet"
+ ],
+ "n4": [
+  "Mitlesen geht schon heute mit jedem Handy im Browser. Eine App für Android folgt später.",
+  "Reading along already works on any phone, in the browser. An Android app will follow later.",
+  "Okumak bugün bile her telefonda tarayıcıyla mümkün. Android uygulaması daha sonra gelecek."
+ ],
+ "whoH": [
+  "Wer macht das?",
+  "Who makes this?",
+  "Bunu kim yapıyor?"
+ ],
+ "who1": [
+  "Open Khutbah wird von Muslimen in Deutschland gebaut. Ohne Investoren und ohne Werbung, damit jeder die Khutba versteht, egal welche Sprache er spricht.",
+  "Open Khutbah is built by Muslims in Germany. Without investors and without ads, so that everyone understands the khutbah, whatever language they speak.",
+  "Open Khutbah, Almanya’daki Müslümanlar tarafından geliştiriliyor. Yatırımcı ve reklam olmadan; hangi dili konuşursa konuşsun herkes hutbeyi anlasın diye."
+ ],
+ "who2": [
+  "Warum das kostenlos bleiben kann: Alle in einer Moschee teilen sich eine einzige Übersetzung. So bleiben die Kosten klein, und die tragen wir selbst.",
+  "Why it can stay free: everyone in a mosque shares one single translation. That keeps the costs small, and we pay them ourselves.",
+  "Neden ücretsiz kalabilir: Bir camideki herkes tek bir çeviriyi paylaşır. Böylece masraf küçük kalır ve onu biz karşılarız."
+ ],
+ "quran": [
+  "Koran",
+  "Quran",
+  "Kur’an"
+ ],
+ "soon": [
+  "Bald im App Store",
+  "Coming soon to the App Store",
+  "Yakında App Store’da"
+ ],
+ "pre": [
+  "Jetzt vorbestellen",
+  "Pre-order now",
+  "Şimdi ön sipariş ver"
+ ],
+ "get": [
+  "Im App Store laden",
+  "Download on the App Store",
+  "App Store’dan indir"
+ ],
+ "qr1": [
+  "Scannen und mitlesen",
+  "Scan and read along",
+  "Tara ve oku"
+ ],
+ "qr2": [
+  "Der Code steht neben dem Text auf dem Fernseher.",
+  "The code is shown next to the text on the TV.",
+  "Kod, televizyondaki metnin yanında durur."
+ ],
+ "st1": [
+  "Öffne in der Moschee die App und tippe in den Einstellungen auf „Fernseher in der Moschee“. Du bekommst eine Adresse, die immer gleich bleibt.",
+  "Open the app in the mosque and tap “TV in the mosque” in Settings. You get an address that always stays the same.",
+  "Camide uygulamayı aç ve Ayarlar’da “Camideki televizyon”a dokun. Hep aynı kalan bir adres alırsın."
+ ],
+ "st2": [
+  "Öffne diese Adresse einmal im Browser des Fernsehers oder an einem Laptop mit Beamer.",
+  "Open this address once in the TV’s browser, or on a laptop with a projector.",
+  "Bu adresi bir kez televizyonun tarayıcısında ya da projektöre bağlı bir dizüstünde aç."
+ ],
+ "st3": [
+  "Freitags tippt jemand auf Übersetzen und legt das Handy in die Nähe des Lautsprechers. Der Text erscheint auf dem Fernseher von selbst.",
+  "On Friday someone taps Translate and puts the phone near the loudspeaker. The text appears on the TV by itself.",
+  "Cuma günü biri Çevir’e dokunur ve telefonu hoparlörün yanına koyar. Metin televizyonda kendiliğinden görünür."
+ ],
+ "mail": [
+  "Fragen? Schreib uns: ",
+  "Questions? Write to us: ",
+  "Sorular için bize yaz: "
+ ],
+ "n3": [
+  "Standort, während du die App benutzt",
+  "Location while you use the app",
+  "Uygulamayı kullanırken konum"
+ ],
+ "foot": [
+  "<a href=\"/hilfe\">Hilfe</a><a href=\"/datenschutz\">Datenschutz</a>",
+  "<a href=\"/support?lang=en\">Help</a><a href=\"/privacy?lang=en\">Privacy</a>",
+  "<a href=\"/support?lang=en\">Yardım (İngilizce)</a><a href=\"/privacy?lang=en\">Gizlilik (İngilizce)</a>"
+ ],
+ "contact": [
+  "Kontakt",
+  "Contact",
+  "İletişim"
+ ]
+}

@@ -15,18 +15,18 @@ const LANG_NAMES: Record<string, string> = {
 };
 
 const BASE_CSS = `
-  :root { --bg:#F4EEE3; --card:#fff; --text:#1E2430; --sec:#6B6458; --line:#E6DCCB; --grid:#EEE6D8; --accent:#9A6A22; --accent2:#C9A465; --live:#C2402F; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0C1726; --card:#14243A; --text:#F1ECE2; --sec:#9AA6B8; --line:#22344E; --grid:#1C2D45; --accent:#D8AE5A; --accent2:#8E7440; --live:#E2604E; } }
+  :root { --bg:#E8EEEA; --card:#F7FAF8; --text:#13201A; --sec:#4F6157; --line:#CBD6CF; --grid:#DDE6E0; --accent:#0A7A4B; --accent2:#5C6F65; --live:#0A7A4B; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1C1C1E; --text:#F2F2F7; --sec:#A6A6AD; --line:#38383A; --grid:#2C2C2E; --accent:#30D158; --accent2:#98989F; --live:#30D158; } }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   main { max-width:1080px; margin:0 auto; padding:20px 16px 60px; }
-  h1 { font:600 26px Georgia, serif; margin:6px 0 2px; }
+  h1 { font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1.15; margin:10px 0 4px; }
   h2 { font-size:15px; margin:0 0 10px; }
   .sub { color:var(--sec); margin:0 0 18px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:12px; }
   .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
-  .tile .v { font:600 30px/1.1 Georgia, serif; font-variant-numeric:tabular-nums; }
+  .card { background:var(--card); border-radius:16px; padding:16px; }
+  .tile .v { font-size:30px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums; }
   .tile .l { color:var(--sec); font-size:13px; margin-top:4px; }
   .note { color:var(--sec); font-size:12.5px; margin-top:8px; }
   .hbar { display:grid; grid-template-columns:minmax(80px, 34%) 1fr auto; align-items:center; gap:8px; font-size:13.5px; margin:5px 0; }

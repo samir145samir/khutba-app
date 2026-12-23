@@ -20,7 +20,6 @@
 "Live khutbah, %lld reading" = "خطبة مباشرة، %lld يقرؤون";
 "Manuscript" = "النص الكامل";
 "No khutbahs yet" = "لا توجد خطب بعد";
-"Open this address in the browser of a smart TV, laptop or tablet connected to a projector. It shows the translation in large text, with a code people can scan to read on their own phone." = "افتح هذا العنوان في متصفح تلفاز ذكي أو حاسوب محمول أو جهاز لوحي متصل بجهاز عرض. ستظهر الترجمة بخط كبير مع رمز يمكن مسحه للقراءة على الهاتف.";
 "Plays a sample khutbah without using the microphone." = "يعرض خطبة تجريبية دون استخدام الميكروفون.";
 "Quran text and the verified Quran translations come from QuranEnc (Russian: Elmir Kuliev via Tanzil) and are stored on your phone. Translations of the khutbah itself are made by AI and can contain mistakes." = "نص القرآن والترجمات الموثّقة مصدرها QuranEnc (الروسية: إلمير كولييف عبر تنزيل) ومحفوظة على هاتفك. ترجمات الخطبة نفسها من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء.";
 "Read along" = "تابع القراءة";
@@ -32,7 +31,6 @@
 "Share live link" = "مشاركة رابط البث";
 "Share text so far" = "مشاركة النص حتى الآن";
 "Show original text" = "إظهار النص الأصلي";
-"Show on a TV screen" = "العرض على شاشة";
 "Start recording" = "ابدأ التسجيل";
 "Text size" = "حجم الخط";
 "This khutbah was deleted." = "تم حذف هذه الخطبة.";
@@ -143,3 +141,10 @@
 "Summary" = "الملخص";
 "Translated live with Open Khutbah. An AI made the translation, it can contain mistakes." = "تُرجمت مباشرةً باستخدام Open Khutbah. الترجمة من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء.";
 "What your phone has heard is not sent yet and would be lost." = "لم يُرسَل بعد ما سمعه هاتفك، وسيضيع.";
+"TV in the mosque" = "شاشة في المسجد";
+"For mosques" = "للمساجد";
+"Shows the translation in large text in the prayer hall. Set it up once while you are in the mosque." = "تعرض الترجمة بخط كبير في قاعة الصلاة. اضبطها مرة واحدة أثناء وجودك في المسجد.";
+"Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week." = "افتح هذا العنوان مرة واحدة في متصفح الشاشة أو على حاسوب محمول موصول بجهاز عرض. يبقى العنوان نفسه كل أسبوع.";
+"As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "بمجرد أن يضغط أحد في المسجد على «ترجمة» يظهر النص على الشاشة تلقائيًا، ويمكن للجميع مسح الرمز هناك والقراءة بلغتهم.";
+"Try again" = "حاول مرة أخرى";
+"Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "لا يعرف هاتفك موقعه بدقة. فعّل الموقع وحاول مرة أخرى في المسجد.";

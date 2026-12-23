@@ -62,6 +62,23 @@ enum Directory {
         return try JSONDecoder().decode(LocateResult.self, from: data)
     }
 
+    /// The fixed code for the TV of the mosque at this position. It stays the
+    /// same, so the TV is set up once.
+    static func screenCode(_ config: ServerConfig, lat: Double, lon: Double) async throws -> String {
+        guard let url = config.baseURL?.appendingPathComponent("v1/screen") else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["lat": lat, "lon": lon])
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        struct Answer: Decodable { let code: String }
+        return try JSONDecoder().decode(Answer.self, from: data).code
+    }
+
     /// The code a mosque shows on its TV -> the khutbah it belongs to.
     static func find(code: String, _ config: ServerConfig) async throws -> String? {
         guard let base = config.baseURL?.appendingPathComponent("v1/code"),

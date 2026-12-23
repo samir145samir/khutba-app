@@ -11,6 +11,11 @@ final class QuranMatchTests: XCTestCase {
         XCTAssertEqual(q.verse(surah: 112, ayah: 1)?.surahName, "Al-Ikhlas")
     }
 
+    func testTanweenIsWrittenWithSignsTheIPhoneCanDraw() {
+        XCTAssertFalse(q.verses.contains { v in v.arabic.unicodeScalars.contains { [0x0656, 0x0657, 0x065E].contains($0.value) } })
+        XCTAssertTrue(q.verse(surah: 2, ayah: 255)!.arabic.contains("\u{064C}"))
+    }
+
     func testBundledTranslations() {
         let v = q.verse(surah: 112, ayah: 1)!
         let de = q.translation(of: v, in: "de")

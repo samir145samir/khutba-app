@@ -18,6 +18,12 @@ interface Entry {
   live: boolean;       // someone is recording right now
 }
 
+/** The screen of a mosque: a fixed code that leads to whatever khutbah runs
+ *  there, so the TV is set up once and not every Friday. */
+interface Screen { lat: number; lon: number; last: number }
+/** A screen nobody has opened for this long is forgotten. */
+const SCREEN_KEEP_MS = 400 * 86_400_000;
+
 /** Phones within this distance share one session (GPS indoors is imprecise). */
 export const JOIN_RADIUS_M = 150;
 /** A session without activity for this long no longer counts. */
@@ -49,12 +55,11 @@ export class Directory extends DurableObject<Env> {
     if (action === "usage" && request.method === "POST") return this.usage(await request.json());
     if (action === "budget") return this.budget();
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
-    if (action === "code") {
-      // Short code (first 6 characters of the id) -> full session id.
-      const code = (url.searchParams.get("c") ?? "").toLowerCase();
-      if (!/^[0-9a-f]{6}$/.test(code)) return json({ session: null });
-      const hit = (await this.entries()).find((e) => e.id.replace(/-/g, "").startsWith(code));
-      return json({ session: hit?.id ?? null });
+    if (action === "code") return this.code(url.searchParams);
+    if (action === "screen" && request.method === "POST") {
+      const b = (await request.json().catch(() => ({}))) as any;
+      if (!validCoord(b?.lat, b?.lon)) return json({ error: "bad position" }, 400);
+      return json({ code: await this.screenAt(b.lat, b.lon) });
     }
     return json({ error: "not found" }, 404);
   }
@@ -72,22 +77,63 @@ export class Directory extends DurableObject<Env> {
     return out;
   }
 
+  private nearest(list: Entry[], lat: number, lon: number): Entry | null {
+    let best: Entry | null = null, bestDist = Infinity;
+    for (const e of list) {
+      const d = distanceMeters(lat, lon, e.lat, e.lon);
+      if (d <= JOIN_RADIUS_M && d < bestDist) { best = e; bestDist = d; }
+    }
+    return best;
+  }
+
+  /** What an address leads to: a mosque's fixed code, the short code of one
+   *  khutbah (first 6 characters of its id), or the id itself. With "screen"
+   *  a khutbah's address also gets the fixed code of its place. */
+  private async code(q: URLSearchParams): Promise<Response> {
+    const code = (q.get("c") ?? "").toLowerCase(), id = q.get("id") ?? "";
+    const list = await this.entries();
+    if (/^[0-9a-f]{6}$/.test(code)) {
+      const key = `p:${code}`, p = await this.ctx.storage.get<Screen>(key);
+      if (p) {
+        if (Date.now() - p.last > 86_400_000) await this.ctx.storage.put(key, { ...p, last: Date.now() });
+        const e = this.nearest(list, p.lat, p.lon);
+        return json({ session: e?.id ?? null, live: !!e?.live, code: code.toUpperCase() });
+      }
+    }
+    const hit = list.find((e) => (code ? e.id.replace(/-/g, "").startsWith(code) : e.id === id));
+    if (!hit) return json({ session: null, live: false, code: null });
+    return json({ session: hit.id, live: hit.live, code: q.get("screen") ? await this.screenAt(hit.lat, hit.lon) : null });
+  }
+
+  /** The fixed code of this place; the first person who asks creates it. */
+  private async screenAt(lat: number, lon: number): Promise<string> {
+    const all = await this.ctx.storage.list<Screen>({ prefix: "p:" });
+    let best = "", bestDist = Infinity;
+    for (const [key, p] of all) {
+      const d = distanceMeters(lat, lon, p.lat, p.lon);
+      if (d <= JOIN_RADIUS_M && d < bestDist) { best = key.slice(2); bestDist = d; }
+    }
+    if (!best) {
+      const taken = (await this.entries()).map((e) => e.id.replace(/-/g, "").slice(0, 6));
+      do best = crypto.randomUUID().slice(0, 6); while (all.has(`p:${best}`) || taken.includes(best));
+      await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now() } satisfies Screen);
+      if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
+    }
+    return best.toUpperCase();
+  }
+
   /** Nearest active session within reach; with create=true a new one is
    *  opened when there is none. */
   private async locate(body: any, headers: Headers): Promise<Response> {
     const { lat, lon, create } = body ?? {};
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
-    let best: Entry | null = null;
-    let bestDist = Infinity;
-    for (const e of await this.entries()) {
-      const d = distanceMeters(lat, lon, e.lat, e.lon);
-      if (d <= JOIN_RADIUS_M && d < bestDist) { best = e; bestDist = d; }
-    }
+    let best = this.nearest(await this.entries(), lat, lon);
     if (!best && create === true) {
       const now = Date.now();
       best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
       await this.ctx.storage.put(`s:${best.id}`, best);
-      if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + STALE_MS);
+      const next = await this.ctx.storage.getAlarm();
+      if (!next || next > now + STALE_MS) await this.ctx.storage.setAlarm(now + STALE_MS);
       // Statistics: which mosque this khutbah belongs to (city level, no person).
       // Nothing at all when the person turned statistics off; a name only if
       // Apple Maps knows a mosque there, never a street.
@@ -172,6 +218,11 @@ export class Directory extends DurableObject<Env> {
 
   /** Positions are forgotten once a khutbah is over, also when nobody asks. */
   async alarm(): Promise<void> {
-    if ((await this.entries()).length) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
+    const live = (await this.entries()).length;
+    const screens = await this.ctx.storage.list<Screen>({ prefix: "p:" });
+    const old = [...screens].filter(([, p]) => Date.now() - p.last > SCREEN_KEEP_MS).map(([k]) => k);
+    for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+    if (live) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
+    else if (screens.size > old.length) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
   }
 }

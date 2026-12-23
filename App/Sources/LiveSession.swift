@@ -508,6 +508,27 @@ final class LiveSession: ObservableObject {
         }
     }
 
+    enum ScreenError: Error { case noPosition, noServer }
+
+    /// Address for the TV in this mosque. It stays the same every week and
+    /// can be set up on any day, also when no khutbah is running.
+    func screenAddress() async throws -> URL {
+        let config = ServerConfig.current()
+        guard let base = config.baseURL else { throw ScreenError.noServer }
+        let here: CLLocation
+        if joinedByCode || !LocationGate.shared.allowed {
+            // The server knows the place of the khutbah that is open.
+            guard let tv = shareLinks?.tv else { throw ScreenError.noPosition }
+            return tv
+        }
+        do { here = try await location.currentLocation() } catch { throw ScreenError.noPosition }
+        guard here.horizontalAccuracy <= 100 else { throw ScreenError.noPosition }
+        do {
+            let code = try await Directory.screenCode(config, lat: here.coordinate.latitude, lon: here.coordinate.longitude)
+            return base.appendingPathComponent("tv/\(code)")
+        } catch { throw ScreenError.noServer }
+    }
+
     /// Links to share the live khutbah: browser reading (works on Android)
     /// and the big-screen view for a TV in the mosque.
     var shareLinks: (reader: URL, tv: URL, code: String)? {

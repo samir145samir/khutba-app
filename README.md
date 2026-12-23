@@ -61,6 +61,14 @@ npx wrangler secret put TRANSLATE_API_KEY  # Groq (or another OpenAI-compatible 
 npx wrangler deploy
 ```
 
+## Website, reading page and TV
+
+- Start pages (German, English, Turkish): `backend/site/index.template.html` with the texts in `strings.json`. `site/build.mjs`
+  makes the files in `public/`; Wrangler runs it before every deploy and local start.
+- Reading page and TV: `backend/public/assets/live.js`, written for TV browsers from 2018. Quran verses are found in the browser
+  by `quran.js`, the same rules as in the app.
+- `/tv/CODE` is the fixed address of a mosque's TV (app: Settings, "TV in the mosque"). It waits for the next khutbah there.
+
 ## Sources
 
 The Arabic Quran text (Uthmani) and the English translation (Saheeh International) come from [QuranEnc](https://quranenc.com), packaged by [quran-json](https://github.com/risan/quran-json) (CC BY 4.0). The other verified Quran translations come from [QuranEnc](https://quranenc.com), unchanged: German (Frank Bubenheim), Turkish, Persian, Pashto, Dutch and Bengali (Rowwad Translation Center), Urdu (Muhammad Junagarhi), Bosnian (Muhammad Mahanovic), Albanian (Hassan Nahi), Somali (Abdullah Hasan Yaqoub), Indonesian (Ministry of Religious Affairs), French and Spanish (Noor International Center), Swahili (Ali Mohsin Al-Barwani), Hausa (Abu Bakr Jumi), Kurdish (Muhammad Salih Bamoki), Chinese (Muhammad Makeen). Russian: Elmir Kuliev (via Tanzil / quran-json).

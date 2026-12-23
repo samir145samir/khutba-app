@@ -57,10 +57,11 @@ struct LiveView: View {
             // For the screenshots of the build.
             if UserDefaults.standard.bool(forKey: "showConsent") { showConsent = true }
             if UserDefaults.standard.bool(forKey: "showCode") { showCode = true }
+            if UserDefaults.standard.bool(forKey: "showTV") { showTV = true }
         }
         #endif
         .sheet(isPresented: $showTV) {
-            if let links = session.shareLinks { TVLinkSheet(url: links.tv, code: links.code) }
+            TVLinkSheet()
         }
         .sheet(isPresented: $showSettings, onDismiss: {
             Task { await session.restart() }
@@ -214,7 +215,7 @@ struct LiveView: View {
                     ShareLink(item: links.reader) { Label("Share live link", systemImage: "link") }
                         .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
                     Button { showTV = true; Analytics.track(.tvLink) } label: {
-                        Label("Show on a TV screen", systemImage: "tv")
+                        Label("TV in the mosque", systemImage: "tv")
                     }
                     if !session.items.isEmpty {
                         ShareLink(item: session.exportText) { Label("Share text so far", systemImage: "text.alignleft") }
@@ -597,30 +598,68 @@ extension LiveSession.Problem {
     }
 }
 
+/// The TV in the mosque: one address that never changes.
 struct TVLinkSheet: View {
-    let url: URL
-    let code: String
+    @EnvironmentObject private var session: LiveSession
+    @State private var url: URL?
+    @State private var problem: LocalizedStringKey?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label("Show on a TV screen", systemImage: "tv").font(.title3.weight(.semibold))
-            Text("Open this address in the browser of a smart TV, laptop or tablet connected to a projector. It shows the translation in large text, with a code people can scan to read on their own phone.")
-                .font(.callout).foregroundStyle(Theme.secondary)
-            Text(url.absoluteString)
-                .font(.system(.body, design: .monospaced))
-                .textSelection(.enabled)
-                .padding(12)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("TV in the mosque")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week.")
+                    .foregroundStyle(Theme.secondary)
+                Group {
+                    if let url {
+                        Text(verbatim: "\(url.host() ?? "")\(url.port.map { ":\($0)" } ?? "")\(url.path())")
+                            .font(.system(.title3, design: .monospaced).weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                            .textSelection(.enabled)
+                            .environment(\.layoutDirection, .leftToRight)
+                    } else if let problem {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(problem).foregroundStyle(Theme.text)
+                            Button("Try again") { Task { await load() } }
+                                .fontWeight(.semibold)
+                                .frame(minHeight: 44)
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            HStack {
-                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                Spacer()
-                Button { UIPasteboard.general.url = url } label: { Label("Copy", systemImage: "doc.on.doc") }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Text("As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language.")
+                    .foregroundStyle(Theme.secondary)
+                if let url {
+                    HStack {
+                        ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+                        Spacer()
+                        Button { UIPasteboard.general.url = url } label: { Label("Copy", systemImage: "doc.on.doc") }
+                    }
+                    .font(.headline)
+                    .frame(minHeight: 44)
+                }
             }
-            .font(.headline)
             .tint(Theme.accent)
+            .padding(24)
         }
-        .padding(24)
-        .presentationDetents([.medium])
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Theme.background)
+        .presentationDetents([.medium, .large])
+        .task { await load() }
+    }
+
+    private func load() async {
+        problem = nil
+        do { url = try await session.screenAddress() }
+        catch LiveSession.ScreenError.noPosition {
+            problem = "Your phone does not know exactly where it is. Turn on location and try again in the mosque."
+        } catch { problem = "Could not reach the server. Check your internet connection." }
     }
 }

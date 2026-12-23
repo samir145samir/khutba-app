@@ -14,6 +14,7 @@ struct SettingsView: View {
     /// Server address and test runs: tap the version five times.
     @AppStorage("showTestSettings") private var showTests = false
     @State private var versionTaps = 0
+    @State private var showTV = false
 
     var body: some View {
         NavigationStack {
@@ -37,6 +38,14 @@ struct SettingsView: View {
                         Slider(value: $textScale, in: 0.8...2.4, step: 0.1) { Text("Text size") }
                         Text("This is how the khutbah looks.").font(.system(size: 18 * textScale, weight: .medium))
                     }
+                }
+                Section {
+                    Button { showTV = true } label: { Label("TV in the mosque", systemImage: "tv") }
+                        .foregroundStyle(Theme.text)
+                } header: {
+                    Text("For mosques")
+                } footer: {
+                    Text("Shows the translation in large text in the prayer hall. Set it up once while you are in the mosque.")
                 }
                 Section {
                     Link("Privacy policy", destination: WebPages.privacy)
@@ -82,6 +91,7 @@ struct SettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .sheet(isPresented: $showTV) { TVLinkSheet() }
             .background(Theme.background)
             .tint(Theme.accent)
             .navigationTitle("Settings")

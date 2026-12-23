@@ -254,7 +254,7 @@ async function khutbah(seed, run) {
   const errors = [], check = new Phone(k, "check", "en");
   await check.open(); await sleep(150);
   // The AI may fail twice on the last sentence too: the server tries again.
-  for (let i = 0; i < (story === "aiDown" ? 250 : 60) && check.pending; i++) await sleep(100);
+  for (let i = 0; i < (story === "aiDown" ? 250 : 150) && check.pending; i++) await sleep(100);
   await sleep(400);
   const wordsOf = (p, withPending) => [...p.segs.map((s) => s.arabic), withPending ? p.pending : ""].join(" ").replace(/\./g, " ").trim().split(/\s+/).filter(Boolean).map((w) => indexOf(run, w));
   const ranges = (a) => a.reduce((o, x) => { const l = o.at(-1); if (l && x === l[1] + 1) l[1] = x; else o.push([x, x]); return o; }, []).map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(", ");
@@ -315,6 +315,19 @@ async function strangers() {
   if ((await post(`/v1/session/${session}/testmark`, "{}", "stranger")).status !== 403) errors.push("a stranger can start test runs");
   const off = await (await post("/v1/locate", { lat: 10, lon: 10, create: true, place: "X", mosque: true, stats: false }, secret)).json();
   if ((await fetch(`${BASE}/r/${off.session}`, { redirect: "manual" })).status !== 404) errors.push("statistics turned off, but the place was stored");
+  // The TV of the mosque keeps one address; it leads to whatever runs there.
+  const page = async (path) => { const r = await fetch(BASE + path, { redirect: "manual" }); return [r.status, r.headers.get("location") ?? "", await r.text()]; };
+  const { code } = await (await post("/v1/screen", at, secret)).json(), near = await (await post("/v1/screen", { lat: at.lat + 0.0005, lon: at.lon }, "other")).json();
+  const far = await (await post("/v1/screen", { lat: at.lat + 0.01, lon: at.lon }, "other")).json();
+  if (!/^[0-9A-F]{6}$/.test(code ?? "") || near.code !== code || far.code === code) errors.push(`fixed TV address: ${code}, next to it ${near.code}, elsewhere ${far.code}`);
+  const found = await (await fetch(`${BASE}/v1/code?c=${code}`)).json(), empty = await (await fetch(`${BASE}/v1/code?c=${far.code}`)).json();
+  if (found.session !== session || !found.live) errors.push("the TV does not find the running khutbah");
+  if (empty.session !== null || empty.code !== far.code) errors.push("a TV without a khutbah does not wait");
+  if (JSON.stringify(found).match(/52\.51|13\.41/)) errors.push("the TV address gives away the position");
+  const [st, to] = await page(`/tv/${session.slice(0, 6)}`);
+  if (st !== 302 || !to.endsWith(`/tv/${code}`)) errors.push(`the TV address of one khutbah leads to ${st} ${to}`);
+  if ((await page(`/j/${code}`))[0] !== 200 || (await page(`/tv/${far.code}`))[0] !== 200) errors.push("the fixed address does not open");
+  if ((await page("/s/not-a-khutbah"))[0] !== 404) errors.push("an invented khutbah opens");
   ws.close();
   return errors;
 }

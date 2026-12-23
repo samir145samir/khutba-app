@@ -17,6 +17,8 @@ export interface Env {
   SESSIONS?: any;
   DIRECTORY?: any;
   STATS?: any;
+  /** Files in public/ (start page). */
+  ASSETS?: any;
   /** Workers AI (Cloudflare's own models). */
   AI?: any;
   /** Unset: the STT_* provider first, Whisper on Cloudflare (AI) as reserve;
