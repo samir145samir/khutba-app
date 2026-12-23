@@ -144,7 +144,7 @@ struct LiveView: View {
                 Image(systemName: "translate")
                     .font(.system(size: 34, weight: .regular))
                     .symbolRenderingMode(.hierarchical)
-                Text("Translate").font(.headline)
+                Text("Translate").font(.headline).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 14)
             }
             .foregroundStyle(Theme.text)
             .frame(width: 164, height: 164)
@@ -525,10 +525,11 @@ struct ItemCard: View {
 struct PendingRow: View {
     let arabic: String
     let scale: Double
+    @Environment(\.layoutDirection) private var direction
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     var body: some View {
-        let right = isArabicScript(arabic)
+        let right = arabic.isEmpty ? direction == .rightToLeft : isArabicScript(arabic)
         HStack(alignment: .top, spacing: 10) {
             TypingDots()
             (arabic.isEmpty ? Text("Listening…") : Text(arabic))

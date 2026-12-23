@@ -37,7 +37,9 @@ struct GuideScreen<Picture: View, Details: View>: View {
                 Button(action: action) {
                     Text(button)
                         .font(.headline)
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 52)
                         .glassCapsule()
@@ -46,12 +48,16 @@ struct GuideScreen<Picture: View, Details: View>: View {
                 if let second {
                     Button(action: secondAction) {
                         Text(second).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                            .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
             }
             .padding(.horizontal, 24)
+            .padding(.top, 10)
             .padding(.bottom, 12)
+            // Large text scrolls behind the buttons and must not shine through.
+            .background(Theme.background.ignoresSafeArea(edges: .bottom))
         }
     }
 }
@@ -66,7 +72,7 @@ struct ConsentView: View {
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            GuideScreen(title: "Your phone will listen now.", button: "Agree and translate", action: agree,
+            GuideScreen(title: "Your phone is about to listen.", button: "Agree and translate", action: agree,
                         second: "Only read along", secondAction: readAlong) {
                 SoundPathScene()
             } details: {

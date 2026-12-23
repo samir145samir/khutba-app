@@ -98,7 +98,7 @@
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "Die App findet deine Moschee nicht von allein. Zeigt die Moschee die Khutba auf einem Fernseher, gib den Code vom Bildschirm ein.";
 "The screen in the mosque shows it next to the QR code: six letters and numbers." = "Er steht auf dem Bildschirm in der Moschee neben dem QR-Code: sechs Buchstaben und Zahlen.";
 "No khutbah is running with this code. Check it and try again." = "Zu diesem Code läuft keine Khutba. Prüfe ihn und versuche es noch einmal.";
-"Your phone will listen now." = "Dein Handy hört jetzt zu.";
+"Your phone is about to listen." = "Gleich hört dein Handy zu.";
 "Agree and translate" = "Zustimmen und übersetzen";
 "Only read along" = "Nur mitlesen";
 "It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails." = "Es schickt den Ton der Khutba an unseren Server. Von dort geht er an OpenAI in den USA, das den Text schreibt und übersetzt, und an Cloudflare, das die Tonqualität prüft und einspringt, wenn OpenAI ausfällt.";

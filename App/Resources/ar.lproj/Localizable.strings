@@ -98,7 +98,7 @@
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "لا يستطيع التطبيق العثور على مسجدك تلقائيًا. إذا كان المسجد يعرض الخطبة على شاشة، فأدخل الرمز الظاهر عليها.";
 "The screen in the mosque shows it next to the QR code: six letters and numbers." = "يظهر على شاشة المسجد بجانب رمز QR، وهو ستة أحرف وأرقام.";
 "No khutbah is running with this code. Check it and try again." = "لا توجد خطبة جارية بهذا الرمز. تحقق منه وحاول مرة أخرى.";
-"Your phone will listen now." = "سيستمع هاتفك الآن.";
+"Your phone is about to listen." = "سيبدأ هاتفك بالاستماع بعد قليل.";
 "Agree and translate" = "أوافق، ابدأ الترجمة";
 "Only read along" = "القراءة فقط";
 "It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails." = "يرسل هاتفك صوت الخطبة إلى خادمنا، ومنه إلى شركة OpenAI في الولايات المتحدة التي تكتب النص وتترجمه، وإلى Cloudflare التي تتحقق من جودة الصوت وتحلّ محلّ OpenAI عند تعطّلها.";

@@ -98,7 +98,7 @@
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "Uygulama camini kendiliğinden bulamaz. Cami hutbeyi ekranda gösteriyorsa ekrandaki kodu gir.";
 "The screen in the mosque shows it next to the QR code: six letters and numbers." = "Camideki ekranda QR kodun yanında yazar: altı harf ve rakam.";
 "No khutbah is running with this code. Check it and try again." = "Bu kodla süren bir hutbe yok. Kodu kontrol edip yeniden dene.";
-"Your phone will listen now." = "Telefonun şimdi dinleyecek.";
+"Your phone is about to listen." = "Telefonun birazdan dinleyecek.";
 "Agree and translate" = "Kabul et ve çevir";
 "Only read along" = "Yalnızca oku";
 "It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails." = "Hutbenin sesini sunucumuza gönderir. Ses oradan metni yazıp çeviren ABD'deki OpenAI'a ve ses kalitesini denetleyen ve OpenAI çalışmazsa devreye giren Cloudflare'e gider.";
