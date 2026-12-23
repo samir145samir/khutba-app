@@ -13,7 +13,7 @@ final class QuranMatchTests: XCTestCase {
 
     func testTanweenIsWrittenWithSignsTheIPhoneCanDraw() {
         XCTAssertFalse(q.verses.contains { v in v.arabic.unicodeScalars.contains { [0x0656, 0x0657, 0x065E].contains($0.value) } })
-        XCTAssertTrue(q.verse(surah: 2, ayah: 255)!.arabic.contains("\u{064C}"))
+        XCTAssertTrue(q.verse(surah: 2, ayah: 255)!.arabic.unicodeScalars.contains { $0.value == 0x064C })
     }
 
     func testBundledTranslations() {
