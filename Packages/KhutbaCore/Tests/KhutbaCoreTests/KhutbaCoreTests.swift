@@ -67,6 +67,27 @@ final class QuranMatchTests: XCTestCase {
         XCTAssertEqual(a.items.count, 1)
     }
 
+    /// Hadiths and dhikr that share words with a verse stay what they are.
+    func testHadithIsNotShownAsVerse() {
+        for text in ["من كان يؤمن بالله واليوم الآخر فليقل خيرا أو ليصمت",
+                     "من كان يؤمن بالله واليوم الآخر فليكرم ضيفه",
+                     "لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير",
+                     "أن تؤمن بالله وملائكته وكتبه ورسله واليوم الآخر وتؤمن بالقدر خيره وشره",
+                     "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم"] {
+            for flagged in [false, true] {
+                let a = TranscriptAssembler(quran: q)
+                a.ingest([TranslatedSegment(arabic: text, english: "x", isQuran: flagged)])
+                XCTAssertFalse(a.items.contains { if case .quran = $0 { return true } else { return false } }, text)
+                XCTAssertEqual(a.items.count, 1, text)
+            }
+        }
+    }
+
+    func testPartOfALongVerseIsStillFound() {
+        XCTAssertEqual(ids("ولقد وصينا الذين أوتوا الكتاب من قبلكم وإياكم أن اتقوا الله"), ["4:131"])
+        XCTAssertEqual(ids("إن أكرمكم عند الله أتقاكم إن الله عليم خبير"), ["49:13"])
+    }
+
     func testOrdinarySpeechNoMatch() {
         XCTAssertEqual(ids("أيها الناس اتقوا الله في السر والعلن واعلموا أن الدنيا دار ممر وليست دار مقر"), [])
         XCTAssertEqual(ids("إن الحمد لله نحمده ونستعينه ونستغفره"), [])

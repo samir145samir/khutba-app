@@ -50,7 +50,7 @@
 
   var sid = CFG.session, ws = null, retry = 1000, opened = false, lost = false;
   var live = false, since = Date.now(), segs = [], pending = "", batch = 0;   // batch: sentences that came last
-  var limit = false, badSound = false, forgotten = false;
+  var limit = false, badSound = false, forgotten = false, over = false;
 
   // MARK: Verified Quran translations (same data as the app, loaded once)
 
@@ -155,7 +155,7 @@
     if (!opened && sid) return "connecting";
     if (live) return "live";
     if (!segs.length) return "waiting";
-    return forgotten || Date.now() - since > 3 * 60000 ? "ended" : "paused";
+    return forgotten || over || Date.now() - since > 3 * 60000 ? "ended" : "paused";
   }
 
   function status() {
@@ -176,25 +176,34 @@
     if (TV && segs.length) fit();   // a warning takes room
   }
 
-  function clear() { segs = []; pending = ""; batch = 0; limit = false; badSound = false; }
+  function clear() { over = false; segs = []; pending = ""; batch = 0; limit = false; badSound = false; }
 
   // MARK: Connection
 
   function connect() {
     if (!sid || ws) return;
-    var here = sid, sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/v1/session/" + sid + "/ws?device=" + encodeURIComponent(device) + "&canHost=0&lang=" + lang + "&ch=" + (TV ? "tv" : "web"));
+    var here = sid, asked = lang, sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/v1/session/" + sid + "/ws?device=" + encodeURIComponent(device) + "&canHost=0&lang=" + lang + "&ch=" + (TV ? "tv" : "web"));
     ws = sock;
-    sock.onopen = function () { if (ws !== sock) return; retry = 1000; opened = true; lost = false; status(); };
+    sock.onopen = function () {
+      if (ws !== sock) return;
+      retry = 1000; opened = true; lost = false;
+      badSound = false;   // if it still is, the server says so right after
+      if (asked !== lang) sock.send(JSON.stringify({ type: "lang", value: lang }));
+      status();
+    };
     sock.onmessage = function (e) {
       if (ws !== sock) return;
       var m = JSON.parse(e.data);
       if (m.type === "backlog") {
-        segs = m.segments || []; pending = m.pending || ""; batch = 1;
+        // The server forgets a khutbah after a while; here its text stays.
+        if (!TV && segs.length && !(m.segments || []).length) { over = true; status(); return; }
+        over = false; segs = m.segments || []; pending = m.pending || ""; batch = 1;
         since = Date.now() - (m.idleMs || 0);
         render();
       } else if (m.type === "segments") {
         if (!m.segments.length) return;
         // Pieces of one answer arrive together; the TV shows them all large.
+        if (over) clear();
         batch = m.segments.length; segs = segs.concat(m.segments); limit = false;
         render();
       } else if (m.type === "pending") {
@@ -210,15 +219,18 @@
         live = !!m.live;
         if (live) limit = false;
         status();
-      } else if (m.type === "reset") { clear(); render(); }
+      } else if (m.type === "reset") { if (TV || !segs.length) { clear(); render(); } else { over = true; pending = ""; render(); } }
       else if (m.type === "sound") { badSound = !m.ok; status(); }
       else if (m.type === "notice") { limit = true; status(); }
       else if (m.type === "gone") { forgotten = true; live = false; status(); }
     };
-    sock.onclose = function () {
+    sock.onclose = function (e) {
       if (ws !== sock) return;
       ws = null;
       if (here !== sid) return;
+      // The same khutbah is open in another tab: this one goes on when it is
+      // looked at again (otherwise both would throw each other out forever).
+      if (e && e.reason === "replaced" && document.hidden) return;
       // Says "no connection" only when it stays away for a moment.
       setTimeout(function () { if (!ws || ws.readyState !== 1) { if (opened && sid === here) { lost = true; status(); } } }, 4000);
       setTimeout(function () { if (sid === here) connect(); }, retry);
@@ -237,13 +249,13 @@
     r.onload = function () {
       var a; try { a = JSON.parse(r.responseText); } catch (e) { return; }
       if (r.status !== 200 || !a.session || live) return;
-      if (a.session !== sid ? (a.live || (!sid && !TV)) : (a.live && !ws)) { drop(); clear(); forgotten = false; sid = a.session; render(); connect(); }
+      if (a.session !== sid ? (a.live || (!sid && !TV)) : (a.live && !ws)) { drop(); clear(); forgotten = false; sid = a.session; since = Date.now(); render(); connect(); }
     };
     r.send();
   }
   function rhythm() {
     var d = new Date(), noon = d.getDay() === 5 && d.getHours() >= 11 && d.getHours() < 17;
-    return noon ? 15000 : 60000;
+    return noon ? (TV ? 15000 : 30000) : 60000;
   }
   function wait() { setTimeout(function () { if (!document.hidden) find(); wait(); }, rhythm()); }
 
@@ -253,7 +265,13 @@
     // Ten minutes after the khutbah the TV shows the code again.
     if (sid && CFG.code && Date.now() - since > 10 * 60000 && !lost) { drop(); sid = null; clear(); render(); }
     // Switched on for weeks: once a night it loads the newest page.
-    if (new Date().getHours() === 3 && Date.now() - started > 12 * 3600000) location.reload();
+    if (new Date().getHours() === 3 && Date.now() - started > 12 * 3600000) {
+      // Without internet a reload would leave the browser's error page forever.
+      var r = new XMLHttpRequest();
+      r.open("GET", location.href);
+      r.onload = function () { if (r.status === 200) location.reload(); };
+      r.send();
+    }
   }, 20000);
   var started = Date.now();
 

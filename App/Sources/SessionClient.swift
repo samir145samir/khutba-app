@@ -64,7 +64,7 @@ enum Directory {
 
     /// The fixed code for the TV of the mosque at this position. It stays the
     /// same, so the TV is set up once.
-    static func screenCode(_ config: ServerConfig, lat: Double, lon: Double) async throws -> String {
+    static func screenCode(_ config: ServerConfig, place: [String: Any]) async throws -> String {
         guard let url = config.baseURL?.appendingPathComponent("v1/screen") else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -72,7 +72,7 @@ enum Directory {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["lat": lat, "lon": lon])
+        req.httpBody = try JSONSerialization.data(withJSONObject: place)
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         struct Answer: Decodable { let code: String }

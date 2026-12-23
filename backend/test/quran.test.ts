@@ -32,6 +32,19 @@ test("quran: short verses in a row, and a verse in pieces only once", () => {
   assert.deepEqual(show([["هل أتاك حديث الغاشية", true], ["وجوه يومئذ خاشعة", true], ["عاملة ناصبة", true], ["تصلى نارا حامية", true]]), ["88:1", "88:2", "88:3", "88:4"]);
   assert.equal(show([["ما يعمر مساجد الله من آمن بالله واليوم الآخر وأقام الصلاة وآتى الزكاة ولم يخش إلا الله", true], ["فعسى أولئك أن يكونوا من المهتدين", true]]).length, 1);
 });
+// The same sentences as in KhutbaCoreTests.swift.
+test("quran: hadiths and dhikr that share words with a verse stay what they are", () => {
+  for (const t of ["من كان يؤمن بالله واليوم الآخر فليقل خيرا أو ليصمت", "من كان يؤمن بالله واليوم الآخر فليكرم ضيفه",
+    "لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير", "أن تؤمن بالله وملائكته وكتبه ورسله واليوم الآخر وتؤمن بالقدر خيره وشره",
+    "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم"]) {
+    assert.deepEqual(show([[t, false]]), ["speech"], t);
+    assert.deepEqual(show([[t, true]]), ["ai-verse"], t);
+  }
+});
+test("quran: a part of a long verse is still found", () => {
+  assert.deepEqual(ids("ولقد وصينا الذين أوتوا الكتاب من قبلكم وإياكم أن اتقوا الله"), ["4:131"]);
+  assert.deepEqual(ids("إن أكرمكم عند الله أتقاكم إن الله عليم خبير"), ["49:13"]);
+});
 test("quran: ordinary speech stays speech", () => {
   assert.deepEqual(ids("أيها الناس اتقوا الله في السر والعلن واعلموا أن الدنيا دار ممر وليست دار مقر"), []);
   assert.deepEqual(ids("إن الحمد لله نحمده ونستعينه ونستغفره"), []);

@@ -14,6 +14,8 @@ export interface Env {
   /** Reasoning effort of the translation model (unset: the model's default). */
   TRANSLATE_EFFORT?: string;
   RATE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
+  /** For pages that wait for a khutbah (many phones behind one address). */
+  CODE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   SESSIONS?: any;
   DIRECTORY?: any;
   STATS?: any;

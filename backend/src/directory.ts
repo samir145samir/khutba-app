@@ -20,7 +20,10 @@ interface Entry {
 
 /** The screen of a mosque: a fixed code that leads to whatever khutbah runs
  *  there, so the TV is set up once and not every Friday. */
-interface Screen { lat: number; lon: number; last: number }
+interface Screen { lat: number; lon: number; last: number; acc: number }
+/** The TV and the recording phone are each a little off, so a screen looks
+ *  further than a phone does. */
+const SCREEN_RADIUS_M = 300;
 /** A screen nobody has opened for this long is forgotten. */
 const SCREEN_KEEP_MS = 400 * 86_400_000;
 
@@ -58,8 +61,13 @@ export class Directory extends DurableObject<Env> {
     if (action === "code") return this.code(url.searchParams);
     if (action === "screen" && request.method === "POST") {
       const b = (await request.json().catch(() => ({}))) as any;
+      // Without a position: the place of the khutbah that is open on the phone.
+      if (typeof b?.session === "string") {
+        const e = await this.ctx.storage.get<Entry>(`s:${b.session}`);
+        return e ? json({ code: await this.screenAt(e.lat, e.lon) }) : json({ error: "not found" }, 404);
+      }
       if (!validCoord(b?.lat, b?.lon)) return json({ error: "bad position" }, 400);
-      return json({ code: await this.screenAt(b.lat, b.lon) });
+      return json({ code: await this.screenAt(b.lat, b.lon, Number(b.acc) || 100) });
     }
     return json({ error: "not found" }, 404);
   }
@@ -77,11 +85,12 @@ export class Directory extends DurableObject<Env> {
     return out;
   }
 
-  private nearest(list: Entry[], lat: number, lon: number): Entry | null {
+  /** The nearest khutbah; one that runs right now comes before one that is over. */
+  private nearest(list: Entry[], lat: number, lon: number, radius = JOIN_RADIUS_M): Entry | null {
     let best: Entry | null = null, bestDist = Infinity;
     for (const e of list) {
       const d = distanceMeters(lat, lon, e.lat, e.lon);
-      if (d <= JOIN_RADIUS_M && d < bestDist) { best = e; bestDist = d; }
+      if (d <= radius && (!best || (e.live && !best.live) || (e.live === best.live && d < bestDist))) { best = e; bestDist = d; }
     }
     return best;
   }
@@ -96,7 +105,10 @@ export class Directory extends DurableObject<Env> {
       const key = `p:${code}`, p = await this.ctx.storage.get<Screen>(key);
       if (p) {
         if (Date.now() - p.last > 86_400_000) await this.ctx.storage.put(key, { ...p, last: Date.now() });
-        const e = this.nearest(list, p.lat, p.lon);
+        // Not the khutbah of a neighbouring mosque that has its own screen.
+        const others = [...(await this.ctx.storage.list<Screen>({ prefix: "p:" }))].filter(([k]) => k !== key).map(([, o]) => o);
+        const mine = list.filter((e) => { const d = distanceMeters(p.lat, p.lon, e.lat, e.lon); return d <= JOIN_RADIUS_M / 2 || !others.some((o) => distanceMeters(o.lat, o.lon, e.lat, e.lon) < d); });
+        const e = this.nearest(mine, p.lat, p.lon, SCREEN_RADIUS_M);
         return json({ session: e?.id ?? null, live: !!e?.live, code: code.toUpperCase() });
       }
     }
@@ -106,17 +118,21 @@ export class Directory extends DurableObject<Env> {
   }
 
   /** The fixed code of this place; the first person who asks creates it. */
-  private async screenAt(lat: number, lon: number): Promise<string> {
+  private async screenAt(lat: number, lon: number, acc = 100): Promise<string> {
     const all = await this.ctx.storage.list<Screen>({ prefix: "p:" });
     let best = "", bestDist = Infinity;
     for (const [key, p] of all) {
       const d = distanceMeters(lat, lon, p.lat, p.lon);
       if (d <= JOIN_RADIUS_M && d < bestDist) { best = key.slice(2); bestDist = d; }
     }
-    if (!best) {
+    if (best) {
+      // Asked again with a better position: keep that one.
+      const p = all.get(`p:${best}`)!;
+      if (acc < (p.acc ?? 100)) await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now(), acc } satisfies Screen);
+    } else {
       const taken = (await this.entries()).map((e) => e.id.replace(/-/g, "").slice(0, 6));
       do best = crypto.randomUUID().slice(0, 6); while (all.has(`p:${best}`) || taken.includes(best));
-      await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now() } satisfies Screen);
+      await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now(), acc } satisfies Screen);
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
     }
     return best.toUpperCase();

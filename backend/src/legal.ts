@@ -41,7 +41,7 @@ export function privacyPage(request: Request): Response {
 <p>Auf unserem Server bleibt der Text einer Khutba, bis 90 Minuten lang niemand mehr gesprochen hat. Alle, die am selben Ort mitlesen oder den Link haben, können ihn sehen. Dein Archiv ist auf deinem Handy gespeichert, nicht bei uns. Löschst du dort eine Khutba, ist sie weg.</p>
 <h2>Der Standort</h2>
 <p>Dein Standort dient dazu, die Khutba in deiner Moschee zu finden. Er geht an unseren Server und an Apple Karten, das den Namen der Moschee kennt. Gespeichert wird nur der Ort, an dem eine Khutba beginnt, auf etwa zehn Meter gerundet und bis einige Stunden nach der letzten Aktivität. Wir zeigen ihn niemandem. Ohne Standort kannst du den Code eingeben, den der Fernseher in der Moschee zeigt.</p>
-<p>Richtest du für eine Moschee die feste Adresse für den Fernseher ein, speichern wir diesen Ort, ebenfalls auf etwa zehn Meter gerundet und ohne Angaben zu dir. Wir löschen ihn, wenn die Adresse 400 Tage lang niemand geöffnet hat.</p>
+<p>Öffnet jemand die Ansicht für den Fernseher in der Moschee, speichern wir diesen Ort, ebenfalls auf etwa zehn Meter gerundet und ohne Angaben zu dir. Wir löschen ihn, wenn die Adresse 400 Tage lang niemand geöffnet hat.</p>
 <h2>Die Statistik</h2>
 <p>Wir zählen, wie viele Handys mitlesen, in welchen Sprachen, Ländern und Städten, und wie oft Funktionen benutzt werden. Dazu gehört der Ort der Moschee, auf etwa 100 Meter gerundet. Wir löschen ihn 400 Tage nach der letzten Khutba dort. Tagessummen bleiben ohne feste Frist, enthalten aber keine Person und kein Handy. In den Einstellungen kannst du die Statistik ausschalten. Dann zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest. Der Ort der Khutba wird dann nur so lange gespeichert, wie andere sie finden sollen (siehe Standort).</p>
 <h2>Die Geräte-Kennung</h2>
@@ -65,7 +65,7 @@ export function privacyPage(request: Request): Response {
 <p>On our server the text of a khutbah stays until nobody has spoken for 90 minutes. Everyone who reads along at the same place or has the link can see it. Your archive is stored on your phone, not with us. If you delete a khutbah there, it is gone.</p>
 <h2>Your location</h2>
 <p>Your location is used to find the khutbah in your mosque. It goes to our server and to Apple Maps, which knows the name of the mosque. Only the place where a khutbah starts is stored, rounded to about ten metres, until a few hours after the last activity. We show it to nobody. Without location you can enter the code shown on the mosque's TV.</p>
-<p>If you set up the fixed TV address for a mosque, we store that place, also rounded to about ten metres and without anything about you. We delete it when nobody has opened the address for 400 days.</p>
+<p>When someone opens the TV view for a mosque, we store that place, also rounded to about ten metres and without anything about you. We delete it when nobody has opened the address for 400 days.</p>
 <h2>Statistics</h2>
 <p>We count how many phones read along, in which languages, countries and cities, and how often features are used. This includes the place of the mosque, rounded to about 100 metres. We delete it 400 days after the last khutbah there. Daily totals are kept without a fixed limit but contain no person and no phone. You can turn statistics off in Settings. We then count neither your phone nor the mosque where you start a khutbah. The place of the khutbah is then only stored as long as others need to find it (see Your location).</p>
 <h2>Device number</h2>

@@ -87,19 +87,19 @@ const MESSAGES: Record<"over" | "missing", Record<SiteLang, [string, string, str
     ar: ["انتهت هذه الخطبة.", "كان الرابط خاصًا بتلك الخطبة فقط، وستحصل في المرة القادمة على رابط جديد في المسجد.", "ما هو Open Khutbah؟"],
   },
   missing: {
-    de: ["Diese Seite gibt es nicht.", "Vielleicht ist die Adresse nicht ganz richtig.", "Zur Startseite"],
-    en: ["This page does not exist.", "Maybe the address is not quite right.", "Go to the start page"],
-    tr: ["Böyle bir sayfa yok.", "Adres tam doğru olmayabilir.", "Ana sayfaya git"],
-    ar: ["هذه الصفحة غير موجودة.", "ربما يكون العنوان غير صحيح تمامًا.", "إلى الصفحة الرئيسية"],
+    de: ["Diese Adresse gibt es nicht.", "Vielleicht ist ein Buchstabe oder eine Zahl falsch. Bitte prüfe sie noch einmal.", "Zur Startseite"],
+    en: ["This address does not exist.", "Maybe one letter or number is wrong. Please check it again.", "Go to the start page"],
+    tr: ["Böyle bir adres yok.", "Bir harf ya da rakam yanlış olabilir. Lütfen yeniden kontrol et.", "Ana sayfaya git"],
+    ar: ["هذا العنوان غير موجود.", "ربما يوجد حرف أو رقم خاطئ. يُرجى التحقق منه مرة أخرى.", "إلى الصفحة الرئيسية"],
   },
 };
 
 /** What people see instead of a bare error: an old link from last Friday, or
  *  a mistyped address. */
-export function messagePage(request: Request, kind: "over" | "missing"): Response {
+export function messagePage(request: Request, kind: "over" | "missing", tv = false): Response {
   const lang = siteLang(request), [title, text, link] = MESSAGES[kind][lang];
   const html = `<!DOCTYPE html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title} · Open Khutbah</title><meta name="robots" content="noindex">${headTags(title, text, lang)}
-<link rel="stylesheet" href="/assets/live.css"></head><body class="blank"><section class="empty"><h1>${title}</h1><p>${text}</p><p style="margin-top:26px"><a href="/" style="color:var(--green);font-weight:600">${link}</a></p></section></body></html>`;
+<link rel="stylesheet" href="/assets/live.css"></head><body class="blank${tv ? " big" : ""}"><section class="empty"><h1>${title}</h1><p>${text}</p><p style="margin-top:26px"><a href="/" style="color:var(--green);font-weight:600">${link}</a></p></section></body></html>`;
   return new Response(html, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept-language" } });
 }

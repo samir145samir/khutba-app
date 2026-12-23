@@ -127,7 +127,7 @@ public final class TranscriptAssembler {
     private var lastVerse: Int?
 
     func items(for seg: TranslatedSegment) -> [TranscriptItem] {
-        var verses = quran.match(seg.arabic, after: lastVerse, lenient: seg.isQuran)
+        var (verses, share) = quran.find(seg.arabic, after: lastVerse, lenient: seg.isQuran)
         let segWords = max(ArabicNormalizer.words(seg.arabic).count, 1)
         if !verses.isEmpty {
             lastVerse = verses.last?.number
@@ -135,14 +135,13 @@ public final class TranscriptAssembler {
             if case .quran(_, let shown)? = items.last {
                 verses.removeAll { v in shown.contains { $0.number == v.number } }
             }
-            let matchedWords = verses.reduce(0) { $0 + ArabicNormalizer.words($1.arabic).count }
-            // A short verse quoted inside a long sentence: keep the sentence too.
-            if !seg.isQuran && Double(matchedWords) / Double(segWords) < 0.5 {
-                var out: [TranscriptItem] = [.speech(id: UUID(), arabic: seg.arabic, english: seg.english)]
-                if !verses.isEmpty { out.append(.quran(id: UUID(), verses: verses)) }
-                return out
-            }
-            return verses.isEmpty ? [] : [.quran(id: UUID(), verses: verses)]
+            // The verse replaces the sentence only if it is (nearly) all that
+            // was said; otherwise the sentence stays and the verse follows.
+            let all = share >= (seg.isQuran ? 0.5 : QuranIndex.mostly)
+            let sentence = TranscriptItem.speech(id: UUID(), arabic: seg.arabic, english: seg.english)
+            if verses.isEmpty { return all && seg.isQuran ? [] : [sentence] }
+            let quote = TranscriptItem.quran(id: UUID(), verses: verses)
+            return all ? [quote] : [sentence, quote]
         }
         // Long passages flagged as Quran but not found are usually speech.
         if seg.isQuran && segWords <= 25 {

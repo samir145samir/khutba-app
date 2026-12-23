@@ -515,16 +515,17 @@ final class LiveSession: ObservableObject {
     func screenAddress() async throws -> URL {
         let config = ServerConfig.current()
         guard let base = config.baseURL else { throw ScreenError.noServer }
-        let here: CLLocation
+        let place: [String: Any]
         if joinedByCode || !LocationGate.shared.allowed {
             // The server knows the place of the khutbah that is open.
-            guard let tv = shareLinks?.tv else { throw ScreenError.noPosition }
-            return tv
+            guard let sessionID else { throw ScreenError.noPosition }
+            place = ["session": sessionID]
+        } else {
+            guard let here = try? await location.currentLocation(), here.horizontalAccuracy <= 100 else { throw ScreenError.noPosition }
+            place = ["lat": here.coordinate.latitude, "lon": here.coordinate.longitude, "acc": here.horizontalAccuracy]
         }
-        do { here = try await location.currentLocation() } catch { throw ScreenError.noPosition }
-        guard here.horizontalAccuracy <= 100 else { throw ScreenError.noPosition }
         do {
-            let code = try await Directory.screenCode(config, lat: here.coordinate.latitude, lon: here.coordinate.longitude)
+            let code = try await Directory.screenCode(config, place: place)
             return base.appendingPathComponent("tv/\(code)")
         } catch { throw ScreenError.noServer }
     }

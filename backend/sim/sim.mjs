@@ -324,6 +324,16 @@ async function strangers() {
   if (found.session !== session || !found.live) errors.push("the TV does not find the running khutbah");
   if (empty.session !== null || empty.code !== far.code) errors.push("a TV without a khutbah does not wait");
   if (JSON.stringify(found).match(/52\.51|13\.41/)) errors.push("the TV address gives away the position");
+  // A little off on both sides (TV north, phone south), and a khutbah that is over nearby.
+  const p2 = { lat: -20.5, lon: 30.5 }, metre = 1 / 111_195, tvc = (await (await post("/v1/screen", { ...p2, acc: 80 }, "tv")).json()).code;
+  const dead = (await (await post("/v1/locate", { lat: p2.lat + 60 * metre, lon: p2.lon, create: true, stats: false }, "a")).json()).session;
+  const run2 = (await (await post("/v1/locate", { lat: p2.lat - 160 * metre, lon: p2.lon, create: true, stats: false }, "b")).json()).session;
+  const ws2 = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${run2}/ws?device=b&canHost=1`);
+  await new Promise((ok) => (ws2.onopen = ok)); await sleep(300);
+  const far2 = await (await fetch(`${BASE}/v1/code?c=${tvc}`)).json();
+  if (dead === run2 || far2.session !== run2 || !far2.live) errors.push("the TV does not find the khutbah 160 m away next to one that is over");
+  if ((await (await post("/v1/screen", { session: run2 }, "c")).json()).code === undefined) errors.push("no TV address for a khutbah without location");
+  ws2.close();
   const [st, to] = await page(`/tv/${session.slice(0, 6)}`);
   if (st !== 302 || !to.endsWith(`/tv/${code}`)) errors.push(`the TV address of one khutbah leads to ${st} ${to}`);
   if ((await page(`/j/${code}`))[0] !== 200 || (await page(`/tv/${far.code}`))[0] !== 200) errors.push("the fixed address does not open");

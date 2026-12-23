@@ -3,7 +3,7 @@ name: iOS build
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "backend/site/**", "backend/public/assets/*.jpg"]
   workflow_dispatch:
 
 permissions:

@@ -67,6 +67,14 @@ namespace_id = "1001"
   limit = 40
   period = 60
 
+# Pages waiting for a khutbah: a full mosque shares one internet address.
+[[ratelimits]]
+name = "CODE_LIMITER"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 1500
+  period = 60
+
 [[durable_objects.bindings]]
 name = "SESSIONS"
 class_name = "Session"

@@ -77,7 +77,9 @@ export default {
       // The code on the mosque's TV -> its khutbah (for people without location).
       if (url.pathname === "/v1/code" && directory) {
         const ip = request.headers.get("cf-connecting-ip") ?? "x";
-        if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "code:" + ip }); if (!success) return json({ error: "rate limited" }, 429); }
+        // Everyone waiting in a mosque asks through the same Wi-Fi address.
+        const limiter = env.CODE_LIMITER ?? env.RATE_LIMITER;
+        if (limiter) { const { success } = await limiter.limit({ key: "code:" + ip }); if (!success) return json({ error: "rate limited" }, 429); }
         return directory.fetch(`https://directory/code?c=${encodeURIComponent(url.searchParams.get("c") ?? "")}`);
       }
       if (url.pathname === "/admin") return adminPage();
@@ -128,7 +130,7 @@ export default {
       const r = (await (await directory.fetch(`https://directory/code?${id.length === 6 ? "c" : "id"}=${id}${tv ? "&screen=1" : ""}`)).json()) as { session: string | null; code: string | null };
       // A mosque's fixed address waits for the next khutbah by itself.
       if (r.code && id === r.code.toLowerCase()) return livePage(request, { session: null, code: r.code, tv });
-      if (!r.session) return messagePage(request, "over");
+      if (!r.session) return messagePage(request, tv ? "missing" : "over", tv);
       // A TV opened with the code of one khutbah moves to the fixed address,
       // so it can simply stay on until next Friday.
       if (tv) return r.code ? Response.redirect(`${url.origin}/tv/${r.code}${url.search}`, 302) : livePage(request, { session: r.session, code: null, tv });

@@ -72,3 +72,4 @@ body.tv.blank .wait{display:flex;align-items:center;flex:1 1 0;min-height:0;padd
 .wait p{font-size:3.4vh;line-height:1.4;margin:0;color:var(--sec)}
 .wait .addr{color:var(--text);font-weight:600;margin-top:3vh}
 @media (orientation:portrait){body.tv.blank .wait{display:block;text-align:center}.wait .qr{width:60vw;height:60vw;margin:4vh auto}.wait h1{font-size:5vh}.wait p{font-size:2.6vh}.join div:first-child{display:none}}
+.big .empty{max-width:70vw}.big .empty h1{font-size:7vh}.big .empty p{font-size:3.6vh}

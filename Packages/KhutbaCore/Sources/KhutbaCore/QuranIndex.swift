@@ -134,23 +134,36 @@ public final class QuranIndex: @unchecked Sendable {
     ///   - lenient: the text is known to be recitation (flagged by the
     ///     translator), so short verses may be accepted on full coverage.
     public func match(_ text: String, after hint: Int? = nil, lenient: Bool = false) -> [QuranVerse] {
+        find(text, after: hint, lenient: lenient).verses
+    }
+
+    /// Part of a verse is only a quote when the verses found make up this much
+    /// of what was said. Many hadiths share half a dozen words with a verse.
+    static let mostly = 0.8
+    static let whole = 0.6
+
+    /// The verses and how much of the text they explain (0...1).
+    /// Same rules in backend/public/assets/quran.js.
+    func find(_ text: String, after hint: Int? = nil, lenient: Bool = false) -> (verses: [QuranVerse], share: Double) {
         var remaining = Self.bigrams(ArabicNormalizer.skeletonWords(text))
-        guard !remaining.isEmpty else { return [] }
+        let all = Double(remaining.count)
+        guard !remaining.isEmpty else { return ([], 0) }
 
         // A fragment of the verse being recited (or the next ones).
         if lenient, let hint {
             for k in hint...min(hint + 3, verses.count - 1) where remaining.isSubset(of: bigramSets[k]) {
-                return [verses[k]]
+                return ([verses[k]], 1)
             }
         }
 
         var accepted: [Int] = []
+        var found: [(k: Int, count: Int, whole: Bool)] = []
         while !remaining.isEmpty {
             var votes: [Int: Int] = [:]
             for b in remaining {
                 for k in index[b] ?? [] { votes[k, default: 0] += 1 }
             }
-            var best: (key: (Int, Int, Double, Int), k: Int)?
+            var best: (key: (Int, Int, Double, Int), k: Int, whole: Bool)?
             for (k, c) in votes {
                 let total = bigramSets[k].count
                 guard total > 0 else { continue }
@@ -162,12 +175,15 @@ public final class QuranIndex: @unchecked Sendable {
                     || (lenient && cov >= 0.99) || (lenient && adjacent && cov >= 0.5)
                 guard ok else { continue }
                 let key = ((adjacent && cov >= 0.5) ? 1 : 0, c, cov, -k)
-                if best == nil || key > best!.key { best = (key, k) }
+                if best == nil || key > best!.key { best = (key, k, cov >= Self.whole || (lenient && adjacent && cov >= 0.5)) }
             }
             guard let chosen = best else { break }
             accepted.append(chosen.k)
+            found.append((chosen.k, chosen.key.1, chosen.whole))
             remaining.subtract(bigramSets[chosen.k])
         }
-        return accepted.sorted().map { verses[$0] }
+        func share() -> Double { Double(found.reduce(0) { $0 + $1.count }) / all }
+        if share() < Self.mostly { found.removeAll { !$0.whole } }
+        return (found.map(\.k).sorted().map { verses[$0] }, share())
     }
 }
