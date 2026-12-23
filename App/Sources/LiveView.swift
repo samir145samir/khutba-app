@@ -26,7 +26,7 @@ struct LiveView: View {
     /// Without the location the khutbah is not found by itself; the code on
     /// the mosque's TV leads to it too.
     private var noLocation: Bool {
-        !session.isDemo && !session.joinedByCode && (gate.blocked || gate.undecided || session.locationDenied)
+        !showTranscript && !session.joinedByCode && (gate.blocked || gate.undecided || session.locationDenied)
     }
 
     var body: some View {
@@ -112,7 +112,7 @@ struct LiveView: View {
 
             Spacer()
             if let f = session.finished { FinishedCard(finished: f) { session.dismissFinished() } }
-            else if let p = session.problem { problemNote(p) }
+            if let p = session.problem { problemNote(p).padding(.top, 12) }
             Spacer()
         }
     }
@@ -224,14 +224,15 @@ struct LiveView: View {
                     .accessibilityLabel(Text("Share"))
             }
             Button {
-                if session.wantsToHost && !session.items.isEmpty { askToStop = true } else { session.close() }
+                if session.wantsToHost && (!session.items.isEmpty || session.hasUnsentSound) { askToStop = true } else { session.close() }
             } label: { headerIcon("xmark") }
                 .accessibilityLabel(Text("Close"))
                 .confirmationDialog("Stop listening?", isPresented: $askToStop, titleVisibility: .visible) {
                     Button("Stop", role: .destructive) { session.close() }
                     Button("Keep listening", role: .cancel) {}
                 } message: {
-                    Text("The khutbah so far stays in your archive.")
+                    Text(session.hasUnsentSound ? "What your phone has heard is not sent yet and would be lost."
+                                                : "The khutbah so far stays in your archive.")
                 }
         }
         .padding(.leading, 18)

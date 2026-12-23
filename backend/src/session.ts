@@ -166,6 +166,7 @@ export class Session extends DurableObject<Env> {
         await this.ctx.storage.delete("host");
       }
       await this.electHost();
+      if (att.canHost && (await this.state()).badSound) this.safeSend(ws, soundNotice(true));
       await this.finishSoon();
       await this.touchDirectory(true);
       return;
@@ -311,6 +312,8 @@ export class Session extends DurableObject<Env> {
       host = candidates[0]?.device ?? null;
       if (host) {
         await this.ctx.storage.put("host", host);
+        await this.ctx.storage.put("lastHost", host);
+        await this.ctx.storage.put("lastHostAt", Date.now());
         await this.ctx.storage.put("src", candidates[0].src ?? "auto");
         if (candidates[0].stats) await this.count("host", { device: host, takeover: !!previous && previous !== host });
       }
@@ -349,8 +352,10 @@ export class Session extends DurableObject<Env> {
     if (device && device === host) return null;
     // Stopped or lost the connection for a moment, and nobody else records:
     // the last audio of this phone still belongs to the khutbah.
-    if (device && !host && device === (await this.ctx.storage.get<string>("lastUploader"))) {
-      const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
+    // (Also when the line broke before its first piece arrived.)
+    if (device && !host && (device === (await this.ctx.storage.get<string>("lastUploader")) || device === (await this.ctx.storage.get<string>("lastHost")))) {
+      const times = await this.ctx.storage.get<number>(["lastAudio", "lastHostAt", "hostLeft"]);
+      const last = Math.max(0, ...times.values());
       if (Date.now() - last < LAST_AUDIO_GRACE_MS) return null;
     }
     return json({ error: "not host", role: "reader" }, 409);
@@ -476,6 +481,7 @@ export class Session extends DurableObject<Env> {
     if (!(await this.state()).history.length) return;
     try { await this.process(true, meter); } catch { /* the old rest stays untranslated */ }
     const chunks = this.mem?.chunks;
+    if (this.mem?.badSound) this.broadcast(soundNotice(false));
     this.mem = { ...freshState(), chunks };
     await this.save(this.mem);
     const old = [...(await this.ctx.storage.list({ prefix: "summary:" })).keys()];
@@ -634,7 +640,9 @@ export class Session extends DurableObject<Env> {
     }
     // The phone changed its language again meanwhile: that request answers.
     if ((this.att(ws)?.lang ?? lang) !== lang) return;
-    this.safeSend(ws, { type: "backlog", khutbah: st.khutbah, segments: this.segmentsIn(st, lang), pending: st.pending });
+    // "idleMs": how long ago the last words were spoken.
+    const covered = await this.ctx.storage.get<number>("coveredAt");
+    this.safeSend(ws, { type: "backlog", khutbah: st.khutbah, idleMs: covered ? Math.max(0, Date.now() - covered) : 0, segments: this.segmentsIn(st, lang), pending: st.pending });
   }
 
   /** One AI summary per khutbah, shared by everyone who was there.

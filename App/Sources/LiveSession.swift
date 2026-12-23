@@ -66,6 +66,17 @@ final class LiveSession: ObservableObject {
     /// Name of the mosque (Apple Maps) or street of the running khutbah.
     @Published private(set) var placeName: String?
     private var placeIsMosque = false
+    /// This recording knows which place it belongs to.
+    private var placed = false
+    /// The server knows that this phone records or keeps a backup.
+    private var reachedServer = false
+    private var finishedAt = Date.distantPast
+    /// Stopped, but the first sentences are still on their way.
+    private var awaitsManuscript = false
+    /// When the last words of the text on screen were spoken.
+    private var lastActive = Date()
+    /// Speech after this long is a new khutbah (the server says 20 minutes).
+    private static let newKhutbah: TimeInterval = 21 * 60
     /// When and where this phone last looked for the khutbah.
     private var locatedAt = Date.distantPast
 
@@ -73,6 +84,9 @@ final class LiveSession: ObservableObject {
     private var startedAt = Date.distantPast
     private var startedWhere: CLLocation?
     private var lastWords = Date.distantPast
+    private var lastUpload = Date.distantPast
+    /// The imam has begun (before that, the phone waits longer).
+    private var heardWords = false
     private var watchTask: Task<Void, Never>?
     private let motion = MotionWatch()
 
@@ -96,18 +110,22 @@ final class LiveSession: ObservableObject {
     func foreground() async {
         if micDenied && AudioCapture.isAllowed { micDenied = false }
         guard !isDemo else { return }
+        if Date().timeIntervalSince(finishedAt) > 60 * 60 { finished = nil }
         if wantsToHost { await checkStillThere(); return }
         if status == .idle || status == .noSession { await start(); return }
         guard !joinedByCode, ServerConfig.current().fixedSessionID == nil, LocationGate.shared.allowed,
               Date().timeIntervalSince(locatedAt) > 10 * 60 else { return }
-        _ = await look(create: false)
+        if !(await look(create: false)) { keepLooking() }
     }
 
-    /// One search: position, then the khutbah there. True once connected.
+    /// One search: position, then the khutbah there. True only if this search
+    /// led to one (an older connection may still be open when it fails).
     private func look(create: Bool) async -> Bool {
         let config = ServerConfig.current()
         search += 1
         let mine = search
+        /// Overtaken by a newer search: that one decides, nothing to repeat.
+        func overtaken() -> Bool { mine != search }
         if client == nil { status = .locating }
         do {
             var here = try await location.currentLocation()
@@ -115,14 +133,14 @@ final class LiveSession: ObservableObject {
                 await location.askForPrecise()
                 here = try await location.currentLocation()
             }
-            guard mine == search else { return client != nil }
+            if overtaken() { return true }
             locationDenied = false
             // Too vague to tell mosques apart. Whoever records starts anyway:
             // better a khutbah of one's own than none.
             if here.horizontalAccuracy > 500 && !create {
                 problem = .imprecise
                 if client == nil { status = .noSession }
-                return client != nil
+                return false
             }
             if placeName == nil || startedWhere == nil || here.distance(from: startedWhere!) > 150 {
                 if create {
@@ -138,16 +156,22 @@ final class LiveSession: ObservableObject {
             }
             let res = try await Directory.locate(config, lat: here.coordinate.latitude, lon: here.coordinate.longitude,
                                                  create: create, place: placeName, isMosque: placeIsMosque)
-            guard mine == search else { return client != nil }
-            startedWhere = here
-            locatedAt = Date()
+            if overtaken() { return true }
             if problem == .offline || problem == .noPosition || problem == .imprecise || problem == .server { problem = nil }
             guard let sid = res.session else {
+                // A vague position must not take the running text away.
+                if client != nil && isRunning && here.horizontalAccuracy > 65 { return true }
                 // Nothing here (any more): let go of what was live elsewhere.
-                if client != nil && !wantsToHost { disconnect() }
+                if client != nil && !wantsToHost {
+                    if following && hasManuscript { finish(reason: nil); following = false }
+                    disconnect()
+                }
                 status = .noSession
                 return false
             }
+            startedWhere = here
+            locatedAt = Date()
+            placed = true
             if sid == sessionID, let client {
                 if wantsToHost { client.setCanHost(true) }
             } else {
@@ -155,15 +179,21 @@ final class LiveSession: ObservableObject {
             }
             return true
         } catch let e as LocationProvider.LocationError {
-            guard mine == search else { return client != nil }
+            if overtaken() { return true }
             locationDenied = e == .denied
+            // No position indoors: the place found a while ago is the best guess.
+            if create, let client, Date().timeIntervalSince(locatedAt) < 3 * 60 * 60 {
+                placed = true
+                client.setCanHost(true)
+                return true
+            }
             if e != .denied { problem = .noPosition }
         } catch {
-            guard mine == search else { return client != nil }
+            if overtaken() { return true }
             problem = (error as? URLError)?.code == .badServerResponse ? .server : .offline
         }
         if client == nil { status = .noSession }
-        return client != nil
+        return false
     }
 
     /// While nothing is found, look again: now and then on the start screen,
@@ -173,7 +203,8 @@ final class LiveSession: ObservableObject {
         lookTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: self?.wantsToHost == true ? 4_000_000_000 : 15_000_000_000)
-                guard let self, !Task.isCancelled, self.client == nil, !self.isDemo else { return }
+                guard let self, !Task.isCancelled, !self.isDemo,
+                      self.client == nil || (self.wantsToHost && !self.placed) else { return }
                 if await self.look(create: self.wantsToHost) { return }
             }
         }
@@ -187,6 +218,7 @@ final class LiveSession: ObservableObject {
         }
         self.sessionID = sessionID
         lookTask?.cancel()
+        lastActive = Date()
         client?.disconnect()
         var cfg = ServerConfig.current()
         cfg.sessionID = sessionID
@@ -247,24 +279,51 @@ final class LiveSession: ObservableObject {
         problem = nil
         guard await AudioCapture.requestPermission() else { micDenied = true; return }
         micDenied = false
+        let wasFollowing = following
         following = true
         wantsToHost = true
+        placed = false
+        reachedServer = false
+        heardWords = false
+        awaitsManuscript = false
         startedAt = Date()
         lastWords = Date()
         soundTooPoor = false
-        guard capture(uploading: false) else { wantsToHost = false; return }
+        guard capture(uploading: false) else { wantsToHost = false; following = wasFollowing; return }
+        hideOldKhutbah()
         watch()
         if let fixed = ServerConfig.current().fixedSessionID {
+            placed = true
             if let client { client.setCanHost(true) } else { connect(to: fixed) }
             return
         }
         // Just opened: this is the place. Otherwise look where the phone is now.
         if let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
+            placed = true
             client.setCanHost(true)
             return
         }
         lookTask?.cancel()
         if !(await look(create: true)) && wantsToHost { keepLooking() }
+    }
+
+    /// The khutbah from before (first Friday prayer) is not the one that
+    /// begins now: empty page, and no archive entry for what nobody here heard.
+    private func hideOldKhutbah() {
+        guard wantsToHost, Date().timeIntervalSince(lastActive) > Self.newKhutbah else { return }
+        assembler.reset()
+        publish()
+        if status == .live { status = .waiting }
+    }
+
+    /// The phone listens, but nothing has reached the server yet.
+    var hasUnsentSound: Bool { wantsToHost && !reachedServer && Date().timeIntervalSince(startedAt) > 15 }
+
+    /// The start screen says where the khutbah is now and why it ended.
+    private func finish(reason: AutoStop.Reason?) {
+        let id = hasManuscript ? archiveID : nil
+        finished = id == nil && reason == nil ? nil : Finished(manuscript: id, reason: reason)
+        finishedAt = Date()
     }
 
     /// Reads along without the microphone.
@@ -280,7 +339,8 @@ final class LiveSession: ObservableObject {
         if isDemo { endDemo(); return }
         if wantsToHost { stopRecording(); return }
         following = false
-        if joinedByCode { leave() } else if hasManuscript { finished = Finished(manuscript: archiveID, reason: nil) }
+        finish(reason: nil)
+        if joinedByCode { leave() }
     }
 
     /// The last words go to the server first; only then may another phone
@@ -296,7 +356,8 @@ final class LiveSession: ObservableObject {
         endCapture()
         micPaused = false
         if problem == .call { problem = nil }
-        finished = Finished(manuscript: hasManuscript ? archiveID : nil, reason: reason)
+        finish(reason: reason)
+        awaitsManuscript = finished?.manuscript == nil
         guard uploadsRunning > 0 else { client?.setCanHost(false); return }
         // Keeps running for a moment if the phone is locked right after Stop.
         let app = UIApplication.shared
@@ -364,8 +425,10 @@ final class LiveSession: ObservableObject {
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
                 guard let self, !Task.isCancelled, self.wantsToHost else { return }
                 // Silence only counts while text could arrive.
-                if self.status == .connecting || self.client == nil || self.micPaused || self.soundTooPoor
-                    || self.problem != nil { self.lastWords = Date() }
+                if self.status == .connecting || self.client == nil || !self.placed || self.micPaused
+                    || self.problem != nil || (self.soundTooPoor && !self.isHost) { self.lastWords = Date() }
+                // Poor sound brings no text; pieces of speech still go out.
+                if self.soundTooPoor { self.lastWords = max(self.lastWords, self.lastUpload) }
                 self.endIfOver(moved: nil)
             }
         }
@@ -374,7 +437,7 @@ final class LiveSession: ObservableObject {
     private func endIfOver(moved: Double?) {
         let now = Date()
         if let why = AutoStop.reason(recordedFor: now.timeIntervalSince(startedAt),
-                                     silentFor: now.timeIntervalSince(lastWords),
+                                     silentFor: now.timeIntervalSince(lastWords), heardWords: heardWords,
                                      movedMeters: moved, walkedAway: motion.walkedAway) {
             stopRecording(reason: why)
         }
@@ -385,7 +448,8 @@ final class LiveSession: ObservableObject {
         guard let from = startedWhere, !joinedByCode, LocationGate.shared.allowed,
               Date().timeIntervalSince(startedAt) > 5 * 60,
               let here = try? await location.currentLocation(), here.horizontalAccuracy <= 100, wantsToHost else { return }
-        endIfOver(moved: here.distance(from: from))
+        // Indoors both positions can be far off: only what is left counts.
+        endIfOver(moved: here.distance(from: from) - max(from.horizontalAccuracy, 0) - here.horizontalAccuracy)
     }
 
     // MARK: Messages from the server
@@ -394,28 +458,34 @@ final class LiveSession: ObservableObject {
         switch msg {
         case .role(let host, let gap):
             isHost = host
+            let asked = client?.wantsToHost == true
+            if wantsToHost && asked { reachedServer = true }
             if host && wantsToHost { _ = capture(uploading: true, gap: gap) }
             else if host { client?.setCanHost(false) }
-            else if wantsToHost { _ = capture(uploading: false, found: true) }   // backup phone
+            else if wantsToHost { _ = capture(uploading: false, found: asked) }   // backup phone
             else { endCapture() }
             if status == .connecting { status = items.isEmpty ? .waiting : .live }
-        case .backlog(let segs, let pending, let khutbah):
+        case .backlog(let segs, let pending, let khutbah, let idle):
             khutbahID = khutbah
-            assembler.replaceAll(with: segs, pending: pending)
+            lastActive = Date().addingTimeInterval(-idle)
+            let old = wantsToHost && idle > Self.newKhutbah
+            assembler.replaceAll(with: old ? [] : segs, pending: old ? "" : pending)
             publish()
             saveManuscript()
             status = items.isEmpty && pending.isEmpty ? .waiting : .live
         case .segments(let segs):
             lastWords = Date()
+            lastActive = Date()
+            heardWords = true
             assembler.ingest(segs)
             publish()
             saveManuscript()
             status = .live
-            if problem == .server || problem == .offline { problem = nil }
+            if problem == .server || problem == .offline || problem == .limit { problem = nil }
         case .pending(let text):
             assembler.setPending(text)
             pendingArabic = text
-            if !text.isEmpty { status = .live; lastWords = Date() }
+            if !text.isEmpty { status = .live; lastWords = Date(); lastActive = Date(); heardWords = true }
         case .listeners(let n, let live):
             listeners = n
             isRunning = live
@@ -425,6 +495,8 @@ final class LiveSession: ObservableObject {
             problem = .limit
         case .reset(let khutbah):
             khutbahID = khutbah
+            lastActive = Date()
+            soundTooPoor = false
             assembler.reset()
             publish()
             status = .waiting
@@ -458,7 +530,10 @@ final class LiveSession: ObservableObject {
     private func saveManuscript() {
         guard !isDemo, following || Date() < archiveUntil, let sessionID, let id = archiveID else { return }
         ManuscriptStore.shared.record(id: id, session: sessionID, khutbah: khutbahID, place: placeName, segments: assembler.segments)
-        if let f = finished, f.manuscript == nil, hasManuscript { finished = Finished(manuscript: id, reason: f.reason) }
+        if awaitsManuscript, !wantsToHost, hasManuscript {
+            awaitsManuscript = false
+            finish(reason: finished?.reason)
+        }
     }
 
     struct Place: Sendable { let name: String; let isMosque: Bool }
@@ -557,7 +632,7 @@ final class LiveSession: ObservableObject {
                 let wav = WAVEncoder.encode(chunk.samples)
                 let id = UUID().uuidString.lowercased()
                 let first = Date()
-                var attempt = 0
+                var attempt = 0, refused = 0
                 sending: while true {
                     attempt += 1
                     let sent = Date()
@@ -568,6 +643,13 @@ final class LiveSession: ObservableObject {
                         self?.uploadWorked()
                         break sending
                     case .notHost:
+                        // Refused although no other phone took over: the server
+                        // has not seen this phone come back yet. Keep the words.
+                        if let self, self.wantsToHost, self.isHost || self.status == .connecting, refused < 30 {
+                            refused += 1
+                            try? await Task.sleep(nanoseconds: 1_000_000_000)
+                            continue sending
+                        }
                         self?.pipe?.setUploading(false, gap: nil)
                         break sending
                     case .failed(let failure):
@@ -583,6 +665,7 @@ final class LiveSession: ObservableObject {
     }
 
     private func uploadWorked() {
+        lastUpload = Date()
         if problem == .offline || problem == .server || problem == .limit { problem = nil }
     }
 
@@ -828,7 +911,9 @@ final class ChunkPipe: @unchecked Sendable {
     func pause() {
         queue.async {
             if self.uploading, let rest = self.chunker.flush() { self.onChunk(rest, Date()) }
-            self.buffer.clear()   // from before the call; would be out of place later
+            // A backup's seconds from before the call would be out of place
+            // later; what never reached the server is kept and sent.
+            if self.keep == SoundBuffer.backupSeconds { self.buffer.clear() }
             self.onPaused()
         }
     }

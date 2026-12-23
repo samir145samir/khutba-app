@@ -162,7 +162,7 @@ struct LocationPrimerView: View {
             MosqueScene()
         } details: {
             Text("Your location shows the app which mosque you are in, so it can open the right khutbah.")
-            Text("Only while you use the app. Nobody else can see it.")
+            Text("Only while you use the app. We show it to nobody.")
         }
     }
 }

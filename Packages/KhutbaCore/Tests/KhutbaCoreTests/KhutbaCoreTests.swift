@@ -213,14 +213,17 @@ final class ChunkerTests: XCTestCase {
     // MARK: End of the recording
 
     func testRecordingEndsByItself() {
-        func r(_ rec: Double, _ silent: Double, _ moved: Double? = nil, _ walked: Bool = false) -> AutoStop.Reason? {
-            AutoStop.reason(recordedFor: rec, silentFor: silent, movedMeters: moved, walkedAway: walked)
+        func r(_ rec: Double, _ silent: Double, _ moved: Double? = nil, _ walked: Bool = false, heard: Bool = true) -> AutoStop.Reason? {
+            AutoStop.reason(recordedFor: rec, silentFor: silent, heardWords: heard, movedMeters: moved, walkedAway: walked)
         }
         XCTAssertNil(r(40 * 60, 9 * 60, 120))
         XCTAssertEqual(r(40 * 60, 10 * 60), .silence)
         XCTAssertEqual(r(40 * 60, 0, 400), .left)
         XCTAssertEqual(r(40 * 60, 0, nil, true), .left)
         XCTAssertEqual(r(120 * 60, 0), .tooLong)
+        // Tapped long before the imam begins: keeps waiting.
+        XCTAssertNil(r(30 * 60, 30 * 60, heard: false))
+        XCTAssertEqual(r(46 * 60, 46 * 60, heard: false), .silence)
     }
 
     func testWalkingAwayIsNoticedButPrayerIsNot() {

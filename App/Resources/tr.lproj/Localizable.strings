@@ -92,7 +92,7 @@
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Your location shows the app which mosque you are in, so it can open the right khutbah." = "Uygulama, hangi camide olduğunu konumundan anlar ve doğru hutbeyi açar.";
-"Only while you use the app. Nobody else can see it." = "Yalnızca uygulamayı kullanırken. Başka kimse göremez.";
+"Only while you use the app. We show it to nobody." = "Yalnızca uygulamayı kullanırken. Kimseye göstermeyiz.";
 "Enter the code from the TV" = "Ekrandaki kodu gir";
 "Turn on location in Settings" = "Konumu Ayarlar'dan aç";
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "Uygulama camini kendiliğinden bulamaz. Cami hutbeyi ekranda gösteriyorsa ekrandaki kodu gir.";
@@ -101,7 +101,7 @@
 "Your phone will listen now." = "Telefonun şimdi dinleyecek.";
 "Agree and translate" = "Kabul et ve çevir";
 "Only read along" = "Yalnızca oku";
-"It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound." = "Hutbenin sesini sunucumuza gönderir. Ses oradan metni yazıp çeviren ABD'deki OpenAI'a ve ses kalitesini denetleyen Cloudflare'e gider.";
+"It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails." = "Hutbenin sesini sunucumuza gönderir. Ses oradan metni yazıp çeviren ABD'deki OpenAI'a ve ses kalitesini denetleyen ve OpenAI çalışmazsa devreye giren Cloudflare'e gider.";
 "We do not store the sound. Everyone in the mosque can read the text." = "Sesi saklamayız. Metni camideki herkes okuyabilir.";
 "Please ask the imam if he agrees." = "Lütfen imama izin verip vermediğini sor.";
 "Privacy policy" = "Gizlilik politikası";
@@ -114,7 +114,7 @@
 "If someone else in the mosque translates, you can still read along." = "Camide başka biri çeviriyorsa yine de okuyabilirsin.";
 "The khutbah is in your archive." = "Hutbe arşivinde.";
 "Read it again" = "Yeniden oku";
-"Nobody spoke for ten minutes, so your phone stopped listening." = "On dakika boyunca kimse konuşmadığı için telefonun dinlemeyi bıraktı.";
+"Nobody spoke for a long time, so your phone stopped listening." = "Uzun süre kimse konuşmadığı için telefonun dinlemeyi bıraktı.";
 "You left the mosque, so your phone stopped listening." = "Camiden ayrıldığın için telefonun dinlemeyi bıraktı.";
 "After two hours your phone stopped listening." = "Telefonun iki saat sonra dinlemeyi bıraktı.";
 "Microphone on" = "Mikrofon açık";
@@ -142,3 +142,4 @@
 "Write to us" = "Bize yaz";
 "Summary" = "Özet";
 "Translated live with Open Khutbah. An AI made the translation, it can contain mistakes." = "Open Khutbah ile canlı çevrildi. Çeviriyi yapay zekâ yaptı, hatalar içerebilir.";
+"What your phone has heard is not sent yet and would be lost." = "Telefonunun duydukları henüz gönderilmedi ve kaybolur.";

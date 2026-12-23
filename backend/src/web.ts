@@ -115,6 +115,7 @@ function add(segs) {
   if (MODE === "tv") { while (list.children.length > 8) list.removeChild(list.firstChild); }
   else window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
+let limit = false;
 function connect() {
   const u = new URL("/v1/session/" + SID + "/ws", location.href);
   u.protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -124,7 +125,8 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "backlog") { list.innerHTML = ""; pendingEl = null; if (m.segments.length) add(m.segments); else list.innerHTML = '<p class="empty" id="empty">The translation appears here as soon as the khutbah is being recorded.</p>'; setPending(m.pending || ""); }
-    if (m.type === "segments") { add(m.segments); document.getElementById("dot").classList.add("live"); }
+    if (m.type === "notice") { limit = true; const n = document.getElementById("notice"); n.textContent = m.text || ""; n.hidden = false; }
+    if (m.type === "segments") { if (limit) { limit = false; document.getElementById("notice").hidden = true; } add(m.segments); document.getElementById("dot").classList.add("live"); }
     if (m.type === "pending") { setPending(m.arabic || ""); if (m.arabic) document.getElementById("dot").classList.add("live"); }
     if (m.type === "stats") document.getElementById("status").textContent = m.listeners + " reading";
     if (m.type === "sound") { const n = document.getElementById("notice"); n.textContent = m.text || ""; n.hidden = !!m.ok; }

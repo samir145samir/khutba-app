@@ -92,7 +92,7 @@
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Your location shows the app which mosque you are in, so it can open the right khutbah." = "يعرف التطبيق من موقعك في أي مسجد أنت، فيفتح الخطبة الصحيحة.";
-"Only while you use the app. Nobody else can see it." = "فقط أثناء استخدامك للتطبيق، ولا يستطيع أحد غيرك رؤيته.";
+"Only while you use the app. We show it to nobody." = "فقط أثناء استخدامك للتطبيق، ولا نُظهره لأحد.";
 "Enter the code from the TV" = "أدخل الرمز الظاهر على الشاشة";
 "Turn on location in Settings" = "تفعيل الموقع من الإعدادات";
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "لا يستطيع التطبيق العثور على مسجدك تلقائيًا. إذا كان المسجد يعرض الخطبة على شاشة، فأدخل الرمز الظاهر عليها.";
@@ -101,7 +101,7 @@
 "Your phone will listen now." = "سيستمع هاتفك الآن.";
 "Agree and translate" = "أوافق، ابدأ الترجمة";
 "Only read along" = "القراءة فقط";
-"It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound." = "يرسل هاتفك صوت الخطبة إلى خادمنا، ومنه إلى شركة OpenAI في الولايات المتحدة التي تكتب النص وتترجمه، وإلى Cloudflare التي تتحقق من جودة الصوت.";
+"It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails." = "يرسل هاتفك صوت الخطبة إلى خادمنا، ومنه إلى شركة OpenAI في الولايات المتحدة التي تكتب النص وتترجمه، وإلى Cloudflare التي تتحقق من جودة الصوت وتحلّ محلّ OpenAI عند تعطّلها.";
 "We do not store the sound. Everyone in the mosque can read the text." = "لا نحتفظ بالصوت، ويمكن لكل من في المسجد قراءة النص.";
 "Please ask the imam if he agrees." = "يُرجى أن تسأل الإمام إن كان موافقًا.";
 "Privacy policy" = "سياسة الخصوصية";
@@ -114,7 +114,7 @@
 "If someone else in the mosque translates, you can still read along." = "إذا كان شخص آخر في المسجد يترجم، فيمكنك القراءة معه.";
 "The khutbah is in your archive." = "الخطبة محفوظة في أرشيفك.";
 "Read it again" = "اقرأها مرة أخرى";
-"Nobody spoke for ten minutes, so your phone stopped listening." = "لم يتحدث أحد منذ عشر دقائق، لذلك توقف هاتفك عن الاستماع.";
+"Nobody spoke for a long time, so your phone stopped listening." = "لم يتحدث أحد منذ وقت طويل، لذلك توقف هاتفك عن الاستماع.";
 "You left the mosque, so your phone stopped listening." = "غادرت المسجد، لذلك توقف هاتفك عن الاستماع.";
 "After two hours your phone stopped listening." = "توقف هاتفك عن الاستماع بعد ساعتين.";
 "Microphone on" = "الميكروفون يعمل";
@@ -142,3 +142,4 @@
 "Write to us" = "راسلنا";
 "Summary" = "الملخص";
 "Translated live with Open Khutbah. An AI made the translation, it can contain mistakes." = "تُرجمت مباشرةً باستخدام Open Khutbah. الترجمة من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء.";
+"What your phone has heard is not sent yet and would be lost." = "لم يُرسَل بعد ما سمعه هاتفك، وسيضيع.";

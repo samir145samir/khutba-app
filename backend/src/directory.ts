@@ -88,7 +88,6 @@ export class Directory extends DurableObject<Env> {
       best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
       await this.ctx.storage.put(`s:${best.id}`, best);
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + STALE_MS);
-      bestDist = 0;
       // Statistics: which mosque this khutbah belongs to (city level, no person).
       // Nothing at all when the person turned statistics off; a name only if
       // Apple Maps knows a mosque there, never a street.
@@ -102,7 +101,7 @@ export class Directory extends DurableObject<Env> {
         } catch { /* not critical */ }
       }
     }
-    return json(best ? { session: best.id, distance: Math.round(bestDist), live: best.live, listeners: best.listeners }
+    return json(best ? { session: best.id, live: best.live, listeners: best.listeners }
                      : { session: null });
   }
 

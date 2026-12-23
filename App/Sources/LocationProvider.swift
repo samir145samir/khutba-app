@@ -85,7 +85,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        for loc in locations where loc.horizontalAccuracy >= 0 {
+        // iOS first repeats an old position; that may be the last mosque.
+        for loc in locations where loc.horizontalAccuracy >= 0 && -loc.timestamp.timeIntervalSinceNow < 15 {
             if best == nil || loc.horizontalAccuracy < best!.horizontalAccuracy { best = loc }
         }
         // Accurate enough to tell buildings apart: stop early.

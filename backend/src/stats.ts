@@ -412,6 +412,10 @@ export class Stats extends DurableObject<Env> {
       const keys = [...lines.keys(), k, `tc:${m.code}`];
       for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
     }
+    // Daily counts per mosque as long as the mosques themselves.
+    const oldest = new Date(now - MOSQUE_KEEP_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const oldDays = [...(await this.ctx.storage.list({ prefix: "md:" })).keys()].filter((k) => k.slice(-10) < oldest);
+    for (let i = 0; i < oldDays.length; i += 128) await this.ctx.storage.delete(oldDays.slice(i, i + 128));
     // Mosques not used for over a year are forgotten.
     const ms = await this.ctx.storage.list<Mosque>({ prefix: "m:" });
     for (const [k, m] of ms) if (now - m.last > MOSQUE_KEEP_DAYS * 86_400_000) await this.ctx.storage.delete(k);

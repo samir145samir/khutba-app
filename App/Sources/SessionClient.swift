@@ -79,7 +79,7 @@ enum Directory {
 enum ServerMessage {
     /// `gap`: seconds since the last sound that reached the server was spoken.
     case role(isHost: Bool, gap: Double?)
-    case backlog([TranslatedSegment], pending: String, khutbah: String?)
+    case backlog([TranslatedSegment], pending: String, khutbah: String?, idle: TimeInterval)
     case segments([TranslatedSegment])
     case pending(String)
     case listeners(Int, live: Bool)
@@ -178,7 +178,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         let msg: ServerMessage?
         switch type {
         case "role": msg = .role(isHost: (obj["role"] as? String) == "host", gap: (obj["gapMs"] as? Double).map { $0 / 1000 })
-        case "backlog": msg = .backlog(segments("segments"), pending: obj["pending"] as? String ?? "", khutbah: obj["khutbah"] as? String)
+        case "backlog": msg = .backlog(segments("segments"), pending: obj["pending"] as? String ?? "", khutbah: obj["khutbah"] as? String,
+                                      idle: (obj["idleMs"] as? Double ?? 0) / 1000)
         case "segments": msg = .segments(segments("segments"))
         case "pending": msg = .pending(obj["arabic"] as? String ?? "")
         case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0, live: obj["live"] as? Bool ?? false)

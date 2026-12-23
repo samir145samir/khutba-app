@@ -75,7 +75,7 @@ final class ManuscriptStore: ObservableObject {
 
     /// Saves the live text of a session (called as it grows).
     func record(id: String, session: String, khutbah: String?, place: String?, segments: [TranslatedSegment]) {
-        guard segments.count >= 2 else { return }
+        guard segments.count >= 2, !deleted.contains(id) else { return }
         let existing = manuscript(id)
         if existing == nil { Analytics.track(.manuscriptSaved) }
         var m = existing
@@ -105,9 +105,13 @@ final class ManuscriptStore: ObservableObject {
     /// The entry just deleted, for "Undo".
     @Published private(set) var lastDeleted: Manuscript?
 
+    /// Deleted while the khutbah still goes on: it must not come back.
+    private var deleted: Set<String> = []
+
     func undoDelete() {
         guard let m = lastDeleted else { return }
         lastDeleted = nil
+        deleted.remove(m.id)
         save(m)
     }
 
@@ -115,6 +119,7 @@ final class ManuscriptStore: ObservableObject {
 
     func delete(_ m: Manuscript) {
         lastDeleted = m
+        deleted.insert(m.id)
         try? FileManager.default.removeItem(at: file(m.id))
         all.removeAll { $0.id == m.id }
     }

@@ -8,6 +8,8 @@ public enum AutoStop {
 
     /// Nobody has spoken for this long.
     public static let silence: TimeInterval = 10 * 60
+    /// Before the first word: people tap early and the mosque is still quiet.
+    public static let quietStart: TimeInterval = 45 * 60
     /// No khutbah with prayer takes longer.
     public static let longest: TimeInterval = 2 * 60 * 60
     /// This far from where the recording began is another place.
@@ -15,11 +17,11 @@ public enum AutoStop {
 
     /// `silentFor` only counts time in which text could have arrived (not
     /// while offline, during a call or when the server fails).
-    public static func reason(recordedFor: TimeInterval, silentFor: TimeInterval,
+    public static func reason(recordedFor: TimeInterval, silentFor: TimeInterval, heardWords: Bool,
                               movedMeters: Double?, walkedAway: Bool) -> Reason? {
         if walkedAway { return .left }
         if let m = movedMeters, m > distance { return .left }
-        if silentFor >= silence { return .silence }
+        if silentFor >= (heardWords ? silence : quietStart) { return .silence }
         if recordedFor >= longest { return .tooLong }
         return nil
     }

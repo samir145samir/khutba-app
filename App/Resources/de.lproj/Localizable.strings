@@ -92,7 +92,7 @@
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Your location shows the app which mosque you are in, so it can open the right khutbah." = "An deinem Standort erkennt die App, in welcher Moschee du bist, und öffnet die richtige Khutba.";
-"Only while you use the app. Nobody else can see it." = "Nur während du die App nutzt. Niemand sonst kann ihn sehen.";
+"Only while you use the app. We show it to nobody." = "Nur während du die App nutzt. Wir zeigen ihn niemandem.";
 "Enter the code from the TV" = "Code vom Fernseher eingeben";
 "Turn on location in Settings" = "Standort in den Einstellungen einschalten";
 "The app cannot find your mosque by itself. If the mosque shows the khutbah on a TV, enter the code from the screen." = "Die App findet deine Moschee nicht von allein. Zeigt die Moschee die Khutba auf einem Fernseher, gib den Code vom Bildschirm ein.";
@@ -101,7 +101,7 @@
 "Your phone will listen now." = "Dein Handy hört jetzt zu.";
 "Agree and translate" = "Zustimmen und übersetzen";
 "Only read along" = "Nur mitlesen";
-"It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound." = "Es schickt den Ton der Khutba an unseren Server. Von dort geht er an OpenAI in den USA, das den Text schreibt und übersetzt, und an Cloudflare, das die Tonqualität prüft.";
+"It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails." = "Es schickt den Ton der Khutba an unseren Server. Von dort geht er an OpenAI in den USA, das den Text schreibt und übersetzt, und an Cloudflare, das die Tonqualität prüft und einspringt, wenn OpenAI ausfällt.";
 "We do not store the sound. Everyone in the mosque can read the text." = "Wir speichern den Ton nicht. Den Text können alle in der Moschee lesen.";
 "Please ask the imam if he agrees." = "Frag bitte den Imam, ob er einverstanden ist.";
 "Privacy policy" = "Datenschutzerklärung";
@@ -114,7 +114,7 @@
 "If someone else in the mosque translates, you can still read along." = "Übersetzt jemand anders in der Moschee, kannst du trotzdem mitlesen.";
 "The khutbah is in your archive." = "Die Khutba ist in deinem Archiv.";
 "Read it again" = "Noch einmal lesen";
-"Nobody spoke for ten minutes, so your phone stopped listening." = "Zehn Minuten lang hat niemand gesprochen, deshalb hört dein Handy nicht mehr zu.";
+"Nobody spoke for a long time, so your phone stopped listening." = "Lange hat niemand gesprochen, deshalb hört dein Handy nicht mehr zu.";
 "You left the mosque, so your phone stopped listening." = "Du hast die Moschee verlassen, deshalb hört dein Handy nicht mehr zu.";
 "After two hours your phone stopped listening." = "Nach zwei Stunden hat dein Handy aufgehört zuzuhören.";
 "Microphone on" = "Mikrofon an";
@@ -142,3 +142,4 @@
 "Write to us" = "Schreib uns";
 "Summary" = "Zusammenfassung";
 "Translated live with Open Khutbah. An AI made the translation, it can contain mistakes." = "Live übersetzt mit Open Khutbah. Die Übersetzung stammt von einer KI und kann Fehler enthalten.";
+"What your phone has heard is not sent yet and would be lost." = "Was dein Handy gehört hat, ist noch nicht gesendet und ginge verloren.";

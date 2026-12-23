@@ -70,7 +70,7 @@ struct ConsentView: View {
                         second: "Only read along", secondAction: readAlong) {
                 SoundPathScene()
             } details: {
-                Text("It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound.")
+                Text("It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails.")
                 Text("We do not store the sound. Everyone in the mosque can read the text.")
                 Text("Please ask the imam if he agrees.")
                 Link(destination: WebPages.privacy) { Text("Privacy policy").underline() }
@@ -304,7 +304,7 @@ struct FinishedCard: View {
 
     private var why: LocalizedStringKey? {
         switch finished.reason {
-        case .silence: return "Nobody spoke for ten minutes, so your phone stopped listening."
+        case .silence: return "Nobody spoke for a long time, so your phone stopped listening."
         case .left: return "You left the mosque, so your phone stopped listening."
         case .tooLong: return "After two hours your phone stopped listening."
         case nil: return nil
