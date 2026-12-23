@@ -78,7 +78,7 @@
   // MARK: Drawing
 
   var list = $("list"), jump = $("jump"), notice = $("notice");
-  var follow = true, lastY = 0;
+  var follow = true, lastY = 0, touched = 0;
 
   function para(cls, text, rtl) { var p = el("div", cls, text); p.dir = rtl ? "rtl" : "ltr"; return p; }
   function original(text, cls) { return para(cls || "or", text, arabic(text)); }
@@ -115,9 +115,11 @@
     if (TV) items = items.slice(-8);
     else if (items.length) items.forEach(function (it, i) { it.fresh = i === items.length - 1; });
     if (items.length && !items.some(function (it) { return it.fresh; })) items[items.length - 1].fresh = true;
+    if (!TV) list.style.minHeight = list.offsetHeight + "px";   // the page keeps its place meanwhile
     list.textContent = "";
     items.forEach(function (it) { var e = draw(it); if (it.fresh) e.className += " cur"; list.appendChild(e); });
     if (pending && live && !TV) { var p = original(pending, "pend"); list.appendChild(p); }
+    if (!TV) list.style.minHeight = "";
     status();
     if (!TV && follow) toEnd(false);
   }
@@ -141,9 +143,12 @@
     if (smooth && "scrollBehavior" in document.documentElement.style) window.scrollTo({ top: y, behavior: "smooth" }); else window.scrollTo(0, y);
   }
   if (!TV) {
+    // Only a person stops the page from following. iPhones also report a
+    // scroll when the text is drawn anew.
+    ["touchstart", "touchmove", "wheel", "keydown", "mousedown"].forEach(function (n) { window.addEventListener(n, function () { touched = Date.now(); }, { passive: true }); });
     window.addEventListener("scroll", function () {
       var y = window.pageYOffset;
-      if (atEnd()) follow = true; else if (y < lastY - 4) follow = false;
+      if (atEnd()) follow = true; else if (y < lastY - 4 && Date.now() - touched < 1500) follow = false;
       lastY = y;
       jump.hidden = follow || !segs.length;
     }, { passive: true });
