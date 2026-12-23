@@ -44,6 +44,12 @@ Not covered: the real microphone, a locked screen, battery and heat.
 - Nothing is sent before the person agreed (`ConsentView`). Privacy and help pages: `backend/src/legal.ts`.
 - Test settings (server address, test run) appear after five taps on the version number in Settings.
 
+## Limits (backend/wrangler.toml)
+
+Per day: 10 $ for everyone, 4 $ per internet address, 0.5 $ for khutbahs that were never opened at a place; 1.5 $ per khutbah.
+Addresses are only counted in memory and never stored. "This is not our khutbah" in the app looks past a session (or opens an
+own one); after two networks said so, later phones do too.
+
 ## Audio lab
 
 `backend/lab` plays real khutbahs in simulated rooms (echo, murmur) through the speech and translation models and

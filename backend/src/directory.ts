@@ -16,6 +16,16 @@ interface Entry {
   last: number;        // last activity (join, audio)
   listeners: number;
   live: boolean;       // someone is recording right now
+  away?: number;       // people here who said that this is not their khutbah
+}
+
+/** What one internet address did (only in memory, never stored). */
+interface Visitor { opened: number[]; usd: number; away: Set<string> }
+
+/** Home networks get a whole block of IPv6 addresses: count the block. */
+export function network(ip: string | null): string {
+  if (!ip) return "?";
+  return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
 }
 
 /** The screen of a mosque: a fixed code that leads to whatever khutbah runs
@@ -56,7 +66,7 @@ export class Directory extends DurableObject<Env> {
     if (action === "locate" && request.method === "POST") return this.locate(await request.json(), request.headers);
     if (action === "touch" && request.method === "POST") return this.touch(await request.json());
     if (action === "usage" && request.method === "POST") return this.usage(await request.json());
-    if (action === "budget") return this.budget();
+    if (action === "budget") return this.budget(url.searchParams.get("session"), url.searchParams.get("ip"));
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") return this.code(url.searchParams);
     if (action === "screen" && request.method === "POST") {
@@ -72,6 +82,23 @@ export class Directory extends DurableObject<Env> {
     return json({ error: "not found" }, 404);
   }
 
+  private visitors = new Map<string, Visitor>();
+  private visitorDay = "";
+
+  private visitor(ip: string | null): Visitor {
+    // A new day starts with an empty memory (as the privacy page promises).
+    if (this.visitorDay !== this.day()) { this.visitorDay = this.day(); this.visitors.clear(); }
+    const key = network(ip);
+    let v = this.visitors.get(key);
+    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, away: new Set() }));
+    return v;
+  }
+
+  private setting(key: string, normal: number): number {
+    const v = Number((this.env as any)[key]);
+    return Number.isFinite(v) && v > 0 ? v : normal;
+  }
+
   private async entries(): Promise<Entry[]> {
     const now = Date.now();
     const map = await this.ctx.storage.list<Entry>({ prefix: "s:" });
@@ -85,14 +112,12 @@ export class Directory extends DurableObject<Env> {
     return out;
   }
 
-  /** The nearest khutbah; one that runs right now comes before one that is over. */
+  /** The nearest khutbah. One that runs right now comes before one that is
+   *  over, and one that several people here turned away from comes last. */
   private nearest(list: Entry[], lat: number, lon: number, radius = JOIN_RADIUS_M): Entry | null {
-    let best: Entry | null = null, bestDist = Infinity;
-    for (const e of list) {
-      const d = distanceMeters(lat, lon, e.lat, e.lon);
-      if (d <= radius && (!best || (e.live && !best.live) || (e.live === best.live && d < bestDist))) { best = e; bestDist = d; }
-    }
-    return best;
+    const near = list.map((e) => ({ e, d: distanceMeters(lat, lon, e.lat, e.lon), left: (e.away ?? 0) >= 2 ? 1 : 0 })).filter((x) => x.d <= radius);
+    near.sort((a, b) => Number(b.e.live) - Number(a.e.live) || a.left - b.left || a.d - b.d);
+    return near[0]?.e ?? null;
   }
 
   /** What an address leads to: a mosque's fixed code, the short code of one
@@ -143,9 +168,23 @@ export class Directory extends DurableObject<Env> {
   private async locate(body: any, headers: Headers): Promise<Response> {
     const { lat, lon, create } = body ?? {};
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
-    let best = this.nearest(await this.entries(), lat, lon);
+    const not: string[] = Array.isArray(body?.not) ? body.not.filter((x: unknown) => typeof x === "string").slice(0, 10) : [];
+    const ip = headers.get("cf-connecting-ip"), who = this.visitor(ip);
+    const all = await this.entries();
+    // "This is not our khutbah": this phone looks past it, and once two
+    // networks here say so, everybody who comes later does too.
+    for (const e of all) {
+      if (!not.includes(e.id) || who.away.has(e.id) || distanceMeters(lat, lon, e.lat, e.lon) > JOIN_RADIUS_M) continue;
+      who.away.add(e.id);
+      e.away = (e.away ?? 0) + 1;
+      await this.ctx.storage.put(`s:${e.id}`, e);
+    }
+    let best = this.nearest(all.filter((e) => !not.includes(e.id)), lat, lon);
     if (!best && create === true) {
       const now = Date.now();
+      who.opened = who.opened.filter((t) => now - t < 3_600_000);
+      if (who.opened.length >= this.setting("IP_SESSIONS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
+      who.opened.push(now);
       best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
       await this.ctx.storage.put(`s:${best.id}`, best);
       const next = await this.ctx.storage.getAlarm();
@@ -192,6 +231,12 @@ export class Directory extends DurableObject<Env> {
     for (const k of ["usd", "inTok", "cachedTok", "outTok", "audioSec"]) u[k] += Number(m?.[k]) || 0;
     u.calls += 1;
     await this.ctx.storage.put(key, u);
+    const usd = Number(m?.usd) || 0;
+    this.visitor(m?.ip ?? null).usd += usd;
+    if (m?.session && !(await this.ctx.storage.get(`s:${m.session}`))) {
+      const x = `x:${this.day()}`;
+      await this.ctx.storage.put(x, ((await this.ctx.storage.get<number>(x)) ?? 0) + usd);
+    }
     const limit = this.limit();
     for (const [share, prio] of [[0.8, 4], [1, 5]] as const) {
       if (u.usd >= limit * share) {
@@ -211,10 +256,25 @@ export class Directory extends DurableObject<Env> {
     return Number.isFinite(v) && v > 0 ? v : 10;
   }
 
-  private async budget(): Promise<Response> {
+  /** May this khutbah cost anything more today? Nobody can use up the money
+   *  of all mosques: one internet address and khutbahs that were never opened
+   *  at a place have their own small limits (one khutbah: session.ts). */
+  private async budget(session: string | null, ip: string | null): Promise<Response> {
     const u = await this.ctx.storage.get<any>(`u:${this.day()}`);
     const usd = u?.usd ?? 0;
-    return json({ ok: usd < this.limit(), usd, limit: this.limit() });
+    let why = usd < this.limit() ? "" : "day";
+    if (!why && ip && this.visitor(ip).usd >= this.setting("IP_BUDGET_USD", 4)) why = "network";
+    if (!why && session && !(await this.ctx.storage.get(`s:${session}`))
+      && ((await this.ctx.storage.get<number>(`x:${this.day()}`)) ?? 0) >= this.setting("UNLISTED_BUDGET_USD", 0.5)) why = "unlisted";
+    if (why && why !== "day") {
+      await notify(this.env, this.ctx.storage, {
+        key: `limit:${why}`, cooldownMin: 360, priority: 4, tags: ["warning"],
+        title: "Auffällige Nutzung gebremst",
+        message: why === "network" ? "Ein einzelner Internetanschluss hat heute seine Grenze erreicht. Alle anderen Moscheen laufen weiter." : "Jemand hat den Server ohne die App benutzt. Alle Moscheen laufen weiter.",
+        click: dashboardURL(this.env),
+      });
+    }
+    return json({ ok: !why, usd, limit: this.limit() });
   }
 
   /** Costs of the last 7 days and how many khutbahs are live (no personal data). */

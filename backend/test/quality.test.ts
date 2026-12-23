@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agreement, judgeSound, type Heard } from "../src/quality.ts";
+import { needsControl, agreement, judgeSound, type Heard } from "../src/quality.ts";
 
 const words = (from: number, n: number, p = "w") => Array.from({ length: n }, (_, i) => p + String.fromCharCode(97 + ((from + i) % 26)) + String.fromCharCode(97 + (((from + i) / 26) % 26))).join(" ");
 const play = (pairs: [string, string][], bad = false, last: Heard[] = []) => { const out: boolean[] = []; for (const [a, b] of pairs) { const r = judgeSound(last, bad, a, b); last = r.last; bad = r.bad; out.push(bad); } return { out, bad, last }; };
@@ -26,4 +26,13 @@ test("starts again when the phone was moved", () => {
 
 test("pauses and the prayer say nothing about the sound", () => {
   assert.equal(play(Array.from({ length: 20 }, () => ["", words(0, 9)])).bad, false);
+});
+
+test("second opinion: always at first and in doubt, else every third time", () => {
+  const good = { a: ["a", "b", "c"], b: ["a", "b", "c"] }, poor = { a: ["a", "b", "c"], b: ["x", "y", "z"] };
+  const used = (h: any[], bad = false) => [1, 2, 3, 4, 5, 6].filter((n) => needsControl(h, bad, n)).length;
+  assert.equal(used([good]), 6);
+  assert.equal(used(Array(7).fill(good)), 2);
+  assert.equal(used([...Array(6).fill(good), poor]), 6);
+  assert.equal(used(Array(7).fill(good), true), 6);
 });

@@ -44,7 +44,7 @@ struct LocateResult: Decodable {
 enum Directory {
     /// Finds the live session within reach of this position; with `create`
     /// a new one is opened when there is none (used when starting to record).
-    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil, isMosque: Bool = false) async throws -> LocateResult {
+    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil, isMosque: Bool = false, not: [String] = []) async throws -> LocateResult {
         guard let url = config.baseURL?.appendingPathComponent("v1/locate") else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -53,6 +53,7 @@ enum Directory {
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
         var body: [String: Any] = ["lat": lat, "lon": lon, "create": create, "stats": Analytics.enabled]
+        if !not.isEmpty { body["not"] = not }
         // Mosque name for the statistics (only sent by the phone that records,
         // and never a street).
         if create, Analytics.enabled, isMosque, let place { body["place"] = place; body["mosque"] = true }

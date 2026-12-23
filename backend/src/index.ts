@@ -20,7 +20,7 @@ import { json, summarize, newMeter, type Env, type Segment } from "./providers";
 export { Session } from "./session";
 export { Directory } from "./directory";
 export { Stats } from "./stats";
-import { livePage, messagePage, siteLang } from "./web";
+import { livePage, messagePage, siteLang, LANGS } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { lab, labKeyOk } from "./lab";
 import { privacyPage, supportPage } from "./legal";
@@ -196,11 +196,11 @@ export default {
       if (segs.length < 3) return json({ error: "too short" }, 400);
       try {
         const dir = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
-        const b = dir ? ((await (await dir.fetch("https://directory/budget")).json()) as { ok: boolean }) : { ok: true };
+        const b = dir ? ((await (await dir.fetch(`https://directory/budget?ip=${encodeURIComponent(request.headers.get("cf-connecting-ip") ?? "")}`)).json()) as { ok: boolean }) : { ok: true };
         if (!b.ok) return json({ error: "daily limit reached" }, 503);
         const m = newMeter();
-        const out = await summarize(env, segs, body?.lang ?? "en", m);
-        if (dir) await dir.fetch("https://directory/usage", { method: "POST", body: JSON.stringify(m) });
+        const out = await summarize(env, segs, LANGS.some((l) => l[0] === body?.lang) ? body!.lang! : "en", m);
+        if (dir) await dir.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, ip: request.headers.get("cf-connecting-ip") }) });
         return json(out);
       } catch (e) { return json({ error: String(e) }, 502); }
     }

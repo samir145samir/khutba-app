@@ -87,7 +87,7 @@ function startAI() {
 async function startServer() {
   const dir = mkdtempSync(join(tmpdir(), "khutba-sim-"));
   const env = join(dir, "vars");
-  writeFileSync(env, `STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:${AI_PORT}\nTRANSLATE_BASE_URL=http://127.0.0.1:${AI_PORT}\nHOST_SILENT_MS=${HOST_SILENT_MS}\nEND_FLUSH_MS=${END_FLUSH_MS}\nHOST_GRACE_MS=${HOST_GRACE_MS}\nNEW_KHUTBAH_MS=${NEW_KHUTBAH_MS}\nPIECE_CHARS=${PIECE_CHARS}\nDAILY_BUDGET_USD=100000\n`);
+  writeFileSync(env, `STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:${AI_PORT}\nTRANSLATE_BASE_URL=http://127.0.0.1:${AI_PORT}\nHOST_SILENT_MS=${HOST_SILENT_MS}\nEND_FLUSH_MS=${END_FLUSH_MS}\nHOST_GRACE_MS=${HOST_GRACE_MS}\nNEW_KHUTBAH_MS=${NEW_KHUTBAH_MS}\nPIECE_CHARS=${PIECE_CHARS}\nDAILY_BUDGET_USD=100000\nSESSION_BUDGET_USD=0.02\n`);
   const p = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--ip", "127.0.0.1", "--env-file", env, "--persist-to", dir, "--log-level", "error"],
     { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
@@ -333,11 +333,22 @@ async function strangers() {
   const far2 = await (await fetch(`${BASE}/v1/code?c=${tvc}`)).json();
   if (dead === run2 || far2.session !== run2 || !far2.live) errors.push("the TV does not find the khutbah 160 m away next to one that is over");
   if ((await (await post("/v1/screen", { session: run2 }, "c")).json()).code === undefined) errors.push("no TV address for a khutbah without location");
-  ws2.close();
   const [st, to] = await page(`/tv/${session.slice(0, 6)}`);
   if (st !== 302 || !to.endsWith(`/tv/${code}`)) errors.push(`the TV address of one khutbah leads to ${st} ${to}`);
   if ((await page(`/j/${code}`))[0] !== 200 || (await page(`/tv/${far.code}`))[0] !== 200) errors.push("the fixed address does not open");
   if ((await page("/s/not-a-khutbah"))[0] !== 404) errors.push("an invented khutbah opens");
+  // One khutbah cannot use up everyone's money: long pieces of sound until the limit.
+  runs.set(9001, { hash: () => 0, sttFails: () => 0, translateFails: () => 0, sentenceEnd: () => false });
+  const big = Buffer.concat([wav(9001, 0, 5), Buffer.alloc(2_900_000)]);
+  let sent = 0, answer = 200;
+  while (answer === 200 && sent < 20) { sent++; answer = (await post(`/v1/session/${session}/audio`, big, secret)).status; }
+  if (answer !== 503 || sent < 3 || sent > 8) errors.push(`limit of one khutbah: ${sent} pieces, then ${answer}`);
+  if ((await post(`/v1/session/${run2}/audio`, wav(9001, 0, 5), "b")).status === 503) errors.push("the limit of one khutbah stops another mosque");
+  // "This is not our khutbah": look past it, or open an own one.
+  const q = { lat: 33.5, lon: 44.5, stats: false }, loc = async (b, id) => (await (await post("/v1/locate", { ...q, ...b }, id)).json()).session;
+  const false1 = await loc({ create: true }, "x"), none = await loc({ not: [false1] }, "y"), own = await loc({ not: [false1], create: true }, "y");
+  if (none !== null || own === false1 || !own) errors.push("cannot leave a wrong khutbah");
+  if ((await loc({ not: [own] }, "z")) !== false1) errors.push("cannot go back to the other khutbah");
   ws.close();
   return errors;
 }

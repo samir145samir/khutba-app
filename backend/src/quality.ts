@@ -37,3 +37,11 @@ export function judgeSound(last: Heard[], bad: boolean, main: string, control: s
   if (!bad) return { last, bad: last.length >= WINDOW && over(WINDOW) < STOP_BELOW };
   return { last, bad: over(RESUME_WINDOW) < RESUME_FROM };
 }
+
+/** Is a second opinion worth it for this piece? For the first good minute and
+ *  whenever the last one looked doubtful always, on clear sound every third
+ *  time: Cloudflare gives only about 200 minutes of it away per day. */
+export function needsControl(last: Heard[], bad: boolean, piece: number): boolean {
+  const h = last[last.length - 1];
+  return bad || last.length < WINDOW || agreement(h.a, h.b) < 0.4 || piece % 3 === 0;
+}

@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { transcribe, controlTranscript, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
-import { judgeSound, type Heard } from "./quality";
+import { judgeSound, needsControl, type Heard } from "./quality";
+import { LANGS } from "./web";
 import { firstPiece } from "./pieces";
 
 /**
@@ -40,6 +41,13 @@ interface State {
   /** The AI returned nothing for the waiting text (tried again once). */
   empty?: boolean;
 }
+
+/** Only languages people can choose: every other word would be paid work. */
+const READING = new Set(LANGS.map((l) => l[0]));
+const readingLang = (l: unknown) => (typeof l === "string" && READING.has(l) ? l : "en");
+const speechLang = (l: unknown) => (typeof l === "string" && /^[a-z]{2}$/.test(l) ? l : "auto");
+/** One khutbah may cost this much (half an hour is about 0.20 $). */
+const SESSION_BUDGET_USD = 1.5;
 
 const MAX_HISTORY = 1500;
 const MAX_PENDING_AGE_MS = 30_000;
@@ -102,7 +110,7 @@ export class Session extends DurableObject<Env> {
       await this.trace({ at: Date.now(), event: ev, client: parseTrace(request.headers.get("x-test-trace")) ?? {} });
       return json({ ok: true });
     }
-    if (action === "summary" && request.method === "POST") return this.summary(url.searchParams.get("lang") ?? "en", url.searchParams.get("khutbah"));
+    if (action === "summary" && request.method === "POST") return this.summary(readingLang(url.searchParams.get("lang")), url.searchParams.get("khutbah"));
     // Never who records: a phone's id is what lets it send audio.
     if (action === "state") return json({ recording: !!(await this.hostDevice()), listeners: this.ctx.getWebSockets().length });
     return json({ error: "not found" }, 404);
@@ -114,8 +122,8 @@ export class Session extends DurableObject<Env> {
     const device = url.searchParams.get("device") ?? crypto.randomUUID();
     const att: Attachment = {
       device,
-      lang: url.searchParams.get("lang") ?? "en",
-      src: url.searchParams.get("src") ?? "auto",
+      lang: readingLang(url.searchParams.get("lang")),
+      src: speechLang(url.searchParams.get("src")),
       canHost: url.searchParams.get("canHost") === "1",
       level: 0,
       joined: Date.now(),
@@ -172,13 +180,13 @@ export class Session extends DurableObject<Env> {
       return;
     }
     if (msg.type === "lang" && typeof msg.value === "string") {
-      att.lang = msg.value;
+      att.lang = readingLang(msg.value);
       ws.serializeAttachment(att);
       await this.sendBacklog(ws, att.lang);
       return;
     }
     if (msg.type === "src" && typeof msg.value === "string") {
-      att.src = msg.value;
+      att.src = speechLang(msg.value);
       ws.serializeAttachment(att);
       if (att.device === (await this.hostDevice())) await this.ctx.storage.put("src", att.src);
       return;
@@ -228,13 +236,20 @@ export class Session extends DurableObject<Env> {
   /** Reports what this request cost (for the daily total and the budget). */
   private async report(m: Meter) {
     if (!m.usd && !m.audioSec) return;
-    try { await this.directory()?.fetch("https://directory/usage", { method: "POST", body: JSON.stringify(m) }); } catch { /* not critical */ }
+    await this.ctx.storage.put("spent", ((await this.ctx.storage.get<number>("spent")) ?? 0) + m.usd);
+    try { await this.directory()?.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, session: await this.ctx.storage.get("id"), ip: this.ip }) }); } catch { /* not critical */ }
   }
 
-  /** Emergency stop: no more AI requests once today's budget is spent. */
+  /** Internet address of the recording phone (in memory only). */
+  private ip = "";
+
+  /** Emergency stop: no more AI requests once this khutbah or today's budget
+   *  for everyone is used up. Asked before every request that costs money. */
   private async overBudget(): Promise<boolean> {
+    if (((await this.ctx.storage.get<number>("spent")) ?? 0) >= this.ms("SESSION_BUDGET_USD", SESSION_BUDGET_USD)) return true;
     try {
-      const r = (await (await this.directory()!.fetch("https://directory/budget")).json()) as { ok: boolean };
+      const q = new URLSearchParams({ session: (await this.ctx.storage.get<string>("id")) ?? "", ip: this.ip });
+      const r = (await (await this.directory()!.fetch(`https://directory/budget?${q}`)).json()) as { ok: boolean };
       return !r.ok;
     } catch { return false; }
   }
@@ -366,6 +381,7 @@ export class Session extends DurableObject<Env> {
     if (denied) return denied;
     const wav = await request.arrayBuffer();
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
+    this.ip = request.headers.get("cf-connecting-ip") ?? "";
     // When the last word in it was spoken: phones say how long the piece waited.
     const age = Number(request.headers.get("x-audio-age-ms") ?? NaN);
     const spoken = Date.now() - (age >= 0 && age < 3_600_000 ? age : 2_000);
@@ -406,7 +422,7 @@ export class Session extends DurableObject<Env> {
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     trace.sttMs = sttMs;
     trace.engine = meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
-    if (!meter.sttFallback) this.ctx.waitUntil(this.checkSound(wav, src, text));
+    if (!meter.sttFallback && needsControl((await this.state()).heard ?? [], !!(await this.state()).badSound, ++this.pieces)) this.ctx.waitUntil(this.checkSound(wav, src, text));
     trace.heard = text;
     if ((await this.state()).badSound) {
       await this.ctx.storage.put("lastUploader", request.headers.get("x-device-id") ?? "");
@@ -452,6 +468,9 @@ export class Session extends DurableObject<Env> {
     }
   }
 
+  private pieces = 0;
+  private noControl = 0;
+
   /** Compares with a second recognizer, after the answer went out. On hopeless
    *  sound the app asks for a better place instead of showing inventions. */
   private async checkSound(wav: ArrayBuffer, src: string, text: string) {
@@ -459,7 +478,12 @@ export class Session extends DurableObject<Env> {
     const control = await controlTranscript(this.env, wav, src, text, m);
     m.audioSec = 0; // the same audio, already counted
     if (m.usd) await this.report(m);
-    if (control === null) return;
+    if (control === null) {
+      // Three times in a row: the free amount of Cloudflare's AI is used up.
+      if (this.env.AI && ++this.noControl === 3) await this.count("error", { what: "control_off" });
+      return;
+    }
+    this.noControl = 0;
     const st = await this.state();
     const was = !!st.badSound;
     const now = judgeSound(st.heard ?? [], was, text, control);
@@ -627,7 +651,7 @@ export class Session extends DurableObject<Env> {
       const arr = ((st.tr ??= {})[lang] ??= []);
       while (arr.length < st.history.length) arr.push("");
       const idx = arr.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0).slice(0, 40);
-      if (!idx.length) break;
+      if (!idx.length || (await this.overBudget())) break;
       const base = st.trimmed ?? 0;
       const m = newMeter();
       try {
@@ -654,6 +678,7 @@ export class Session extends DurableObject<Env> {
     const key = `summary:${lang}`;
     const cached = await this.ctx.storage.get<{ count: number; data: Summary }>(key);
     if (cached && st.history.length - cached.count < 5) return json(cached.data);
+    if (await this.overBudget()) return json({ error: "limit reached", code: "limit" }, 503);
     const m = newMeter();
     const data = await summarize(this.env, st.history, lang, m);
     await this.report(m);
@@ -695,7 +720,7 @@ export class Session extends DurableObject<Env> {
       return;
     }
     let again = false;
-    if ((await this.state()).pending) {
+    if ((await this.state()).pending && !(await this.overBudget())) {
       await this.inOrder(async () => {
         const m = newMeter();
         try { await this.process(true, m); } catch { again = true; }

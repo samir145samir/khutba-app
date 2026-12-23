@@ -231,7 +231,7 @@ export class Stats extends DurableObject<Env> {
     await this.day((a) => { a.sessions += 1; });
     if (isNew) {
       await notify(this.env, this.ctx.storage, {
-        key: "newmosque", cooldownMin: 10, priority: 3, tags: ["tada"],
+        key: "newmosque", cooldownMin: 60, priority: 3, tags: ["tada"],
         title: "Neue Moschee",
         message: `Erste Khutba: ${shownName(best) || "neuer Ort"}${best.city ? ` (${best.city})` : ""}`,
         click: dashboardURL(this.env),
@@ -335,6 +335,15 @@ export class Stats extends DurableObject<Env> {
   private async error(b: any): Promise<Response> {
     const what = clean(b?.what, 20) || "other";
     await this.day((a) => bump(a.err, what));
+    if (what === "control_off") {
+      await notify(this.env, this.ctx.storage, {
+        key: `control_off:${dayKey()}`, cooldownMin: Infinity, priority: 4, tags: ["warning"],
+        title: "Tonprüfung heute aus",
+        message: "Die Gratis-Menge der Cloudflare-KI ist wohl verbraucht. Es wird weiter übersetzt, aber ohne Warnung bei schlechtem Ton und ohne Ersatz, falls OpenAI ausfällt. Abhilfe: Bezahltarif bei Cloudflare.",
+        click: dashboardURL(this.env),
+      });
+      return json({ ok: true });
+    }
     if (what === "stt_fallback") {
       await notify(this.env, this.ctx.storage, {
         key: `stt_fallback:${dayKey()}`, cooldownMin: Infinity, priority: 3, tags: ["arrows_counterclockwise"],
@@ -433,7 +442,7 @@ export class Stats extends DurableObject<Env> {
       meta = { session, code, started: Date.now(), last: Date.now(), n: 0 };
       await this.ctx.storage.put(`tc:${code}`, session);
       await notify(this.env, this.ctx.storage, {
-        key: `test:${session}`, cooldownMin: Infinity, priority: 3, tags: ["test_tube"],
+        key: "test", cooldownMin: 10, priority: 3, tags: ["test_tube"],
         title: `Testlauf gestartet · ${code}`,
         message: "Live mitverfolgen auf dem Laptop (Link antippen).",
         click: dashboardURL(this.env, `/admin/test/${code}`),

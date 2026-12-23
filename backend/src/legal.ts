@@ -44,6 +44,8 @@ export function privacyPage(request: Request): Response {
 <p>Öffnet jemand die Ansicht für den Fernseher in der Moschee, speichern wir diesen Ort, ebenfalls auf etwa zehn Meter gerundet und ohne Angaben zu dir. Wir löschen ihn, wenn die Adresse 400 Tage lang niemand geöffnet hat.</p>
 <h2>Die Statistik</h2>
 <p>Wir zählen, wie viele Handys mitlesen, in welchen Sprachen, Ländern und Städten, und wie oft Funktionen benutzt werden. Dazu gehört der Ort der Moschee, auf etwa 100 Meter gerundet. Wir löschen ihn 400 Tage nach der letzten Khutba dort. Tagessummen bleiben ohne feste Frist, enthalten aber keine Person und kein Handy. In den Einstellungen kannst du die Statistik ausschalten. Dann zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest. Der Ort der Khutba wird dann nur so lange gespeichert, wie andere sie finden sollen (siehe Standort).</p>
+<h2>Schutz vor Missbrauch</h2>
+<p>Damit niemand die Übersetzung für alle anderen aufbraucht, zählt unser Server, wie viel ein Internetanschluss am Tag benutzt. Die Internetadresse steht dafür nur im Arbeitsspeicher und verschwindet spätestens, wenn der Server am nächsten Tag wieder zählt. Wir schreiben sie nicht in unsere Datenbank.</p>
 <h2>Die Geräte-Kennung</h2>
 <p>Dein Handy erzeugt eine zufällige Kennung, damit der Server weiß, welches Handy gerade zuhört. Sie enthält weder Namen noch Telefonnummer. Löschst du die App, ist sie weg.</p>
 <h2>Wer die Daten verarbeitet</h2>
@@ -68,6 +70,8 @@ export function privacyPage(request: Request): Response {
 <p>When someone opens the TV view for a mosque, we store that place, also rounded to about ten metres and without anything about you. We delete it when nobody has opened the address for 400 days.</p>
 <h2>Statistics</h2>
 <p>We count how many phones read along, in which languages, countries and cities, and how often features are used. This includes the place of the mosque, rounded to about 100 metres. We delete it 400 days after the last khutbah there. Daily totals are kept without a fixed limit but contain no person and no phone. You can turn statistics off in Settings. We then count neither your phone nor the mosque where you start a khutbah. The place of the khutbah is then only stored as long as others need to find it (see Your location).</p>
+<h2>Protection against abuse</h2>
+<p>So that nobody can use up the translation for everyone else, our server counts how much one internet connection uses per day. For this the internet address is only held in working memory and is gone at the latest when the server counts again the next day. We do not write it to our database.</p>
 <h2>Device number</h2>
 <p>Your phone creates a random number so the server knows which phone is listening. It contains no name and no phone number. If you delete the app, it is gone.</p>
 <h2>Who processes the data</h2>
