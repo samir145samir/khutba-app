@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { needsControl, agreement, judgeSound, type Heard } from "../src/quality.ts";
+import { needsControl, agreement, judgeSound, judgePhone, type Heard } from "../src/quality.ts";
 
 const words = (from: number, n: number, p = "w") => Array.from({ length: n }, (_, i) => p + String.fromCharCode(97 + ((from + i) % 26)) + String.fromCharCode(97 + (((from + i) / 26) % 26))).join(" ");
 const play = (pairs: [string, string][], bad = false, last: Heard[] = []) => { const out: boolean[] = []; for (const [a, b] of pairs) { const r = judgeSound(last, bad, a, b); last = r.last; bad = r.bad; out.push(bad); } return { out, bad, last }; };
@@ -35,4 +35,25 @@ test("second opinion: always at first and in doubt, else every third time", () =
   assert.equal(used(Array(7).fill(good)), 2);
   assert.equal(used([...Array(6).fill(good), poor]), 6);
   assert.equal(used(Array(7).fill(good), true), 6);
+});
+
+/** "g": the phone trusts its text, "p": it understood nothing, " ": a pause. */
+const phone = (pieces: string, bad = false, last: Heard[] = []) => { const out: boolean[] = []; for (const c of pieces) { const r = judgePhone(last, bad, c === "g" ? words(0, 20) : "", 15, c === "p"); last = r.last; bad = r.bad; out.push(bad); } return { out, bad, last }; };
+
+test("the phone's own verdict: stops after the same good minute, starts again as quickly", () => {
+  assert.deepEqual(phone("ppppppp").out, [false, false, false, false, false, false, true]);
+  assert.equal(phone("g", true, phone("ppppppp").last).bad, false);
+  assert.equal(phone("gpgpgpgpgpgpgppgppgppgppg").out.includes(true), false);
+  assert.equal(phone("p" + " ".repeat(20)).bad, false);
+});
+
+test("the phone's verdict and the second recognizer count together", () => {
+  const three = phone("ppp"), other = (n: number, p: string): [string, string][] => Array.from({ length: n }, (_, i) => [words(i * 9, 30), words(i * 9, 30, p)]);
+  assert.equal(play(other(3, "z"), false, three.last).bad, false);
+  assert.equal(play(other(4, "z"), false, three.last).bad, true);      // both hear nothing sensible
+  assert.equal(play(other(4, "w"), false, three.last).bad, false);
+  const bad = phone("ppppppp");
+  assert.equal(play(other(1, "z"), true, bad.last).bad, true);
+  assert.equal(play(other(1, "w"), true, bad.last).bad, false);        // sound that is clear again
+  assert.equal(needsControl(bad.last, false, 1), true);
 });

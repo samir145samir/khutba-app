@@ -1,6 +1,7 @@
 // Simulated mosque: many fake phones use the real server code at the same
 // time while things go wrong on purpose (network drops, AI errors, phones
-// that die, people who join late or change language).
+// that die, people who join late or change language). Some phones recognize the
+// speech themselves and send text, some change between sound and text.
 //
 //   npm run sim                    300 random khutbahs
 //   npm run sim -- --runs 50 --seed 7
@@ -63,7 +64,7 @@ function startAI() {
         return s.end(JSON.stringify({ text: text.trim() }));
       }
       const req = JSON.parse(body), user = JSON.parse(req.messages[1].content), system = req.messages[0].content;
-      const answer = (o) => s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(o) } }] }));
+      const answer = (o, usage) => s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(o) } }], usage }));
       if (Array.isArray(user)) { // finished sentences into another language
         const lang = system.match(/into ([A-Za-z]+)/)[1];
         await sleep(50 + 8 * user.length);
@@ -77,7 +78,7 @@ function startAI() {
       const pieces = user.pending.split(".").map((x) => x.trim());
       let rest = pieces.pop();
       if (user.flush && rest) { pieces.push(rest); rest = ""; }
-      answer({ segments: pieces.filter(Boolean).map((a) => ({ arabic: a, english: `EN:${indexOf(run, a.split(" ")[0])}`, isQuran: false })), remainder: rest });
+      answer({ segments: pieces.filter(Boolean).map((a) => ({ arabic: a, english: `EN:${indexOf(run, a.split(" ")[0])}`, isQuran: false })), remainder: rest }, plan.usage);
     }).listen(AI_PORT, "127.0.0.1", ready);
   });
 }
@@ -107,9 +108,14 @@ function wav(run, from, to) {
   return b;
 }
 
+/** What a phone that recognizes the speech itself sends for the same piece. */
+const heardBy = (run, c, poor) => ({ text: poor ? "" : Array.from({ length: c.to - c.from }, (_, i) => wordOf(run, c.from + i) + (runs.get(run).sentenceEnd(c.from + i) ? "." : "")).join(" "), sec: ((c.to - c.from) * WORD) / 1000, poor });
+const sent = { audio: 0, text: 0, poor: 0, "resent the other way": 0, "duplicates refused": 0, "sound after poor text": 0 };
+
 class Phone {
   constructor(k, name, lang) {
-    Object.assign(this, { k, id: `${name}-${k.sid}`, name, lang, segs: [], pending: "", wants: false, uploading: false, queue: [], heard: null, dead: false, silent: false });
+    Object.assign(this, { k, id: `${name}-${k.sid}`, name, lang, segs: [], pending: "", wants: false, uploading: false, queue: [], heard: null, dead: false, silent: false, sounds: [] });
+    this.own = k.ways(name);   // sends text (true) or sound at this moment
   }
   open() {
     return new Promise((ok, bad) => {
@@ -125,6 +131,8 @@ class Phone {
     if (m.type === "backlog") { this.segs = [...m.segments]; this.pending = m.pending; this.khutbah = m.khutbah; }
     if (m.type === "reset") { this.old = this.segs; this.segs = []; this.pending = ""; this.khutbah = m.khutbah; }
     if (m.type === "segments") this.segs.push(...m.segments);
+    // Hopeless sound: the unfinished sentence is given up, nothing else.
+    if (m.type === "sound") { this.sounds.push(m.ok); if (!m.ok) this.k.givenUp ??= this.pending; }
     if (m.type === "pending") this.pending = m.arabic;
     if (m.type === "role" && this.wants) this.setUploading(m.role === "host", m.gapMs);
   }
@@ -154,7 +162,12 @@ class Phone {
       for (let n = 0; ; n++) {
         const r = await this.post(c);
         if (this.dead) return;
-        if (r === 200) { this.k.accepted.push(c); break; }
+        if (r === 200) {
+          // The phone understood nothing: it may still hand in the sound.
+          if (c.poor && c.words === false && this.k.mayResend(c)) { c.poor = false; c.own = false; sent["sound after poor text"]++; n = 0; continue; }
+          if (c.words !== false) this.k.accepted.push(c);
+          break;
+        }
         if (r === 409) { this.k.refused.push({ ...c, phone: this.name }); this.setUploading(false); break; }
         if (n > 40) { this.k.refused.push({ ...c, phone: this.name, gaveUp: r }); break; }
         await sleep(Math.min(50 * 2 ** n, 500));
@@ -167,9 +180,16 @@ class Phone {
     if (this.silent || this.offline) return 0;
     const net = this.k.net();
     if (net === "unsent") return 0;
+    const own = c.own ?? this.own();
+    if (own && c.poor === undefined) c.poor = this.k.poor(c);
+    if (own && !c.recognized) { c.recognized = true; await sleep(this.k.slow(c)); } // the phone needs time for it
+    if (c.way !== undefined && c.way !== own) sent["resent the other way"]++;
+    c.way = own; sent[own ? (c.poor ? "poor" : "text") : "audio"]++;
     try {
-      const r = await fetch(`${BASE}/v1/session/${this.k.sid}/audio`, { method: "POST", headers: { "x-device-id": this.id, "x-chunk-id": c.id, "x-audio-age-ms": String(Math.max(0, (this.k.now() - c.to) * WORD)) }, body: wav(this.k.run, c.from, c.to) });
-      await r.text();
+      const r = await fetch(`${BASE}/v1/session/${this.k.sid}/${own ? "text" : "audio"}`, { method: "POST", headers: { "x-device-id": this.id, "x-chunk-id": c.id, "x-audio-age-ms": String(Math.max(0, (this.k.now() - c.to) * WORD)) }, body: own ? JSON.stringify(heardBy(this.k.run, c, c.poor)) : wav(this.k.run, c.from, c.to) });
+      const a = JSON.parse(await r.text());
+      // Did words come in? Known here also when the phone never sees the answer.
+      if (r.status === 200) { if (a.duplicate) sent["duplicates refused"]++; else c.words = !a.badSound && !(own && c.poor); }
       if (this.silent) return 0;
       return net === "answerLost" ? 0 : r.status;
     } catch { return 0; }
@@ -210,9 +230,24 @@ async function khutbah(seed, run) {
     sttFails: (from) => (hash(from + 1e5) < badAI ? 1 + Math.floor(hash(from + 2e5) * 2) : 0),
     translateFails: (w) => (hash(w + 3e5) < badAI ? 1 + Math.floor(hash(w + 4e5) * 2) : 0),
   });
-  const story = pick(["calm", "stop", "stopOldApp", "handover", "dies", "goesSilent", "pause", "reconnect", "flaky", "aiDown", "second"]);
-  const late = 1 + Math.floor(rand() * 4), length = 220 + Math.floor(rand() * 120);
+  const story = pick(["calm", "stop", "stopOldApp", "handover", "dies", "goesSilent", "pause", "reconnect", "flaky", "aiDown", "second", "poorSound"]);
+  const late = 1 + Math.floor(rand() * 4), length = (story === "poorSound" ? 620 : 220) + Math.floor(rand() * 120);
   const at = async (w) => { while (k.now() < w) await sleep(5); };
+
+  // How the phones send: sound (as always), their own text, or changing between
+  // the two every 8 to 32 s because they get too hot and cool down again.
+  // (Own random numbers, so that the rest of a khutbah stays the same.)
+  const way = rng(salt + 2), kinds = {};
+  k.ways = (name) => {
+    const kind = (kinds[name] = story === "poorSound" ? "text" : ["sound", "text", "changing"][Math.floor(way() * 3)]);
+    const every = 20 + Math.floor(way() * 60), first = way() < 0.5;
+    return () => (kind === "changing" ? (Math.floor(k.now() / every) % 2 === 0) === first : kind === "text" && !k.hot);
+  };
+  k.slow = (c) => 10 + hash(c.from + 5e5) * 150;
+  k.poorTime = [60, 480]; // hopeless sound for long, then the phone is moved
+  k.poor = (c) => (story === "poorSound" ? c.from >= k.poorTime[0] && c.from < k.poorTime[1]
+    : ["calm", "stop", "pause", "reconnect", "aiDown", "second"].includes(story) && hash(c.from + 6e5) < 0.06);
+  k.mayResend = (c) => story !== "poorSound" && kinds.host === "changing" && hash(c.from + 7e5) < 0.5;
 
   const host = new Phone(k, "host", pick(LANGS)), readers = [], all = [host];
   await host.open(); k.t0 = Date.now(); host.record();
@@ -242,6 +277,8 @@ async function khutbah(seed, run) {
     if (story === "flaky") { crash = true; host.offline = true; host.ws.close(); await sleep(60 + rand() * 1200); host.offline = false; await host.open(); }
     // Long silence, then somebody speaks again: a new khutbah.
     if (story === "second") { await host.stop(); await sleep(NEW_KHUTBAH_MS + 600); k.second = k.now(); host.record(); }
+    // Every second time the phone is also too hot by then and sends sound.
+    if (story === "poorSound" && hash(8e5) < 0.5) { await at(k.poorTime[1] - 20); k.hot = true; }
     if (story === "reconnect") { host.ws.close(); await sleep(100); await host.open(); }
   })());
   await Promise.all(jobs);
@@ -262,6 +299,14 @@ async function khutbah(seed, run) {
   for (const c of k.accepted) if (c.from >= (k.second ?? 0)) for (let i = c.from; i < c.to; i++) want.add(i);
   const lost = [...want].sort((a, b) => a - b).filter((i) => !got.includes(i));
   const seen = new Set(), twice = got.filter((x) => seen.has(x) || !seen.add(x));
+  // The sentence that was unfinished when the sound got hopeless.
+  const givenUp = new Set((k.givenUp ?? "").replace(/\./g, " ").split(/\s+/).filter(Boolean).map((w) => indexOf(run, w)));
+  for (let i = lost.length; i--;) if (givenUp.has(lost[i])) lost.splice(i, 1);
+  if (story === "poorSound") {
+    if (host.sounds.join() !== "false,true") errors.push(`notice about the sound: ${host.sounds.join() || "none"}`);
+    if (Math.max(...got) < length - 5) errors.push("the text did not come back when the sound was good again");
+    if (got.some((i) => i > k.poorTime[0] + 60 && i < k.poorTime[1])) errors.push("text while nothing was understood");
+  } else if (host.sounds.length) errors.push("notice about the sound without a reason");
   if (lost.length) errors.push(`words lost: ${ranges(lost)}`);
   // One or two repeated words at a handover cannot be told apart from normal speech.
   if (twice.length > (needsBackup ? 2 : 0)) errors.push(`words twice: ${ranges(twice)}`);
@@ -311,6 +356,14 @@ async function strangers() {
     if (text.includes("Musterstra")) errors.push(`${path} gives away the street`);
   }
   if ((await post(`/v1/session/${session}/audio`, wav(1, 0, 20), "stranger")).status !== 409) errors.push("a stranger can send audio");
+  const say = (sid, o, id) => post(`/v1/session/${sid}/text`, o, id), some = { text: wordOf(9001, 0), sec: 4, poor: false };
+  if ((await say(session, some, "stranger")).status !== 409) errors.push("a stranger can send text");
+  if ((await say(session, some)).status !== 409) errors.push("text without a phone's id is taken");
+  for (const bad of ["", "{", "[]", { text: "x" }, { text: 1, sec: 1 }, { text: "x", sec: 61 }, { text: "x", sec: 1, poor: 1 }, { text: "x".repeat(4001), sec: 9, poor: false }, { text: "", sec: 1, poor: false, more: "x".repeat(1e6) }]) {
+    const r = await say(session, bad, secret);
+    if (r.status !== 400) errors.push(`bad text gets ${r.status}: ${JSON.stringify(bad).slice(0, 40)}`);
+  }
+  if ((await fetch(`${BASE}/v1/session/${session}/text`, { headers: { "x-device-id": secret } })).status !== 404) errors.push("text can be asked for");
   if ((await post(`/v1/session/${session}/end`, "", "stranger")).status !== 409) errors.push("a stranger can end the khutbah");
   if ((await post(`/v1/session/${session}/testmark`, "{}", "stranger")).status !== 403) errors.push("a stranger can start test runs");
   const off = await (await post("/v1/locate", { lat: 10, lon: 10, create: true, place: "X", mosque: true, stats: false }, secret)).json();
@@ -340,11 +393,17 @@ async function strangers() {
   // One khutbah cannot use up everyone's money: long pieces of sound until the limit.
   runs.set(9001, { hash: () => 0, sttFails: () => 0, translateFails: () => 0, sentenceEnd: () => false });
   const big = Buffer.concat([wav(9001, 0, 5), Buffer.alloc(2_900_000)]);
-  let sent = 0, answer = 200;
-  while (answer === 200 && sent < 20) { sent++; answer = (await post(`/v1/session/${session}/audio`, big, secret)).status; }
-  if (answer !== 503 || sent < 3 || sent > 8) errors.push(`limit of one khutbah: ${sent} pieces, then ${answer}`);
+  let n = 0, answer = 200;
+  while (answer === 200 && n < 20) { n++; answer = (await post(`/v1/session/${session}/audio`, big, secret)).status; }
+  if (answer !== 503 || n < 3 || n > 8) errors.push(`limit of one khutbah: ${n} pieces, then ${answer}`);
+  const late = await say(session, some, secret);
+  if (late.status !== 503 || (await late.json()).code !== "limit") errors.push("text gets around the limit of one khutbah");
   if ((await post(`/v1/session/${run2}/audio`, wav(9001, 0, 5), "b")).status === 503) errors.push("the limit of one khutbah stops another mosque");
-  ws.close();
+  // Text costs only its translation, and that counts towards the same limit.
+  runs.set(9002, { hash: () => 0, sttFails: () => 0, translateFails: () => 0, sentenceEnd: () => true, usage: { prompt_tokens: 10_000, completion_tokens: 8_000 } });
+  for (n = 0, answer = 200; answer === 200 && n < 20; n++) answer = (await say(run2, heardBy(9002, { from: n * 9, to: n * 9 + 9 }, false), "b")).status;
+  if (answer !== 503 || n < 3 || n > 8) errors.push(`limit of one khutbah with text: ${n} pieces, then ${answer}`);
+  ws.close(); ws2.close();
   return errors;
 }
 
@@ -387,5 +446,8 @@ try {
 if (again) console.log(`the computer hung ${hangs.length} times: ${again} khutbahs repeated`);
 console.log(`\n${"story".padEnd(12)} broken / runs`);
 for (const [s, [f, n]] of Object.entries(byStory).sort()) console.log(`${s.padEnd(12)} ${f} / ${n}`);
+console.log(`\npieces: ${Object.entries(sent).map(([k, n]) => `${n} ${k}`).join(", ")}`);
+// The rules above prove nothing about cases that never happened.
+if (!ONLY && RUNS >= 100) for (const [k, n] of Object.entries(sent)) if (!n) { failed++; console.log(`✗ never tried: ${k}`); }
 console.log(`\n${failed ? "FAILED" : "OK"}: ${failed} of ${Object.values(byStory).reduce((a, b) => a + b[1], 0)} khutbahs broken, ${words} words checked`);
 process.exit(failed ? 1 : 0);
