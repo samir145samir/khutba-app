@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
