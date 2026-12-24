@@ -18,7 +18,8 @@ final class FirstStartTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
-        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        // No server behind it: a test must not start a khutbah on the real one.
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-backendURL", "http://127.0.0.1:9"]
         app.launch()
         picture("1-start")
 
@@ -36,7 +37,50 @@ final class FirstStartTests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 10), "Apple's question did not come")
         picture("3-apple-asks")
         question.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.buttons["Übersetzen"].waitForExistence(timeout: 10), "the start screen did not come")
+        let translate = app.buttons["Übersetzen"]
+        XCTAssertTrue(translate.waitForExistence(timeout: 10), "the start screen did not come")
         picture("4-ready")
+        XCTAssertFalse(app.buttons["Nur mitlesen"].exists)
+
+        // The first khutbah: consent, Apple's question, Do Not Disturb.
+        press(translate)
+        let agree = app.buttons["Zustimmen und übersetzen"].firstMatch
+        XCTAssertTrue(agree.waitForExistence(timeout: 10), "the consent did not come")
+        XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked for the microphone before the consent")
+        picture("5-consent")
+        press(agree)
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Apple's question for the microphone did not come")
+        picture("6-apple-asks-microphone")
+        question.buttons.element(boundBy: 1).tap()
+        let go = app.buttons["Weiter zur Khutba"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 15), "Do Not Disturb did not come up")
+        sleep(3)
+        picture("7-do-not-disturb")
+        press(go)
+        XCTAssertTrue(go.waitForNonExistence(timeout: 5), "Do Not Disturb cannot be tapped away")
+        picture("8-listening")
+        XCTAssertFalse(app.tabBars.firstMatch.isHittable, "the tab bar is in the way while reading")
+
+        // Leaving asks first, and tapping twice by mistake ends nothing.
+        let end = app.buttons["Khutba beenden"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        let place = end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        place.tap()
+        let yes = app.buttons["Ja, beenden"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 5), "ending did not ask")
+        sleep(1)
+        picture("9-end")
+        place.tap()
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(end.exists, "a second tap ended the khutbah")
+        press(end)
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        sleep(1)
+        press(yes)
+        XCTAssertTrue(translate.waitForExistence(timeout: 10), "the way back to the start screen is missing")
+        picture("10-back")
     }
+
+    /// Glass buttons report themselves as covered, so tap their place.
+    private func press(_ e: XCUIElement) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
 }

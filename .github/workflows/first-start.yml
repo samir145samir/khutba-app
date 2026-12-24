@@ -29,14 +29,26 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild test -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Release \
+            -only-testing:KhutbaLiveUITests/FirstStartTests \
             -destination "id=$UDID" -resultBundlePath out.xcresult -derivedDataPath build/ui \
             SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -80
+      - name: The end of a khutbah (debug build, with a sample khutbah)
+        if: always()
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          xcodebuild test -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
+            -only-testing:KhutbaLiveUITests/EndTests \
+            -destination "id=$UDID" -resultBundlePath out2.xcresult -derivedDataPath build/ui2 \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -60
       - name: Publish the pictures (branch first-start-output)
         if: always()
         run: |
           mkdir -p /tmp/out /tmp/att
           xcrun xcresulttool export attachments --path out.xcresult --output-path /tmp/att || true
           cp /tmp/att/* /tmp/out/ 2>/dev/null || true
+          mkdir -p /tmp/out/end
+          xcrun xcresulttool export attachments --path out2.xcresult --output-path /tmp/out/end || true
           cd /tmp/out && echo "$GITHUB_SHA" > COMMIT
           git init -q -b first-start-output
           git config user.name ci; git config user.email ci@users.noreply.github.com

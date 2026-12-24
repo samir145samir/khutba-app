@@ -22,10 +22,10 @@ struct SettingsView: View {
             Form {
                 Section {
                     Picker("Translate into", selection: $targetLang) {
-                        ForEach(Languages.targets) { Text($0.label).tag($0.code) }
+                        ForEach(Languages.targets) { Text(verbatim: $0.name).tag($0.code) }
                     }
                     Picker("Khutbah language", selection: $sourceLang) {
-                        ForEach(Languages.sources) { Text($0.label).tag($0.code) }
+                        ForEach(Languages.sources) { Text(verbatim: $0.name).tag($0.code) }
                     }
                 } header: {
                     Text("Languages")
@@ -41,7 +41,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    Button { showTV = true } label: { Label("TV in the mosque", systemImage: "tv") }
+                    Button { showTV = true; Analytics.track(.tvLink) } label: { Label("TV in the mosque", systemImage: "tv") }
                         .foregroundStyle(Theme.text)
                 } header: {
                     Text("For mosques")

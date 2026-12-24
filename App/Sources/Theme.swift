@@ -22,7 +22,13 @@ enum Theme {
     static let live = accent
     /// Deep green light behind the glass button (the app's signature).
     static let glow = dynamic(light: 0x7CC4A0, dark: 0x0F6B43)
-    static let stop = Color(UIColor.systemRed)
+    /// The main button, with white text.
+    static let button = dynamic(light: 0x0A7A4B, dark: 0x0F6B43)
+    /// Ends the khutbah, with white text.
+    static let end = dynamic(light: 0xC4241B, dark: 0xD9281E)
+    /// Cards that lie over the page, and the quiet button on them.
+    static let sheet = dynamic(light: 0xF4F7F5, dark: 0x1C1C1E)
+    static let quietButton = dynamic(light: 0xDCE5E0, dark: 0x38383A)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? uiColor(dark) : uiColor(light) })

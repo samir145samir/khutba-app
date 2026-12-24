@@ -124,6 +124,36 @@ final class ManuscriptStore: ObservableObject {
         all.removeAll { $0.id == m.id }
     }
 
+    /// Fewer sentences than this need no summary.
+    static let enoughForSummary = 5
+    /// Summaries being written right now, and those that did not work.
+    @Published private(set) var summarizing: Set<String> = []
+    @Published private(set) var failed: Set<String> = []
+
+    /// Writes the summary after the end. Goes on when its screen is closed.
+    /// The last sentences may still be on their way, so it waits a moment.
+    func startSummary(_ id: String, wait: Bool = true) {
+        guard !summarizing.contains(id), let m = manuscript(id), m.summary == nil || m.summaryIsOutdated else { return }
+        summarizing.insert(id)
+        failed.remove(id)
+        Task {
+            if wait { try? await Task.sleep(for: .seconds(6)) }
+            if let now = manuscript(id), now.segments.count >= Self.enoughForSummary {
+                do { try await summarize(id) } catch { failed.insert(id) }
+            }
+            summarizing.remove(id)
+        }
+    }
+
+    #if DEBUG
+    /// Pictures of the states after the end.
+    func show(_ m: Manuscript, state: String) {
+        save(m)
+        if state == "savedWriting" { summarizing.insert(m.id) }
+        if state == "savedOffline" { failed.insert(m.id) }
+    }
+    #endif
+
     /// Asks the server for the AI summary. The live session caches one summary
     /// for everyone who was there; for older khutbahs the text is sent along.
     func summarize(_ id: String) async throws {
@@ -181,7 +211,7 @@ enum ManuscriptExport {
             out += "\(String(localized: "Summary").uppercased())\n\(s.summary)\n\n"
             if !s.keyPoints.isEmpty { out += s.keyPoints.map { "• \($0)" }.joined(separator: "\n") + "\n\n" }
         }
-        out += "\(String(localized: "Manuscript").uppercased())\n\n"
+        out += "\(String(localized: "Full text").uppercased())\n\n"
         for item in m.items {
             switch item {
             case .speech(_, let ar, let en): out += "\(en)\n\(ar)\n\n"
@@ -216,7 +246,7 @@ enum ManuscriptExport {
             }
             body += "</div>"
         }
-        body += "<h2>\(esc(String(localized: "Manuscript")))</h2>"
+        body += "<h2>\(esc(String(localized: "Full text")))</h2>"
         for item in m.items {
             switch item {
             case .speech(_, let ar, let en):

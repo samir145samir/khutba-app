@@ -1,7 +1,27 @@
+import KhutbaCore
 import SwiftUI
 
-/// A full screen in the voice of the app: picture, one sentence, one or two
-/// lines, the button always at the bottom. Scrolls when the text is large.
+/// The one button that leads on: filled, so nobody has to look for it.
+struct MainButton: ButtonStyle {
+    var color = Theme.button
+    var text = Color.white
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(text)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(color, in: Capsule())
+            .brightness(configuration.isPressed ? 0.06 : 0)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// A full screen in the voice of the app: the picture fills the top, one
+/// sentence, one or two lines, the button always at the bottom.
 struct GuideScreen<Picture: View, Details: View>: View {
     let title: LocalizedStringKey
     var button: LocalizedStringKey
@@ -10,55 +30,59 @@ struct GuideScreen<Picture: View, Details: View>: View {
     var secondAction: () -> Void = {}
     @ViewBuilder var picture: () -> Picture
     @ViewBuilder var details: () -> Details
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                picture().frame(maxWidth: .infinity)
-                Text(title)
-                    .font(.title.weight(.semibold))
-                    .tracking(-0.4)
-                    .foregroundStyle(Theme.text)
-                    .padding(.top, 12)
-                    .accessibilityAddTraits(.isHeader)
-                details()
-                    .font(.body)
-                    .foregroundStyle(Theme.secondary)
+        // Very large text scrolls, with a smaller picture above it.
+        if typeSize.isAccessibilitySize {
+            ScrollView {
+                VStack(spacing: 0) {
+                    picture().frame(maxWidth: .infinity).frame(height: 220)
+                    words
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
-            .padding(.bottom, 16)
+            .ignoresSafeArea(edges: .top)
+            .safeAreaInset(edge: .bottom) { buttons.background(Theme.background.ignoresSafeArea(edges: .bottom)) }
+        } else {
+            VStack(spacing: 0) {
+                picture().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea(edges: .top)
+                words.layoutPriority(1)
+                buttons
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 4) {
-                Button(action: action) {
-                    Text(button)
-                        .font(.headline)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.largeTitle.weight(.bold))
+                .tracking(-0.4)
+                .foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
+            details()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .padding(.bottom, 8)
+    }
+
+    private var buttons: some View {
+        VStack(spacing: 4) {
+            Button(action: action) { Text(button) }.buttonStyle(MainButton())
+            if let second {
+                Button(action: secondAction) {
+                    Text(second).font(.body.weight(.medium)).foregroundStyle(Theme.text)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(Theme.text)
-                        .padding(.horizontal, 16)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 52)
-                        .glassCapsule()
-                }
-                .buttonStyle(PressScale())
-                if let second {
-                    Button(action: secondAction) {
-                        Text(second).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                        .frame(maxWidth: .infinity, minHeight: 48)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 10)
-            .padding(.bottom, 12)
-            // Large text scrolls behind the buttons and must not shine through.
-            .background(Theme.background.ignoresSafeArea(edges: .bottom))
         }
+        .padding(.horizontal, 24)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
     }
 }
 
@@ -67,156 +91,339 @@ struct GuideScreen<Picture: View, Details: View>: View {
 /// Asked once, before the microphone is ever used. Nothing is sent before.
 struct ConsentView: View {
     let agree: () -> Void
-    let readAlong: () -> Void
+    let notNow: () -> Void
 
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
+            GlowLight(raised: true)
             GuideScreen(title: "Your phone is about to listen.", button: "Agree and translate", action: agree,
-                        second: "Only read along", secondAction: readAlong) {
-                SoundPathScene()
+                        second: "Not now", secondAction: notNow) {
+                Color.clear
             } details: {
-                Text("It sends the sound of the khutbah to our server. From there it goes to OpenAI in the USA, which writes and translates the text, and to Cloudflare, which checks the sound and steps in when OpenAI fails.")
+                Text("The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text.")
+                    .font(.title3).foregroundStyle(Theme.text)
                 Text("We do not store the sound. Everyone in the mosque can read the text.")
-                Text("Please ask the imam if he agrees.")
-                Link(destination: WebPages.privacy) { Text("Privacy policy").underline() }
-                    .foregroundStyle(Theme.text)
-                    .frame(minHeight: 44)
+                    .font(.title3).foregroundStyle(Theme.text)
+                Text("Please ask the imam if he agrees.").foregroundStyle(Theme.secondary)
+                    + Text(verbatim: " ")
+                    + Text("[Privacy policy](https://openkhutbah.com/privacy)").underline()
             }
+            .tint(Theme.text)
         }
-    }
-}
-
-/// The way of the sound: phone, server, text on the phones.
-struct SoundPathScene: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { tl in
-            let t = reduceMotion ? 0.9 : tl.date.timeIntervalSinceReferenceDate
-            Canvas { g, size in
-                let y = size.height / 2, left = CGPoint(x: 34, y: y), right = CGPoint(x: size.width - 34, y: y)
-                let mid = CGPoint(x: size.width / 2, y: y)
-                // The voice arrives as a wave and leaves as lines of text.
-                let wave = 22
-                for i in 0..<wave {
-                    let x = left.x + 26 + CGFloat(i) * (mid.x - left.x - 52) / CGFloat(wave - 1)
-                    let n = Double(i)
-                    let swell: Double = 0.55 + 0.45 * sin(n * 0.37 + t)
-                    let h = CGFloat(5 + 17 * abs(sin(n * 0.9 - t * 4)) * swell)
-                    g.fill(Path(roundedRect: CGRect(x: x - 1.2, y: y - h / 2, width: 2.4, height: h), cornerRadius: 1.2),
-                           with: .color(Theme.accent))
-                }
-                for i in 0..<3 {
-                    let share: [CGFloat] = [1, 0.72, 0.88]
-                    let w: CGFloat = (right.x - mid.x - 56) * share[i]
-                    let step: Double = (t / 1.1 + 3 - Double(i)).truncatingRemainder(dividingBy: 4)
-                    let grow = CGFloat(min(1, max(0, step)))
-                    g.fill(Path(roundedRect: CGRect(x: mid.x + 28, y: y - 13 + CGFloat(i) * 11, width: w * grow, height: 3.4), cornerRadius: 1.7),
-                           with: .color(Theme.text))
-                }
-                g.stroke(Path(ellipseIn: CGRect(x: mid.x - 15, y: y - 15, width: 30, height: 30)), with: .color(Theme.tertiary), lineWidth: 1.5)
-                phone(g, at: left, filled: true)
-                phone(g, at: right, filled: false)
-            }
-            .frame(width: 290, height: 120)
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .accessibilityHidden(true)
-    }
-
-    private func phone(_ g: GraphicsContext, at c: CGPoint, filled: Bool) {
-        let p = Path(roundedRect: CGRect(x: c.x - 15, y: c.y - 26, width: 30, height: 52), cornerRadius: 7)
-        if filled { g.fill(p, with: .color(Theme.accent)) } else { g.stroke(p, with: .color(Theme.tertiary), lineWidth: 1.5) }
     }
 }
 
 // MARK: - The first seconds: nothing to read yet
 
-/// Shown while the phone already listens and the first text is on its way.
-/// Disappears by itself with the first sentence.
-struct StartHints: View {
-    let hide: () -> Void
+/// The phone listens, but nobody has spoken yet.
+struct WaitingText: View {
+    @State private var long = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            QuietScene().frame(maxWidth: .infinity)
-            Text("I'm listening. The first text comes in a moment.")
-                .font(.title2.weight(.semibold))
+            Text(long ? "No khutbah heard yet." : "Your phone is listening.")
+                .font(.title.weight(.bold))
                 .tracking(-0.3)
                 .foregroundStyle(Theme.text)
-                .padding(.top, 8)
-            Text("Now turn on Do Not Disturb: swipe down from the top right corner, tap Focus, then Do Not Disturb.")
-            Text("Then put the phone down with the screen up, towards a loudspeaker. You can lock it.")
-            Button(action: hide) { Text("Don't show this again").font(.footnote).underline() }
+            Text(long ? "Your phone keeps listening. The text comes as soon as the imam speaks."
+                      : "The text comes as soon as the imam speaks.")
+                .font(.title3)
+                .foregroundStyle(Theme.text)
+            Text("Put the phone down with the screen up, towards a loudspeaker. You can lock it.")
                 .foregroundStyle(Theme.secondary)
-                .frame(minHeight: 44)
         }
-        .font(.body)
-        .foregroundStyle(Theme.secondary)
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24)
-        .padding(.top, 20)
+        .padding(.top, 56)
+        .task {
+            try? await Task.sleep(for: .seconds(180))
+            if !Task.isCancelled { withAnimation { long = true } }
+        }
     }
 }
 
-/// A phone, the swipe from the top right corner, and the moon that lights up.
-struct QuietScene: View {
+// MARK: - Do Not Disturb
+
+/// Comes up when the phone has begun to listen, and is tapped away.
+struct QuietCard: View {
+    let close: () -> Void
+    /// Phones with a home button: Control Centre comes from below.
+    private let fromBelow = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?
+        .keyWindow?.safeAreaInsets.bottom ?? 34 == 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { tl in
-            let t = reduceMotion ? 2.6 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 4)
-            let pull = ease((t - 0.4) / 0.9)            // the finger goes down
-            let on = t > 1.9 && t < 3.8                  // the moon is tapped
-            let fade = t > 3.7 ? max(0, 1 - (t - 3.7) / 0.3) : 1
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Theme.tertiary, lineWidth: 1.5)
-                    .frame(width: 104, height: 168)
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Theme.card)
-                    .frame(width: 88, height: 20 + 100 * pull)
-                    .frame(width: 88, height: 152, alignment: .top)
-                    .opacity(pull * fade)
-                Circle()
-                    .fill(on ? Theme.accent : Theme.hairline)
-                    .frame(width: 42, height: 42)
-                    .overlay {
-                        Image(systemName: "moon.fill").font(.system(size: 18))
-                            .foregroundStyle(on ? Theme.onAccent : Theme.secondary)
-                    }
-                    .offset(y: -18)
-                    .opacity((pull > 0.8 ? 1 : 0) * fade)
-                Circle()
-                    .stroke(Theme.accent, lineWidth: 2)
-                    .frame(width: 20, height: 20)
-                    .offset(x: 38, y: -72 + 86 * pull)
-                    .opacity(t > 0.15 && t < 1.5 ? 1 : 0)
+            let t = reduceMotion ? 3.5 : tl.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 10)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Turn on Do Not Disturb")
+                    .font(.title2.weight(.bold))
+                    .tracking(-0.3)
+                    .foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text("So no call disturbs. The translation is already running.")
+                    .font(.body)
+                    .foregroundStyle(Theme.text)
+                    .padding(.top, 4)
+                ControlCentreFilm(t: t, fromBelow: fromBelow)
+                    .frame(height: 276)
+                    .padding(.vertical, 14)
+                VStack(alignment: .leading, spacing: 12) {
+                    step(1, fromBelow ? "Swipe up from the bottom edge" : "Swipe down from the top right corner", active: t < 2.5)
+                    step(2, "Tap Focus", active: t >= 2.5 && t < 4.3)
+                    step(3, "Tap Do Not Disturb", active: t >= 4.3)
+                }
+                Button(action: close) { Text("Go to the khutbah") }
+                    .buttonStyle(MainButton())
+                    .padding(.top, 20)
             }
-            .frame(width: 130, height: 176)
+            .padding(20)
         }
+        .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private func step(_ n: Int, _ text: LocalizedStringKey, active: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(verbatim: "\(n)").monospacedDigit()
+            Text(text)
+        }
+        .font(.body.weight(active ? .bold : .regular))
+        .foregroundStyle(Theme.text)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// What the hand does on the real phone, in ten seconds: open Control
+/// Centre, tap Focus, tap Do Not Disturb. Always dark, like Apple's.
+struct ControlCentreFilm: View {
+    let t: Double
+    let fromBelow: Bool
+
+    private func ease(_ a: Double, _ b: Double) -> Double {
+        let x = min(1, max(0, (t - a) / (b - a)))
+        return x * x * (3 - 2 * x)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let open = ease(0.9, 2.0), list = ease(4.0, 4.5), on = t > 5.6
+            let end = 1 - ease(9.6, 9.95)
+            ZStack {
+                Color.black
+                page(w)
+                ZStack {
+                    Color(red: 0.094, green: 0.133, blue: 0.118)
+                    controls.scaleEffect(1 - 0.1 * list).opacity(1 - list)
+                    modes(on: on).scaleEffect(0.85 + 0.15 * list).opacity(list)
+                }
+                .offset(y: (fromBelow ? 1 : -1) * h * (1 - open))
+                .opacity(end)
+                hand(w, h)
+            }
+            .frame(width: w, height: h)
+        }
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: fromBelow ? 12 : 34, bottomLeadingRadius: fromBelow ? 34 : 12,
+                                          bottomTrailingRadius: fromBelow ? 34 : 12, topTrailingRadius: fromBelow ? 12 : 34,
+                                          style: .continuous))
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 
-    private func ease(_ x: Double) -> Double { let c = min(1, max(0, x)); return c * c * (3 - 2 * c) }
+    /// The khutbah behind it, only hinted at.
+    private func page(_ w: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            ForEach(Array([0.6, 0.92, 0.7, 0.52, 0.88, 0.4].enumerated()), id: \.offset) { _, k in
+                Capsule().fill(Color(white: 0.2)).frame(width: (w - 60) * k, height: 9)
+            }
+        }
+        .frame(width: w - 60, alignment: .leading)
+    }
+
+    private let tile = Color.white.opacity(0.17)
+
+    private var controls: some View {
+        HStack(spacing: 10) {
+            VStack(spacing: 10) {
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) { dot(nil, .white.opacity(0.2)); dot("antenna.radiowaves.left.and.right", .green) }
+                    HStack(spacing: 8) { dot("wifi", .blue); dot(nil, .white.opacity(0.2)) }
+                }
+                .frame(width: 106, height: 106)
+                .background(tile, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                HStack(spacing: 10) { Circle().fill(tile); Circle().fill(tile) }.frame(width: 106, height: 48)
+                HStack(spacing: 8) {
+                    Image(systemName: "moon.fill").font(.system(size: 17))
+                    Text("Focus", comment: "The name Apple uses in Control Centre").font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+                .padding(.horizontal, 8)
+                .foregroundStyle(.white)
+                .frame(width: 106, height: 48)
+                .background(.white.opacity(t > 3.7 ? 0.45 : 0.17), in: Capsule())
+            }
+            VStack(spacing: 10) {
+                VStack(spacing: 14) {
+                    Capsule().fill(.white.opacity(0.35)).frame(width: 64, height: 7)
+                    Capsule().fill(.white.opacity(0.35)).frame(width: 42, height: 7)
+                }
+                .frame(width: 106, height: 106)
+                .background(tile, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                HStack(spacing: 10) { slider; slider }.frame(width: 106, height: 106)
+            }
+        }
+    }
+
+    private var slider: some View {
+        ZStack(alignment: .bottom) { tile; Color.white.opacity(0.75).frame(height: 56) }
+            .clipShape(Capsule())
+    }
+
+    private func dot(_ symbol: String?, _ color: Color) -> some View {
+        Circle().fill(color).frame(width: 38, height: 38)
+            .overlay { if let symbol { Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(.white) } }
+    }
+
+    private func modes(on: Bool) -> some View {
+        VStack(spacing: 12) {
+            mode("moon.fill", "Do Not Disturb", on: on)
+            mode("bed.double.fill", "Sleep", on: false)
+        }
+        .padding(.horizontal, 30)
+    }
+
+    private func mode(_ symbol: String, _ name: LocalizedStringKey, on: Bool) -> some View {
+        HStack(spacing: 12) {
+            Circle().fill(on ? Color.indigo : .white.opacity(0.18)).frame(width: 42, height: 42)
+                .overlay { Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(.white) }
+            Text(name).font(.system(size: 18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(on ? .black : .white)
+        .padding(.horizontal, 10)
+        .frame(height: 62)
+        .background(on ? .white : tile, in: Capsule())
+    }
+
+    /// The hand: from the corner, down, to Focus, to Do Not Disturb.
+    private func hand(_ w: CGFloat, _ h: CGFloat) -> some View {
+        let pull = ease(0.9, 2.0), toFocus = ease(2.3, 3.3), toMode = ease(4.6, 5.3)
+        let from = fromBelow ? CGPoint(x: w / 2, y: h - 8) : CGPoint(x: w - 34, y: 14)
+        let down = fromBelow ? CGPoint(x: w / 2, y: h - 160) : CGPoint(x: w - 34, y: 150)
+        let focus = CGPoint(x: w / 2 - 48, y: h / 2 + 92), mode = CGPoint(x: w / 2 + 40, y: h / 2 - 28)
+        func mix(_ a: CGPoint, _ b: CGPoint, _ k: Double) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
+        let p = mix(mix(mix(from, down, pull), focus, toFocus), mode, toMode)
+        let press = (t > 3.5 && t < 3.8) || (t > 5.45 && t < 5.75)
+        let seen = min(ease(0.1, 0.5), 1 - ease(6.1, 6.6))
+        return ZStack {
+            Path { $0.move(to: from); $0.addLine(to: mix(from, down, pull)) }
+                .stroke(.white.opacity(0.55 * (1 - ease(2.0, 2.5))), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .opacity(t > 0.9 ? 1 : 0)
+            Image(systemName: "hand.point.up.left.fill")
+                .font(.system(size: 34))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 5, y: 3)
+                .scaleEffect(press ? 0.82 : 1, anchor: .topLeading)
+                .position(x: p.x + 16, y: p.y + 20)
+                .opacity(seen)
+        }
+    }
+}
+
+// MARK: - The end
+
+/// Asks before the text goes away. The safe answer lies where the first tap
+/// was, so tapping twice by mistake ends nothing.
+struct EndCard: View {
+    let message: LocalizedStringKey
+    let end: () -> Void
+    let stay: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("End the khutbah?")
+                .font(.title.weight(.bold))
+                .tracking(-0.3)
+                .accessibilityAddTraits(.isHeader)
+            Text(message).font(.body).padding(.top, 8)
+            Button(action: end) { Text("Yes, end it") }
+                .buttonStyle(MainButton(color: Theme.end))
+                .padding(.top, 20)
+            Button(action: stay) { Text("No, keep reading") }
+                .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
+                .padding(.top, 10)
+        }
+        .foregroundStyle(Theme.text)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20)
+        .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
 }
 
 // MARK: - Microphone refused
 
 struct MicOffView: View {
     let openSettings: () -> Void
-    let readAlong: () -> Void
+    let back: () -> Void
 
     var body: some View {
         GuideScreen(title: "The microphone is off.", button: "Open Settings", action: openSettings,
-                    second: "Only read along", secondAction: readAlong) {
-            MosqueScene(listening: false)
+                    second: "Back", secondAction: back) {
+            MosqueMap(connected: false)
         } details: {
-            Text("Without it your phone cannot listen to the imam. Turn it on in Settings under Open Khutbah.")
-            Text("If someone else in the mosque translates, you can still read along.")
+            Text("Without it your phone cannot hear the imam.")
+                .font(.title3).foregroundStyle(Theme.text)
+            Text("If someone else in the mosque translates, the text appears here by itself.")
+                .foregroundStyle(Theme.secondary)
         }
+    }
+}
+
+// MARK: - The reading language
+
+/// Only the languages, each in its own name.
+struct LanguageSheet: View {
+    @Binding var language: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(Languages.targets) { l in
+                Button {
+                    language = l.code
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(verbatim: l.name).foregroundStyle(Theme.text)
+                        Spacer()
+                        if l.code == language { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent) }
+                    }
+                    .font(.title3)
+                    .frame(minHeight: 40)
+                    .contentShape(Rectangle())
+                }
+                .listRowBackground(Theme.background)
+                .listRowSeparatorTint(Theme.hairline)
+                .accessibilityAddTraits(l.code == language ? .isSelected : [])
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .navigationTitle("Read in")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.large])
     }
 }
 
@@ -257,11 +464,9 @@ struct CodeView: View {
             if let message { Text(message).foregroundStyle(Theme.text) }
             Spacer(minLength: 0)
             Button(action: open) {
-                Group { if busy { ProgressView() } else { Text("Read along").font(.headline).foregroundStyle(Theme.text) } }
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .glassCapsule()
+                if busy { ProgressView().tint(.white) } else { Text("Read along") }
             }
-            .buttonStyle(PressScale())
+            .buttonStyle(MainButton())
             .disabled(code.count < 6 || busy)
         }
         .padding(24)
@@ -286,35 +491,13 @@ struct CodeView: View {
 
 // MARK: - After the khutbah
 
-/// Where the khutbah is now, and why the phone stopped listening.
-struct FinishedCard: View {
-    let finished: LiveSession.Finished
-    let done: () -> Void
-
-    var body: some View {
-        VStack(spacing: 4) {
-            if let why { Text(why).foregroundStyle(Theme.secondary) }
-            if let id = finished.manuscript {
-                Text("The khutbah is in your archive.").foregroundStyle(Theme.text).fontWeight(.semibold)
-                Button {
-                    done()
-                    Router.shared.open(manuscript: id)
-                } label: { Text("Read it again").underline().frame(minHeight: 44) }
-                    .foregroundStyle(Theme.text)
-            }
-        }
-        .font(.subheadline)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 32)
-    }
-
-    private var why: LocalizedStringKey? {
-        switch finished.reason {
-        case .silence: return "Nobody spoke for a long time, so your phone stopped listening."
-        case .left: return "You left the mosque, so your phone stopped listening."
-        case .tooLong: return "After two hours your phone stopped listening."
-        case nil: return nil
-        }
+/// Why the phone stopped listening.
+func reasonText(_ reason: AutoStop.Reason?) -> LocalizedStringKey? {
+    switch reason {
+    case .silence: return "Nobody spoke for a long time, so your phone stopped listening."
+    case .left: return "You left the mosque, so your phone stopped listening."
+    case .tooLong: return "After two hours your phone stopped listening."
+    case nil: return nil
     }
 }
 

@@ -15,8 +15,15 @@ final class LiveSession: ObservableObject {
     /// Something the person should know, shown at the top (never in the text).
     enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer }
 
-    /// A recording that just ended: the start screen says where it is now.
-    struct Finished: Equatable { let manuscript: String?; let reason: AutoStop.Reason? }
+    /// A khutbah that just ended: SavedView shows it. Without a text the
+    /// start screen only says why.
+    struct Finished: Equatable, Identifiable {
+        let manuscript: String?
+        let reason: AutoStop.Reason?
+        /// Most phones that read along at the same time.
+        var readers = 0
+        var id: String { manuscript ?? "" }
+    }
 
     @Published private(set) var status: Status = .idle
     @Published private(set) var isHost = false
@@ -32,6 +39,12 @@ final class LiveSession: ObservableObject {
     @Published private(set) var problem: Problem?
     @Published private(set) var micDenied = false
     @Published private(set) var finished: Finished?
+    /// Goes up whenever the microphone has begun to listen.
+    @Published private(set) var starts = 0
+    /// The app was closed in the middle of a khutbah.
+    @Published private(set) var interrupted = false
+    private var mostListeners = 0
+    private static let recordingKey = "recordingSince"
     /// Too much echo or murmur: the server translates nothing until it is better.
     @Published private(set) var soundTooPoor = false
     @Published private(set) var isDemo = false
@@ -97,6 +110,13 @@ final class LiveSession: ObservableObject {
     private var watchTask: Task<Void, Never>?
     private let motion = MotionWatch()
 
+    init() {
+        // Still set: the last recording was never stopped.
+        let d = UserDefaults.standard, since = d.double(forKey: Self.recordingKey)
+        interrupted = since > 0 && Date().timeIntervalSince1970 - since < 2 * 60 * 60
+        d.removeObject(forKey: Self.recordingKey)
+    }
+
     // MARK: Finding the session
 
     /// Called when the app opens: read along if a khutbah is live nearby.
@@ -117,7 +137,7 @@ final class LiveSession: ObservableObject {
     func foreground() async {
         if micDenied && AudioCapture.isAllowed { micDenied = false }
         guard !isDemo else { return }
-        if Date().timeIntervalSince(finishedAt) > 60 * 60 { finished = nil }
+        if Date().timeIntervalSince(finishedAt) > (finished?.manuscript == nil ? 1 : 12) * 60 * 60 { finished = nil }
         if wantsToHost { await checkStillThere(); return }
         if status == .idle || status == .noSession { await start(); return }
         guard !joinedByCode, ServerConfig.current().fixedSessionID == nil, LocationGate.shared.allowed,
@@ -140,7 +160,9 @@ final class LiveSession: ObservableObject {
                 guard create, let known = lastHere, Date().timeIntervalSince(known.timestamp) < 10 * 60 else { throw LocationProvider.LocationError.unavailable }
                 here = known
             }
-            if here.horizontalAccuracy > 200, location.isCoarse, !askedPrecise {
+            // Only whoever records is asked by itself (a wrong mosque would get
+            // the text); the start screen has a button for it.
+            if create, here.horizontalAccuracy > 200, location.isCoarse, !askedPrecise {
                 askedPrecise = true
                 await location.askForPrecise()
                 here = try await location.currentLocation()
@@ -207,6 +229,13 @@ final class LiveSession: ObservableObject {
         }
         if client == nil { status = .noSession }
         return false
+    }
+
+    /// The button under "too imprecise": iOS asks for the exact position.
+    func allowPrecise() async {
+        await location.askForPrecise()
+        problem = nil
+        if !(await look(create: false)) { keepLooking() }
     }
 
     /// While nothing is found, look again: now and then on the start screen,
@@ -291,7 +320,11 @@ final class LiveSession: ObservableObject {
     func startRecording() async {
         finished = nil
         problem = nil
-        guard await AudioCapture.requestPermission() else { micDenied = true; return }
+        guard await AudioCapture.requestPermission() else {
+            // Someone else's phone listens: just show the text.
+            if isRunning { readAlong() } else { micDenied = true }
+            return
+        }
         micDenied = false
         let wasFollowing = following
         following = true
@@ -304,6 +337,10 @@ final class LiveSession: ObservableObject {
         lastWords = Date()
         soundTooPoor = false
         guard capture(uploading: false) else { wantsToHost = false; following = wasFollowing; return }
+        interrupted = false
+        mostListeners = 0
+        starts += 1
+        UserDefaults.standard.set(startedAt.timeIntervalSince1970, forKey: Self.recordingKey)
         hideOldKhutbah()
         watch()
         if let fixed = ServerConfig.current().fixedSessionID {
@@ -337,7 +374,7 @@ final class LiveSession: ObservableObject {
     /// The start screen says where the khutbah is now and why it ended.
     private func finish(reason: AutoStop.Reason?) {
         let id = hasManuscript ? archiveID : nil
-        finished = id == nil && reason == nil ? nil : Finished(manuscript: id, reason: reason)
+        finished = id == nil && reason == nil ? nil : Finished(manuscript: id, reason: reason, readers: mostListeners)
         finishedAt = Date()
     }
 
@@ -348,9 +385,13 @@ final class LiveSession: ObservableObject {
         client?.setLanguage(Languages.currentTarget)
     }
 
+    /// Back to the start screen; the microphone stays off.
+    func dismissMicOff() { micDenied = false }
+
     /// Reads along without the microphone.
     func readAlong() {
         finished = nil
+        mostListeners = listeners
         micDenied = false
         following = true
         saveManuscript()
@@ -369,6 +410,7 @@ final class LiveSession: ObservableObject {
     /// take over. The other way round the server would refuse them.
     func stopRecording(reason: AutoStop.Reason? = nil) {
         guard wantsToHost else { return }
+        UserDefaults.standard.removeObject(forKey: Self.recordingKey)
         wantsToHost = false
         following = false
         archiveUntil = Date().addingTimeInterval(45)
@@ -511,7 +553,9 @@ final class LiveSession: ObservableObject {
             if !text.isEmpty { status = .live; lastWords = Date(); lastActive = Date(); heardWords = true }
         case .listeners(let n, let live):
             listeners = n
+            mostListeners = max(mostListeners, n)
             isRunning = live
+            if micDenied && live { readAlong() }
         case .sound(let ok):
             soundTooPoor = !ok
         case .limit:
@@ -832,7 +876,25 @@ final class LiveSession: ObservableObject {
         case "sound": text(); following = true; wantsToHost = true; soundTooPoor = true
         case "call": text(); following = true; wantsToHost = true; problem = .call
         case "mic": following = false; micDenied = true
-        case "finished": following = false; status = .noSession; finished = Finished(manuscript: ManuscriptStore.shared.all.first?.id ?? "none", reason: .silence)
+        case "finished": following = false; status = .noSession; finished = Finished(manuscript: nil, reason: .silence)
+        case "interrupted": following = false; status = .noSession; interrupted = true
+        case "reading": text(); following = true; wantsToHost = true; isRunning = true; listeners = 38
+        case "quiet": text(); following = true; wantsToHost = true; isRunning = true; listeners = 38; starts += 1
+        case "saved", "savedWriting", "savedOffline", "savedShort":
+            text()
+            let de = Languages.currentTarget == "de"
+            let segments = state == "savedShort" ? Array(assembler.segments.prefix(2)) : assembler.segments + assembler.segments
+            let summary = KhutbaSummary(title: de ? "Diese Welt ist nur ein Durchgang" : "This world is only a passage",
+                summary: de ? "Der Imam rief dazu auf, Allah in jeder Lage zu fürchten. Diese Welt vergeht, das Jenseits bleibt."
+                            : "The imam called on everyone to fear Allah in every state. This world passes, the Hereafter stays.",
+                keyPoints: de ? ["Beginne alles mit dem Lob Allahs", "Fürchte Allah, auch wenn dich niemand sieht", "Nimm aus dieser Welt Gutes für das Jenseits mit"]
+                              : ["Begin everything with the praise of Allah", "Fear Allah even when nobody sees you", "Take good from this world into the Hereafter"])
+            following = false; status = .noSession
+            ManuscriptStore.shared.show(Manuscript(id: "picture", date: Date().addingTimeInterval(-43 * 60), updated: Date(),
+                                                   place: "Panoramastraße, Berlin", segments: segments,
+                                                   summary: state == "saved" ? summary : nil,
+                                                   summarizedCount: segments.count, lang: Languages.currentTarget), state: state)
+            finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38)
         case "running": following = false; status = .live; isRunning = true
         default: break
         }

@@ -8,7 +8,6 @@ struct AppLanguage: Identifiable, Hashable {
     let english: String
     var id: String { code }
     var isRTL: Bool { ["ar", "fa", "ps", "ur"].contains(code) }
-    var label: String { name == english ? name : "\(name) – \(english)" }
 }
 
 enum Languages {
@@ -45,7 +44,7 @@ enum Languages {
 
     /// Languages a khutbah can be given in (set by the phone that records).
     static let sources: [AppLanguage] = [
-        .init(code: "auto", name: "Detect automatically", english: "Detect automatically"),
+        .init(code: "auto", name: String(localized: "Detect automatically"), english: "Detect automatically"),
         .init(code: "ar", name: "العربية", english: "Arabic"),
         .init(code: "tr", name: "Türkçe", english: "Turkish"),
         .init(code: "fa", name: "دری / فارسی", english: "Dari / Persian"),

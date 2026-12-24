@@ -44,16 +44,13 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     @MainActor
     func currentLocation() async throws -> CLLocation {
-        if isDenied { throw LocationError.denied }
+        // Never asks by itself: the question belongs to the explainer (LocationGate.ask).
+        if isDenied || manager.authorizationStatus == .notDetermined { throw LocationError.denied }
         return try await withCheckedThrowingContinuation { cont in
             self.waiting.append(cont)
             guard self.waiting.count == 1 else { return }
             self.best = nil
-            if self.manager.authorizationStatus == .notDetermined {
-                self.manager.requestWhenInUseAuthorization()
-            } else {
-                self.begin()
-            }
+            self.begin()
         }
     }
 
@@ -78,7 +75,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         guard !waiting.isEmpty else { return }
         switch manager.authorizationStatus {
-        case .authorizedWhenInUse, .authorizedAlways: begin()
         case .denied, .restricted: finish(.failure(LocationError.denied))
         default: break
         }

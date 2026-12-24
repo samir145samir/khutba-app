@@ -121,7 +121,7 @@ struct ManuscriptView: View {
                         header(m)
                         summaryCard(m)
                         if m.segments.count >= 5 { feedback(m) }
-                        Text("Manuscript")
+                        Text("Full text")
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(Theme.text)
                             .padding(.top, 6)
@@ -160,7 +160,7 @@ struct ManuscriptView: View {
                     // Summaries are made once the khutbah is over (or on request).
                     let ended = Date().timeIntervalSince(m.updated) > 180
                     let forced = UserDefaults.standard.bool(forKey: "openFirstManuscript")
-                    if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), agreed || forced { await summarize() }
+                    if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), agreed || forced, !busy { await summarize() }
                 }
             } else {
                 Text("This khutbah was deleted.").foregroundStyle(Theme.secondary)
@@ -169,6 +169,8 @@ struct ManuscriptView: View {
         .navigationTitle("Khutbah")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private var busy: Bool { summarizing || store.summarizing.contains(id) }
 
     private func header(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -183,9 +185,9 @@ struct ManuscriptView: View {
     @ViewBuilder private func summaryCard(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("AI summary", systemImage: "sparkles").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                Text("AI summary").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                 Spacer()
-                if summarizing { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small) }
             }
             if let s = m.summary {
                 Text(s.summary).font(.system(size: 17 * textScale * unit)).foregroundStyle(Theme.text)
@@ -196,10 +198,10 @@ struct ManuscriptView: View {
                         Text(p).font(.system(size: 16 * textScale * unit)).foregroundStyle(Theme.text)
                     }
                 }
-                if m.summaryIsOutdated && !summarizing {
+                if m.summaryIsOutdated && !busy {
                     Button("Update summary") { Task { await summarize() } }.font(.footnote)
                 }
-            } else if !summarizing {
+            } else if !busy {
                 Text("A short summary with the main lessons of this khutbah.")
                     .font(.callout).foregroundStyle(Theme.secondary)
                 if !agreed {
@@ -209,13 +211,9 @@ struct ManuscriptView: View {
                 Button {
                     Task { await summarize() }
                 } label: {
-                    Label("Create summary", systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Theme.accent, in: Capsule())
-                        .foregroundStyle(Theme.onAccent)
+                    Text("Create summary")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MainButton())
             }
             if let summaryError {
                 Text(summaryError).font(.caption).foregroundStyle(Theme.text)

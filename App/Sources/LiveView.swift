@@ -9,13 +9,15 @@ struct LiveView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
     @AppStorage("agreedToSend") private var agreed = false
-    @AppStorage("hideStartHints") private var hideHints = false
     @State private var showSettings = false
     @State private var showTV = false
     @State private var showConsent = false
     @State private var showCode = false
     @State private var showTextSize = false
-    @State private var askToStop = false
+    @State private var showLanguage = false
+    @State private var askToEnd = false
+    /// "Do Not Disturb", once after every start.
+    @State private var showQuiet = false
     /// Statistics are off until the person agrees; asked once, after the first khutbah.
     @AppStorage("statsAsked") private var statsAsked = false
     @AppStorage("statsEnabled") private var statsEnabled = false
@@ -38,7 +40,7 @@ struct LiveView: View {
             Theme.background.ignoresSafeArea()
             if !noLocation && !session.micDenied { GlowLight(raised: showTranscript) }
             if session.micDenied {
-                MicOffView(openSettings: gate.openSettings, readAlong: session.readAlong)
+                MicOffView(openSettings: gate.openSettings, back: session.dismissMicOff)
             } else if noLocation {
                 if gate.undecided { LocationPrimerView { gate.ask() } }
                 else {
@@ -49,8 +51,15 @@ struct LiveView: View {
         }
         .animation(.spring(duration: 0.6), value: showTranscript)
         .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
-        .onChange(of: session.finished) {
-            if session.finished?.manuscript != nil, !statsAsked { askStats = true }
+        .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
+        .overlay { cards }
+        .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
+        .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
+                                       set: { if $0 == nil { session.dismissFinished() } })) { f in
+            SavedView(finished: f, done: { leaveSaved() }, read: { id in
+                leaveSaved()
+                Router.shared.open(manuscript: id)
+            })
         }
         .alert("May we count your phone?", isPresented: $askStats) {
             Button("Yes, count it") { statsEnabled = true; statsAsked = true }
@@ -65,6 +74,7 @@ struct LiveView: View {
             // Reading must not switch the screen off.
             UIApplication.shared.isIdleTimerDisabled = showTranscript
             scrolledBack = false
+            if !showTranscript { askToEnd = false; showQuiet = false }
         }
         #if DEBUG
         .onAppear {
@@ -73,6 +83,10 @@ struct LiveView: View {
             if UserDefaults.standard.bool(forKey: "showCode") { showCode = true }
             if UserDefaults.standard.bool(forKey: "showTV") { showTV = true }
             if UserDefaults.standard.bool(forKey: "showStatsQuestion") { askStats = true }
+            if UserDefaults.standard.bool(forKey: "showLanguage") { showLanguage = true }
+            if UserDefaults.standard.bool(forKey: "showEnd") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { askToEnd = true }
+            }
             if UserDefaults.standard.bool(forKey: "showTextSize") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { showTextSize = true }
             }
@@ -85,16 +99,60 @@ struct LiveView: View {
             Task { await session.restart() }
         }) { SettingsView() }
         .sheet(isPresented: $showCode) { CodeView() }
+        .sheet(isPresented: $showLanguage) {
+            LanguageSheet(language: Binding(get: { targetLang }, set: { targetLang = $0; session.changeLanguage() }))
+        }
         .fullScreenCover(isPresented: $showConsent) {
             ConsentView(agree: {
                 agreed = true
                 showConsent = false
                 Task { await session.startRecording() }
-            }, readAlong: {
+            }, notNow: {
                 showConsent = false
-                session.readAlong()
+                // Someone else's phone listens: the text is there without this one.
+                if session.isRunning { session.readAlong() }
             })
         }
+    }
+
+    private func leaveSaved() {
+        session.dismissFinished()
+        guard !statsAsked else { return }
+        // After the saved khutbah is gone, never over it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { askStats = true }
+    }
+
+    // MARK: Cards over the khutbah
+
+    @ViewBuilder private var cards: some View {
+        if showTranscript && (askToEnd || showQuiet) {
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(0.6).ignoresSafeArea()
+                    .onTapGesture { close() }
+                    .accessibilityHidden(true)
+                Group {
+                    if askToEnd {
+                        EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
+                    } else {
+                        // Very large text scrolls.
+                        ViewThatFits(in: .vertical) {
+                            QuietCard(close: close)
+                            ScrollView { QuietCard(close: close) }
+                        }
+                    }
+                }
+                .transition(.move(edge: .bottom))
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func close() { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false } }
+
+    private var endMessage: LocalizedStringKey {
+        if session.hasUnsentSound { return "What your phone has heard is not sent yet and would be lost." }
+        if session.items.isEmpty { return "The translation stops on your phone." }
+        return "The translation stops on your phone. The text stays saved."
     }
 
     // MARK: Before the khutbah: one big button
@@ -127,7 +185,7 @@ struct LiveView: View {
     private var readyContent: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            Text(session.isRunning ? "The khutbah is running" : "Tap when the khutbah begins")
+            Text(session.interrupted ? "The app was closed. Tap to go on." : session.isRunning ? "The khutbah is running" : "Tap when the khutbah begins")
                 .font(.title.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.text)
@@ -135,7 +193,7 @@ struct LiveView: View {
 
             bigButton.padding(.top, 36)
 
-            Button { showSettings = true } label: {
+            Button { showLanguage = true } label: {
                 Text("\(Languages.target(targetLang).name) · ") + Text("Change").underline()
             }
             .font(.subheadline)
@@ -143,14 +201,14 @@ struct LiveView: View {
             .frame(minHeight: 44)
             .padding(.top, 14)
 
-            // For everyone who wants the text without lending the microphone.
-            Button { session.readAlong() } label: { Text("Only read along").underline() }
-                .font(.subheadline)
-                .foregroundStyle(Theme.text)
-                .frame(minHeight: 44)
-
             Spacer(minLength: 12)
-            if let f = session.finished { FinishedCard(finished: f) { session.dismissFinished() } }
+            if let f = session.finished, f.manuscript == nil, let why = reasonText(f.reason) {
+                (Text(why) + Text(verbatim: " ") + Text("No text arrived, so nothing was saved."))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.text)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
             if let p = session.problem { problemNote(p).padding(.top, 12) }
             Spacer(minLength: 12)
         }
@@ -162,6 +220,13 @@ struct LiveView: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.text)
                 .multilineTextAlignment(.center)
+            if p == .imprecise {
+                Button { Task { await session.allowPrecise() } } label: { Text("Allow the precise location") }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+                    .underline()
+                    .frame(minHeight: 44)
+            }
             if p == .imprecise || p == .noPosition {
                 Button("Enter the code from the TV") { showCode = true }
                     .font(.subheadline.weight(.semibold))
@@ -202,14 +267,34 @@ struct LiveView: View {
             Rectangle().fill(Theme.hairline).frame(height: 0.5)
             transcript
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
         .animation(.easeOut(duration: 0.25), value: session.problem)
         .animation(.easeOut(duration: 0.25), value: session.soundTooPoor)
+    }
+
+    /// In the place of the tab bar: the only way out, and it asks first.
+    private var endButton: some View {
+        Button {
+            if session.isDemo || (!session.wantsToHost && session.items.isEmpty) { session.close(); return }
+            withAnimation(.spring(duration: 0.4)) { askToEnd = true }
+        } label: { Text("End khutbah").padding(.horizontal, 16) }
+            .buttonStyle(MainButton(color: Theme.end))
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+            .background {
+                LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
+                                       .init(color: Theme.background, location: 0.35)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+            }
     }
 
     /// What is happening right now, in one word or two.
     private var statusWord: LocalizedStringKey {
         if session.isDemo { return "Sample khutbah, no microphone" }
-        if session.wantsToHost { return session.problem == .call ? "Microphone in use" : "Microphone on" }
+        if session.wantsToHost { return session.problem == .call ? "Microphone in use" : "Listening…" }
         switch session.status {
         case .live: return session.isRunning ? "Live" : "Paused"
         case .waiting: return "Waiting for the khutbah"
@@ -219,7 +304,7 @@ struct LiveView: View {
     }
 
     private var isActive: Bool {
-        session.wantsToHost ? session.problem != .call : session.status == .live && (session.isRunning || session.isDemo)
+        session.wantsToHost ? session.problem != .call && session.problem != .offline : session.status == .live && (session.isRunning || session.isDemo)
     }
 
     private var readingHeader: some View {
@@ -230,14 +315,10 @@ struct LiveView: View {
                 Text(session.isDemo ? String(localized: "Demo") : (session.placeName ?? String(localized: "Khutbah")))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.text)
-                HStack(spacing: 6) {
-                    Text(statusWord)
-                    if session.listeners > 1 {
-                        Label("\(session.listeners)", systemImage: "person.2").labelStyle(.titleAndIcon)
-                            .accessibilityLabel(Text("\(session.listeners) people reading"))
-                    }
+                Group {
+                    if isActive && session.listeners > 1 && !session.isDemo { Text("\(session.listeners) people reading") } else { Text(statusWord) }
                 }
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(Theme.secondary)
             }
             .lineLimit(1)
@@ -246,32 +327,8 @@ struct LiveView: View {
             Button { showTextSize = true } label: { headerIcon("textformat.size") }
                 .accessibilityLabel(Text("Text size and language"))
                 .popover(isPresented: $showTextSize) {
-                    TextSizeSlider(scale: $textScale, language: session.isDemo ? nil : $targetLang).presentationCompactAdaptation(.popover)
-                }
-            if !session.isDemo, let links = session.shareLinks {
-                Menu {
-                    ShareLink(item: links.reader) { Label("Share live link", systemImage: "link") }
-                        .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
-                    Button { showTV = true; Analytics.track(.tvLink) } label: {
-                        Label("TV in the mosque", systemImage: "tv")
-                    }
-                    if !session.items.isEmpty {
-                        ShareLink(item: session.exportText) { Label("Share text so far", systemImage: "text.alignleft") }
-                            .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
-                    }
-                } label: { headerIcon("square.and.arrow.up") }
-                    .accessibilityLabel(Text("Share"))
-            }
-            Button {
-                if session.wantsToHost && (!session.items.isEmpty || session.hasUnsentSound) { askToStop = true } else { session.close() }
-            } label: { headerIcon("xmark") }
-                .accessibilityLabel(Text("Close"))
-                .confirmationDialog("Stop listening?", isPresented: $askToStop, titleVisibility: .visible) {
-                    Button("Stop", role: .destructive) { session.close() }
-                    Button("Keep listening", role: .cancel) {}
-                } message: {
-                    Text(session.hasUnsentSound ? "What your phone has heard is not sent yet and would be lost."
-                                                : "The khutbah so far stays in your archive.")
+                    TextSizeSlider(scale: $textScale, language: session.isDemo ? nil : $targetLang,
+                                   link: session.isDemo ? nil : session.shareLinks?.reader).presentationCompactAdaptation(.popover)
                 }
         }
         .padding(.leading, 18)
@@ -316,11 +373,10 @@ struct LiveView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if session.items.isEmpty {
-                        if session.wantsToHost && !hideHints && session.pendingArabic.isEmpty {
-                            StartHints { hideHints = true }
+                        if session.wantsToHost {
+                            if session.pendingArabic.isEmpty { WaitingText() }
                         } else {
-                            Text(session.wantsToHost ? "Listening… the text appears as soon as the imam speaks."
-                                                     : "The text appears here as soon as the imam speaks.")
+                            Text("The text appears here as soon as the imam speaks.")
                                 .font(.body)
                                 .foregroundStyle(Theme.secondary)
                                 .multilineTextAlignment(.center)
@@ -404,7 +460,7 @@ struct GlowLight: View {
                 .frame(width: size, height: size)
                 .position(x: geo.size.width / 2,
                           y: raised ? -size * 0.18 : geo.size.height * 0.5)
-                .opacity(raised ? 0.55 : 1)
+                .opacity(raised ? 0.38 : 1)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -454,8 +510,8 @@ func isArabicScript(_ text: String) -> Bool {
 }
 
 /// One line of the khutbah: original above, translation below.
-/// The newest line is marked with a green bar; Quran verses sit in a soft box.
-/// Sizes never change while reading: only colour and bar move on.
+/// The newest line is bright, with a thin green line between the two; Quran
+/// verses sit in a soft box. Sizes never change while reading.
 struct ItemCard: View {
     let item: TranscriptItem
     let showArabic: Bool
@@ -474,16 +530,16 @@ struct ItemCard: View {
         switch item {
         case .speech(_, let ar, let en):
             VStack(alignment: .leading, spacing: 4) {
-                if showArabic && !sameLanguage(ar) { original(ar, size: 17, color: current ? Theme.secondary : Theme.tertiary) }
-                translated(en, size: 18, weight: .medium, color: current ? Theme.text : Theme.secondary)
+                if showArabic && !sameLanguage(ar) { original(ar, size: 19, color: current ? Theme.text : Theme.tertiary)
+                    // Always there, so the text does not jump when it moves on.
+                    Rectangle().fill(Theme.accent.opacity(current ? 0.6 : 0)).frame(height: 1.5).padding(.vertical, 4)
+                }
+                translated(en, size: 20, weight: .medium, color: current ? Theme.text : Theme.secondary)
             }
             .padding(.vertical, 12)
             .padding(.leading, 18)
             .padding(.trailing, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .leading) {
-                if current { Rectangle().fill(Theme.accent).frame(width: 3) }
-            }
             .overlay(alignment: .bottom) {
                 if !current { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.horizontal, 18) }
             }
@@ -495,9 +551,9 @@ struct ItemCard: View {
                 ForEach(verses) { v in
                     let t = QuranIndex.shared.translation(of: v, in: lang)
                     VStack(alignment: .leading, spacing: 4) {
-                        original(v.arabic, size: 22, color: Theme.text)
+                        original(v.arabic, size: 23, color: Theme.text)
                         if !arabicOnly {
-                            translated("\(t.text) (\(v.ayah))", size: 17, weight: .regular, color: Theme.text,
+                            translated("\(t.text) (\(v.ayah))", size: 19, weight: .regular, color: Theme.text,
                                        rtl: t.isRequestedLanguage ? rtl : false)
                         }
                     }
@@ -506,7 +562,7 @@ struct ItemCard: View {
         case .unverifiedQuran(_, let ar, let en):
             quranBox(title: String(localized: "Quran recitation"), label: String(localized: "AI translation")) {
                 original(ar, size: 22, color: Theme.text)
-                if !sameLanguage(ar) { translated(en, size: 17, weight: .regular, color: Theme.text) }
+                if !sameLanguage(ar) { translated(en, size: 19, weight: .regular, color: Theme.text) }
             }
         }
     }
@@ -553,9 +609,6 @@ struct ItemCard: View {
         }
         .padding(14)
         .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(alignment: .leading) {
-            if current { Capsule().fill(Theme.accent).frame(width: 3).padding(.vertical, 14) }
-        }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
@@ -607,6 +660,8 @@ struct TextSizeSlider: View {
     @Binding var scale: Double
     /// The language can change in the middle of the khutbah.
     var language: Binding<String>?
+    /// For people without the app: the khutbah in the browser.
+    var link: URL?
     var body: some View {
         VStack(spacing: 0) {
             slider
@@ -616,7 +671,7 @@ struct TextSizeSlider: View {
                     Text("Language").foregroundStyle(Theme.text)
                     Spacer()
                     Picker("Language", selection: language) {
-                        ForEach(Languages.targets) { Text($0.label).tag($0.code) }
+                        ForEach(Languages.targets) { Text(verbatim: $0.name).tag($0.code) }
                     }
                     .labelsHidden()
                     .tint(Theme.text)
@@ -624,6 +679,21 @@ struct TextSizeSlider: View {
                 .padding(.leading, 20)
                 .padding(.trailing, 8)
                 .frame(minHeight: 56)
+            }
+            if let link {
+                Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                ShareLink(item: link) {
+                    HStack {
+                        Text("Share live link")
+                        Spacer()
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
             }
         }
         .frame(width: 290)

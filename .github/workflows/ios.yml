@@ -110,12 +110,16 @@ jobs:
           L=(-skipOnboarding -statsAsked YES -backendURL http://127.0.0.1:8787)
           shoot 20-consent light "${L[@]}" -showConsent YES
           shoot 20b-consent-dark-de dark "${L[@]}" -showConsent YES -AppleLanguages "(de)" -AppleLocale de_DE
-          shoot 21-waiting-hints light "${L[@]}" -showState waiting
-          shoot 21b-waiting-hints-dark-de dark "${L[@]}" -showState waiting -AppleLanguages "(de)" -AppleLocale de_DE
-          for S in offline sound call mic finished running; do
+          for S in waiting quiet reading interrupted offline sound call mic finished running; do
             shoot "22-$S" light "${L[@]}" -showState $S
             shoot "22-$S-dark-de" dark "${L[@]}" -showState $S -AppleLanguages "(de)" -AppleLocale de_DE
           done
+          DE=(-AppleLanguages "(de)" -AppleLocale de_DE)
+          shoot 30-end light "${L[@]}" -showState reading -showEnd YES
+          shoot 30-end-dark-de dark "${L[@]}" -showState reading -showEnd YES "${DE[@]}"
+          shoot 31-language-dark-de dark "${L[@]}" -showLanguage YES "${DE[@]}"
+          shoot 32-quiet-dark-tr dark "${L[@]}" -showState quiet -AppleLanguages "(tr)" -AppleLocale tr_TR
+          shoot 32-quiet-ar light "${L[@]}" -showState quiet -AppleLanguages "(ar)"
           shoot 28-stats-question light "${L[@]}" -showStatsQuestion YES
           shoot 28b-stats-question-dark-de dark "${L[@]}" -showStatsQuestion YES -AppleLanguages "(de)" -AppleLocale de_DE
           shoot 29b-size-language-de dark "${L[@]}" -showState sound -showTextSize YES -AppleLanguages "(de)" -AppleLocale de_DE
@@ -131,6 +135,9 @@ jobs:
           shoot 25b-large-consent light "${L[@]}" -showConsent YES -AppleLanguages "(de)" -AppleLocale de_DE
           shoot 25c-large-location light -skipOnboarding -fakeLocationOff YES -AppleLanguages "(de)" -AppleLocale de_DE
           shoot 25d-large-ready light "${L[@]}" -showState finished -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 25e-large-quiet light "${L[@]}" -showState quiet -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 25f-large-end light "${L[@]}" -showState reading -showEnd YES -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 25g-large-primer light -onboarded NO -AppleLanguages "(de)" -AppleLocale de_DE
           xcrun simctl ui "$UDID" content_size large || true
           shoot 26-largest-in-app light -screenshotDemo -textScale 2.4
           PLACE="Masjid Al-Iman" node backend/e2e/host.mjs http://127.0.0.1:8787 @52.5209,13.4096 synth 3 1500 14000 > /tmp/host.log 2>&1 &
@@ -184,6 +191,14 @@ jobs:
             sleep 5
             xcrun simctl io "$UDID" screenshot screenshots/11-ui-$L.png
           done
+
+          # After the end: saved, summary on its way, without internet, too short.
+          for S in saved savedWriting savedOffline savedShort; do
+            shoot "33-$S-dark-de" dark "${L[@]}" -showState $S "${DE[@]}"
+          done
+          shoot 33-saved light "${L[@]}" -showState saved
+          shoot 33-saved-ar dark "${L[@]}" -showState saved -AppleLanguages "(ar)" -targetLang ar
+          xcrun simctl ui "$UDID" appearance light
 
           # Browser reading and the mosque TV page (served by the local server).
           SID=$(grep -o "= [a-f0-9-]*" /tmp/host.log | head -1 | cut -c3-)
