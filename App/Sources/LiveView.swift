@@ -16,6 +16,10 @@ struct LiveView: View {
     @State private var showCode = false
     @State private var showTextSize = false
     @State private var askToStop = false
+    /// Statistics are off until the person agrees; asked once, after the first khutbah.
+    @AppStorage("statsAsked") private var statsAsked = false
+    @AppStorage("statsEnabled") private var statsEnabled = false
+    @State private var askStats = false
     /// The text follows the imam until the person scrolls back.
     @State private var atEnd = true
     @State private var scrolledBack = false
@@ -44,6 +48,16 @@ struct LiveView: View {
             } else if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
         .animation(.spring(duration: 0.6), value: showTranscript)
+        .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
+        .onChange(of: session.finished) {
+            if session.finished?.manuscript != nil, !statsAsked { askStats = true }
+        }
+        .alert("May we count your phone?", isPresented: $askStats) {
+            Button("Yes, count it") { statsEnabled = true; statsAsked = true }
+            Button("No") { statsEnabled = false; statsAsked = true }
+        } message: {
+            Text("We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings.")
+        }
         .onChange(of: gate.status) {
             if gate.allowed { Task { await session.start() } }
         }
@@ -58,6 +72,10 @@ struct LiveView: View {
             if UserDefaults.standard.bool(forKey: "showConsent") { showConsent = true }
             if UserDefaults.standard.bool(forKey: "showCode") { showCode = true }
             if UserDefaults.standard.bool(forKey: "showTV") { showTV = true }
+            if UserDefaults.standard.bool(forKey: "showStatsQuestion") { askStats = true }
+            if UserDefaults.standard.bool(forKey: "showTextSize") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { showTextSize = true }
+            }
         }
         #endif
         .sheet(isPresented: $showTV) {
@@ -94,7 +112,21 @@ struct LiveView: View {
             .padding(.horizontal, 18)
             .padding(.top, 6)
 
-            Spacer()
+            // Very large text scrolls instead of being cut off.
+            GeometryReader { geo in
+                ScrollView {
+                    readyContent.frame(maxWidth: .infinity, minHeight: geo.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+            }
+        }
+    }
+
+    private var readyContent: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 12)
             Text(session.isRunning ? "The khutbah is running" : "Tap when the khutbah begins")
                 .font(.title.weight(.semibold))
                 .multilineTextAlignment(.center)
@@ -111,10 +143,16 @@ struct LiveView: View {
             .frame(minHeight: 44)
             .padding(.top, 14)
 
-            Spacer()
+            // For everyone who wants the text without lending the microphone.
+            Button { session.readAlong() } label: { Text("Only read along").underline() }
+                .font(.subheadline)
+                .foregroundStyle(Theme.text)
+                .frame(minHeight: 44)
+
+            Spacer(minLength: 12)
             if let f = session.finished { FinishedCard(finished: f) { session.dismissFinished() } }
             if let p = session.problem { problemNote(p).padding(.top, 12) }
-            Spacer()
+            Spacer(minLength: 12)
         }
     }
 
@@ -206,9 +244,9 @@ struct LiveView: View {
             .minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Button { showTextSize = true } label: { headerIcon("textformat.size") }
-                .accessibilityLabel(Text("Text size"))
+                .accessibilityLabel(Text("Text size and language"))
                 .popover(isPresented: $showTextSize) {
-                    TextSizeSlider(scale: $textScale).presentationCompactAdaptation(.popover)
+                    TextSizeSlider(scale: $textScale, language: session.isDemo ? nil : $targetLang).presentationCompactAdaptation(.popover)
                 }
             if !session.isDemo, let links = session.shareLinks {
                 Menu {
@@ -567,7 +605,31 @@ struct TypingDots: View {
 /// Size of the khutbah text, right where it is read.
 struct TextSizeSlider: View {
     @Binding var scale: Double
+    /// The language can change in the middle of the khutbah.
+    var language: Binding<String>?
     var body: some View {
+        VStack(spacing: 0) {
+            slider
+            if let language {
+                Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                HStack {
+                    Text("Language").foregroundStyle(Theme.text)
+                    Spacer()
+                    Picker("Language", selection: language) {
+                        ForEach(Languages.targets) { Text($0.label).tag($0.code) }
+                    }
+                    .labelsHidden()
+                    .tint(Theme.text)
+                }
+                .padding(.leading, 20)
+                .padding(.trailing, 8)
+                .frame(minHeight: 56)
+            }
+        }
+        .frame(width: 290)
+    }
+
+    private var slider: some View {
         HStack(spacing: 14) {
             Text(verbatim: "A").font(.system(size: 15, weight: .semibold))
             Slider(value: $scale, in: 0.8...2.4, step: 0.1) { Text("Text size") }
@@ -576,7 +638,7 @@ struct TextSizeSlider: View {
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
         .padding(.horizontal, 20)
-        .frame(width: 290, height: 72)
+        .frame(height: 72)
     }
 }
 
@@ -612,6 +674,7 @@ struct TVLinkSheet: View {
                     .foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
                 Text("Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week.")
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Theme.secondary)
                 Group {
                     if let url {
@@ -635,6 +698,7 @@ struct TVLinkSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 Text("As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language.")
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Theme.secondary)
                 if let url {
                     HStack {

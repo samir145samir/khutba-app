@@ -1,0 +1,78 @@
+name: TestFlight
+
+# Started by hand only. Signs the app and hands it to Apple. Needs these
+# repository secrets (Settings > Secrets and variables > Actions):
+#   APPLE_TEAM_ID        developer.apple.com/account, Membership details
+#   APPSTORE_ISSUER_ID   App Store Connect > Users and Access > Integrations
+#   APPSTORE_KEY_ID      same page; the key needs the role Admin (cloud signing)
+#   APPSTORE_KEY_P8      whole text of the downloaded .p8 file
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: com.openkhutbah.app
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+
+      - name: Are the keys there?
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          for n in TEAM ISSUER KEY_ID P8; do [ -n "${!n}" ] || { echo "::error::Secret for $n is missing"; bad=1; }; done
+          [ -z "$bad" ]
+          case "$P8" in *"BEGIN PRIVATE KEY"*) ;; *) echo "::error::APPSTORE_KEY_P8 is not the text of a .p8 file"; exit 1;; esac
+
+      - name: Build
+        run: |
+          set -o pipefail
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] && sudo xcode-select -s "$X"
+          brew install xcodegen
+          sed -i '' "s/app\\.khutbalive\\.ios/$BUNDLE_ID/" project.yml
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"${{ github.run_number }}\"/" project.yml
+          grep -E "PRODUCT_BUNDLE_IDENTIFIER|CURRENT_PROJECT_VERSION|MARKETING_VERSION" project.yml
+          xcodegen generate
+          # Signed only in the next step, which is the only one that sees the key.
+          xcodebuild -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/app.xcarchive \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CODE_SIGNING_ALLOWED=NO archive | tail -30
+
+      - name: Sign and upload
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          set -o pipefail
+          umask 077
+          KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$P8" > "$KEY"
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/app.xcarchive -exportPath build/out \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" | tail -40

@@ -134,7 +134,7 @@
 "Undo" = "Rückgängig";
 "Nothing found" = "Nichts gefunden";
 "This is how the khutbah looks." = "So sieht die Khutba aus.";
-"Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. Turned off, neither your phone nor the mosque where you start a khutbah is counted." = "Zählt, wie viele Handys mitlesen, in welchen Sprachen und Städten, und in welcher Moschee eine Khutba beginnt. Kein Name, kein Konto, nichts von dem, was du liest. Ausgeschaltet zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest.";
+"Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. As long as this is off, neither your phone nor the mosque where you start a khutbah is counted." = "Zählt, wie viele Handys mitlesen, in welchen Sprachen und Städten, und in welcher Moschee eine Khutba beginnt. Kein Name, kein Konto, nichts von dem, was du liest. Ausgeschaltet zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest.";
 "Help" = "Hilfe";
 "Questions and answers" = "Fragen und Antworten";
 "Write to us" = "Schreib uns";
@@ -149,3 +149,9 @@
 "Try again" = "Noch einmal versuchen";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "Dein Handy weiß nicht genau, wo es ist. Schalte den Standort ein und versuche es in der Moschee noch einmal.";
 "For this the text goes to OpenAI in the USA." = "Dafür geht der Text an OpenAI in den USA.";
+"May we count your phone?" = "Dürfen wir dein Handy mitzählen?";
+"Yes, count it" = "Ja, mitzählen";
+"No" = "Nein";
+"We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings." = "Wir wüssten gern, wie viele Handys mitlesen und in welchen Sprachen, Städten und Moscheen. Kein Name, und nichts von dem, was du liest. Die App funktioniert ohne das genauso. Du kannst es in den Einstellungen ändern.";
+"Text size and language" = "Textgröße und Sprache";
+"Language" = "Sprache";

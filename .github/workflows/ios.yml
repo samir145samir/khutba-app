@@ -107,7 +107,7 @@ jobs:
           shoot 04d-ready-record-dark dark -skipOnboarding -backendURL http://127.0.0.1:8787
           shoot 04e-ready-dark-de dark -skipOnboarding -backendURL http://127.0.0.1:8787 -AppleLanguages "(de)" -AppleLocale de_DE
           # The app guides through the khutbah: consent, first hint, every problem, the end.
-          L=(-skipOnboarding -backendURL http://127.0.0.1:8787)
+          L=(-skipOnboarding -statsAsked YES -backendURL http://127.0.0.1:8787)
           shoot 20-consent light "${L[@]}" -showConsent YES
           shoot 20b-consent-dark-de dark "${L[@]}" -showConsent YES -AppleLanguages "(de)" -AppleLocale de_DE
           shoot 21-waiting-hints light "${L[@]}" -showState waiting
@@ -116,6 +116,9 @@ jobs:
             shoot "22-$S" light "${L[@]}" -showState $S
             shoot "22-$S-dark-de" dark "${L[@]}" -showState $S -AppleLanguages "(de)" -AppleLocale de_DE
           done
+          shoot 28-stats-question light "${L[@]}" -showStatsQuestion YES
+          shoot 28b-stats-question-dark-de dark "${L[@]}" -showStatsQuestion YES -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 29b-size-language-de dark "${L[@]}" -showState sound -showTextSize YES -AppleLanguages "(de)" -AppleLocale de_DE
           shoot 23-code light "${L[@]}" -showCode YES
           shoot 27-tv light "${L[@]}" -showTV YES
           shoot 27b-tv-dark-de dark "${L[@]}" -showTV YES -AppleLanguages "(de)" -AppleLocale de_DE

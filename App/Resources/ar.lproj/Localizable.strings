@@ -134,7 +134,7 @@
 "Undo" = "تراجع";
 "Nothing found" = "لا توجد نتائج";
 "This is how the khutbah looks." = "هكذا تظهر الخطبة.";
-"Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. Turned off, neither your phone nor the mosque where you start a khutbah is counted." = "تُحصي عدد الهواتف التي تتابع القراءة وبأي لغات وفي أي مدن، وفي أي مسجد تبدأ الخطبة. لا اسم ولا حساب ولا شيء مما تقرؤه. عند إيقافها لا يُحصى هاتفك ولا المسجد الذي تبدأ فيه خطبة.";
+"Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. As long as this is off, neither your phone nor the mosque where you start a khutbah is counted." = "تُحصي عدد الهواتف التي تتابع القراءة وبأي لغات وفي أي مدن، وفي أي مسجد تبدأ الخطبة. لا اسم ولا حساب ولا شيء مما تقرؤه. عند إيقافها لا يُحصى هاتفك ولا المسجد الذي تبدأ فيه خطبة.";
 "Help" = "المساعدة";
 "Questions and answers" = "أسئلة وأجوبة";
 "Write to us" = "راسلنا";
@@ -149,3 +149,9 @@
 "Try again" = "حاول مرة أخرى";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "لا يعرف هاتفك موقعه بدقة. فعّل الموقع وحاول مرة أخرى في المسجد.";
 "For this the text goes to OpenAI in the USA." = "لهذا يُرسَل النص إلى OpenAI في الولايات المتحدة.";
+"May we count your phone?" = "هل نحسب هاتفك؟";
+"Yes, count it" = "نعم، احسبوه";
+"No" = "لا";
+"We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings." = "نودّ أن نعرف كم هاتفًا يتابع القراءة، وبأي لغات وفي أي مدن ومساجد. بلا اسم، ولا شيء مما تقرؤه. يعمل التطبيق بدون ذلك بالطريقة نفسها. يمكنك تغيير هذا في الإعدادات.";
+"Text size and language" = "حجم النص واللغة";
+"Language" = "اللغة";

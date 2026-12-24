@@ -341,6 +341,13 @@ final class LiveSession: ObservableObject {
         finishedAt = Date()
     }
 
+    /// Another reading language in the middle of the khutbah: the server sends
+    /// everything so far in it, and nobody else notices.
+    func changeLanguage() {
+        guard !isDemo else { return }
+        client?.setLanguage(Languages.currentTarget)
+    }
+
     /// Reads along without the microphone.
     func readAlong() {
         finished = nil

@@ -9,7 +9,8 @@ struct SettingsView: View {
     @AppStorage("backendURL") private var backendURL = ""
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
     @AppStorage("sourceLang") private var sourceLang = "auto"
-    @AppStorage("statsEnabled") private var statsEnabled = true
+    @AppStorage("statsEnabled") private var statsEnabled = false
+    @AppStorage("statsAsked") private var statsAsked = false
     @AppStorage("testRun") private var testRun = false
     /// Server address and test runs: tap the version five times.
     @AppStorage("showTestSettings") private var showTests = false
@@ -50,10 +51,11 @@ struct SettingsView: View {
                 Section {
                     Link("Privacy policy", destination: WebPages.privacy)
                     Toggle("Usage statistics", isOn: $statsEnabled)
+                        .onChange(of: statsEnabled) { statsAsked = true }
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. Turned off, neither your phone nor the mosque where you start a khutbah is counted.")
+                    Text("Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. As long as this is off, neither your phone nor the mosque where you start a khutbah is counted.")
                 }
                 Section {
                     Toggle("Demo mode", isOn: $demoMode)
@@ -85,8 +87,10 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                         .contentShape(Rectangle())
                         .onTapGesture {
+                            #if !STORE   // the App Store allows no hidden functions
                             versionTaps += 1
                             if versionTaps >= 5 { versionTaps = 0; showTests.toggle() }
+                            #endif
                         }
                 }
             }

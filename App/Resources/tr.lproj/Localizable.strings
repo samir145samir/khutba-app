@@ -134,7 +134,7 @@
 "Undo" = "Geri al";
 "Nothing found" = "Sonuç yok";
 "This is how the khutbah looks." = "Hutbe böyle görünür.";
-"Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. Turned off, neither your phone nor the mosque where you start a khutbah is counted." = "Kaç telefonun, hangi dillerde ve şehirlerde okuduğunu ve hutbenin hangi camide başladığını sayar. Ad yok, hesap yok, okuduklarından hiçbir şey yok. Kapalıyken ne telefonun ne de hutbe başlattığın cami sayılır.";
+"Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. As long as this is off, neither your phone nor the mosque where you start a khutbah is counted." = "Kaç telefonun, hangi dillerde ve şehirlerde okuduğunu ve hutbenin hangi camide başladığını sayar. Ad yok, hesap yok, okuduklarından hiçbir şey yok. Kapalıyken ne telefonun ne de hutbe başlattığın cami sayılır.";
 "Help" = "Yardım";
 "Questions and answers" = "Sorular ve yanıtlar";
 "Write to us" = "Bize yaz";
@@ -149,3 +149,9 @@
 "Try again" = "Yeniden dene";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "Telefonun tam olarak nerede olduğunu bilmiyor. Konumu aç ve camide yeniden dene.";
 "For this the text goes to OpenAI in the USA." = "Bunun için metin ABD'deki OpenAI'ye gönderilir.";
+"May we count your phone?" = "Telefonunu sayabilir miyiz?";
+"Yes, count it" = "Evet, sayın";
+"No" = "Hayır";
+"We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings." = "Kaç telefonun, hangi dillerde, şehirlerde ve camilerde okuduğunu bilmek isteriz. İsim yok, okuduklarından hiçbir şey yok. Uygulama bunsuz da aynı şekilde çalışır. Bunu Ayarlar'dan değiştirebilirsin.";
+"Text size and language" = "Yazı boyutu ve dil";
+"Language" = "Dil";

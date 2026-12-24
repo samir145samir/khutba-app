@@ -192,7 +192,7 @@
 
   function connect() {
     if (!sid || ws) return;
-    var here = sid, first = lang, sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/v1/session/" + sid + "/ws?device=" + encodeURIComponent(device) + "&canHost=0&lang=" + lang + "&ch=" + (TV ? "tv" : "web"));
+    var here = sid, first = lang, sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/v1/session/" + sid + "/ws?device=" + encodeURIComponent(device) + "&canHost=0&stats=0&lang=" + lang + "&ch=" + (TV ? "tv" : "web"));
     ws = sock; heard = Date.now();
     sock.onopen = function () {
       if (ws !== sock) return;

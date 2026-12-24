@@ -121,12 +121,12 @@ export function publicPage(): Response {
   <div class="card"><h2 id="h-weeks">People reading per week</h2><div id="weeks"></div></div>
   <div class="card"><h2 id="h-top">Most read languages</h2><div id="top"></div></div>
 </div>
-<footer id="foot">Counted anonymously: no names, no accounts, no tracking of where anyone is. Updated live.</footer>`, `
+<footer id="foot">Only phones whose owners agreed are counted. No names, no accounts. Updated live.</footer>`, `
 const de = (navigator.language || "").startsWith("de");
 if (de) {
   const t = { lead: "Live-Übersetzung der Freitagspredigt, kostenlos für jede Moschee.", "l-live": "gerade live", "l-readers": "Leser diese Woche",
     "l-mosques": "Moscheen diese Woche", "l-langs": "Sprachen", "l-countries": "Länder", "h-weeks": "Leser pro Woche", "h-top": "Meistgelesene Sprachen",
-    foot: "Anonym gezählt: keine Namen, keine Konten, kein Verfolgen, wo jemand ist. Live aktualisiert." };
+    foot: "Gezählt werden nur Handys, deren Besitzer zugestimmt haben. Keine Namen, keine Konten. Live aktualisiert." };
   for (const [k, v] of Object.entries(t)) document.getElementById(k).textContent = v;
   document.documentElement.lang = "de";
 }
@@ -150,11 +150,11 @@ export function mosquePage(id: string): Response {
 <h1 id="name">Mosque report</h1>
 <p class="sub" id="place"></p>
 <div id="content"></div>
-<footer id="foot">Counted anonymously: how many phones read along, never who. Mosques appear only once at least 5 readers were counted.</footer>`, `
+<footer id="foot">Only phones whose owners agreed are counted: how many read along, never who. Mosques appear only once at least 5 readers were counted.</footer>`, `
 const ID = ${JSON.stringify(id)};
 const de = (navigator.language || "").startsWith("de");
 const T = de ? { readers: "Leser insgesamt", fridays: "Khutbas", langs: "Sprachen", perDay: "Leser pro Khutba", byLang: "Gelesen auf", day: "Datum", min: "Minuten", peak: "gleichzeitig", ch: { app: "App", web: "Browser", tv: "TV" },
-  hidden: "Dieser Bericht erscheint, sobald mindestens 5 Leser gezählt wurden.", nf: "Moschee nicht gefunden.", foot: "Anonym gezählt: wie viele Handys mitlesen, nie wer. Moscheen erscheinen erst ab 5 Lesern.", title: "Moschee-Bericht" }
+  hidden: "Dieser Bericht erscheint, sobald mindestens 5 Leser gezählt wurden.", nf: "Moschee nicht gefunden.", foot: "Gezählt werden nur Handys, deren Besitzer zugestimmt haben: wie viele mitlesen, nie wer. Moscheen erscheinen erst ab 5 Lesern.", title: "Moschee-Bericht" }
   : { readers: "readers in total", fridays: "khutbahs", langs: "languages", perDay: "Readers per khutbah", byLang: "Read in", day: "Date", min: "Minutes", peak: "at once", ch: { app: "App", web: "Browser", tv: "TV" },
   hidden: "This report appears once at least 5 readers were counted.", nf: "Mosque not found.", foot: document.getElementById("foot").textContent, title: "Mosque report" };
 document.getElementById("foot").textContent = T.foot;

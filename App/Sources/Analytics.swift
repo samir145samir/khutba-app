@@ -1,27 +1,28 @@
 import Foundation
 import KhutbaCore
 
-/// Anonymous usage statistics. Sends only counts the server adds up:
+/// Usage statistics, off until the person agrees. Sends only counts the server adds up:
 /// "opened today" with a rough come-back category, and which features were
 /// used. Nothing about the person, no location, no text of the khutbah.
-/// Can be turned off in Settings.
+/// Can be changed in Settings.
 enum Analytics {
 
     static var enabled: Bool {
-        UserDefaults.standard.object(forKey: "statsEnabled") as? Bool ?? true
+        UserDefaults.standard.object(forKey: "statsEnabled") as? Bool ?? false
     }
 
     /// Once a day: tells the server the app was used, and whether this phone
     /// is new, was here this week, last week, 2–4 weeks ago or longer ago.
     /// The phone works this out itself; the server never links two days.
     static func appOpened() {
+        // Without consent nothing is remembered on the phone either.
+        guard enabled else { return }
         let defaults = UserDefaults.standard
         let today = dayString(Date())
         guard defaults.string(forKey: "statsLastPing") != today else { return }
         let last = defaults.object(forKey: "statsLastActive") as? Date
         defaults.set(Date(), forKey: "statsLastActive")
         defaults.set(today, forKey: "statsLastPing")
-        guard enabled else { return }
         send([
             "type": "open",
             "retention": Retention.category(lastActive: last, now: Date()),

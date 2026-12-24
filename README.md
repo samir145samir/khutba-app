@@ -78,7 +78,7 @@ npx wrangler deploy
 
 The Arabic Quran text (Uthmani) and the English translation (Saheeh International) come from [QuranEnc](https://quranenc.com), packaged by [quran-json](https://github.com/risan/quran-json) (CC BY 4.0). The other verified Quran translations come from [QuranEnc](https://quranenc.com), unchanged: German (Frank Bubenheim), Turkish, Persian, Pashto, Dutch and Bengali (Rowwad Translation Center), Urdu (Muhammad Junagarhi), Bosnian (Muhammad Mahanovic), Albanian (Hassan Nahi), Somali (Abdullah Hasan Yaqoub), Indonesian (Ministry of Religious Affairs), French and Spanish (Noor International Center), Swahili (Ali Mohsin Al-Barwani), Hausa (Abu Bakr Jumi), Kurdish (Muhammad Salih Bamoki), Chinese (Muhammad Makeen). Russian: Elmir Kuliev (via Tanzil / quran-json).
 
-## Statistics (anonymous)
+## Statistics (off until the person agrees)
 
 - `/admin` – owner dashboard (password: GitHub secret `ADMIN_KEY`, set on deploy)
 - `/stats` – public live numbers; `/m/<id>` – report for one mosque (from the app: “Mosque report”)
@@ -87,7 +87,7 @@ The Arabic Quran text (Uthmani) and the English translation (Saheeh Internationa
   network, never GPS), feature use, delay, errors, cost. A phone reports only a rough come-back category
   (new / this week / last week / 2–4 weeks / longer) worked out on the phone.
 - What is never stored: names, accounts, IP addresses, where a phone is, which phone was in which mosque,
-  audio. Mosques with fewer than 5 readers are not shown individually. Can be turned off in the app settings.
+  audio. Mosques with fewer than 5 readers are not shown individually. The app asks once after the first khutbah; browser and TV pages are not counted.
 
 ## Own domain
 

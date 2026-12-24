@@ -165,6 +165,10 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         task?.send(.string("{\"type\":\"canHost\",\"value\":\(value)}")) { _ in }
     }
 
+    func setLanguage(_ code: String) {
+        task?.send(.string("{\"type\":\"lang\",\"value\":\"\(code)\"}")) { _ in }
+    }
+
     func disconnect() {
         stopped = true
         heartbeat?.invalidate()
