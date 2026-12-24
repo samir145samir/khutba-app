@@ -1,0 +1,32 @@
+name: Speech engine
+
+# Builds llama.cpp (MIT) for iPhone AND simulator; the official package has no
+# simulator part. Started by hand, once per version. The result is a release
+# of this repository; Packages/LocalSpeech pins it by checksum.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: llama.cpp release, default: b13700 }
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^b[0-9]+$ ]]
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
+          git clone -q --depth 1 -b "$TAG" https://github.com/ggml-org/llama.cpp src
+          cd src && ./build-xcframework.sh ios-sim ios-device > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
+          cd build-apple && ls llama.xcframework && cp ../LICENSE llama.xcframework/LICENSE
+          rm -rf llama.xcframework/*/dSYMs/*.dSYM/Contents/Resources/Relocations || true
+          zip -qry "$GITHUB_WORKSPACE/llama-ios.zip" llama.xcframework
+          cd "$GITHUB_WORKSPACE" && ls -la llama-ios.zip && echo "CHECKSUM $(shasum -a 256 llama-ios.zip | cut -d' ' -f1)"
+          gh release create "engine-$TAG" llama-ios.zip --repo "$GITHUB_REPOSITORY" --title "Speech engine $TAG" --notes "llama.cpp $TAG (MIT) for iPhone and simulator, built by the workflow Speech engine." --latest=false
