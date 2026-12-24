@@ -64,6 +64,10 @@ final class SpeechModel: ObservableObject {
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { if self?.state != .ready { self?.step() } }
         }
+        // Leaving the app in the middle of the test says nothing about the phone.
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.state == .checking { self?.d.set(0, forKey: Key.tries) } }
+        }
         step()
     }
 
@@ -80,7 +84,8 @@ final class SpeechModel: ObservableObject {
 
     func turn(_ on: Bool) {
         guard !frozen, on != wanted else { return }
-        if on && tooOld { state = .tooOld; return }
+        if on && tooWeak { state = .tooOld; return }
+        if on { d.removeObject(forKey: Key.slow); d.set(0, forKey: Key.tries) }
         set(wanted: on)
         if on {
             broken = [:]
@@ -142,10 +147,13 @@ final class SpeechModel: ObservableObject {
         #endif
     }()
 
-    private var tooOld: Bool {
-        // Phones with 3 GB of memory: iOS would close the app.
-        ProcessInfo.processInfo.physicalMemory < 3_500_000_000 || !Self.fastChip || d.string(forKey: Key.slow) == SpeechFiles.version
+    /// No try can change this. (3 GB of memory: iOS would close the app.)
+    var tooWeak: Bool {
+        ProcessInfo.processInfo.physicalMemory < 3_500_000_000 || !Self.fastChip || (frozen && state == .tooOld)
     }
+
+    /// Too weak, or too slow in the test. The person can start the test again.
+    private var tooOld: Bool { tooWeak || d.string(forKey: Key.slow) == SpeechFiles.version }
 
     /// One step at a time; a call in between is made up for at the end.
     private func step() {
@@ -295,6 +303,7 @@ final class SpeechModel: ObservableObject {
             try? FileManager.default.removeItem(at: Self.resume(f))
         }
         hasFiles = Self.complete
+        if !hasFiles { removeFiles() }   // no half download without a delete button
     }
 
     private func removeFiles() {
@@ -341,7 +350,7 @@ final class SpeechModel: ObservableObject {
         let info = ProcessInfo.processInfo
         let held = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
         if app.applicationState != .active || recording { return }   // slowed down by that: once more later
-        if let best, best <= 4.5 { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
+        if let best, best <= 3.5 { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
         // Slow only because it is hot or saves power: it may write (the policy
         // watches it) and is measured again another day.
         if best != nil && held { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
@@ -353,7 +362,6 @@ final class SpeechModel: ObservableObject {
         d.set(0, forKey: Key.tries)
         set(wanted: false)
         restoreLanguage()
-        removeFiles()
         state = .tooOld
     }
 

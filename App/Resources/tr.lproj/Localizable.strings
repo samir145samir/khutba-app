@@ -180,7 +180,8 @@
 "Set khutbah language to Arabic" = "Hutbe dilini Arapça yap";
 "This phone is too old for this. Everything else works as always." = "Bu telefon bunun için çok eski. Diğer her şey her zamanki gibi çalışır.";
 "%lld of 473 MB" = "%lld / 473 MB";
-"Until it is ready, the sound goes to our server as before." = "Hazır olana kadar ses eskisi gibi sunucumuza gider.";
+"Until it is ready, the sound goes to our server as before. Open the app once more after the download." = "Hazır olana kadar ses eskisi gibi sunucumuza gider. İndirme bitince uygulamayı bir kez daha aç.";
+"Your phone was too slow in the test. You can try again." = "Telefonun testte çok yavaştı. Yeniden deneyebilirsin.";
 "Waiting for internet" = "İnternet bekleniyor";
 "Checking…" = "Kontrol ediliyor…";
 "Ready" = "Hazır";

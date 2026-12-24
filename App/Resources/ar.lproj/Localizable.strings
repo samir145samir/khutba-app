@@ -180,7 +180,8 @@
 "Set khutbah language to Arabic" = "ضبط لغة الخطبة على العربية";
 "This phone is too old for this. Everything else works as always." = "هذا الهاتف قديم ولا يدعم هذه الميزة. كل شيء آخر يعمل كالمعتاد.";
 "%lld of 473 MB" = "%lld من 473 ميغابايت";
-"Until it is ready, the sound goes to our server as before." = "إلى أن يصبح جاهزًا، يُرسَل الصوت إلى خادمنا كما كان.";
+"Until it is ready, the sound goes to our server as before. Open the app once more after the download." = "إلى أن يصبح جاهزًا، يُرسَل الصوت إلى خادمنا كما كان. افتح التطبيق مرة أخرى بعد انتهاء التنزيل.";
+"Your phone was too slow in the test. You can try again." = "كان هاتفك بطيئًا جدًا في الاختبار. يمكنك المحاولة مرة أخرى.";
 "Waiting for internet" = "في انتظار الإنترنت";
 "Checking…" = "جارٍ التحقق…";
 "Ready" = "جاهز";

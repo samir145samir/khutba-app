@@ -75,7 +75,7 @@ struct SettingsView: View {
             Toggle(isOn: Binding(get: { speech.wanted }, set: { speech.turn($0) })) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Your phone writes the text")
-                        .foregroundStyle(speech.state == .tooOld ? Theme.tertiary : Theme.text)
+                        .foregroundStyle(speech.state == .tooOld && speech.tooWeak ? Theme.tertiary : Theme.text)
                     if let line = stateLine {
                         line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
                     }
@@ -86,7 +86,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            .disabled(speech.state == .tooOld)
+            .disabled(speech.state == .tooOld && speech.tooWeak)
             if speech.wanted && !isArabic { action("Set khutbah language to Arabic") { speech.setArabic() } }
             if speech.state == .waitingForWiFi { action("Use mobile data") { speech.useMobileData() } }
             if speech.state == .failed { action("Try again") { speech.tryAgain() } }
@@ -119,12 +119,13 @@ struct SettingsView: View {
 
     /// Always says where the sound goes right now.
     private var phoneFooter: LocalizedStringKey {
+        if speech.state == .tooOld && !speech.tooWeak { return "Your phone was too slow in the test. You can try again." }
         if speech.state == .tooOld { return "This phone is too old for this. Everything else works as always." }
         guard speech.wanted else {
             return "Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB."
         }
         guard isArabic else { return "Paused: this works only for Arabic. Right now the sound goes to our server." }
-        guard speech.state == .ready else { return "Until it is ready, the sound goes to our server as before." }
+        guard speech.state == .ready else { return "Until it is ready, the sound goes to our server as before. Open the app once more after the download." }
         return soundIfNeeded
             ? "If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself."
             : "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later."

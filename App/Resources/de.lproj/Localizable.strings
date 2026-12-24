@@ -180,7 +180,8 @@
 "Set khutbah language to Arabic" = "Khutba-Sprache auf Arabisch";
 "This phone is too old for this. Everything else works as always." = "Dafür ist dieses Handy zu alt. Alles andere geht wie immer.";
 "%lld of 473 MB" = "%lld von 473 MB";
-"Until it is ready, the sound goes to our server as before." = "Bis alles bereit ist, geht der Ton wie bisher an unseren Server.";
+"Until it is ready, the sound goes to our server as before. Open the app once more after the download." = "Bis alles bereit ist, geht der Ton wie bisher an unseren Server. Öffne die App nach dem Laden noch einmal kurz.";
+"Your phone was too slow in the test. You can try again." = "Dein Handy war im Test zu langsam. Du kannst es noch einmal versuchen.";
 "Waiting for internet" = "Warte auf Internet";
 "Checking…" = "Wird geprüft…";
 "Ready" = "Bereit";
