@@ -313,12 +313,28 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
 
     // MARK: Host uploads
 
-    enum UploadResult { case ok, notHost, failed(UploadPolicy.Failure) }
+    enum UploadResult {
+        case ok, notHost, failed(UploadPolicy.Failure)
+
+        /// Whatever it answered, it has got what was sent.
+        var reachedServer: Bool { if case .failed(.network) = self { return false } else { return true } }
+    }
 
     /// `chunkID` stays the same when a chunk is sent again, so the server
     /// never counts it twice.
     func upload(wav: Data, chunkID: String, spokenAt: Date, trace: String? = nil) async -> UploadResult {
         await post("audio", body: wav, contentType: "audio/wav", trace: trace, chunkID: chunkID, spokenAt: spokenAt)
+    }
+
+    /// The phone wrote the text itself: only that goes out. `poor`: it could
+    /// not understand this piece (then the text is empty).
+    func sendText(_ said: TimedChunk.Said, seconds: Double, chunkID: String, spokenAt: Date, trace: String? = nil) async -> UploadResult {
+        // The server counts UTF-16 and takes 4000; 22 s of speech have about 400.
+        var text = said.text
+        while text.utf16.count > 4000 { text.removeLast() }
+        let o: [String: Any] = ["text": text, "sec": (min(max(seconds, 0), 60) * 10).rounded() / 10, "poor": said.poor]
+        guard let body = try? JSONSerialization.data(withJSONObject: o) else { return .failed(.status(400)) }
+        return await post("text", body: body, contentType: "application/json", trace: trace, chunkID: chunkID, spokenAt: spokenAt)
     }
 
     /// Test run: marks the start/stop on the server right away (before any speech).

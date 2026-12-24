@@ -1,0 +1,116 @@
+import XCTest
+@testable import KhutbaCore
+
+final class LocalSpeechTests: XCTestCase {
+
+    // MARK: Can the text be trusted?
+
+    func testTrust() {
+        func j(_ t: String, _ sure: Float = -0.1, tokens: Int = 20, sec: Double = 12) -> SpeechTrust.Verdict {
+            SpeechTrust.judge(text: t, sure: sure, tokens: tokens, seconds: sec)
+        }
+        XCTAssertEqual(j("إن الحمد لله نحمده ونستعينه ونستغفره"), .good)
+        XCTAssertEqual(j("", 0, tokens: 0), .good, "silence is not poor sound")
+        XCTAssertEqual(j("إن الحمد لله", SpeechTrust.minSure - 0.01), .poor)
+        XCTAssertEqual(j("إن الحمد لله", .nan), .poor)
+        // The khutbah of Eid begins with nine takbirs.
+        XCTAssertEqual(j(Array(repeating: "الله أكبر", count: 9).joined(separator: " ")), .good)
+        XCTAssertEqual(j(Array(repeating: "إلى آخره", count: 5).joined(separator: " ")), .good)
+        XCTAssertEqual(j("قال ثم " + Array(repeating: "إلى آخره", count: 6).joined(separator: " ")), .poor)
+        XCTAssertEqual(j((0..<100).map { "كلمة\($0)" }.joined(separator: " ")), .poor, "100 words in 12 s")
+    }
+
+    func testRepeats() {
+        XCTAssertEqual(SpeechTrust.repeats(["a", "b", "c"]), 1)
+        XCTAssertEqual(SpeechTrust.repeats(["x", "a", "a", "a"]), 3)
+        XCTAssertEqual(SpeechTrust.repeats(["a", "b", "a", "b", "a", "b", "c"]), 3)
+        XCTAssertEqual(SpeechTrust.repeats([]), 1)
+    }
+
+    // MARK: Phone or server
+
+    private func calm(_ p: inout LocalSpeechPolicy, _ now: TimeInterval) { p.update(hot: false, lowPower: false, behind: 0, now: now) }
+
+    func testHeatGoesToTheServerAndBack() {
+        var p = LocalSpeechPolicy(maySendSound: true)
+        calm(&p, 0)
+        XCTAssertEqual(p.way, .phone)
+        p.update(hot: true, lowPower: false, behind: 0, now: 10)
+        XCTAssertEqual(p.way, .server)
+        XCTAssertEqual(p.trouble, .heat)
+        calm(&p, 20)
+        calm(&p, 130)
+        XCTAssertEqual(p.way, .server, "not cool for two minutes yet")
+        p.update(hot: true, lowPower: false, behind: 0, now: 135)   // hot again: counts from the start
+        calm(&p, 140)
+        calm(&p, 250)
+        XCTAssertEqual(p.way, .server)
+        calm(&p, 260)
+        XCTAssertEqual(p.way, .phone)
+        // The second time it stays with the server.
+        p.update(hot: false, lowPower: false, behind: 21, now: 300)
+        XCTAssertEqual(p.trouble, .slow)
+        calm(&p, 310)
+        calm(&p, 3_000)
+        XCTAssertEqual(p.way, .server)
+    }
+
+    func testLowPowerModeAndErrors() {
+        var p = LocalSpeechPolicy(maySendSound: true)
+        p.update(hot: false, lowPower: true, behind: 0, now: 0)
+        XCTAssertEqual(p.way, .server)
+        var e = LocalSpeechPolicy(maySendSound: true)
+        e.engineFailed()
+        e.engineWorked()
+        calm(&e, 10)
+        calm(&e, 1_000)
+        XCTAssertEqual(e.way, .server, "after an error the server writes until the end")
+    }
+
+    func testAPieceOfNormalLengthIsNotSlow() {
+        var p = LocalSpeechPolicy(maySendSound: true)
+        p.update(hot: false, lowPower: false, behind: LocalSpeechPolicy.maxBehind, now: 0)
+        XCTAssertEqual(p.way, .phone)
+    }
+
+    func testWithoutTheServerNoWayLeadsThere() {
+        var p = LocalSpeechPolicy(maySendSound: false)
+        p.update(hot: true, lowPower: true, behind: 100, now: 0)
+        XCTAssertEqual(p.way, .wait)
+        calm(&p, 1)
+        XCTAssertEqual(p.way, .phone)
+        XCTAssertNil(p.trouble)
+        p.update(hot: false, lowPower: true, behind: 0, now: 2)
+        XCTAssertNil(p.trouble, "low power mode only makes it slower")
+        p.update(hot: false, lowPower: false, behind: 25, now: 3)
+        XCTAssertEqual(p.trouble, .slow)
+        XCTAssertEqual(p.way, .phone)
+        p.update(hot: false, lowPower: false, behind: 12, now: 4)
+        XCTAssertEqual(p.trouble, .slow, "the notice must not flicker")
+        p.update(hot: false, lowPower: false, behind: 5, now: 5)
+        XCTAssertNil(p.trouble)
+        p.engineFailed()
+        XCTAssertEqual(p.way, .phone, "it keeps trying")
+        calm(&p, 6)
+        XCTAssertEqual(p.trouble, .error)
+        p.engineWorked()
+        XCTAssertNil(p.trouble)
+    }
+
+    // MARK: Consent
+
+    func testConsent() {
+        XCTAssertEqual(SendConsent.needed(phoneWrites: false, maySendSound: false), SendConsent.allSound)
+        XCTAssertEqual(SendConsent.needed(phoneWrites: true, maySendSound: true), SendConsent.soundIfNeeded)
+        XCTAssertEqual(SendConsent.needed(phoneWrites: true, maySendSound: false), SendConsent.textOnly)
+        XCTAssertTrue(SendConsent.mustAsk(given: 0, needed: 1))
+        XCTAssertTrue(SendConsent.mustAsk(given: 1, needed: 2))
+        XCTAssertTrue(SendConsent.mustAsk(given: 2, needed: 3))
+        XCTAssertFalse(SendConsent.mustAsk(given: 3, needed: 1))
+        XCTAssertEqual(SendConsent.after(given: 3, agreedTo: 1), 3)
+        XCTAssertEqual(SendConsent.after(given: 0, agreedTo: 2), 2)
+        XCTAssertEqual(SendConsent.migrated(given: 0, oldYes: true), 3)
+        XCTAssertEqual(SendConsent.migrated(given: 0, oldYes: false), 0)
+        XCTAssertEqual(SendConsent.migrated(given: 1, oldYes: true), 1)
+    }
+}

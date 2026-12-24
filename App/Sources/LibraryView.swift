@@ -106,7 +106,8 @@ struct ManuscriptView: View {
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     /// Agreed that text goes to the AI (asked before the first recording).
-    @AppStorage("agreedToSend") private var agreed = false
+    @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
+    private var agreed: Bool { agreedLevel >= SendConsent.textOnly }
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @State private var summarizing = false
     @State private var summaryError: String?

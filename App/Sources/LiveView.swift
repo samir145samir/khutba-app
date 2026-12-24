@@ -8,10 +8,13 @@ struct LiveView: View {
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
-    @AppStorage("agreedToSend") private var agreed = false
+    /// How much may be sent (SendConsent).
+    @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
     @State private var showSettings = false
     @State private var showTV = false
     @State private var showConsent = false
+    /// What the consent on the screen covers.
+    @State private var consentLevel = SendConsent.allSound
     @State private var showCode = false
     @State private var showTextSize = false
     @State private var showLanguage = false
@@ -79,7 +82,8 @@ struct LiveView: View {
         #if DEBUG
         .onAppear {
             // For the screenshots of the build.
-            if UserDefaults.standard.bool(forKey: "showConsent") { showConsent = true }
+            if UserDefaults.standard.bool(forKey: "showConsent") { askConsent() }
+            if UserDefaults.standard.bool(forKey: "showSettings") { showSettings = true }
             if UserDefaults.standard.bool(forKey: "showCode") { showCode = true }
             if UserDefaults.standard.bool(forKey: "showTV") { showTV = true }
             if UserDefaults.standard.bool(forKey: "showStatsQuestion") { askStats = true }
@@ -103,8 +107,8 @@ struct LiveView: View {
             LanguageSheet(language: Binding(get: { targetLang }, set: { targetLang = $0; session.changeLanguage() }))
         }
         .fullScreenCover(isPresented: $showConsent) {
-            ConsentView(agree: {
-                agreed = true
+            ConsentView(level: consentLevel, agree: {
+                agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: consentLevel)
                 showConsent = false
                 Task { await session.startRecording() }
             }, notNow: {
@@ -113,6 +117,11 @@ struct LiveView: View {
                 if session.isRunning { session.readAlong() }
             })
         }
+    }
+
+    private func askConsent() {
+        consentLevel = SpeechModel.shared.consentNeeded
+        showConsent = true
     }
 
     private func leaveSaved() {
@@ -242,7 +251,9 @@ struct LiveView: View {
     /// sends the audio, the others keep a backup and take over if it stops.
     private var bigButton: some View {
         Button {
-            if agreed { Task { await session.startRecording() } } else { showConsent = true }
+            // Asked again only when more would be sent now than was agreed to.
+            if SendConsent.mustAsk(given: agreedLevel, needed: SpeechModel.shared.consentNeeded) { askConsent() }
+            else { Task { await session.startRecording() } }
         } label: {
             VStack(spacing: 8) {
                 Image(systemName: "translate")
@@ -270,6 +281,7 @@ struct LiveView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
         .animation(.easeOut(duration: 0.25), value: session.problem)
         .animation(.easeOut(duration: 0.25), value: session.soundTooPoor)
+        .animation(.easeOut(duration: 0.25), value: session.onPhone)
     }
 
     /// In the place of the tab bar: the only way out, and it asks first.
@@ -294,7 +306,16 @@ struct LiveView: View {
     /// What is happening right now, in one word or two.
     private var statusWord: LocalizedStringKey {
         if session.isDemo { return "Sample khutbah, no microphone" }
-        if session.wantsToHost { return session.problem == .call ? "Microphone in use" : "Listening…" }
+        if session.wantsToHost {
+            if session.problem == .call { return "Microphone in use" }
+            guard session.isHost else { return "Listening…" }
+            switch session.onPhone {
+            case .sending: return "Listening · sound is being sent"
+            case .back: return "Your phone writes the text again"
+            case .hot: return "Paused"
+            case .off, .writing, .slow, .failing: return "Listening…"
+            }
+        }
         switch session.status {
         case .live: return session.isRunning ? "Live" : "Paused"
         case .waiting: return "Waiting for the khutbah"
@@ -304,7 +325,12 @@ struct LiveView: View {
     }
 
     private var isActive: Bool {
-        session.wantsToHost ? session.problem != .call && session.problem != .offline : session.status == .live && (session.isRunning || session.isDemo)
+        session.wantsToHost ? session.problem != .call && session.problem != .offline && session.onPhone != .hot : session.status == .live && (session.isRunning || session.isDemo)
+    }
+
+    /// The person let the phone write the text, and that changed just now.
+    private var tellsAboutSound: Bool {
+        session.isHost && session.wantsToHost && (session.onPhone == .sending || session.onPhone == .back)
     }
 
     private var readingHeader: some View {
@@ -316,10 +342,12 @@ struct LiveView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.text)
                 Group {
-                    if isActive && session.listeners > 1 && !session.isDemo { Text("\(session.listeners) people reading") } else { Text(statusWord) }
+                    // That sound goes out comes before the number of readers: never hidden.
+                    if isActive && session.listeners > 1 && !session.isDemo && !tellsAboutSound { Text("\(session.listeners) people reading") } else { Text(statusWord) }
                 }
                 .font(.footnote)
                 .foregroundStyle(Theme.secondary)
+                .lineLimit(tellsAboutSound ? 2 : 1)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.8)
@@ -355,7 +383,18 @@ struct LiveView: View {
                 ? "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker."
                 : "The sound is not clear enough to translate right now."
         }
-        return session.problem?.text(recording: session.wantsToHost)
+        return session.problem?.text(recording: session.wantsToHost) ?? phoneWarning
+    }
+
+    /// Only when no sound may be sent: then the text pauses or comes late.
+    private var phoneWarning: LocalizedStringKey? {
+        guard session.isHost, session.wantsToHost else { return nil }
+        switch session.onPhone {
+        case .hot: return "Your phone is too hot. The text goes on when it has cooled down."
+        case .slow: return "Your phone needs more time. The text comes later."
+        case .failing: return "Your phone cannot write the text right now. It keeps trying."
+        case .off, .writing, .sending, .back: return nil
+        }
     }
 
     private func warningBar(_ text: LocalizedStringKey) -> some View {
@@ -704,7 +743,7 @@ struct TextSizeSlider: View {
     private var slider: some View {
         HStack(spacing: 14) {
             Text(verbatim: "A").font(.system(size: 15, weight: .semibold))
-            Slider(value: $scale, in: 0.8...2.4, step: 0.1) { Text("Text size") }
+            Slider(value: $scale, in: 0.8...2.4) { Text("Text size") }
             Text(verbatim: "A").font(.system(size: 28, weight: .semibold))
         }
         .foregroundStyle(Theme.text)
@@ -727,7 +766,7 @@ extension LiveSession.Problem {
         case .noPosition: return "Your position is not found yet. The app keeps trying."
         case .imprecise: return "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings."
         case .micFailed: return "The microphone could not be started. Please try again."
-        case .noServer: return "No server is set up yet. Turn on Demo mode in Settings to try the app."
+        case .noServer: return "No server is set up yet. Play the sample khutbah in Settings to try the app."
         }
     }
 }

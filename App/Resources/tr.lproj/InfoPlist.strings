@@ -1,3 +1,3 @@
-"NSMicrophoneUsageDescription" = "“Çevir”e dokunduğunda Open Khutbah hutbeyi dinler ve çevrilmesi için sesi sunucumuza gönderir.";
+"NSMicrophoneUsageDescription" = "“Çevir”e dokunduğunda Open Khutbah hutbeyi dinler ve çevrilmesi için sesi sunucumuza gönderir. Metni telefonun yazıyorsa ses yalnızca gerekirse ve sen izin verdiysen gönderilir.";
 "NSLocationWhenInUseUsageDescription" = "Open Khutbah, bulunduğun camideki canlı hutbeyi bulmak için konumunu kullanır.";
 "FindMosque" = "Kesin konumun, birbirine yakın camileri ayırt etmeyi sağlar.";
