@@ -11,6 +11,11 @@ on:
       budget:
         description: Stop at this many US dollars
         default: "1.50"
+      script:
+        description: Which test
+        type: choice
+        options: [compare, reference_en]
+        default: compare
 
 permissions:
   contents: read
@@ -40,7 +45,8 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           LAB_BUDGET_USD: ${{ inputs.budget }}
-        run: node --experimental-strip-types compare.mjs "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
+          SCRIPT: ${{ inputs.script }}
+        run: node --experimental-strip-types "$SCRIPT.mjs" "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
       - if: always()
         run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out compare.enc backend/lab/results-key.pem
       - uses: actions/upload-artifact@v4
