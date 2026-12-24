@@ -14,7 +14,7 @@ on:
       script:
         description: Which test
         type: choice
-        options: [compare, reference_en]
+        options: [compare, reference_en, turkish_openai]
         default: compare
 
 permissions:
