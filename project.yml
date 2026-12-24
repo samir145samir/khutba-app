@@ -20,7 +20,8 @@ targets:
   KhutbaLive:
     type: application
     platform: iOS
-    scheme: {}
+    scheme:
+      testTargets: [KhutbaLiveUITests]
     sources:
       - App/Sources
       - path: App/Resources
@@ -57,3 +58,14 @@ targets:
         KL_BACKEND_URL: https://openkhutbah.com
         KL_APP_TOKEN: ""
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+  KhutbaLiveUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [App/UITests]
+    dependencies:
+      - target: KhutbaLive
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.khutbalive.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KhutbaLive

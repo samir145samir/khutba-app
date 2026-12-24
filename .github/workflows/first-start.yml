@@ -1,0 +1,44 @@
+name: First start
+
+# The app freshly installed, operated like a person does (App/UITests).
+on:
+  push:
+    branches: [main]
+    paths: ["App/**", "Packages/**", "project.yml", ".github/workflows/first-start.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: first-start
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test on the Release build
+        run: |
+          set -o pipefail
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
+          brew install xcodegen; xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild test -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Release \
+            -destination "id=$UDID" -resultBundlePath out.xcresult -derivedDataPath build/ui \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -80
+      - name: Publish the pictures (branch first-start-output)
+        if: always()
+        run: |
+          mkdir -p /tmp/out /tmp/att
+          xcrun xcresulttool export attachments --path out.xcresult --output-path /tmp/att || true
+          cp /tmp/att/* /tmp/out/ 2>/dev/null || true
+          cd /tmp/out && echo "$GITHUB_SHA" > COMMIT
+          git init -q -b first-start-output
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A; git commit -qm "First start of ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" first-start-output
