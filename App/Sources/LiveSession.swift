@@ -177,21 +177,23 @@ final class LiveSession: ObservableObject {
                 if client == nil { status = .noSession }
                 return false
             }
-            if placeName == nil || startedWhere == nil || here.distance(from: startedWhere!) > 150 {
-                if create {
-                    // The microphone already listens, so nothing is lost here.
-                    let p = await Self.namePlace(here)
-                    placeName = p?.name; placeIsMosque = p?.isMosque ?? false
-                } else {
-                    Task {
-                        let p = await Self.namePlace(here)
-                        if mine == self.search { self.placeName = p?.name; self.placeIsMosque = p?.isMosque ?? false }
-                    }
-                }
+            // Apple Maps is asked for the name only where this phone records.
+            if create, placeName == nil || startedWhere == nil || here.distance(from: startedWhere!) > 150 {
+                // The microphone already listens, so nothing is lost here.
+                let p = await Self.namePlace(here)
+                placeName = p?.name; placeIsMosque = p?.isMosque ?? false
             }
-            let res = try await Directory.locate(config, lat: here.coordinate.latitude, lon: here.coordinate.longitude,
-                                                 create: create, place: placeName, isMosque: placeIsMosque)
+            let lat = here.coordinate.latitude, lon = here.coordinate.longitude
+            let res: LocateResult
+            if create {
+                res = try await Directory.locate(config, lat: lat, lon: lon, create: true, place: placeName, isMosque: placeIsMosque)
+            } else {
+                // Whoever only reads keeps the exact position on the phone.
+                res = try await Directory.find(config, lat: lat, lon: lon)
+            }
             if overtaken() { return true }
+            // The name belongs to the khutbah recorded before, not to this one.
+            if !create, let found = res.session, found != sessionID { placeName = nil; placeIsMosque = false }
             if problem == .offline || problem == .noPosition || problem == .imprecise || problem == .server { problem = nil }
             guard let sid = res.session else {
                 // A vague position must not take the running text away.
@@ -229,6 +231,18 @@ final class LiveSession: ObservableObject {
         }
         if client == nil { status = .noSession }
         return false
+    }
+
+    /// Read along first, now this phone records: the name for the archive.
+    private func nameRecordingPlace() {
+        guard placeName == nil, let here = startedWhere else { return }
+        let mine = search
+        Task { [weak self] in
+            let p = await Self.namePlace(here)
+            guard let self, mine == self.search, self.placeName == nil else { return }
+            self.placeName = p?.name
+            self.placeIsMosque = p?.isMosque ?? false
+        }
     }
 
     /// The button under "too imprecise": iOS asks for the exact position.
@@ -352,6 +366,7 @@ final class LiveSession: ObservableObject {
         if let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
             placed = true
             client.setCanHost(true)
+            if !joinedByCode { nameRecordingPlace() }
             return
         }
         lookTask?.cancel()

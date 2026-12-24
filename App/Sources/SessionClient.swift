@@ -42,9 +42,56 @@ struct LocateResult: Decodable {
 }
 
 enum Directory {
-    /// Finds the live session within reach of this position; with `create`
-    /// a new one is opened when there is none (used when starting to record).
-    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil, isMosque: Bool = false) async throws -> LocateResult {
+    /// A khutbah around the cell this phone asked for.
+    private struct Nearby: Decodable {
+        let session: String
+        let live: Bool
+        let lat: Double
+        let lon: Double
+    }
+    private struct NearbyAnswer: Decodable { let near: [Nearby] }
+
+    /// The server's JOIN_RADIUS_M (backend/src/directory.ts).
+    private static let joinRadius: Double = 150
+
+    /// For reading along: the server learns only a cell of about 1 km and names
+    /// the khutbahs around it. Which one is here is decided on this phone, by
+    /// the same rule as nearest() in backend/src/directory.ts.
+    static func find(_ config: ServerConfig, lat: Double, lon: Double) async throws -> LocateResult {
+        let cell: [Double] = [(lat * 100).rounded() / 100, (lon * 100).rounded() / 100]
+        let (data, status) = try await ask(config, body: ["cell": cell])
+        if status == 200, let answer = try? JSONDecoder().decode(NearbyAnswer.self, from: data) {
+            return pick(answer.near, lat: lat, lon: lon)
+        }
+        // 400 (or no list) is a server from before 25 Dec 2026: it needs the position.
+        guard status == 200 || status == 400 else { throw URLError(.badServerResponse) }
+        return try await locate(config, lat: lat, lon: lon, create: false)
+    }
+
+    /// Within reach, one that runs right now before one that is over, then the nearest.
+    private static func pick(_ list: [Nearby], lat: Double, lon: Double) -> LocateResult {
+        var best: Nearby?
+        var bestDistance = Double.infinity
+        for k in list {
+            let d = meters(lat, lon, k.lat, k.lon)
+            guard d <= joinRadius else { continue }
+            let better: Bool
+            if let b = best, b.live != k.live { better = k.live } else { better = d < bestDistance }
+            if better { best = k; bestDistance = d }
+        }
+        return LocateResult(session: best?.session, live: best?.live)
+    }
+
+    /// The same formula as distanceMeters() on the server.
+    private static func meters(_ aLat: Double, _ aLon: Double, _ bLat: Double, _ bLon: Double) -> Double {
+        let rad = Double.pi / 180
+        let y = sin((bLat - aLat) * rad / 2)
+        let x = sin((bLon - aLon) * rad / 2)
+        let h = y * y + cos(aLat * rad) * cos(bLat * rad) * x * x
+        return 2 * 6_371_000 * asin(min(1, h.squareRoot()))
+    }
+
+    private static func ask(_ config: ServerConfig, body: [String: Any]) async throws -> (data: Data, status: Int) {
         guard let url = config.baseURL?.appendingPathComponent("v1/locate") else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -52,13 +99,21 @@ enum Directory {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        return (data, (resp as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    /// Finds the live session within reach of this position; with `create`
+    /// a new one is opened when there is none (used when starting to record).
+    /// Sends the exact position, so only for the phone that records.
+    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil, isMosque: Bool = false) async throws -> LocateResult {
         var body: [String: Any] = ["lat": lat, "lon": lon, "create": create, "stats": Analytics.enabled]
         // Mosque name for the statistics (only sent by the phone that records,
         // and never a street).
         if create, Analytics.enabled, isMosque, let place { body["place"] = place; body["mosque"] = true }
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let (data, status) = try await ask(config, body: body)
+        guard status == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(LocateResult.self, from: data)
     }
 
