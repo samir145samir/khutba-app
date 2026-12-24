@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 70
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -198,6 +198,37 @@ jobs:
           done
           shoot 33-saved light "${L[@]}" -showState saved
           shoot 33-saved-ar dark "${L[@]}" -showState saved -AppleLanguages "(ar)" -targetLang ar
+
+          # The phone writes the text itself: settings, status, consent, saved.
+          AR=(-AppleLanguages "(ar)" -targetLang ar); TR=(-AppleLanguages "(tr)" -AppleLocale tr_TR)
+          P=("${L[@]}" -phoneWrites YES -sourceLang ar)
+          shoot 41-settings-off-de dark "${L[@]}" -showSettings YES -speechState off "${DE[@]}"
+          shoot 41-settings-files-de dark "${L[@]}" -showSettings YES -speechState files "${DE[@]}"
+          shoot 41-settings-old-de dark "${L[@]}" -showSettings YES -speechState old "${DE[@]}"
+          shoot 41-settings-nospace-de dark "${L[@]}" -showSettings YES -speechState nospace "${DE[@]}"
+          for S in loading wifi ready failed; do shoot "41-settings-$S-de" dark "${P[@]}" -showSettings YES -speechState $S "${DE[@]}"; done
+          shoot 41-settings-nosound-de dark "${P[@]}" -showSettings YES -speechState ready -soundIfNeeded NO "${DE[@]}"
+          shoot 41-settings-other-de dark "${L[@]}" -phoneWrites YES -sourceLang tr -showSettings YES -speechState ready "${DE[@]}"
+          shoot 42-settings-off light "${L[@]}" -showSettings YES -speechState off
+          for S in loading ready; do
+            shoot "42-settings-$S" light "${P[@]}" -showSettings YES -speechState $S
+            shoot "42-settings-$S-ar" dark "${P[@]}" -showSettings YES -speechState $S "${AR[@]}"
+            shoot "42-settings-$S-tr" light "${P[@]}" -showSettings YES -speechState $S "${TR[@]}"
+          done
+          for S in sending back hot slow failing; do shoot "43-live-$S-de" dark "${L[@]}" -showState $S "${DE[@]}"; done
+          shoot 43-live-sending light "${L[@]}" -showState sending
+          shoot 43-live-sending-ar dark "${L[@]}" -showState sending "${AR[@]}"
+          for S in YES NO; do
+            shoot "44-consent-sound-$S-de" dark "${P[@]}" -speechState ready -soundIfNeeded $S -showConsent YES "${DE[@]}"
+            shoot "44-consent-sound-$S" light "${P[@]}" -speechState ready -soundIfNeeded $S -showConsent YES
+            shoot "44-consent-sound-$S-ar" dark "${P[@]}" -speechState ready -soundIfNeeded $S -showConsent YES "${AR[@]}"
+          done
+          shoot 45-saved-sound-de dark "${L[@]}" -showState savedShort -soundSent 360 "${DE[@]}"
+          shoot 45-saved-nosound light "${L[@]}" -showState savedShort -soundSent 0
+          xcrun simctl ui "$UDID" content_size accessibility-large || true
+          shoot 46-large-settings-de light "${P[@]}" -showSettings YES -speechState ready "${DE[@]}"
+          shoot 46-large-sending-de light "${L[@]}" -showState sending "${DE[@]}"
+          xcrun simctl ui "$UDID" content_size large || true
           xcrun simctl ui "$UDID" appearance light
 
           # Browser reading and the mosque TV page (served by the local server).
@@ -230,6 +261,31 @@ jobs:
           UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v][0])")
           xcrun simctl privacy "$UDID" grant microphone app.khutbalive.ios
           node backend/e2e/app-test.mjs "$UDID"
+
+      - name: Speech model for the phone (two pinned files, 473 MB)
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: speech-model
+          key: speech-model-b136349f147af4160b079e667e00601eda37a4a8
+      - name: Load and check the speech model
+        run: |
+          mkdir -p speech-model && cd speech-model
+          BASE=https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8
+          for F in cohere-transcribe-2.0-nano-Q8_0.gguf mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf; do
+            [ -s "$F" ] || curl -fsSL --retry 5 -o "$F" "$BASE/$F"
+          done
+          printf '%s  %s\n' \
+            f74c2d3aad7fd4d21a35d4f073c52f773174f23f08e45714310defbc5ca711b7 cohere-transcribe-2.0-nano-Q8_0.gguf \
+            8d63b09ac86cea21f190e35a3e7dabd0a1357499590fa9c7984c6e72c51ef90c mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf | shasum -a 256 -c -
+
+      # The real model in the real app; no sound may leave it (backend/e2e/local-test.mjs).
+      - name: The phone writes the text itself
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v][0])")
+          xcrun simctl privacy "$UDID" grant microphone app.khutbalive.ios
+          afconvert -f WAVE -d LEI16@16000 -c 1 backend/public/assets/khutba.mp3 "$RUNNER_TEMP/khutba.wav"
+          node backend/e2e/local-test.mjs "$UDID" "$PWD/speech-model" "$RUNNER_TEMP/khutba.wav"
 
       - name: Build unsigned device app (.ipa for Sideloadly)
         run: |
