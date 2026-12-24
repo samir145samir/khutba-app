@@ -45,7 +45,7 @@ def score():
     import comet,sacrebleu; P=json.load(open(f'{W}/out.json'))['en']
     c=lambda t: re.sub(r'\s+',' ',re.sub(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFEFF﴿﴾]+|\(\s*\)','',t.replace('ﷺ',''))).strip()
     P=[p for p in P if len(c(p['en']))>30]; m=comet.load_from_checkpoint(comet.download_model('Unbabel/wmt22-comet-da')); out={}
-    for k in ['server','hy3','hy3s','milmmt4','plamo2','jais4','plamo8','index9']:
+    for k in ['server','hy3','hy3s','milmmt4','plamo2','jais4','plamo8','index9','hy30','gemma31']:
         Q=[p for p in P if k in p]
         if not Q: continue
         h=[c(p[k]) for p in Q]; r=[c(p['en']) for p in Q]; out[k]=m.predict([dict(src=p['ar'],mt=a,ref=b) for p,a,b in zip(Q,h,r)],batch_size=32,gpus=1,progress_bar=False).scores
