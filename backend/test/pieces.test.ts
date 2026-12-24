@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstPiece, firstSentence } from "../src/pieces.ts";
+import { firstPiece, firstSentence, readPhonePiece } from "../src/pieces.ts";
 
 test("short text stays whole", () => assert.deepEqual(firstPiece("a b c", 100), ["a b c", ""]));
 test("long text is cut after a sentence and nothing is lost", () => {
@@ -16,4 +16,30 @@ test("text without spaces still ends", () => assert.equal(firstPiece("x".repeat(
 test("first sentence alone, nothing lost", () => {
   assert.deepEqual(firstSentence("واحد. اثنان؟ ثلاثة"), ["واحد.", "اثنان؟ ثلاثة"]);
   assert.deepEqual(firstSentence("بلا نهاية"), ["بلا نهاية", ""]);
+});
+
+const body = (o: unknown) => readPhonePiece(JSON.stringify(o));
+
+test("text from the phone is taken as it is, with the same cleaning as our own", () => {
+  assert.deepEqual(body({ text: " أما بعد،  فاتقوا الله ", sec: 14.2, poor: false }), { text: "أما بعد، فاتقوا الله", sec: 14.2, poor: false });
+  assert.deepEqual(body({ text: "", sec: 0 }), { text: "", sec: 0, poor: false });
+  assert.equal(body({ text: "اشتركوا في القناة", sec: 9, poor: false })?.text, "");
+  assert.equal(body({ text: Array(8).fill("سبحان الله").join(" "), sec: 9, poor: false })?.text, "سبحان الله");
+});
+
+test("a piece the phone did not understand never carries words", () =>
+  assert.deepEqual(body({ text: "كلام غير مفهوم", sec: 12, poor: true }), { text: "", sec: 12, poor: true }));
+
+test("invisible characters are removed, vowel signs and the joiner stay", () => {
+  assert.equal(body({ text: "الله\u0000\u202E أكبر\u2028كبيرا\u200B\uFEFF\uD800", sec: 5, poor: false })?.text, "الله أكبر كبيرا");
+  assert.equal(body({ text: "بِسْمِ اللَّهِ می\u200Cخواهم", sec: 5, poor: false })?.text, "بِسْمِ اللَّهِ می\u200Cخواهم");
+});
+
+test("everything else is refused", () => {
+  for (const o of [null, [], "text", {}, { text: "a" }, { text: 5, sec: 5 }, { text: "a", sec: "5" }, { text: "a", sec: -1 }, { text: "a", sec: 61 }, { text: "a", sec: null },
+    { text: "a", sec: 5, poor: "yes" }, { text: "a", sec: 5, poor: null }, { text: "ا".repeat(4001), sec: 60, poor: false }]) assert.equal(body(o), null, JSON.stringify(o)?.slice(0, 40));
+  assert.equal(readPhonePiece("{"), null);
+  assert.equal(readPhonePiece(""), null);
+  assert.equal(readPhonePiece(JSON.stringify({ text: "", sec: 5, x: "y".repeat(40_000) })), null);
+  assert.ok(readPhonePiece(`{"text":"${"\\u0627\\u0628".repeat(2000)}","sec":60,"poor":false}`));
 });

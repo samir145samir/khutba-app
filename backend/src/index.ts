@@ -6,6 +6,8 @@
  *   POST /v1/summarize           { segments } -> summary (khutbahs whose session expired)
  *   GET  /v1/session/:id/ws      WebSocket: live text for everyone
  *   POST /v1/session/:id/audio   audio/wav chunk from the current host
+ *   POST /v1/session/:id/text    { text, sec, poor } the same chunk, recognized on
+ *                                the phone (one phone may switch between the two)
  *   POST /v1/session/:id/end     host stopped: translate what is left
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
  *   GET  /v1/code?c=ABC123       code on the TV -> session (running now?)
@@ -43,7 +45,7 @@ function sameSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 
-const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|end|state|summary|testmark)$/;
+const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|text|end|state|summary|testmark)$/;
 
 export default {
   /** Cron (wrangler.toml): Friday evening report as a push message. */
