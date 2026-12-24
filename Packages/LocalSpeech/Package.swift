@@ -10,8 +10,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "llama",
-            url: "https://github.com/samir145samir/khutba-app/releases/download/engine-b13700/llama-ios.zip",
-            checksum: "9d0461f97a046e1b8d93aa548745a9e45fc22e11c2dfa4df70dcef65291438d3"),
+            url: "https://github.com/samir145samir/khutba-app/releases/download/engine-b13700-2/llama-ios.zip",
+            checksum: "8ee55a5a633cd6a54f9d60a5d90427aa608906b314ae8d633eea0793bfbfbb7f"),
         .target(name: "CSpeech", dependencies: ["llama"]),
     ]
 )
