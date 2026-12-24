@@ -90,6 +90,8 @@ struct GuideScreen<Picture: View, Details: View>: View {
 
 /// Asked once, before the microphone is ever used. Nothing is sent before.
 struct ConsentView: View {
+    /// What this yes covers (SendConsent).
+    let level: Int
     let agree: () -> Void
     let notNow: () -> Void
 
@@ -101,15 +103,26 @@ struct ConsentView: View {
                         second: "Not now", secondAction: notNow) {
                 Color.clear
             } details: {
-                Text("The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text.")
-                    .font(.title3).foregroundStyle(Theme.text)
-                Text("We do not store the sound. Everyone in the mosque can read the text.")
+                Text(what).font(.title3).foregroundStyle(Theme.text)
+                Text(level == SendConsent.textOnly ? "Everyone in the mosque can read the text."
+                     : "We do not store the sound. Everyone in the mosque can read the text.")
                     .font(.title3).foregroundStyle(Theme.text)
                 Text("Please ask the imam if he agrees.").foregroundStyle(Theme.secondary)
                     + Text(verbatim: " ")
                     + Text("[Privacy policy](https://openkhutbah.com/privacy)").underline()
             }
             .tint(Theme.text)
+        }
+    }
+
+    private var what: LocalizedStringKey {
+        switch level {
+        case SendConsent.textOnly:
+            return "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated."
+        case SendConsent.soundIfNeeded:
+            return "Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up, the sound goes there too, and to Cloudflare."
+        default:
+            return "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text."
         }
     }
 }

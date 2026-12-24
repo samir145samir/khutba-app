@@ -724,7 +724,7 @@ final class LiveSession: ObservableObject {
         testMarked = false
         if run != nil, let code = shareLinks?.code { testCode = code }
         markTestStart(uploading)
-        let writer = startWriter(stream, uploading: uploading)
+        let phone = startWriter(stream, uploading: uploading)
 
         // Uploads strictly one after another, so the text stays in order.
         // The connection is kept here too, so the last chunk still goes out
@@ -736,7 +736,7 @@ final class LiveSession: ObservableObject {
             defer { self?.uploadsRunning -= 1 }
             await previous?.value
             var known: SessionClient?
-            for await chunk in writer?.pieces ?? stream {
+            for await chunk in phone?.pieces ?? stream {
                 if known == nil { known = self?.client }
                 guard let client = known else { continue }
                 if chunk.handOver {
@@ -753,7 +753,7 @@ final class LiveSession: ObservableObject {
                 }
                 var said = chunk.said
                 // Never sound that must stay on the phone.
-                if let writer, said == nil, !writer.maySendSound { continue }
+                if let phone, said == nil, !phone.maySendSound { continue }
                 var wav = said == nil ? WAVEncoder.encode(chunk.samples) : Data()
                 let id = UUID().uuidString.lowercased()
                 let first = Date()
@@ -783,9 +783,9 @@ final class LiveSession: ObservableObject {
                         }
                         self?.pipe?.setUploading(false, gap: nil)
                         break sending
-                    case .failed(.status(404)) where said != nil && writer?.maySendSound == true:
+                    case .failed(.status(404)) where said != nil && phone?.maySendSound == true:
                         // An old server that takes no texts: the sound, as before.
-                        writer?.giveUp()
+                        phone?.giveUp()
                         said = nil
                         wav = WAVEncoder.encode(chunk.samples)
                         continue sending
@@ -979,6 +979,15 @@ final class LiveSession: ObservableObject {
         case "finished": following = false; status = .noSession; finished = Finished(manuscript: nil, reason: .silence)
         case "interrupted": following = false; status = .noSession; interrupted = true
         case "reading": text(); following = true; wantsToHost = true; isRunning = true; listeners = 38
+        case "sending", "back", "hot", "slow", "failing":
+            text(); following = true; wantsToHost = true; isHost = true; isRunning = true; listeners = 38
+            switch state {
+            case "sending": onPhone = .sending
+            case "back": onPhone = .back
+            case "hot": onPhone = .hot
+            case "slow": onPhone = .slow
+            default: onPhone = .failing
+            }
         case "quiet": text(); following = true; wantsToHost = true; isRunning = true; listeners = 38; starts += 1
         case "saved", "savedWriting", "savedOffline", "savedShort":
             text()
@@ -994,7 +1003,8 @@ final class LiveSession: ObservableObject {
                                                    place: "Panoramastraße, Berlin", segments: segments,
                                                    summary: state == "saved" ? summary : nil,
                                                    summarizedCount: segments.count, lang: Languages.currentTarget), state: state)
-            finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38)
+            finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38,
+                                soundSent: UserDefaults.standard.object(forKey: "soundSent") == nil ? nil : UserDefaults.standard.double(forKey: "soundSent"))
         case "running": following = false; status = .live; isRunning = true
         default: break
         }

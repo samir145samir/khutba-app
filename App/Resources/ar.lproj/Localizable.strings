@@ -1,24 +1,17 @@
 "A short summary with the main lessons of this khutbah." = "ملخص قصير لأهم دروس هذه الخطبة.";
 "AI summary" = "ملخص بالذكاء الاصطناعي";
-"About" = "حول التطبيق";
 "Advanced" = "متقدم";
 "Continue" = "متابعة";
 "Copy" = "نسخ";
 "Copy text" = "نسخ النص";
 "Create summary" = "إنشاء ملخص";
-"Demo mode" = "وضع العرض التجريبي";
-"Display" = "العرض";
 "Done" = "تم";
 "Every khutbah you follow is saved here automatically, with an AI summary, ready to read again or share." = "كل خطبة تتابعها تُحفظ هنا تلقائيًا مع ملخص بالذكاء الاصطناعي، لتقرأها مجددًا أو تشاركها.";
-"Everyone in the mosque can read in their own language. The khutbah language is used when your phone records; “Detect automatically” works for most khutbahs." = "يمكن لكل من في المسجد القراءة بلغته. تُستخدم لغة الخطبة عندما يسجّل هاتفك؛ و«الاكتشاف التلقائي» يناسب معظم الخطب.";
 "Khutbah" = "خطبة";
 "Khutbah language" = "لغة الخطبة";
 "Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc." = "ترجمات الخطبة من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء. آيات القرآن: ترجمات موثّقة من QuranEnc.";
-"Languages" = "اللغات";
 "Live" = "مباشر";
 "No khutbahs yet" = "لا توجد خطب بعد";
-"Plays a sample khutbah without using the microphone." = "يعرض خطبة تجريبية دون استخدام الميكروفون.";
-"Quran text and the verified Quran translations come from QuranEnc (Russian: Elmir Kuliev via Tanzil) and are stored on your phone. Translations of the khutbah itself are made by AI and can contain mistakes." = "نص القرآن والترجمات الموثّقة مصدرها QuranEnc (الروسية: إلمير كولييف عبر تنزيل) ومحفوظة على هاتفك. ترجمات الخطبة نفسها من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء.";
 "Read along" = "تابع القراءة";
 "Server address" = "عنوان الخادم";
 "Settings" = "الإعدادات";
@@ -38,7 +31,6 @@
 "Waiting for the khutbah" = "في انتظار الخطبة";
 "Sample khutbah, no microphone" = "خطبة تجريبية، دون ميكروفون";
 "%lld people reading" = "%lld يقرؤون";
-"No server is set up yet. Turn on Demo mode in Settings to try the app." = "لم يتم إعداد خادم بعد. فعّل وضع العرض التجريبي في الإعدادات لتجربة التطبيق.";
 "Could not reach the server. Check your internet connection." = "تعذّر الوصول إلى الخادم. تحقق من اتصالك بالإنترنت.";
 "Location is off. The app needs it once to find the khutbah where you are." = "الموقع متوقف. يحتاجه التطبيق مرة واحدة للعثور على الخطبة حيث أنت.";
 "Your position could not be found. Try again in a moment." = "تعذّر تحديد موقعك. حاول مرة أخرى بعد قليل.";
@@ -69,11 +61,11 @@
 "Search" = "بحث";
 "Translate" = "ترجمة";
 "Tap when the khutbah begins" = "اضغط عندما تبدأ الخطبة";
-"Location is off." = "الموقع مغلق.";
+"Location is off." = "الموقع متوقف.";
 "Open Settings" = "فتح الإعدادات";
 
 "Listening…" = "يستمع…";
-"The microphone is in use, for example by a call. Listening continues afterwards." = "الميكروفون قيد الاستخدام، مثلا بسبب مكالمة. ستستمر الترجمة تلقائيا بعد ذلك.";
+"The microphone is in use, for example by a call. Listening continues afterwards." = "الميكروفون قيد الاستخدام، مثلًا بسبب مكالمة. سيُستأنف الاستماع تلقائيًا بعد ذلك.";
 "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker." = "الصوت غير واضح بما يكفي للترجمة. يرجى تقريب الهاتف من مكبر الصوت.";
 
 /* Guided through the khutbah: consent, hints, states, end */
@@ -104,15 +96,12 @@
 "Undo" = "تراجع";
 "Nothing found" = "لا توجد نتائج";
 "This is how the khutbah looks." = "هكذا تظهر الخطبة.";
-"Counts how many phones read along, in which languages and cities, and in which mosque a khutbah starts. No name, no account, nothing of what you read. As long as this is off, neither your phone nor the mosque where you start a khutbah is counted." = "تُحصي عدد الهواتف التي تتابع القراءة وبأي لغات وفي أي مدن، وفي أي مسجد تبدأ الخطبة. لا اسم ولا حساب ولا شيء مما تقرؤه. عند إيقافها لا يُحصى هاتفك ولا المسجد الذي تبدأ فيه خطبة.";
 "Help" = "المساعدة";
 "Questions and answers" = "أسئلة وأجوبة";
 "Write to us" = "راسلنا";
 "Translated live with Open Khutbah. An AI made the translation, it can contain mistakes." = "تُرجمت مباشرةً باستخدام Open Khutbah. الترجمة من إعداد الذكاء الاصطناعي وقد تحتوي على أخطاء.";
 "What your phone has heard is not sent yet and would be lost." = "لم يُرسَل بعد ما سمعه هاتفك، وسيضيع.";
 "TV in the mosque" = "شاشة في المسجد";
-"For mosques" = "للمساجد";
-"Shows the translation in large text in the prayer hall. Set it up once while you are in the mosque." = "تعرض الترجمة بخط كبير في قاعة الصلاة. اضبطها مرة واحدة أثناء وجودك في المسجد.";
 "Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week." = "افتح هذا العنوان مرة واحدة في متصفح الشاشة أو على حاسوب محمول موصول بجهاز عرض. يبقى العنوان نفسه كل أسبوع.";
 "As soon as someone in the mosque taps Translate, the text appears on the TV by itself." = "بمجرد أن يضغط أحد في المسجد على «ترجمة» يظهر النص على الشاشة تلقائيًا.";
 "Everyone can scan the code there and read along in their own language." = "يمكن للجميع مسح الرمز هناك والقراءة بلغتهم.";
@@ -123,7 +112,7 @@
 "Yes, count it" = "نعم، احسبوه";
 "No" = "لا";
 "We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings." = "نودّ أن نعرف كم هاتفًا يتابع القراءة، وبأي لغات وفي أي مدن ومساجد. بلا اسم، ولا شيء مما تقرؤه. يعمل التطبيق بدون ذلك بالطريقة نفسها. يمكنك تغيير هذا في الإعدادات.";
-"Text size and language" = "حجم النص واللغة";
+"Text size and language" = "حجم الخط واللغة";
 "Language" = "اللغة";
 
 /* The way through the khutbah, December 2026 */
@@ -179,3 +168,40 @@
 "Detect automatically" = "اكتشاف تلقائي";
 "Summary" = "الملخص";
 "Readers" = "القرّاء";
+
+/* The phone writes the text itself; shorter settings */
+"Arabic khutbahs" = "الخطب بالعربية";
+"Your phone writes the text" = "هاتفك يكتب النص";
+"Send sound if needed" = "إرسال الصوت عند الحاجة";
+"Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB." = "عندها يُرسَل النص فقط إلى خادمنا، ولا يُرسَل الصوت إلا عند الحاجة. للعربية فقط، مع تنزيل 473 ميغابايت مرة واحدة.";
+"If your phone gets too hot or too slow, it sends the sound to our server until it can go on by itself." = "إذا سخن هاتفك كثيرًا أو أصبح بطيئًا، يرسل الصوت إلى خادمنا حتى يستطيع الكتابة بنفسه من جديد.";
+"The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later." = "يبقى الصوت على هاتفك. إذا سخن كثيرًا أو أصبح بطيئًا، يتوقف النص مؤقتًا أو يتأخر.";
+"Paused: this works only for Arabic. Right now the sound goes to our server." = "متوقفة مؤقتًا: تعمل هذه الميزة مع العربية فقط. حاليًا يُرسَل الصوت إلى خادمنا.";
+"Set khutbah language to Arabic" = "ضبط لغة الخطبة على العربية";
+"This phone is too old for this. Everything else works as always." = "هذا الهاتف قديم ولا يدعم هذه الميزة. كل شيء آخر يعمل كالمعتاد.";
+"%lld of 473 MB" = "%lld من 473 ميغابايت";
+"Until it is ready, the sound goes to our server as before." = "إلى أن يصبح جاهزًا، يُرسَل الصوت إلى خادمنا كما كان.";
+"Waiting for internet" = "في انتظار الإنترنت";
+"Checking…" = "جارٍ التحقق…";
+"Ready" = "جاهز";
+"Not enough space. Please free up %@." = "المساحة غير كافية. يُرجى إخلاء %@.";
+"The download did not work." = "لم يكتمل التنزيل.";
+"Delete download (473 MB)" = "حذف التنزيل (473 ميغابايت)";
+"Waiting for Wi-Fi (473 MB)" = "في انتظار Wi-Fi (473 ميغابايت)";
+"Use mobile data" = "استخدام بيانات الهاتف";
+"Play a sample khutbah" = "تشغيل خطبة تجريبية";
+"Listening · sound is being sent" = "يستمع · يُرسَل الصوت";
+"Your phone writes the text again" = "عاد هاتفك يكتب النص";
+"Your phone is too hot. The text goes on when it has cooled down." = "هاتفك ساخن جدًا. سيتابع النص عندما يبرد.";
+"Your phone needs more time. The text comes later." = "يحتاج هاتفك إلى وقت أطول. سيتأخر النص.";
+"Your phone cannot write the text right now. It keeps trying." = "لا يستطيع هاتفك كتابة النص الآن، ويواصل المحاولة.";
+"Sound sent" = "الصوت المُرسَل";
+"Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up, the sound goes there too, and to Cloudflare." = "يكتب هاتفك النص، ثم يُرسَل عبر خادمنا إلى OpenAI في الولايات المتحدة لترجمته. وإذا لم يستطع هاتفك مواكبة الخطبة، يُرسَل الصوت أيضًا إلى هناك وإلى Cloudflare.";
+"The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated." = "يبقى الصوت على هاتفك. يُرسَل النص فقط عبر خادمنا إلى OpenAI في الولايات المتحدة لترجمته.";
+"Everyone in the mosque can read the text." = "يمكن لكل من في المسجد قراءة النص.";
+"The khutbah language only matters when your phone listens. “Detect automatically” works for most khutbahs." = "لغة الخطبة مهمة فقط عندما يستمع هاتفك. «اكتشاف تلقائي» يناسب معظم الخطب.";
+"Shows the translation in large text. Set it up once in the mosque." = "تعرض الترجمة بخط كبير. اضبطها مرة واحدة وأنت في المسجد.";
+"Counts phones, languages, cities and the mosques where a khutbah starts. No name, nothing of what you read. If off, we count neither your phone nor your mosque when you start a khutbah." = "تُحصي الهواتف واللغات والمدن والمساجد التي تبدأ فيها الخطب. لا اسم ولا شيء مما تقرؤه. عند إيقافها لا يُحصى هاتفك ولا المسجد الذي تبدأ فيه خطبة.";
+"Quran text and verified translations: QuranEnc (Russian: Elmir Kuliev via Tanzil). An AI translates the khutbah and can make mistakes." = "نص القرآن والترجمات الموثّقة: QuranEnc (الروسية: إلمير كولييف عبر تنزيل). يترجم الخطبةَ ذكاء اصطناعي وقد يخطئ.";
+"None" = "لا شيء";
+"No server is set up yet. Play the sample khutbah in Settings to try the app." = "لم يُضبط أي خادم بعد. شغّل الخطبة التجريبية من الإعدادات لتجربة التطبيق.";
