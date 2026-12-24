@@ -22,7 +22,7 @@ final class FirstStartTests: XCTestCase {
         app.launch()
         picture("1-start")
 
-        let next = app.buttons["Weiter"]
+        let next = app.buttons["Weiter"].firstMatch // the same screen also lies behind it
         XCTAssertTrue(next.waitForExistence(timeout: 10), "our own location screen is missing")
         // Nobody taps for ten seconds: Apple must not ask by itself.
         for second in 1...10 {
