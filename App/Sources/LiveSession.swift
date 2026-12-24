@@ -193,7 +193,7 @@ final class LiveSession: ObservableObject {
             }
             if overtaken() { return true }
             // The name belongs to the khutbah recorded before, not to this one.
-            if !create, let found = res.session, found != sessionID { placeName = nil; placeIsMosque = false }
+            if !create, let found = res.session, found != sessionID || placeName == nil { placeName = res.name; placeIsMosque = false }
             if problem == .offline || problem == .noPosition || problem == .imprecise || problem == .server { problem = nil }
             guard let sid = res.session else {
                 // A vague position must not take the running text away.

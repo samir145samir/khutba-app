@@ -39,6 +39,7 @@ struct ServerConfig {
 struct LocateResult: Decodable {
     let session: String?
     let live: Bool?
+    var name: String?
 }
 
 enum Directory {
@@ -48,6 +49,7 @@ enum Directory {
         let live: Bool
         let lat: Double
         let lon: Double
+        let name: String?
     }
     private struct NearbyAnswer: Decodable { let near: [Nearby] }
 
@@ -79,7 +81,7 @@ enum Directory {
             if let b = best, b.live != k.live { better = k.live } else { better = d < bestDistance }
             if better { best = k; bestDistance = d }
         }
-        return LocateResult(session: best?.session, live: best?.live)
+        return LocateResult(session: best?.session, live: best?.live, name: best?.name)
     }
 
     /// The same formula as distanceMeters() on the server.
@@ -111,7 +113,8 @@ enum Directory {
         var body: [String: Any] = ["lat": lat, "lon": lon, "create": create, "stats": Analytics.enabled]
         // Mosque name for the statistics (only sent by the phone that records,
         // and never a street).
-        if create, Analytics.enabled, isMosque, let place { body["place"] = place; body["mosque"] = true }
+        // Readers see it above the text; statistics only with "stats" (never a street).
+        if create, isMosque, let place { body["place"] = place; body["mosque"] = true }
         let (data, status) = try await ask(config, body: body)
         guard status == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(LocateResult.self, from: data)

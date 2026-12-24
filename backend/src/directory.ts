@@ -18,6 +18,7 @@ interface Entry {
   last: number;        // last activity (join, audio)
   listeners: number;
   live: boolean;       // someone is recording right now
+  name?: string;       // the mosque's name from the phone that records, for the readers
 }
 
 /** What one internet address did (only in memory, never stored). */
@@ -188,7 +189,7 @@ export class Directory extends DurableObject<Env> {
       cells.set(key, now);
     }
     const list = (await this.entries()).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
-    return json({ near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon })) });
+    return json({ near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name })) });
   }
 
   /** Nearest active session within reach; with create=true a new one is
@@ -204,6 +205,7 @@ export class Directory extends DurableObject<Env> {
       if (who.opened.length >= this.setting("IP_SESSIONS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
       who.opened.push(now);
       best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
+      if (body?.mosque === true && typeof body?.place === "string") best.name = body.place.replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, 80) || undefined;
       await this.ctx.storage.put(`s:${best.id}`, best);
       const next = await this.ctx.storage.getAlarm();
       if (!next || next > now + STALE_MS) await this.ctx.storage.setAlarm(now + STALE_MS);
