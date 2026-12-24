@@ -1,7 +1,9 @@
+import KhutbaCore
 import SwiftUI
 
 @main
 struct KhutbaLiveApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var session = LiveSession()
     @AppStorage("onboarded") private var onboarded = false
     @Environment(\.scenePhase) private var phase
@@ -11,6 +13,11 @@ struct KhutbaLiveApp: App {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-skipOnboarding") { UserDefaults.standard.set(true, forKey: "onboarded") }
+        let d = UserDefaults.standard
+        // The sample khutbah never stays on: on Friday it would run instead of the imam.
+        d.removeObject(forKey: "demoMode")
+        d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
+        _ = SpeechModel.shared   // a download goes on by itself
     }
 
     var body: some Scene {

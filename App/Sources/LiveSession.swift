@@ -22,6 +22,9 @@ final class LiveSession: ObservableObject {
         let reason: AutoStop.Reason?
         /// Most phones that read along at the same time.
         var readers = 0
+        /// Seconds of sound that went to the server. nil: the phone was not
+        /// meant to write by itself (Settings), so nobody asks.
+        var soundSent: Double?
         var id: String { manuscript ?? "" }
     }
 
@@ -52,11 +55,26 @@ final class LiveSession: ObservableObject {
     /// Opened with the code on the mosque's TV instead of the location.
     @Published private(set) var joinedByCode = false
 
+    /// What the person sees of the text written on the phone (Settings).
+    enum OnPhone: Equatable {
+        case off, writing
+        /// The sound goes to the server although the phone should write.
+        case sending
+        /// The phone writes again; shown for a moment.
+        case back
+        // No sound may be sent: the person has to know why no text comes.
+        case hot, slow, failing
+    }
+    @Published private(set) var onPhone: OnPhone = .off
+
     private let assembler = TranscriptAssembler(quran: .shared)
     private let location = LocationProvider()
     private var client: SessionClient?
     private var audio: AudioCapture?
     private var pipe: ChunkPipe?
+    /// Writes the text on the phone; nil: all sound goes to the server.
+    private var writer: PhoneWriter?
+    private var soundSent: Double?
     private var uploader: Task<Void, Never>?
     /// Recordings whose last chunks are not at the server yet.
     private var uploadsRunning = 0
@@ -115,6 +133,10 @@ final class LiveSession: ObservableObject {
         let d = UserDefaults.standard, since = d.double(forKey: Self.recordingKey)
         interrupted = since > 0 && Date().timeIntervalSince1970 - since < 2 * 60 * 60
         d.removeObject(forKey: Self.recordingKey)
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.writer?.lowMemory() }
+        }
     }
 
     // MARK: Finding the session
@@ -340,6 +362,7 @@ final class LiveSession: ObservableObject {
         interrupted = false
         mostListeners = 0
         starts += 1
+        soundSent = SpeechModel.shared.wanted ? 0 : nil
         UserDefaults.standard.set(startedAt.timeIntervalSince1970, forKey: Self.recordingKey)
         hideOldKhutbah()
         watch()
@@ -374,7 +397,7 @@ final class LiveSession: ObservableObject {
     /// The start screen says where the khutbah is now and why it ended.
     private func finish(reason: AutoStop.Reason?) {
         let id = hasManuscript ? archiveID : nil
-        finished = id == nil && reason == nil ? nil : Finished(manuscript: id, reason: reason, readers: mostListeners)
+        finished = id == nil && reason == nil ? nil : Finished(manuscript: id, reason: reason, readers: mostListeners, soundSent: soundSent)
         finishedAt = Date()
     }
 
@@ -391,6 +414,7 @@ final class LiveSession: ObservableObject {
     /// Reads along without the microphone.
     func readAlong() {
         finished = nil
+        soundSent = nil
         mostListeners = listeners
         micDenied = false
         following = true
@@ -402,6 +426,7 @@ final class LiveSession: ObservableObject {
         if isDemo { endDemo(); return }
         if wantsToHost { stopRecording(); return }
         following = false
+        soundSent = nil
         finish(reason: nil)
         if joinedByCode { leave() }
     }
@@ -416,7 +441,7 @@ final class LiveSession: ObservableObject {
         archiveUntil = Date().addingTimeInterval(45)
         watchTask?.cancel(); watchTask = nil
         motion.stop()
-        let client = client
+        let client = client, writer = writer
         endCapture()
         micPaused = false
         if problem == .call { problem = nil }
@@ -429,9 +454,12 @@ final class LiveSession: ObservableObject {
         background = app.beginBackgroundTask { app.endBackgroundTask(background); background = .invalid }
         Task { [weak self] in
             // At most 8 s: offline, a waiting backup phone must take over.
-            for _ in 0..<80 {
+            // While this phone still writes the last words, up to 20 s.
+            var left = 80, more = 120
+            while left > 0 {
                 guard let self, self.uploadsRunning > 0 else { break }
                 try? await Task.sleep(nanoseconds: 100_000_000)
+                if writer?.isBusy == true && more > 0 { more -= 1 } else { left -= 1 }
             }
             // Tapped Translate again meanwhile: stay the recording phone.
             if self?.wantsToHost != true { client?.setCanHost(false) }
@@ -490,7 +518,7 @@ final class LiveSession: ObservableObject {
                 guard let self, !Task.isCancelled, self.wantsToHost else { return }
                 // Silence only counts while text could arrive.
                 if self.status == .connecting || self.client == nil || !self.placed || self.micPaused
-                    || self.problem != nil || (self.soundTooPoor && !self.isHost) { self.lastWords = Date() }
+                    || self.problem != nil || self.onPhone == .hot || self.onPhone == .failing || (self.soundTooPoor && !self.isHost) { self.lastWords = Date() }
                 // Poor sound brings no text; pieces of speech still go out.
                 if self.soundTooPoor { self.lastWords = max(self.lastWords, self.lastUpload) }
                 self.endIfOver(moved: nil)
@@ -665,6 +693,7 @@ final class LiveSession: ObservableObject {
         if let pipe {
             if found { pipe.serverFound() }
             pipe.setUploading(uploading, gap: gap)
+            writer?.active = uploading
             markTestStart(uploading)
             return true
         }
@@ -695,6 +724,7 @@ final class LiveSession: ObservableObject {
         testMarked = false
         if run != nil, let code = shareLinks?.code { testCode = code }
         markTestStart(uploading)
+        let writer = startWriter(stream, uploading: uploading)
 
         // Uploads strictly one after another, so the text stays in order.
         // The connection is kept here too, so the last chunk still goes out
@@ -706,7 +736,7 @@ final class LiveSession: ObservableObject {
             defer { self?.uploadsRunning -= 1 }
             await previous?.value
             var known: SessionClient?
-            for await chunk in stream {
+            for await chunk in writer?.pieces ?? stream {
                 if known == nil { known = self?.client }
                 guard let client = known else { continue }
                 if chunk.handOver {
@@ -721,14 +751,23 @@ final class LiveSession: ObservableObject {
                     trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000))
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
-                let wav = WAVEncoder.encode(chunk.samples)
+                var said = chunk.said
+                // Never sound that must stay on the phone.
+                if let writer, said == nil, !writer.maySendSound { continue }
+                var wav = said == nil ? WAVEncoder.encode(chunk.samples) : Data()
                 let id = UUID().uuidString.lowercased()
                 let first = Date()
-                var attempt = 0, refused = 0
+                var attempt = 0, refused = 0, counted = false
                 sending: while true {
                     attempt += 1
                     let sent = Date()
-                    let result = await client.upload(wav: wav, chunkID: id, spokenAt: chunk.at, trace: trace)
+                    let result: SessionClient.UploadResult
+                    if let said {
+                        result = await client.sendText(said, seconds: chunk.seconds, chunkID: id, spokenAt: chunk.at, trace: trace)
+                    } else {
+                        result = await client.upload(wav: wav, chunkID: id, spokenAt: chunk.at, trace: trace)
+                        if !counted, result.reachedServer { counted = true; self?.count(soundSent: chunk.seconds) }
+                    }
                     run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
                     switch result {
                     case .ok:
@@ -744,6 +783,12 @@ final class LiveSession: ObservableObject {
                         }
                         self?.pipe?.setUploading(false, gap: nil)
                         break sending
+                    case .failed(.status(404)) where said != nil && writer?.maySendSound == true:
+                        // An old server that takes no texts: the sound, as before.
+                        writer?.giveUp()
+                        said = nil
+                        wav = WAVEncoder.encode(chunk.samples)
+                        continue sending
                     case .failed(let failure):
                         self?.uploadFailed(failure)
                         guard let wait = UploadPolicy.retryDelay(after: failure, attempt: attempt,
@@ -754,6 +799,58 @@ final class LiveSession: ObservableObject {
             }
         }
         return true
+    }
+
+    // MARK: The phone writes the text itself (Settings, only Arabic)
+
+    /// nil when the option is off or cannot work now: then everything below is
+    /// as if it did not exist.
+    private func startWriter(_ sound: AsyncStream<TimedChunk>, uploading: Bool) -> PhoneWriter? {
+        let model = SpeechModel.shared
+        model.recording = true
+        guard model.phoneWrites else {
+            writer = nil
+            onPhone = model.wanted ? .sending : .off
+            return nil
+        }
+        let w = PhoneWriter(maySendSound: model.soundIfNeeded)
+        writer = w
+        onPhone = .writing
+        w.onTrouble = { [weak self, weak w] trouble in
+            guard let self, let w, w === self.writer else { return }
+            self.phoneTrouble(trouble, maySendSound: w.maySendSound)
+        }
+        // The app died in the middle of the last khutbah, perhaps because of
+        // this. The server helps out, so it does not happen again and again.
+        if interrupted && w.maySendSound { w.giveUp() }
+        w.run(sound)
+        w.active = uploading
+        return w
+    }
+
+    private func phoneTrouble(_ trouble: LocalSpeechPolicy.Trouble?, maySendSound: Bool) {
+        guard let trouble else {
+            guard maySendSound, onPhone == .sending else { onPhone = .writing; return }
+            onPhone = .back
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                if self?.onPhone == .back { self?.onPhone = .writing }
+            }
+            return
+        }
+        if maySendSound { onPhone = .sending; return }
+        switch trouble {
+        case .heat: onPhone = .hot
+        case .slow: onPhone = .slow
+        case .error: onPhone = .failing
+        }
+    }
+
+    /// For the page after the khutbah, which may already be open.
+    private func count(soundSent seconds: Double) {
+        guard let before = soundSent else { return }
+        soundSent = before + seconds
+        if finished?.soundSent != nil { finished?.soundSent = soundSent }
     }
 
     private func uploadWorked() {
@@ -811,6 +908,9 @@ final class LiveSession: ObservableObject {
         guard let audio else { return }
         audio.stop()
         self.audio = nil
+        writer = nil   // goes on by itself until its last piece is written
+        onPhone = .off
+        SpeechModel.shared.recording = false
         pipe?.finish()
         pipe = nil
         let run = testRun
@@ -937,6 +1037,11 @@ struct TimedChunk: Sendable {
     let at: Date
     /// No sound: the microphone is gone, everything before this was sent.
     var handOver = false
+    /// Written on this phone: then only this is sent, never the sound.
+    var said: Said?
+
+    struct Said: Equatable, Sendable { let text: String; let poor: Bool }
+    var seconds: Double { Double(samples.count) / 16_000 }
 }
 
 /// Thread-safe holder for the latest microphone level.

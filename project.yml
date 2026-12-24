@@ -16,6 +16,8 @@ settings:
 packages:
   KhutbaCore:
     path: Packages/KhutbaCore
+  LocalSpeech:
+    path: Packages/LocalSpeech
 targets:
   KhutbaLive:
     type: application
@@ -28,6 +30,7 @@ targets:
         optional: true
     dependencies:
       - package: KhutbaCore
+      - package: LocalSpeech
     info:
       path: App/Info.plist
       properties:
@@ -42,7 +45,7 @@ targets:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes: [audio]
         UIAppFonts: [AmiriQuran.ttf]
-        NSMicrophoneUsageDescription: When you tap Translate, Open Khutbah listens to the khutbah and sends the sound to our server to be translated for everyone in the mosque.
+        NSMicrophoneUsageDescription: When you tap Translate, Open Khutbah listens to the khutbah and sends the sound to our server to be translated. If you let your phone write the text, the sound is sent only if you allow it and it is needed.
         NSLocationWhenInUseUsageDescription: Open Khutbah uses your location to find the live khutbah in the mosque you are in.
         NSLocationTemporaryUsageDescriptionDictionary:
           FindMosque: Your exact location tells apart mosques that are close to each other.
