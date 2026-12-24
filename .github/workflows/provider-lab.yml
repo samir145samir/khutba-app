@@ -1,0 +1,65 @@
+name: Provider lab
+
+# Other speech and translation providers (backend/lab/providers_lab.mjs) on the
+# same test sermons. "check" only asks whether the keys work and costs nothing.
+# Texts and sound belong to others and travel encrypted, as in Compare lab.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [check, hear, translate]
+        default: check
+      budget:
+        description: Limit per provider in US dollars
+        default: "1.00"
+      who:
+        description: Only these speech providers (comma-separated, empty = all with a key)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-lab
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      GLADIA_API_KEY: ${{ secrets.GLADIA_API_KEY }}
+      SPEECHMATICS_API_KEY: ${{ secrets.SPEECHMATICS_API_KEY }}
+      BERGET_API_KEY: ${{ secrets.BERGET_API_KEY }}
+      LAB_BUDGET_USD: ${{ inputs.budget }}
+      LAB_WHO: ${{ inputs.who }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: inputs.mode == 'check'
+        run: node backend/lab/providers_lab.mjs check
+      - if: inputs.mode != 'check'
+        run: openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj "/CN=lab-input" -keyout "$RUNNER_TEMP/in.key" -out in.pem 2> /dev/null
+      - if: inputs.mode != 'check'
+        uses: actions/upload-artifact@v4
+        with: { name: input-key, path: in.pem, retention-days: 1 }
+      - if: inputs.mode != 'check'
+        name: Wait for the input
+        run: |
+          for i in $(seq 90); do
+            if git fetch -q --depth 1 origin lab-input 2> /dev/null && git show "FETCH_HEAD:$GITHUB_RUN_ID.enc" > in.enc 2> /dev/null; then break; fi; sleep 10
+          done
+          openssl cms -decrypt -binary -inform DER -in in.enc -inkey "$RUNNER_TEMP/in.key" -out "$RUNNER_TEMP/in.json"
+      - if: inputs.mode != 'check'
+        name: Run
+        working-directory: backend/lab
+        run: node --experimental-strip-types providers_lab.mjs "$MODE" "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
+      - if: always() && inputs.mode != 'check'
+        run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out out.enc backend/lab/results-key.pem
+      - if: always() && inputs.mode != 'check'
+        uses: actions/upload-artifact@v4
+        with: { name: results, path: out.enc, retention-days: 3 }
