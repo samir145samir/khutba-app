@@ -5,6 +5,8 @@ Native iOS app (SwiftUI) that translates Arabic Friday khutbahs live into Englis
 ## How it works
 
 1. **Phone:** records the microphone, detects speech pauses and sends 10–22 s chunks (silence is never sent).
+   Or (Settings, Arabic only, off by default) the phone turns the sound into text itself and sends only the text. If it gets too hot
+   or too slow it sends the sound until it can go on; people can forbid that. The model is downloaded once from Hugging Face (473 MB).
 2. **Server** (`backend/`, Cloudflare Worker): Speech recognition (gpt-transcribe, with Whisper on Cloudflare as reserve and to notice hopeless sound), then translation by a language model (GPT-6 Luna) into complete sentences. API keys live only here.
 3. **Phone:** checks every sentence against the Quran database stored on the phone (`Packages/KhutbaCore`). If it finds a verse, it shows the Arabic text, the Saheeh International translation and the surah and ayah.
 
@@ -41,7 +43,12 @@ Not covered: the real microphone, a locked screen, battery and heat.
 
 - The microphone listens from the first tap; without internet it keeps up to 10 minutes and sends them later.
 - A recording ends by itself after 10 minutes without speech, when the phone leaves the mosque, or after 2 hours (`AutoStop.swift`).
-- Nothing is sent before the person agreed (`ConsentView`). Privacy and help pages: `backend/src/legal.ts`.
+- No sound and no text is sent before the person agreed (`ConsentView`).
+- Whoever only reads sends a cell of about 1 km, not the position; the phone picks the khutbah itself (`Directory.find`). Whoever
+  records sends the exact place. Servers from before 25 Dec 2026 do not know cells: only then the app falls back to the position.
+- The server keeps no sound. The text of a khutbah stays until nobody has spoken for 90 minutes (test runs: 7 days). OpenAI can keep
+  the text sent for translation for up to 30 days.
+- Privacy and help pages: `backend/src/legal.ts`.
 - Test settings (server address, test run) appear after five taps on the version number in Settings.
 
 ## Limits (backend/wrangler.toml)
@@ -83,11 +90,12 @@ The Arabic Quran text (Uthmani) and the English translation (Saheeh Internationa
 - `/admin` – owner dashboard (password: GitHub secret `ADMIN_KEY`, set on deploy)
 - `/stats` – public live numbers; `/m/<id>` – report for one mosque (from the app: “Mosque report”)
 - What is counted: unique phones per day/week/month (device IDs hashed with salts that are deleted when the
-  period ends), readers per mosque, languages, channel (app/browser/TV), hour, city and country (from the
+  period ends), readers per mosque (a phone counts once a day, in the first mosque where it reads), languages, channel (app/browser/TV), hour, city and country (from the
   network, never GPS), feature use, delay, errors, cost. A phone reports only a rough come-back category
   (new / this week / last week / 2–4 weeks / longer) worked out on the phone.
-- What is never stored: names, accounts, IP addresses, where a phone is, which phone was in which mosque,
-  audio. Mosques with fewer than 5 readers are not shown individually. The app asks once after the first khutbah; browser and TV pages are not counted.
+- What the statistics never store: names, accounts, IP addresses, where a phone is, which phone was in which mosque,
+  audio. (To run a khutbah the server knows the random numbers of the phones in it, until 90 minutes after the last words.)
+  Mosques with fewer than 5 readers are not shown individually. The app asks once after the first khutbah; browser and TV pages are not counted.
 
 ## Own domain
 
