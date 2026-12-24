@@ -196,6 +196,8 @@ final class PhoneWriter {
         onTrouble?(told)
     }
 
+    private var poorInARow = 0
+
     private func work() async {
         while let next = waiting.first {
             check()
@@ -242,6 +244,9 @@ final class PhoneWriter {
         policy.engineWorked()
         tell()
         let trust = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: chunk.seconds)
+        // Another language, or an echo it cannot cope with: the server hears better.
+        poorInARow = trust == .poor ? poorInARow + 1 : 0
+        if poorInARow >= 3, maySendSound { giveUp(); return chunk }
         var done = chunk
         done.said = trust == .good ? .init(text: heard.text, poor: false) : .init(text: "", poor: true)
         return done
