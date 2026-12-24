@@ -15,7 +15,9 @@ const join = (id, lang, host) => new Promise((ok, no) => {
 const host = await join("lab-host", "en", true), german = await join("lab-de", "de", false), ms = []; let stopped = 0;
 await sleep(800);
 for (const f of fs.readdirSync(dir).sort()) {
-  const t = Date.now(), r = await fetch(`${B}/audio`, { method: "POST", headers: { "x-device-id": "lab-host", "x-chunk-id": sid + f }, body: fs.readFileSync(`${dir}/${f}`) }), o = await r.json();
+  // name.txt: what a phone wrote itself, name.wav: sound for the server.
+  const text = f.endsWith(".txt"), raw = fs.readFileSync(`${dir}/${f}`), t = Date.now();
+  const r = await fetch(`${B}/${text ? "text" : "audio"}`, { method: "POST", headers: { "x-device-id": "lab-host", "x-chunk-id": sid + f, ...(text && { "content-type": "application/json" }) }, body: text ? JSON.stringify({ text: String(raw), sec: 12, poor: false }) : raw }), o = await r.json();
   ms.push(Date.now() - t); if (o.badSound) stopped++; if (r.status !== 200) console.log(f, r.status, o.error);
   await sleep(Math.max(0, 4000 - (Date.now() - t)));
 }
