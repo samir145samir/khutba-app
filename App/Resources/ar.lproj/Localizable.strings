@@ -174,7 +174,7 @@
 "Your phone writes the text" = "هاتفك يكتب النص";
 "Send sound if needed" = "إرسال الصوت عند الحاجة";
 "Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB." = "عندها يُرسَل النص فقط إلى خادمنا، ولا يُرسَل الصوت إلا عند الحاجة. للعربية فقط، مع تنزيل 473 ميغابايت مرة واحدة.";
-"If your phone gets too hot or too slow, it sends the sound to our server until it can go on by itself." = "إذا سخن هاتفك كثيرًا أو أصبح بطيئًا، يرسل الصوت إلى خادمنا حتى يستطيع الكتابة بنفسه من جديد.";
+"If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself." = "إذا سخن هاتفك كثيرًا أو أصبح بطيئًا أو كان في نمط الطاقة المنخفضة، يرسل الصوت إلى خادمنا حتى يستطيع الكتابة بنفسه من جديد.";
 "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later." = "يبقى الصوت على هاتفك. إذا سخن كثيرًا أو أصبح بطيئًا، يتوقف النص مؤقتًا أو يتأخر.";
 "Paused: this works only for Arabic. Right now the sound goes to our server." = "متوقفة مؤقتًا: تعمل هذه الميزة مع العربية فقط. حاليًا يُرسَل الصوت إلى خادمنا.";
 "Set khutbah language to Arabic" = "ضبط لغة الخطبة على العربية";

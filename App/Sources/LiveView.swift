@@ -252,7 +252,9 @@ struct LiveView: View {
     private var bigButton: some View {
         Button {
             // Asked again only when more would be sent now than was agreed to.
-            if SendConsent.mustAsk(given: agreedLevel, needed: SpeechModel.shared.consentNeeded) { askConsent() }
+            // And always when sound was forbidden but the phone cannot write now.
+            let model = SpeechModel.shared
+            if (model.wanted && !model.soundIfNeeded && !model.phoneWrites) || SendConsent.mustAsk(given: agreedLevel, needed: model.consentNeeded) { askConsent() }
             else { Task { await session.startRecording() } }
         } label: {
             VStack(spacing: 8) {

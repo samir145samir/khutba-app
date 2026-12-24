@@ -132,9 +132,19 @@ final class SpeechModel: ObservableObject {
 
     // MARK: The next step
 
+    /// The engine is built for processors with "dot product" (iPhone 11 and later).
+    private static let fastChip: Bool = {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        var has: Int32 = 0, size = MemoryLayout<Int32>.size
+        return sysctlbyname("hw.optional.arm.FEAT_DotProd", &has, &size, nil, 0) == 0 && has == 1
+        #endif
+    }()
+
     private var tooOld: Bool {
         // Phones with 3 GB of memory: iOS would close the app.
-        ProcessInfo.processInfo.physicalMemory < 3_500_000_000 || d.string(forKey: Key.slow) == SpeechFiles.version
+        ProcessInfo.processInfo.physicalMemory < 3_500_000_000 || !Self.fastChip || d.string(forKey: Key.slow) == SpeechFiles.version
     }
 
     /// One step at a time; a call in between is made up for at the end.
@@ -331,10 +341,10 @@ final class SpeechModel: ObservableObject {
         let info = ProcessInfo.processInfo
         let held = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
         if app.applicationState != .active || recording { return }   // slowed down by that: once more later
-        if let best, best <= 7.5 { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
+        if let best, best <= 4.5 { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
         // Slow only because it is hot or saves power: it may write (the policy
         // watches it) and is measured again another day.
-        if best != nil && held { state = .ready; return }
+        if best != nil && held { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
         tooSlow()
     }
 

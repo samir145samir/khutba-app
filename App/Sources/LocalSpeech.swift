@@ -1,6 +1,7 @@
 import CSpeech
 import Foundation
 import KhutbaCore
+import UIKit
 
 /// The recogniser on the phone (Packages/LocalSpeech). It takes about half a
 /// gigabyte of memory, so it is only there while a khutbah is recorded.
@@ -199,6 +200,8 @@ final class PhoneWriter {
         while let next = waiting.first {
             check()
             if next.chunk.handOver { waiting.removeFirst(); out.yield(next.chunk); continue }
+            // Too hot and a call came: the backup phone takes over at once.
+            if policy.way == .wait, waiting.contains(where: { $0.chunk.handOver }) { waiting.removeFirst(); continue }
             // Stopped: the phone may finish, but nobody waits long for it.
             let sinceEnd = endedAt.map { now - $0 } ?? 0
             if maySendSound {
@@ -211,9 +214,16 @@ final class PhoneWriter {
             }
             waiting.removeFirst()
             writingSince = next.since
+            let begun = now
             let written = await write(next.chunk)
             writingSince = nil
             if let written { out.yield(written) }
+            // iOS closes an app in the background that uses 48 s of processor
+            // time within 60 s, and this work counts twice (two threads).
+            let rest = now + (now - begun) * 2.2
+            while endedAt == nil, now < rest, UIApplication.shared.applicationState != .active {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
             check()
         }
     }

@@ -25,9 +25,13 @@ jobs:
           [[ "$TAG" =~ ^b[0-9]+$ ]]
           X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1); sudo xcode-select -s "$X"
           git clone -q --depth 1 -b "$TAG" https://github.com/ggml-org/llama.cpp src
+          # The iPhone part with the fast instructions of iPhone 11 and later.
+          sed -i '' '/^build_ios_device/,/^}/s/-DGGML_METAL_TARGET_OS=ios/-DGGML_METAL_TARGET_OS=ios -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16/' src/build-xcframework.sh
+          test $(grep -c ARM_ARCH src/build-xcframework.sh) = 1
           cd src && ./build-xcframework.sh ios-sim ios-device > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
           cd build-apple && ls llama.xcframework && cp ../LICENSE llama.xcframework/LICENSE
           rm -rf llama.xcframework/*/dSYMs/*.dSYM/Contents/Resources/Relocations || true
+          test $(xcrun otool -tv llama.xcframework/ios-arm64/llama.framework/llama | grep -c -w sdot) -gt 0
           zip -qry "$GITHUB_WORKSPACE/llama-ios.zip" llama.xcframework
           cd "$GITHUB_WORKSPACE" && ls -la llama-ios.zip && echo "CHECKSUM $(shasum -a 256 llama-ios.zip | cut -d' ' -f1)"
-          gh release create "engine-$TAG" llama-ios.zip --repo "$GITHUB_REPOSITORY" --title "Speech engine $TAG" --notes "llama.cpp $TAG (MIT) for iPhone and simulator, built by the workflow Speech engine." --latest=false
+          gh release create "engine-$TAG-2" llama-ios.zip --repo "$GITHUB_REPOSITORY" --title "Speech engine $TAG" --notes "llama.cpp $TAG (MIT) for iPhone and simulator, built by the workflow Speech engine." --latest=false

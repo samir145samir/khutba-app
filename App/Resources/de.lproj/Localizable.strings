@@ -174,7 +174,7 @@
 "Your phone writes the text" = "Handy schreibt selbst mit";
 "Send sound if needed" = "Ton bei Bedarf senden";
 "Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB." = "Dann geht nur der Text an unseren Server, der Ton nur bei Bedarf. Nur für Arabisch, einmal 473 MB laden.";
-"If your phone gets too hot or too slow, it sends the sound to our server until it can go on by itself." = "Wird dein Handy zu heiß oder zu langsam, schickt es den Ton an unseren Server, bis es wieder selbst mitschreiben kann.";
+"If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself." = "Wird dein Handy zu heiß oder zu langsam oder ist der Stromsparmodus an, schickt es den Ton an unseren Server, bis es wieder selbst mitschreiben kann.";
 "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later." = "Der Ton bleibt auf deinem Handy. Wird es zu heiß oder zu langsam, pausiert der Text oder kommt später.";
 "Paused: this works only for Arabic. Right now the sound goes to our server." = "Pausiert: Das geht nur bei Arabisch. Zurzeit geht der Ton an unseren Server.";
 "Set khutbah language to Arabic" = "Khutba-Sprache auf Arabisch";

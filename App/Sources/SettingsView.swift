@@ -126,7 +126,7 @@ struct SettingsView: View {
         guard isArabic else { return "Paused: this works only for Arabic. Right now the sound goes to our server." }
         guard speech.state == .ready else { return "Until it is ready, the sound goes to our server as before." }
         return soundIfNeeded
-            ? "If your phone gets too hot or too slow, it sends the sound to our server until it can go on by itself."
+            ? "If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself."
             : "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later."
     }
 

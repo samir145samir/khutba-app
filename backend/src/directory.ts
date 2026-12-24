@@ -205,7 +205,7 @@ export class Directory extends DurableObject<Env> {
       if (who.opened.length >= this.setting("IP_SESSIONS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
       who.opened.push(now);
       best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
-      if (body?.mosque === true && typeof body?.place === "string") best.name = body.place.replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, 80) || undefined;
+      if (body?.mosque === true && typeof body?.place === "string") best.name = body.place.replace(/[^\p{L}\p{M}\p{N} .,&’\-_'()]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || undefined;
       await this.ctx.storage.put(`s:${best.id}`, best);
       const next = await this.ctx.storage.getAlarm();
       if (!next || next > now + STALE_MS) await this.ctx.storage.setAlarm(now + STALE_MS);

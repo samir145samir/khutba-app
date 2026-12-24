@@ -174,7 +174,7 @@
 "Your phone writes the text" = "Metni telefonun yazsın";
 "Send sound if needed" = "Gerekirse sesi gönder";
 "Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB." = "O zaman sunucumuza yalnızca metin gider, ses ise yalnızca gerekirse. Yalnızca Arapça için, bir kez 473 MB indirilir.";
-"If your phone gets too hot or too slow, it sends the sound to our server until it can go on by itself." = "Telefonun çok ısınır veya yavaşlarsa, yeniden kendisi yazabilene kadar sesi sunucumuza gönderir.";
+"If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself." = "Telefonun çok ısınır, yavaşlar veya Düşük Güç Modu’nda olursa, yeniden kendisi yazabilene kadar sesi sunucumuza gönderir.";
 "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later." = "Ses telefonunda kalır. Telefonun çok ısınır veya yavaşlarsa metin durur ya da geç gelir.";
 "Paused: this works only for Arabic. Right now the sound goes to our server." = "Duraklatıldı: Bu yalnızca Arapçada çalışır. Şu anda ses sunucumuza gidiyor.";
 "Set khutbah language to Arabic" = "Hutbe dilini Arapça yap";

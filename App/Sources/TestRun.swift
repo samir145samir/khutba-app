@@ -18,8 +18,11 @@ final class TestRun: @unchecked Sendable {
 
     static let folder: URL = {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("testruns", isDirectory: true)
+        var dir = docs.appendingPathComponent("testruns", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var keepHere = URLResourceValues()
+        keepHere.isExcludedFromBackup = true
+        try? dir.setResourceValues(keepHere)
         return dir
     }()
 
