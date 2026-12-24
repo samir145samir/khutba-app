@@ -188,15 +188,43 @@ def paid(x, model, prompt, lang="ar"):
         return o["text"]
     except Exception: print("API:", r[:300], flush=True); return ""
 
+# Models small enough for a new iPhone, run here on the CPU at full precision.
+LOCAL = {"cohere2": "CohereLabs/cohere-transcribe-2.0", "cohere2nano": "CohereLabs/cohere-transcribe-2.0-nano",
+         "audar-turbo": "audarai/Audar-ASR-V1-Turbo", "audar-flash": "audarai/Audar-ASR-V1-Flash",
+         "qwen17": "Qwen/Qwen3-ASR-1.7B", "audar-edge": "audarai/Audar-ASR-V2-Edge"}
+def local(x, name):
+    global _model
+    repo = LOCAL[name]
+    if name.startswith("cohere"):
+        import torch
+        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+        if _model is None: _model = (AutoProcessor.from_pretrained(repo), AutoModelForSpeechSeq2Seq.from_pretrained(repo, dtype=torch.float32).eval())
+        proc, m = _model
+        i = proc.apply_transcription_request(x, language="ar").to(m.device, dtype=m.dtype)
+        with torch.inference_mode(): o = m.generate(**i, max_new_tokens=300)
+        return proc.decode(o, skip_special_tokens=True, audio_chunk_index=i["audio_chunk_index"])[0]
+    if name == "audar-edge":
+        import sys
+        if _model is None:
+            sys.path.insert(0, os.environ["EDGE_DIR"])
+            from edge import load
+            _model = load("cpu")
+        return _model.transcribe(x, mode="ar", num_beams=4)["text"]
+    import torch
+    from qwen_asr import Qwen3ASRModel
+    if _model is None: _model = Qwen3ASRModel.from_pretrained(repo, dtype=torch.float32, device_map="cpu", max_inference_batch_size=1, max_new_tokens=300)
+    return _model.transcribe(audio=(x, SR), language="Arabic")[0].text
+
 def hear(x, mode, before=""):
     """mode, parts joined by "+": "auto" (the app's default setting) or "ar";
     prompt = the server's vocabulary hint; ctx = also what was heard just
     before; wpe = echo removed first."""
     global _model
-    from faster_whisper import WhisperModel
+    if mode.startswith("loc:"): return local(x, mode[4:]), "ar"
     if mode.startswith("api:"):
         m, _, rest = mode[4:].partition("+")
         return paid(x, m, server_prompt() if "prompt" in rest else None, None if "auto" in rest else "ar"), "-"
+    from faster_whisper import WhisperModel
     if _model is None: _model = WhisperModel("large-v3" if "lv3" in mode else "large-v3-turbo", device="cpu", compute_type="int8")
     if "wpe" in mode: x = dereverb(x)
     prompt = server_prompt() if "prompt" in mode else None
@@ -242,6 +270,7 @@ if __name__ == "__main__":
             sound = np.concatenate([dry("ar", half), dry("en", half + 60)[60 * SR:]]) if a.spoken == "mixed" else dry(a.spoken, a.seconds)
             x = mosque(sound, ROOMS[a.room], rng)
             ref, en = reference(docx(get(e[("ar", "doc")]))), docx(get(e[("en", "doc")]))
+            import time; t0 = time.time()
             cs = chunks(x, 18, 29) if "long" in a.mode else chunks(x); heard = []
             for c, hard, end in cs:
                 t, lang = hear(c, a.mode, heard[-1]["text"] if heard else ""); heard.append(dict(text=t, lp=getattr(paid, "sure", None), lang=lang, hard=hard, end=round(end, 1), sec=round(len(c) / SR, 1)))
@@ -252,9 +281,9 @@ if __name__ == "__main__":
                 heard_ar = [h for h in heard if h["end"] <= half + 15]
             er = errors(ref, " ".join(h["text"] for h in (heard_ar if a.spoken == "mixed" else heard)))
             wer = (er["sub"] + er["dele"] + er["ins"]) / max(er["words"], 1)
-            print(f"{a.room:8s} {a.mode:10s} {d} WER {wer:6.1%} of {er['words']} words  (wrong {er['sub']}, missing {er['dele']}, extra {er['ins']})  chunks {len(cs)}, cut mid-speech {sum(h for _, h, _ in cs)}, languages {sorted({h['lang'] for h in heard})}", flush=True)
+            print(f"{a.room:8s} {a.mode:10s} {d} WER {wer:6.1%} of {er['words']} words  (wrong {er['sub']}, missing {er['dele']}, extra {er['ins']})  chunks {len(cs)}, {(time.time() - t0) / a.seconds:.2f}x of the time spoken, cut mid-speech {sum(h for _, h, _ in cs)}, languages {sorted({h['lang'] for h in heard})}", flush=True)
             res.append(dict(date=d, room=a.room, mode=a.mode, **er, wer=wer, heard=heard, ref=ref, en=en))
-        w = sum(r["words"] for r in res); print(f"TOTAL {a.room} {a.mode}: WER {sum(r['sub'] + r['dele'] + r['ins'] for r in res) / w:.1%} ({w} words)")
+        w = sum(r["words"] for r in res); print(f"TOTAL {a.room} {a.mode}: WER {sum(r['sub'] + r['dele'] + r['ins'] for r in res) / w:.1%} ({w} words)" + (f", first three sermons {sum(r['sub'] + r['dele'] + r['ins'] for r in res[:3]) / sum(r['words'] for r in res[:3]):.1%}" if len(res) > 3 else ""))
         if a.out: json.dump(res, open(a.out, "w"), ensure_ascii=False)
         if spent: print(f"spent {spent:.3f} $")
     if a.what == "detect":
