@@ -3,8 +3,10 @@ import { json, type Env } from "./providers";
 import { notify, dashboardURL, type Note } from "./notify";
 
 /**
- * Knows where live khutbahs are happening. A phone sends its position and
- * gets the session within reach (or a new one when it starts recording).
+ * Knows where live khutbahs are happening. A phone that reads sends only a
+ * cell of about 1 km and picks the khutbah itself (SessionClient.swift); a
+ * phone that records sends its position and gets the session within reach or
+ * a new one. App versions before 25 Dec 2026 send the position in both cases.
  * Sessions come only from proximity, never from a mosque database.
  */
 
@@ -16,10 +18,11 @@ interface Entry {
   last: number;        // last activity (join, audio)
   listeners: number;
   live: boolean;       // someone is recording right now
+  name?: string;       // the mosque's name from the phone that records, for the readers
 }
 
 /** What one internet address did (only in memory, never stored). */
-interface Visitor { opened: number[]; usd: number; screens: number }
+interface Visitor { opened: number[]; usd: number; screens: number; cells: Map<string, number> }
 
 /** Home networks get a whole block of IPv6 addresses: count the block. */
 export function network(ip: string | null): string {
@@ -40,6 +43,11 @@ const SCREEN_KEEP_MS = 400 * 86_400_000;
 
 /** Phones within this distance share one session (GPS indoors is imprecise). */
 export const JOIN_RADIUS_M = 150;
+/** Readers name a cell of this many degrees (at most 1.1 km), never a finer one. */
+const CELL_DEG = 0.01;
+/** From the middle of a cell: half its diagonal (790 m at the equator) and the
+ *  join radius, so a phone at the very edge still gets its khutbah. */
+const CELL_REACH_M = 1000;
 /** A session without activity for this long no longer counts. */
 const STALE_MS = 3 * 60 * 60_000;
 
@@ -93,7 +101,7 @@ export class Directory extends DurableObject<Env> {
     if (this.visitorDay !== this.day()) { this.visitorDay = this.day(); this.visitors.clear(); }
     const key = network(ip);
     let v = this.visitors.get(key);
-    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, screens: 0 }));
+    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, screens: 0, cells: new Map() }));
     return v;
   }
 
@@ -167,9 +175,27 @@ export class Directory extends DurableObject<Env> {
     return best.toUpperCase();
   }
 
+  /** For readers: the khutbahs around a cell with their places. The phone
+   *  applies the rule of nearest() with its exact position, which stays there.
+   *  One connection can ask for a limited number of different cells, so nobody
+   *  walks over the map with this (asking again for the same one is free). */
+  private async near(cell: any, headers: Headers): Promise<Response> {
+    if (!Array.isArray(cell) || !validCoord(cell[0], cell[1])) return json({ error: "bad cell" }, 422); // 400 means "unknown format" to the app
+    const [lat, lon] = [cell[0], cell[1] as number].map((x) => Math.round(x / CELL_DEG) * CELL_DEG);
+    const now = Date.now(), key = `${lat.toFixed(2)},${lon.toFixed(2)}`, cells = this.visitor(headers.get("cf-connecting-ip")).cells;
+    for (const [k, t] of cells) if (now - t > 3_600_000) cells.delete(k);
+    if (!cells.has(key)) {
+      if (cells.size >= this.setting("IP_CELLS_PER_HOUR", 100)) return json({ error: "too many" }, 429);
+      cells.set(key, now);
+    }
+    const list = (await this.entries()).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
+    return json({ near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name })) });
+  }
+
   /** Nearest active session within reach; with create=true a new one is
    *  opened when there is none. */
   private async locate(body: any, headers: Headers): Promise<Response> {
+    if (body?.cell !== undefined) return this.near(body.cell, headers);
     const { lat, lon, create } = body ?? {};
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
     let best = this.nearest(await this.entries(), lat, lon);
@@ -179,6 +205,7 @@ export class Directory extends DurableObject<Env> {
       if (who.opened.length >= this.setting("IP_SESSIONS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
       who.opened.push(now);
       best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
+      if (body?.mosque === true && typeof body?.place === "string") best.name = body.place.replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, 80) || undefined;
       await this.ctx.storage.put(`s:${best.id}`, best);
       const next = await this.ctx.storage.getAlarm();
       if (!next || next > now + STALE_MS) await this.ctx.storage.setAlarm(now + STALE_MS);

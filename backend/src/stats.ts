@@ -12,6 +12,8 @@ const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok"]);
  *  - A device ID is never stored. To count unique devices it is hashed with a
  *    random salt that exists only for one day (week, month) and is then
  *    deleted, so nothing can be linked across periods or traced back.
+ *  - No hash is ever stored together with a mosque: a reader counts for the
+ *    mosque of the day's first khutbah, which needs only the hash of the day.
  *  - Times are kept per hour, places per city and per mosque (public places),
  *    never where a phone is.
  *  - "Does a person come back?" is worked out on the phone itself, which only
@@ -47,6 +49,8 @@ const shownName = (m: Mosque) => (m.sure ? m.name : "");
 
 interface TraceMeta { session: string; code: string; started: number; last: number; n: number }
 
+/** readers: phones whose first khutbah of the day was here. peak: all open
+ *  screens at the same time, also browsers and TVs. */
 interface MosqueDay { readers: number; peak: number; audioSec: number; sessions?: number; lang: Counts; ch: Counts; }
 
 const emptyDay = (): DayAgg => ({
@@ -280,7 +284,9 @@ export class Stats extends DurableObject<Env> {
 
     const mosque = await this.mosqueOf(b?.session);
     if (mosque) {
-      const newHere = ch !== "tv" && (await this.firstTime(device, `mosque-${mosque}`, dayKey()));
+      // Whoever reads in a second mosque on the same day is not counted again
+      // there: noticing it would mean storing which phone was where.
+      const newHere = ch !== "tv" && firstToday;
       await this.mosqueDay(mosque, (d) => {
         if (newHere) { d.readers += 1; bump(d.lang, lang); bump(d.ch, ch); }
         if (typeof b?.listeners === "number") d.peak = Math.max(d.peak, b.listeners);
@@ -403,7 +409,8 @@ export class Stats extends DurableObject<Env> {
         for (const k of batch.keys()) {
           cursor = k;
           const period = k.split(":")[1];
-          if (!keep.has(period)) drop.push(k);
+          // Up to 24 Dec 2026 there were also hashes per mosque.
+          if (!keep.has(period) || k.split(":")[2]?.startsWith("mosque-")) drop.push(k);
         }
         for (let i = 0; i < drop.length; i += 128) await this.ctx.storage.delete(drop.slice(i, i + 128));
         if (batch.size < 500) break;
