@@ -271,7 +271,10 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     /// The phone wrote the text itself: only that goes out. `poor`: it could
     /// not understand this piece (then the text is empty).
     func sendText(_ said: TimedChunk.Said, seconds: Double, chunkID: String, spokenAt: Date, trace: String? = nil) async -> UploadResult {
-        let o: [String: Any] = ["text": String(said.text.prefix(2000)), "sec": (min(seconds, 60) * 10).rounded() / 10, "poor": said.poor]
+        // The server counts UTF-16 and takes 4000; 22 s of speech have about 400.
+        var text = said.text
+        while text.utf16.count > 4000 { text.removeLast() }
+        let o: [String: Any] = ["text": text, "sec": (min(max(seconds, 0), 60) * 10).rounded() / 10, "poor": said.poor]
         guard let body = try? JSONSerialization.data(withJSONObject: o) else { return .failed(.status(400)) }
         return await post("text", body: body, contentType: "application/json", trace: trace, chunkID: chunkID, spokenAt: spokenAt)
     }

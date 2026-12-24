@@ -789,7 +789,10 @@ final class LiveSession: ObservableObject {
                         said = nil
                         wav = WAVEncoder.encode(chunk.samples)
                         continue sending
-                    case .failed(let failure):
+                    case .failed(let answer):
+                        // An old server and no sound allowed: the notice says that the
+                        // phone keeps trying, so it does (as when the server fails).
+                        let failure: UploadPolicy.Failure = said != nil && answer == .status(404) ? .status(503) : answer
                         self?.uploadFailed(failure)
                         guard let wait = UploadPolicy.retryDelay(after: failure, attempt: attempt,
                                                                  age: Date().timeIntervalSince(first)) else { break sending }

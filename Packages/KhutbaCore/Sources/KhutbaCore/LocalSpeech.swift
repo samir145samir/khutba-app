@@ -11,9 +11,12 @@ public enum SpeechTrust {
     public static let minSure: Float = -0.9
     /// Nobody speaks faster than this; more means invented text.
     public static let maxWordsPerSecond = 6.0
-    /// The same words this often in a row: the recogniser is stuck. High,
-    /// because "Allahu akbar" is said nine times in the khutbah of Eid.
-    public static let maxRepeats = 10
+    /// The same words more often than this in a row: the recogniser is stuck.
+    /// (speech.c itself stops at six, so a higher number would never be seen.)
+    public static let maxRepeats = 5
+    /// Said many times on purpose: "Allahu akbar" (nine times at Eid) and
+    /// "la ilaha illa Allah". Spelled as ArabicNormalizer writes them.
+    static let dhikr: Set<String> = ["الله", "اكبر", "لا", "اله", "الا"]
 
     /// `sure`: mean log-probability (0 = certain); `seconds`: length of the sound.
     public static func judge(text: String, sure: Float, tokens: Int, seconds: Double) -> Verdict {
@@ -32,6 +35,7 @@ public enum SpeechTrust {
             var same = 0
             for i in length..<words.count {
                 same = words[i] == words[i - length] ? same + 1 : 0
+                if same > 0, words[(i - length)...i].allSatisfy(dhikr.contains) { continue }
                 most = max(most, same / length + 1)
             }
         }

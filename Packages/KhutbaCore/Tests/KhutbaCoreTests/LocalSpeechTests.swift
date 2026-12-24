@@ -15,7 +15,8 @@ final class LocalSpeechTests: XCTestCase {
         XCTAssertEqual(j("إن الحمد لله", .nan), .poor)
         // The khutbah of Eid begins with nine takbirs.
         XCTAssertEqual(j(Array(repeating: "الله أكبر", count: 9).joined(separator: " ")), .good)
-        XCTAssertEqual(j(Array(repeating: "الله أكبر", count: 20).joined(separator: " ")), .poor)
+        XCTAssertEqual(j(Array(repeating: "إلى آخره", count: 5).joined(separator: " ")), .good)
+        XCTAssertEqual(j("قال ثم " + Array(repeating: "إلى آخره", count: 6).joined(separator: " ")), .poor)
         XCTAssertEqual(j((0..<100).map { "كلمة\($0)" }.joined(separator: " ")), .poor, "100 words in 12 s")
     }
 
