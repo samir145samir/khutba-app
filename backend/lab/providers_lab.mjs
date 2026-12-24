@@ -68,6 +68,8 @@ async function translate() {
   const { translate, translateBatch, newMeter } = await import("../src/providers.ts");
   const L = JSON.parse(fs.readFileSync(input, "utf8")), out = {};
   const W = { luna: { key: "OPENAI_API_KEY", n: 6, env: { TRANSLATE_EFFORT: "none", TRANSLATE_BASE_URL: `${O}/v1`, TRANSLATE_MODEL: "gpt-6-luna", PRICE_IN: 0.1, PRICE_CACHED: 0.01, PRICE_OUT: 0.5 } },
+    mistral_small: { key: "MISTRAL_API_KEY", n: 2, env: { TRANSLATE_BASE_URL: `${M}/v1`, TRANSLATE_MODEL: "mistral-small-latest", PRICE_IN: 0.15, PRICE_CACHED: 0.015, PRICE_OUT: 0.6 } },
+    mistral_large: { key: "MISTRAL_API_KEY", n: 1, env: { TRANSLATE_BASE_URL: `${M}/v1`, TRANSLATE_MODEL: "mistral-large-latest", PRICE_IN: 1.36, PRICE_CACHED: 0.14, PRICE_OUT: 4.18 } },
     gemma: { key: "BERGET_API_KEY", n: 1, env: { TRANSLATE_BASE_URL: `${B}/v1`, TRANSLATE_MODEL: "google/gemma-4-31B-it", PRICE_IN: 0.28, PRICE_CACHED: 0.28, PRICE_OUT: 0.56 } } };
   await Promise.all(Object.entries(W).filter(([, w]) => K[w.key]).map(async ([name, w]) => {
     const q = [...L], env = { ...w.env, TRANSLATE_API_KEY: K[w.key].trim() }, m = newMeter(); out[name] = {}; let first = null, bad = 0;
