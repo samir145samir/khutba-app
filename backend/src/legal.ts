@@ -108,7 +108,7 @@ export function privacyPage(request: Request, env: Env): Response {
 <p>Deleted data can remain in backups at Cloudflare for up to 30 days.</p>
 <p>The website sets no cookies. It counts visits without recognising you. The reading page in the browser remembers your language and a random number.</p>
 <h2>Your rights</h2>
-<p>Sound and location are processed because you agreed. You can withdraw that at any time in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
+<p>Sound, location and statistics are processed because you agreed. You can withdraw that at any time in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
 <h2>For mosques</h2>
 <p>Please talk to the imam before you have his khutbah translated.</p>`);
 }
