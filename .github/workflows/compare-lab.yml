@@ -1,0 +1,48 @@
+name: Compare lab
+
+# The server's translation against translators for the phone (backend/lab/
+# compare.mjs). Costs money: stops at the budget. The sermon texts belong to
+# others and this repository is public, so they only travel encrypted: this run
+# makes a one-time key, shows its public half as an artifact, and waits for the
+# file on the branch lab-input. Results are encrypted for results-key.pem.
+on:
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: Stop at this many US dollars
+        default: "1.50"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-lab
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj "/CN=lab-input" -keyout "$RUNNER_TEMP/in.key" -out in.pem 2> /dev/null
+      - uses: actions/upload-artifact@v4
+        with: { name: input-key, path: in.pem, retention-days: 1 }
+      - name: Wait for the sentences
+        run: |
+          for i in $(seq 90); do
+            if git fetch -q --depth 1 origin lab-input 2> /dev/null && git show "FETCH_HEAD:$GITHUB_RUN_ID.enc" > in.enc 2> /dev/null; then break; fi; sleep 10
+          done
+          openssl cms -decrypt -binary -inform DER -in in.enc -inkey "$RUNNER_TEMP/in.key" -out "$RUNNER_TEMP/in.json"
+      - name: Translate and judge
+        working-directory: backend/lab
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LAB_BUDGET_USD: ${{ inputs.budget }}
+        run: node --experimental-strip-types compare.mjs "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
+      - if: always()
+        run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out compare.enc backend/lab/results-key.pem
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results, path: compare.enc, retention-days: 3 }
