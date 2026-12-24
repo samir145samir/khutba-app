@@ -21,10 +21,10 @@ async function ask(model, system, user) {
 try {
   await pool(P.filter((o) => !o.server), 12, async (o) => { const m = newMeter(); const r = await again(() => translate(env, { pending: o.ar, context: [], target: "en", flush: true, source: "ar" }, m)); spent += m.usd; o.server = r.segments.map((s) => s.english).join(" "); });
   console.log(`server done, ${P.length}, spent ${spent.toFixed(3)} $`);
-  const J = P.filter((o) => o.server && o.hy3 && o.hy3s && !/[\u0600-\u06FF]/.test(o.en)).slice(0, 120), parts = Array.from({ length: Math.ceil(J.length / 6) }, (_, i) => J.slice(i * 6, i * 6 + 6));
+  const J = P.filter((o) => o.server && o.hy3 && o.hy3s && !/[\u0600-\u06FF]/.test(o.en)).slice(0, 60), parts = Array.from({ length: Math.ceil(J.length / 6) }, (_, i) => J.slice(i * 6, i * 6 + 6));
   await pool(parts, 8, async (part) => {
     const t = (await again(() => ask(JUDGE, 'Change exactly one thing in each English sentence so that its meaning becomes clearly wrong (swap who does what, turn a command into its opposite, or replace a central word). Keep it fluent. Reply with JSON only: {"t":["..."]} in the same order.', part.map((o) => o.en)))).t;
-    if (t?.length !== part.length) return; part.forEach((o, i) => { o.planted = t[i]; o.judge = null; });
+    if (t?.length !== part.length) return; part.forEach((o, i) => { o.official = o.en; o.planted = t[i]; o.judge = null; });
     const orders = part.map(() => WHO.map((w) => [Math.random(), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]));
     let got; try { got = await again(async () => { const x = (await ask(JUDGE, RULES, part.map((o, i) => ({ n: i + 1, ar: o.ar, ...Object.fromEntries(orders[i].map((w, k) => ["ABCDE"[k], o[w]])) })))).items; if (x.length !== part.length || x.some((y) => !["A", "B", "C", "D", "E"].every((l) => y.verdicts?.[l]))) throw new Error("incomplete"); return x; }); } catch (e) { if (/budget/.test(e)) throw e; console.log("left out:", e.message); return; }
     part.forEach((o, i) => { o.judge = Object.fromEntries(orders[i].map((w, k) => [w, got[i].verdicts["ABCDE"[k]]])); });
