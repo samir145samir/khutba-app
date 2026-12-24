@@ -114,7 +114,8 @@
 "For mosques" = "للمساجد";
 "Shows the translation in large text in the prayer hall. Set it up once while you are in the mosque." = "تعرض الترجمة بخط كبير في قاعة الصلاة. اضبطها مرة واحدة أثناء وجودك في المسجد.";
 "Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week." = "افتح هذا العنوان مرة واحدة في متصفح الشاشة أو على حاسوب محمول موصول بجهاز عرض. يبقى العنوان نفسه كل أسبوع.";
-"As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "بمجرد أن يضغط أحد في المسجد على «ترجمة» يظهر النص على الشاشة تلقائيًا، ويمكن للجميع مسح الرمز هناك والقراءة بلغتهم.";
+"As soon as someone in the mosque taps Translate, the text appears on the TV by itself." = "بمجرد أن يضغط أحد في المسجد على «ترجمة» يظهر النص على الشاشة تلقائيًا.";
+"Everyone can scan the code there and read along in their own language." = "يمكن للجميع مسح الرمز هناك والقراءة بلغتهم.";
 "Try again" = "حاول مرة أخرى";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "لا يعرف هاتفك موقعه بدقة. فعّل الموقع وحاول مرة أخرى في المسجد.";
 "For this the text goes to OpenAI in the USA." = "لهذا يُرسَل النص إلى OpenAI في الولايات المتحدة.";

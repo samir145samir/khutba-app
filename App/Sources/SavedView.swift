@@ -18,7 +18,8 @@ struct SavedView: View {
                 if let id = finished.manuscript, let m = store.manuscript(id) {
                     VStack(alignment: .leading, spacing: 24) {
                         head(m)
-                        if let v = Self.verse(of: m) { verse(v, lang: m.lang ?? "en") }
+                        let v = Self.verses(of: m)
+                        if !v.isEmpty { verse(v, lang: m.lang ?? "en") }
                         summary(m).animation(.easeOut(duration: 0.4), value: m.summary)
                         rows(m)
                     }
@@ -56,8 +57,11 @@ struct SavedView: View {
                 Text("Saved").font(.largeTitle.weight(.bold)).tracking(-0.4).foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
             }
-            Text([m.place, m.date.formatted(.dateTime.weekday(.wide).day().month(.wide))].compactMap { $0 }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(Theme.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                if let p = m.place { Text(verbatim: p) }
+                Text(m.date, format: .dateTime.weekday(.wide).day().month(.wide))
+            }
+            .font(.subheadline).foregroundStyle(Theme.secondary)
             if let why = reasonText(finished.reason) {
                 Text(why).font(.body).foregroundStyle(Theme.text).padding(.top, 6)
             }
@@ -67,31 +71,36 @@ struct SavedView: View {
     // MARK: A verse of this khutbah
 
     /// Verses said in almost every khutbah come last.
-    static func verse(of m: Manuscript) -> QuranVerse? {
+    static func verses(of m: Manuscript) -> [QuranVerse] {
         let usual: Set<String> = ["3:102", "4:1", "33:70", "33:71", "16:90", "33:56"]
-        let all = m.items.flatMap { item -> [QuranVerse] in if case .quran(_, let v) = item { return v }; return [] }
-            .filter { $0.arabic.count < 260 }
-        return all.first { !usual.contains($0.id) } ?? all.first
+        // A passage stays together; of a long one only its first verse.
+        let all = m.items.compactMap { item -> [QuranVerse]? in
+            guard case .quran(_, let v) = item, let first = v.first else { return nil }
+            if v.reduce(0, { $0 + $1.arabic.count }) <= 260 { return v }
+            return first.arabic.count <= 260 ? [first] : nil
+        }
+        return all.first { !usual.contains($0[0].id) } ?? all.first ?? []
     }
 
-    private func verse(_ v: QuranVerse, lang: String) -> some View {
-        let t = QuranIndex.shared.translation(of: v, in: lang)
-        let right = t.isRequestedLanguage && Languages.target(lang).isRTL
+    private func verse(_ v: [QuranVerse], lang: String) -> some View {
+        let t = v.map { QuranIndex.shared.translation(of: $0, in: lang) }
+        let right = t[0].isRequestedLanguage && Languages.target(lang).isRTL
+        let place = v.count == 1 ? v[0].reference : "\(v[0].reference)–\(v[v.count - 1].ayah)"
         return VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: v.arabic)
+            Text(verbatim: v.map(\.arabic).joined(separator: " ۝ "))
                 .font(.custom("AmiriQuran-Regular", size: 27, relativeTo: .title))
                 .lineSpacing(6)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
             if lang != "ar" {
-                Text(verbatim: t.text)
+                Text(verbatim: t.map(\.text).joined(separator: " "))
                     .font(.body)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
             }
-            Text("\(v.reference), recited in this khutbah")
+            Text("\(place), recited in this khutbah")
                 .font(.subheadline).foregroundStyle(Theme.accent)
         }
         .foregroundStyle(Theme.text)

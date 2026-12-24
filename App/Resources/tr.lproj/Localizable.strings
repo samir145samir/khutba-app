@@ -114,7 +114,8 @@
 "For mosques" = "Camiler için";
 "Shows the translation in large text in the prayer hall. Set it up once while you are in the mosque." = "Çeviriyi namaz salonunda büyük yazıyla gösterir. Camideyken bir kez ayarla.";
 "Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week." = "Bu adresi bir kez televizyonun tarayıcısında ya da projektöre bağlı bir dizüstünde aç. Her hafta aynı kalır.";
-"As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "Camide biri Çevir'e dokunur dokunmaz metin televizyonda kendiliğinden görünür. Herkes oradaki kodu tarayıp kendi dilinde okuyabilir.";
+"As soon as someone in the mosque taps Translate, the text appears on the TV by itself." = "Camide biri Çevir'e dokunur dokunmaz metin televizyonda kendiliğinden görünür.";
+"Everyone can scan the code there and read along in their own language." = "Herkes oradaki kodu tarayıp kendi dilinde okuyabilir.";
 "Try again" = "Yeniden dene";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "Telefonun tam olarak nerede olduğunu bilmiyor. Konumu aç ve camide yeniden dene.";
 "For this the text goes to OpenAI in the USA." = "Bunun için metin ABD'deki OpenAI'ye gönderilir.";

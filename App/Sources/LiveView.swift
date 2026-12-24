@@ -328,7 +328,9 @@ struct LiveView: View {
                 .accessibilityLabel(Text("Text size and language"))
                 .popover(isPresented: $showTextSize) {
                     TextSizeSlider(scale: $textScale, language: session.isDemo ? nil : $targetLang,
-                                   link: session.isDemo ? nil : session.shareLinks?.reader).presentationCompactAdaptation(.popover)
+                                   link: session.isDemo ? nil : session.shareLinks?.reader)
+                        .presentationCompactAdaptation(.popover)
+                        .presentationBackground(Theme.sheet)
                 }
         }
         .padding(.leading, 18)
@@ -767,7 +769,10 @@ struct TVLinkSheet: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Text("As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language.")
+                Text("As soon as someone in the mosque taps Translate, the text appears on the TV by itself.")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Theme.secondary)
+                Text("Everyone can scan the code there and read along in their own language.")
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Theme.secondary)
                 if let url {

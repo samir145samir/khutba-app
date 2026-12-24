@@ -114,7 +114,8 @@
 "For mosques" = "Für Moscheen";
 "Shows the translation in large text in the prayer hall. Set it up once while you are in the mosque." = "Zeigt die Übersetzung groß im Gebetsraum. Richte es einmal ein, während du in der Moschee bist.";
 "Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week." = "Öffne diese Adresse einmal im Browser des Fernsehers oder an einem Laptop mit Beamer. Sie bleibt jede Woche gleich.";
-"As soon as someone in the mosque taps Translate, the text appears on the TV by itself. Everyone can scan the code there and read along in their own language." = "Sobald jemand in der Moschee auf Übersetzen tippt, erscheint der Text von selbst auf dem Fernseher. Dort kann jeder den Code scannen und in seiner Sprache mitlesen.";
+"As soon as someone in the mosque taps Translate, the text appears on the TV by itself." = "Sobald jemand in der Moschee auf Übersetzen tippt, erscheint der Text von selbst auf dem Fernseher.";
+"Everyone can scan the code there and read along in their own language." = "Dort kann jeder den Code scannen und in seiner Sprache mitlesen.";
 "Try again" = "Noch einmal versuchen";
 "Your phone does not know exactly where it is. Turn on location and try again in the mosque." = "Dein Handy weiß nicht genau, wo es ist. Schalte den Standort ein und versuche es in der Moschee noch einmal.";
 "For this the text goes to OpenAI in the USA." = "Dafür geht der Text an OpenAI in den USA.";
@@ -126,7 +127,7 @@
 "Language" = "Sprache";
 
 /* The way through the khutbah, December 2026 */
-"Turn on Do Not Disturb" = "„Nicht stören“ einschalten";
+"Turn on Do Not Disturb" = "Schalte „Nicht stören“ ein";
 "So no call disturbs. The translation is already running." = "Damit kein Anruf stört. Die Übersetzung läuft schon.";
 "Swipe down from the top right corner" = "Oben rechts nach unten ziehen";
 "Swipe up from the bottom edge" = "Von unten nach oben ziehen";
