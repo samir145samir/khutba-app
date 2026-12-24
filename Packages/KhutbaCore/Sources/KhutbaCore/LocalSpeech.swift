@@ -6,13 +6,14 @@ public enum SpeechTrust {
 
     public enum Verdict: Equatable, Sendable { case good, poor }
 
-    // PLACEHOLDERS until the measurement (agent kern) gives the real numbers.
+    // Measured with sermons in simulated halls and with noise (Dec 2026): real
+    // pieces are above -0.16, invented text on noise was below -0.43.
     /// Mean log-probability of the tokens below which the text is a guess.
-    public static let minSure: Float = -0.9
-    /// Nobody speaks faster than this; more means invented text.
-    public static let maxWordsPerSecond = 6.0
+    public static let minSure: Float = -0.30
+    /// Nobody speaks faster than this (real sermons: below 5); more is invented.
+    public static let maxTokensPerSecond = 8.0
     /// The same words more often than this in a row: the recogniser is stuck.
-    /// (speech.c itself stops at six, so a higher number would never be seen.)
+    /// (speech.c stops long loops itself and then reports a `sure` of -99.)
     public static let maxRepeats = 5
     /// Said many times on purpose: "Allahu akbar" (nine times at Eid) and
     /// "la ilaha illa Allah". Spelled as ArabicNormalizer writes them.
@@ -23,8 +24,8 @@ public enum SpeechTrust {
         let words = text.split(whereSeparator: \.isWhitespace)
         // Nothing heard is an answer too: a pause, a cough, the prayer.
         guard tokens > 0, !words.isEmpty else { return .good }
-        if !sure.isFinite || sure < minSure { return .poor }
-        if Double(words.count) > max(seconds, 1) * maxWordsPerSecond { return .poor }
+        if !(sure >= minSure) { return .poor }   // also when it is no number
+        if Double(tokens) > max(seconds, 1) * maxTokensPerSecond { return .poor }
         return repeats(ArabicNormalizer.words(text)) > maxRepeats ? .poor : .good
     }
 

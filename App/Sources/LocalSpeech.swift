@@ -20,8 +20,8 @@ final class LocalSpeech: @unchecked Sendable {
     private var engine: OpaquePointer?
     private var users = 0
 
-    /// Two cores are enough, and the phone stays cooler than with all of them.
-    private static let threads: Int32 = 2
+    /// One core is enough, and the phone stays coolest that way.
+    private static let threads: Int32 = 1
 
     /// A recording begins or ends. The last one that ends frees the memory.
     func begin() { queue.async { self.users += 1 } }
@@ -219,8 +219,8 @@ final class PhoneWriter {
             writingSince = nil
             if let written { out.yield(written) }
             // iOS closes an app in the background that uses 48 s of processor
-            // time within 60 s, and this work counts twice (two threads).
-            let rest = now + (now - begun) * 2.2
+            // time within 60 s.
+            let rest = now + (now - begun) * 0.6
             while endedAt == nil, now < rest, UIApplication.shared.applicationState != .active {
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }

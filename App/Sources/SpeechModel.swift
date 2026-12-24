@@ -327,7 +327,8 @@ final class SpeechModel: ObservableObject {
 
     // MARK: Is this phone fast enough?
 
-    /// 15 s of sound must be done in half the time. Measured only while the app
+    /// 15 s of sound must be done in under a third of the time (real speech
+    /// takes longer than the test sound). Measured only while the app
     /// is in front and nothing else runs; otherwise it waits for that.
     private func test() async {
         state = .checking
@@ -350,7 +351,7 @@ final class SpeechModel: ObservableObject {
         let info = ProcessInfo.processInfo
         let held = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
         if app.applicationState != .active || recording { return }   // slowed down by that: once more later
-        if let best, best <= 3.5 { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
+        if let best, best <= 4.5 { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
         // Slow only because it is hot or saves power: it may write (the policy
         // watches it) and is measured again another day.
         if best != nil && held { d.set(SpeechFiles.version, forKey: Key.tested); state = .ready; return }
