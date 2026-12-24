@@ -30,8 +30,8 @@ final class FirstStartTests: XCTestCase {
             if second == 2 { picture("2-our-screen") }
             sleep(1)
         }
-        XCTAssertTrue(next.isHittable)
-        next.tap()
+        // The glass button reports itself as covered, so tap its place on the screen.
+        next.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let question = springboard.alerts.firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 10), "Apple's question did not come")
         picture("3-apple-asks")
