@@ -1,15 +1,20 @@
 import { DurableObject } from "cloudflare:workers";
 import { transcribe, controlTranscript, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
-import { judgeSound, needsControl, type Heard } from "./quality";
+import { judgeSound, judgePhone, needsControl, RESUME_WINDOW, type Heard } from "./quality";
 import { LANGS } from "./web";
-import { firstPiece, firstSentence } from "./pieces";
+import { firstPiece, firstSentence, readPhonePiece, MAX_TEXT_BODY, type PhonePiece } from "./pieces";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
- * uploads audio; everyone connected (host included) receives the translated
- * text over a WebSocket. Speech recognition and translation run once here,
- * no matter how many people read along.
+ * uploads audio, or the text if it recognizes the speech itself; everyone
+ * connected (host included) receives the translated text over a WebSocket.
+ * Speech recognition and translation run once here, no matter how many people
+ * read along.
  */
+
+/** One chunk from the host. The phone may switch between sound and text at any
+ *  time (it does when it gets too hot), also when it sends a chunk again. */
+type Piece = { sec: number; spoken: number } & ({ wav: ArrayBuffer } | PhonePiece);
 
 interface Attachment {
   device: string;
@@ -28,10 +33,12 @@ interface State {
   history: Segment[]; // English (the pivot language)
   tr?: Record<string, string[]>; // other languages, same order as history
   updated: number;
-  /** Ids of the last audio chunks taken in: a phone that got no answer sends
-   *  the same chunk again, and it must not count twice. */
+  /** Ids of the last chunks taken in: a phone that got no answer sends the
+   *  same chunk again (as sound or as text), and it must not count twice.
+   *  "poor:<id>": the phone could not understand it. No words came in, so the
+   *  sound of that chunk is still welcome. */
   chunks?: string[];
-  /** The last chunks as two recognizers heard them (see quality.ts). */
+  /** The last chunks as two recognizers (or the phone) heard them (see quality.ts). */
   heard?: Heard[];
   badSound?: boolean; // hopeless sound: nothing is translated until it is better
   trimmed?: number; // sentences dropped at the start (very long sessions)
@@ -105,13 +112,14 @@ export class Session extends DurableObject<Env> {
     const url = new URL(request.url);
     const sid = request.headers.get("x-session-id");
     const action = url.pathname.split("/").pop();
-    if (sid && (action === "ws" || action === "audio") && !(await this.ctx.storage.get("id"))) {
+    if (sid && (action === "ws" || action === "audio" || action === "text") && !(await this.ctx.storage.get("id"))) {
       await this.ctx.storage.put({ id: sid, openedAt: Date.now() });
       // Also a khutbah in which nobody ever speaks is forgotten.
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS);
     }
     if (action === "ws") return this.join(url, request);
     if (action === "audio" && request.method === "POST") return this.audio(request);
+    if (action === "text" && request.method === "POST") return this.text(request);
     if (action === "end" && request.method === "POST") return this.end(request);
     if (action === "testmark" && request.method === "POST") {
       // Test run started or stopped on the recording phone (before any speech arrives).
@@ -374,7 +382,7 @@ export class Session extends DurableObject<Env> {
     try { ws.send(JSON.stringify(data)); } catch { /* closed meanwhile */ }
   }
 
-  // MARK: Audio from the host
+  // MARK: Audio or text from the host
 
   private async requireHost(request: Request): Promise<Response | null> {
     const device = request.headers.get("x-device-id");
@@ -397,19 +405,39 @@ export class Session extends DurableObject<Env> {
     const wav = await request.arrayBuffer();
     if (!plainWav(wav)) return json({ error: "not a 16 kHz mono wav" }, 400);
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
-    this.ip = request.headers.get("cf-connecting-ip") ?? "";
-    // When the last word in it was spoken: phones say how long the piece waited.
-    const age = Number(request.headers.get("x-audio-age-ms") ?? NaN);
-    const spoken = Date.now() - (age >= 0 && age < 3_600_000 ? age : 2_000);
-    return this.inOrder(() => this.takeIn(request, wav, spoken));
+    const spoken = this.arrived(request);
+    const sec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
+    return this.inOrder(() => this.takeIn(request, { wav, sec, spoken }));
   }
 
-  private async takeIn(request: Request, wav: ArrayBuffer, spoken: number): Promise<Response> {
-    const chunk = request.headers.get("x-chunk-id")?.slice(0, 64);
-    if (chunk && (await this.state()).chunks?.includes(chunk)) return json({ text: "", segments: [], duplicate: true });
+  /** The phone recognized the speech itself: the same way as audio(), only
+   *  without speech recognition. Text costs no upload, so it is easier to fake
+   *  than sound; who may send it, how often and what it may cost is the same. */
+  private async text(request: Request): Promise<Response> {
+    const denied = await this.requireHost(request);
+    if (denied) return denied;
+    const piece = Number(request.headers.get("content-length") ?? 0) > MAX_TEXT_BODY ? null : readPhonePiece(await request.text());
+    if (!piece) return json({ error: "bad text" }, 400);
+    const spoken = this.arrived(request);
+    return this.inOrder(() => this.takeIn(request, { ...piece, spoken }));
+  }
+
+  /** Notes where a piece comes from and says when the last word in it was
+   *  spoken: phones say how long it waited. */
+  private arrived(request: Request): number {
+    this.ip = request.headers.get("cf-connecting-ip") ?? "";
+    const age = Number(request.headers.get("x-audio-age-ms") ?? NaN);
+    return Date.now() - (age >= 0 && age < 3_600_000 ? age : 2_000);
+  }
+
+  /** The one way into the khutbah for sound and text. Only through inOrder(). */
+  private async takeIn(request: Request, piece: Piece): Promise<Response> {
+    const { sec: audioSec, spoken } = piece, poor = "poor" in piece && piece.poor;
+    const id = request.headers.get("x-chunk-id")?.slice(0, 64), chunk = id && poor ? `poor:${id}` : id;
+    const known = (await this.state()).chunks ?? [];
+    if (id && chunk && (known.includes(id) || known.includes(chunk))) return json({ text: "", segments: [], duplicate: true });
     // Test runs: the phone sends its own measurements; everything is recorded.
     const clientTrace = parseTrace(request.headers.get("x-test-trace"));
-    const audioSec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
     const trace: Record<string, unknown> = { at: Date.now(), audioSec: round(audioSec, 1), client: clientTrace };
     if (await this.overBudget()) {
       this.broadcast({ type: "notice", code: "limit", text: "Translation is paused: today's limit for the free service is reached." });
@@ -425,7 +453,7 @@ export class Session extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
     let text: string;
-    try { text = await transcribe(this.env, wav, src, meter); }
+    try { text = "wav" in piece ? await transcribe(this.env, piece.wav, src, meter) : piece.text; }
     catch (e) {
       // Nothing is stored yet: the phone sends this chunk again.
       await this.count("error", { what: "speech" });
@@ -433,15 +461,19 @@ export class Session extends DurableObject<Env> {
       return json({ error: "speech recognition failed" }, 502);
     }
     const sttMs = Date.now() - started;
-    if (text && before && spoken - audioSec * 1000 - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS)) await this.newKhutbah(meter);
+    if ((text || poor) && before && spoken - audioSec * 1000 - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS)) await this.newKhutbah(meter);
     await this.ctx.storage.put("coveredAt", Math.max(before, spoken)); // late pieces never turn it back
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     trace.sttMs = sttMs;
-    trace.engine = meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
-    if (!meter.sttFallback && needsControl((await this.state()).heard ?? [], !!(await this.state()).badSound, ++this.pieces)) this.ctx.waitUntil(this.checkSound(wav, src, text));
+    trace.engine = "text" in piece ? "phone" : meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
+    if ("text" in piece) {
+      if (poor) trace.poor = true;
+      const st = await this.state();
+      await this.setSound(st, judgePhone(st.heard ?? [], !!st.badSound, text, audioSec, poor));
+    } else if (!meter.sttFallback && needsControl((await this.state()).heard ?? [], !!(await this.state()).badSound, ++this.pieces)) this.ctx.waitUntil(this.checkSound(piece.wav, src, text));
     trace.heard = text;
     if ((await this.state()).badSound) {
-      await this.ctx.storage.put("lastUploader", request.headers.get("x-device-id") ?? "");
+      if (!poor) await this.ctx.storage.put("lastUploader", request.headers.get("x-device-id") ?? "");
       await this.addPending("", chunk);
       await this.report(meter);
       if (clientTrace) await this.trace({ ...trace, badSound: true, totalMs: Date.now() - started });
@@ -458,7 +490,8 @@ export class Session extends DurableObject<Env> {
       text = cut;
       trace.hostChange = true;
     }
-    await this.ctx.storage.put("lastUploader", device);
+    // Nothing understood: the next words of this phone can still repeat.
+    if (!poor) await this.ctx.storage.put("lastUploader", device);
     // From here on the words are safe, whatever happens to the translation.
     await this.addPending(text, chunk);
     if (!(await this.hostDevice())) await this.finishSoon();
@@ -466,7 +499,9 @@ export class Session extends DurableObject<Env> {
       const t1 = Date.now();
       const added = await this.process(false, meter);
       const total = Date.now() - started;
-      await this.count("audio", { sec: audioSec, ms: added.length ? total : 0 });
+      // The length of text is only a claim: never more than the time that passed.
+      const sec = "text" in piece && before ? Math.max(0, Math.min(audioSec, (spoken - before) / 1000)) : audioSec;
+      await this.count("audio", { sec, ms: added.length ? total : 0 });
       if (clientTrace) {
         const st = await this.state();
         await this.trace({ ...trace, translateMs: Date.now() - t1, totalMs: total, out: added, pending: st.pending,
@@ -496,13 +531,21 @@ export class Session extends DurableObject<Env> {
     if (m.usd) await this.report(m);
     if (control === null) {
       // Three times in a row: the free amount of Cloudflare's AI is used up.
-      if (this.env.AI && ++this.noControl === 3) await this.count("error", { what: "control_off" });
+      if (++this.noControl === 3 && this.env.AI) await this.count("error", { what: "control_off" });
+      // The phone stopped the text, then changed to sending sound, and nobody
+      // here can say that it is good again: trust the better recognizer.
+      const st = await this.state();
+      if (this.noControl >= RESUME_WINDOW && st.badSound && st.heard?.some((h) => h.phone)) await this.setSound(st, { last: [], bad: false });
       return;
     }
     this.noControl = 0;
     const st = await this.state();
+    await this.setSound(st, judgeSound(st.heard ?? [], !!st.badSound, text, control));
+  }
+
+  /** Keeps the new verdict on the sound and tells everyone when it changed. */
+  private async setSound(st: State, now: { last: Heard[]; bad: boolean }) {
     const was = !!st.badSound;
-    const now = judgeSound(st.heard ?? [], was, text, control);
     st.heard = now.last;
     st.badSound = now.bad;
     if (now.bad && !was) { st.pending = ""; st.pendingSince = 0; }

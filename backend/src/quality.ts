@@ -8,11 +8,11 @@ import { normWords } from "./providers.ts";
  * never stopped, a dome (109 %) and loud murmur (133 %) are, after one to two
  * minutes (measured in backend/lab, 22 December 2026).
  */
-export interface Heard { a: string[]; b: string[] }
+export interface Heard { a: string[]; b: string[]; phone?: boolean }
 
 const WINDOW = 7;        // chunks, a good minute
 const STOP_BELOW = 0.18;
-const RESUME_WINDOW = 3; // back quickly once the phone was moved
+export const RESUME_WINDOW = 3; // back quickly once the phone was moved
 const RESUME_FROM = 0.25;
 
 /** Share of words two transcripts have in common, in order (1 = the same). */
@@ -32,7 +32,21 @@ export function agreement(a: string[], b: string[]): number {
 export function judgeSound(last: Heard[], bad: boolean, main: string, control: string): { last: Heard[]; bad: boolean } {
   const a = normWords(main);
   if (a.length < 3) return { last, bad };
-  last = [...last, { a, b: normWords(control) }].slice(-WINDOW);
+  return judge(last, bad, { a, b: normWords(control) });
+}
+
+/** The same for a piece that the phone recognized itself. There is no second
+ *  recognizer then, only the phone's own verdict: a piece it could not
+ *  understand counts as all words wrong, one it trusts as all words right,
+ *  each with about as many words as are spoken in that time. */
+export function judgePhone(last: Heard[], bad: boolean, text: string, sec: number, poor: boolean): { last: Heard[]; bad: boolean } {
+  if (!poor && normWords(text).length < 3) return { last, bad };
+  const a: string[] = Array(Math.max(3, Math.round(sec * 2))).fill(poor ? "-" : "+");
+  return judge(last, bad, { a, b: poor ? [] : a, phone: true });
+}
+
+function judge(last: Heard[], bad: boolean, heard: Heard): { last: Heard[]; bad: boolean } {
+  last = [...last, heard].slice(-WINDOW);
   const over = (n: number) => agreement(last.slice(-n).flatMap((h) => h.a), last.slice(-n).flatMap((h) => h.b));
   if (!bad) return { last, bad: last.length >= WINDOW && over(WINDOW) < STOP_BELOW };
   return { last, bad: over(RESUME_WINDOW) < RESUME_FROM };

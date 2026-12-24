@@ -1,3 +1,27 @@
+import { cleanTranscript } from "./providers.ts";
+
+/** A piece of the khutbah that the phone recognized itself. `poor`: there was
+ *  speech, but the phone could not understand it (then the text is empty). */
+export interface PhonePiece { text: string; sec: number; poor: boolean }
+
+/** 4000 characters, even when every one is written as \uXXXX. */
+export const MAX_TEXT_BODY = 32_000;
+
+/** Reads the body of POST /text; null: not what the app sends. The text gets
+ *  the same cleaning as text recognized here, and loses characters that no
+ *  recognizer writes (control, text direction, invisible ones). */
+export function readPhonePiece(body: string): PhonePiece | null {
+  if (body.length > MAX_TEXT_BODY) return null;
+  let o: any;
+  try { o = JSON.parse(body); } catch { return null; }
+  if (typeof o?.text !== "string" || o.text.length > 4000) return null;
+  if (typeof o.sec !== "number" || !(o.sec >= 0 && o.sec <= 60)) return null;
+  if (o.poor !== undefined && typeof o.poor !== "boolean") return null;
+  const poor = o.poor === true;
+  const text = o.text.replace(/\p{Cc}/gu, " ").replace(/[\p{Cs}\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu, "");
+  return { text: poor ? "" : cleanTranscript(text), sec: o.sec, poor };
+}
+
 /** Cuts long text after a sentence (or a word) so that one request stays
  *  short enough to be answered in time. */
 export function firstPiece(text: string, max: number): [string, string] {
