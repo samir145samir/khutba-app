@@ -150,11 +150,11 @@ export function mosquePage(id: string): Response {
 <h1 id="name">Mosque report</h1>
 <p class="sub" id="place"></p>
 <div id="content"></div>
-<footer id="foot">Only phones whose owners agreed are counted: how many read along, never who. Mosques appear only once at least 5 readers were counted.</footer>`, `
+<footer id="foot">Only phones whose owners agreed are counted: how many read along, never who. A phone that reads in two mosques on one day counts only in the first. “At once” is the number of all open screens, also browsers and TVs. Mosques appear only once at least 5 readers were counted.</footer>`, `
 const ID = ${JSON.stringify(id)};
 const de = (navigator.language || "").startsWith("de");
 const T = de ? { readers: "Leser insgesamt", fridays: "Khutbas", langs: "Sprachen", perDay: "Leser pro Khutba", byLang: "Gelesen auf", day: "Datum", min: "Minuten", peak: "gleichzeitig", ch: { app: "App", web: "Browser", tv: "TV" },
-  hidden: "Dieser Bericht erscheint, sobald mindestens 5 Leser gezählt wurden.", nf: "Moschee nicht gefunden.", foot: "Gezählt werden nur Handys, deren Besitzer zugestimmt haben: wie viele mitlesen, nie wer. Moscheen erscheinen erst ab 5 Lesern.", title: "Moschee-Bericht" }
+  hidden: "Dieser Bericht erscheint, sobald mindestens 5 Leser gezählt wurden.", nf: "Moschee nicht gefunden.", foot: "Gezählt werden nur Handys, deren Besitzer zugestimmt haben: wie viele mitlesen, nie wer. Liest ein Handy an einem Tag in zwei Moscheen, zählt es nur in der ersten. „Gleichzeitig“ sind alle offenen Bildschirme, auch Browser und Fernseher. Moscheen erscheinen erst ab 5 Lesern.", title: "Moschee-Bericht" }
   : { readers: "readers in total", fridays: "khutbahs", langs: "languages", perDay: "Readers per khutbah", byLang: "Read in", day: "Date", min: "Minutes", peak: "at once", ch: { app: "App", web: "Browser", tv: "TV" },
   hidden: "This report appears once at least 5 readers were counted.", nf: "Mosque not found.", foot: document.getElementById("foot").textContent, title: "Mosque report" };
 document.getElementById("foot").textContent = T.foot;
@@ -246,7 +246,7 @@ form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,s
  <div class="card" id="lat"></div>
  <h2>Was kostet es?</h2><p class="q">Letzter Freitag und die letzten 30 Tage</p>
  <div class="two"><div class="card" id="cost"></div><div class="card"><div class="kv"><span>Kosten pro Tag, 30 Tage</span></div><div class="spark" id="spark"></div><div class="q" id="sparkn" style="margin:8px 0 0"></div></div></div>
- <h2>Moscheen</h2><p class="q">Letzter Freitag im Vergleich zum Freitag davor. Moscheen mit weniger als 5 Lesern sind ausgeblendet.</p>
+ <h2>Moscheen</h2><p class="q">Letzter Freitag im Vergleich zum Freitag davor. Ein Handy zählt am Tag nur in der ersten Moschee. Spitze: alle offenen Bildschirme gleichzeitig. Moscheen mit weniger als 5 Lesern sind ausgeblendet.</p>
  <div class="card"><table id="mt"></table></div>
  <h2>Sprachen</h2><p class="q">Worin am letzten Freitag gelesen wurde</p>
  <div class="card" id="langs"></div>
