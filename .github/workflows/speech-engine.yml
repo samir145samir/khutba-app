@@ -7,13 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag: { description: llama.cpp release, default: b13700 }
+      runner: { description: GitHub machine, default: macos-26 }
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     env:
       TAG: ${{ inputs.tag }}
@@ -22,7 +23,7 @@ jobs:
       - run: |
           set -euo pipefail
           [[ "$TAG" =~ ^b[0-9]+$ ]]
-          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
+          X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1); sudo xcode-select -s "$X"
           git clone -q --depth 1 -b "$TAG" https://github.com/ggml-org/llama.cpp src
           cd src && ./build-xcframework.sh ios-sim ios-device > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
           cd build-apple && ls llama.xcframework && cp ../LICENSE llama.xcframework/LICENSE
