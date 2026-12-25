@@ -113,4 +113,11 @@ final class LocalSpeechTests: XCTestCase {
         XCTAssertEqual(SendConsent.migrated(given: 0, oldYes: false), 0)
         XCTAssertEqual(SendConsent.migrated(given: 1, oldYes: true), 1)
     }
+
+    func testUnsureSoundRestsAfterABadConnection() {
+        let t = Date()
+        XCTAssertTrue(UploadPolicy.maySendUnsure(lastFailure: nil, now: t))
+        XCTAssertFalse(UploadPolicy.maySendUnsure(lastFailure: t, now: t.addingTimeInterval(119)))
+        XCTAssertTrue(UploadPolicy.maySendUnsure(lastFailure: t, now: t.addingTimeInterval(120)))
+    }
 }

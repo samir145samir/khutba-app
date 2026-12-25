@@ -197,6 +197,9 @@ final class PhoneWriter {
     }
 
     private var poorInARow = 0
+    /// When the sound of an unsure piece last did not get through: a connection
+    /// too bad for sound still carries the texts.
+    var soundFailed: Date?
 
     private func work() async {
         while let next = waiting.first {
@@ -247,10 +250,12 @@ final class PhoneWriter {
         let trust = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: chunk.seconds)
         // Another language, or an echo it cannot cope with: the server hears better.
         poorInARow = trust == .poor ? poorInARow + 1 : 0
-        if poorInARow >= 3, maySendSound { giveUp(); return chunk }
+        if poorInARow >= 3, maySendSound, UploadPolicy.maySendUnsure(lastFailure: soundFailed, now: Date()) { giveUp(); return chunk }
         var done = chunk
         done.writeMs = Int((now - begun) * 1000)
         done.sure = heard.sure
+        // One unsure piece: the server listens to just this one, if it may.
+        if trust == .poor, maySendSound { done.unsure = true; return done }
         done.said = trust == .good ? .init(text: heard.text, poor: false) : .init(text: "", poor: true)
         return done
     }

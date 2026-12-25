@@ -322,8 +322,12 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
 
     /// `chunkID` stays the same when a chunk is sent again, so the server
     /// never counts it twice.
-    func upload(wav: Data, chunkID: String, spokenAt: Date, trace: String? = nil) async -> UploadResult {
-        await post("audio", body: wav, contentType: "audio/wav", trace: trace, chunkID: chunkID, spokenAt: spokenAt)
+    /// `within`: seconds after which it counts as not sent.
+    func upload(wav: Data, chunkID: String, spokenAt: Date, trace: String? = nil, within: TimeInterval? = nil) async -> UploadResult {
+        let sending = Task { await self.post("audio", body: wav, contentType: "audio/wav", trace: trace, chunkID: chunkID, spokenAt: spokenAt) }
+        let limit = within.map { s in Task { try await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)); sending.cancel() } }
+        defer { limit?.cancel() }
+        return await sending.value
     }
 
     /// The phone wrote the text itself: only that goes out. `poor`: it could

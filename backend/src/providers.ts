@@ -2,6 +2,7 @@
  * Speech recognition and translation through any OpenAI-compatible API
  * (Groq by default), so providers can be swapped with settings only.
  */
+import { adhanLine } from "./adhan.ts";
 
 export interface Env {
   APP_TOKEN?: string;
@@ -356,6 +357,8 @@ const RTL_OR_ARABIC_SCRIPT = new Set(["ar", "fa", "ps", "ur", "ku"]);
 
 export async function translateBatch(env: Env, segments: Segment[], lang: string, meter?: Meter): Promise<string[]> {
   if (segments.length === 0) return [];
+  const fixed = segments.map((s) => adhanLine(s.arabic, lang));
+  if (fixed.every((t) => t !== null)) return fixed as string[];
   const model = env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b";
   const body: Record<string, unknown> = {
     model,

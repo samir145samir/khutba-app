@@ -20,6 +20,17 @@ public enum UploadPolicy {
     /// for longer than this. Most failures of the AI are over sooner.
     public static let maxServerSeconds: TimeInterval = 90
 
+    /// The phone writes the text and was unsure about one piece. Its sound is
+    /// 2000 times bigger than a text: on a bad connection it must not hold up
+    /// the texts after it, so it gets this long, once ...
+    public static let unsureSeconds: TimeInterval = 12
+    /// ... and after a failure no unsure sound is tried for this long.
+    public static let unsurePause: TimeInterval = 120
+
+    public static func maySendUnsure(lastFailure: Date?, now: Date) -> Bool {
+        lastFailure.map { now.timeIntervalSince($0) >= unsurePause } ?? true
+    }
+
     /// Seconds until the next try, or nil to give this chunk up.
     /// `attempt` is the number of tries so far, `age` the time since the first.
     public static func retryDelay(after failure: Failure, attempt: Int, age: TimeInterval) -> TimeInterval? {

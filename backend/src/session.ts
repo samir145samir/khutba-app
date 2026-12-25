@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { transcribe, controlTranscript, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 import { judgeSound, judgePhone, needsControl, RESUME_WINDOW, type Heard } from "./quality";
+import { adhan } from "./adhan";
 import { LANGS } from "./web";
 import { firstPiece, firstSentence, readPhonePiece, MAX_TEXT_BODY, type PhonePiece } from "./pieces";
 
@@ -623,9 +624,10 @@ export class Session extends DurableObject<Env> {
     const flush = rest ? !!st.empty : final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
     const context: ContextPair[] = st.history.slice(-3).map((s) => ({ arabic: s.arabic, english: s.english }));
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
+    const call = rest ? null : adhan(piece, st.history.at(-1)?.arabic);
     let res;
     try {
-      res = await translate(this.env, { pending: piece, context, target: "en", flush, source: src }, meter);
+      res = call ? { segments: call, remainder: "" } : await translate(this.env, { pending: piece, context, target: "en", flush, source: src }, meter);
       st.refused = 0;
     } catch (e) {
       // Outages are tried again without end. But when the AI answers and

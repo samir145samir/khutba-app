@@ -174,7 +174,7 @@
 "Your phone writes the text" = "Metni telefonun yazsın";
 "Send sound if needed" = "Gerekirse sesi gönder";
 "Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB." = "O zaman sunucumuza yalnızca metin gider, ses ise yalnızca gerekirse. Yalnızca Arapça için, bir kez 473 MB indirilir.";
-"If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself." = "Telefonun çok ısınır, yavaşlar veya Düşük Güç Modu’nda olursa, yeniden kendisi yazabilene kadar sesi sunucumuza gönderir.";
+"If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself. It also sends short parts it did not understand." = "Telefonun çok ısınır, yavaşlar veya Düşük Güç Modu’nda olursa, yeniden kendisi yazabilene kadar sesi sunucumuza gönderir. Anlamadığı kısa bölümleri de gönderir.";
 "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later." = "Ses telefonunda kalır. Telefonun çok ısınır veya yavaşlarsa metin durur ya da geç gelir.";
 "Paused: this works only for Arabic. Right now the sound goes to our server." = "Duraklatıldı: Bu yalnızca Arapçada çalışır. Şu anda ses sunucumuza gidiyor.";
 "Set khutbah language to Arabic" = "Hutbe dilini Arapça yap";
@@ -197,7 +197,7 @@
 "Your phone needs more time. The text comes later." = "Telefonunun daha fazla zamana ihtiyacı var. Metin geç gelecek.";
 "Your phone cannot write the text right now. It keeps trying." = "Telefonun şu anda metni yazamıyor. Denemeye devam ediyor.";
 "Sound sent" = "Gönderilen ses";
-"Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up, the sound goes there too, and to Cloudflare." = "Metni telefonun yazar. Metin, çevrilmesi için sunucumuz üzerinden ABD'deki OpenAI'ye gider. Telefonun yetişemezse ses de oraya ve Cloudflare'e gider.";
+"Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up or does not understand a part, that sound goes there too, and to Cloudflare." = "Metni telefonun yazar. Metin, çevrilmesi için sunucumuz üzerinden ABD'deki OpenAI'ye gider. Telefonun yetişemezse veya bir bölümü anlamazsa o ses de oraya ve Cloudflare'e gider.";
 "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated." = "Ses telefonunda kalır. Yalnızca metin, çevrilmesi için sunucumuz üzerinden ABD'deki OpenAI'ye gider.";
 "Everyone in the mosque can read the text." = "Metni camideki herkes okuyabilir.";
 "The khutbah language only matters when your phone listens. “Detect automatically” works for most khutbahs." = "Hutbe dili yalnızca telefonun dinlerken önemlidir. “Otomatik algıla” çoğu hutbe için uygundur.";

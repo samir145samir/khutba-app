@@ -120,7 +120,7 @@ struct ConsentView: View {
         case SendConsent.textOnly:
             return "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated."
         case SendConsent.soundIfNeeded:
-            return "Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up, the sound goes there too, and to Cloudflare."
+            return "Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up or does not understand a part, that sound goes there too, and to Cloudflare."
         default:
             return "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text."
         }

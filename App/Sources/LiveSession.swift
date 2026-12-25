@@ -769,6 +769,11 @@ final class LiveSession: ObservableObject {
                 var said = chunk.said
                 // Never sound that must stay on the phone.
                 if let phone, said == nil, !phone.maySendSound { continue }
+                var unsure = chunk.unsure
+                if unsure, !UploadPolicy.maySendUnsure(lastFailure: phone?.soundFailed, now: Date()) {
+                    unsure = false
+                    said = .init(text: "", poor: true)
+                }
                 var wav = said == nil ? WAVEncoder.encode(chunk.samples) : Data()
                 let id = UUID().uuidString.lowercased()
                 let first = Date()
@@ -780,10 +785,18 @@ final class LiveSession: ObservableObject {
                     if let said {
                         result = await client.sendText(said, seconds: chunk.seconds, chunkID: id, spokenAt: chunk.at, trace: trace)
                     } else {
-                        result = await client.upload(wav: wav, chunkID: id, spokenAt: chunk.at, trace: trace)
-                        if !counted, result.reachedServer { counted = true; self?.count(soundSent: chunk.seconds) }
+                        result = await client.upload(wav: wav, chunkID: id, spokenAt: chunk.at, trace: trace,
+                                                     within: unsure ? UploadPolicy.unsureSeconds : nil)
+                        if !counted, unsure || result.reachedServer { counted = true; self?.count(soundSent: chunk.seconds) }
                     }
                     run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
+                    if unsure, case .failed(let why) = result, why != .limitReached {
+                        // Same id: the server counts it once, whatever arrived.
+                        phone?.soundFailed = Date()
+                        unsure = false
+                        said = .init(text: "", poor: true)
+                        continue sending
+                    }
                     switch result {
                     case .ok:
                         self?.uploadWorked()
@@ -1070,6 +1083,8 @@ struct TimedChunk: Sendable {
     /// For the test run: how long writing took and how sure it was.
     var writeMs: Int?
     var sure: Float?
+    /// The phone writes, but did not understand this one: its sound goes, if it gets through.
+    var unsure = false
 
     struct Said: Equatable, Sendable { let text: String; let poor: Bool }
     var seconds: Double { Double(samples.count) / 16_000 }

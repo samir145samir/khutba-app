@@ -133,7 +133,8 @@ public enum SendConsent {
     public static let none = 0
     /// Only the text leaves the phone.
     public static let textOnly = 1
-    /// The sound too, but only when the phone cannot keep up.
+    /// The sound too, but only when the phone cannot keep up
+    /// or did not understand a piece.
     public static let soundIfNeeded = 2
     /// All the sound, as in the app without speech recognition on the phone.
     public static let allSound = 3

@@ -174,7 +174,7 @@
 "Your phone writes the text" = "هاتفك يكتب النص";
 "Send sound if needed" = "إرسال الصوت عند الحاجة";
 "Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB." = "عندها يُرسَل النص فقط إلى خادمنا، ولا يُرسَل الصوت إلا عند الحاجة. للعربية فقط، مع تنزيل 473 ميغابايت مرة واحدة.";
-"If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself." = "إذا سخن هاتفك كثيرًا أو أصبح بطيئًا أو كان في نمط الطاقة المنخفضة، يرسل الصوت إلى خادمنا حتى يستطيع الكتابة بنفسه من جديد.";
+"If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself. It also sends short parts it did not understand." = "إذا سخن هاتفك كثيرًا أو أصبح بطيئًا أو كان في نمط الطاقة المنخفضة، يرسل الصوت إلى خادمنا حتى يستطيع الكتابة بنفسه من جديد. ويرسل أيضًا المقاطع القصيرة التي لم يفهمها.";
 "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later." = "يبقى الصوت على هاتفك. إذا سخن كثيرًا أو أصبح بطيئًا، يتوقف النص مؤقتًا أو يتأخر.";
 "Paused: this works only for Arabic. Right now the sound goes to our server." = "متوقفة مؤقتًا: تعمل هذه الميزة مع العربية فقط. حاليًا يُرسَل الصوت إلى خادمنا.";
 "Set khutbah language to Arabic" = "ضبط لغة الخطبة على العربية";
@@ -197,7 +197,7 @@
 "Your phone needs more time. The text comes later." = "يحتاج هاتفك إلى وقت أطول. سيتأخر النص.";
 "Your phone cannot write the text right now. It keeps trying." = "لا يستطيع هاتفك كتابة النص الآن، ويواصل المحاولة.";
 "Sound sent" = "الصوت المُرسَل";
-"Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up, the sound goes there too, and to Cloudflare." = "يكتب هاتفك النص، ثم يُرسَل عبر خادمنا إلى OpenAI في الولايات المتحدة لترجمته. وإذا لم يستطع هاتفك مواكبة الخطبة، يُرسَل الصوت أيضًا إلى هناك وإلى Cloudflare.";
+"Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up or does not understand a part, that sound goes there too, and to Cloudflare." = "يكتب هاتفك النص، ثم يُرسَل عبر خادمنا إلى OpenAI في الولايات المتحدة لترجمته. وإذا لم يستطع هاتفك مواكبة الخطبة أو لم يفهم مقطعًا منها، يُرسَل ذلك الصوت أيضًا إلى هناك وإلى Cloudflare.";
 "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated." = "يبقى الصوت على هاتفك. يُرسَل النص فقط عبر خادمنا إلى OpenAI في الولايات المتحدة لترجمته.";
 "Everyone in the mosque can read the text." = "يمكن لكل من في المسجد قراءة النص.";
 "The khutbah language only matters when your phone listens. “Detect automatically” works for most khutbahs." = "لغة الخطبة مهمة فقط عندما يستمع هاتفك. «اكتشاف تلقائي» يناسب معظم الخطب.";
