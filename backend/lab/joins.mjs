@@ -26,7 +26,7 @@ const TWO = (p) => p.replace(/"isQuran":false\}\],"remainder":"\.\.\."\}$/, `"is
 
 async function play(s, arm) {
   const pieces = s.cuts[arm.cut]; if (!pieces) return;
-  let system = systemPrompt("en", "ar"); if (arm.note) system += NOTE; if (arm.two) system = TWO(system);
+  let system = systemPrompt("en", "ar"); if (arm.two) system = TWO(system); if (arm.two && !system.includes('"de"')) throw new Error("prompt not changed"); if (arm.note) system += NOTE;
   let pending = "", since = 0, clock = 0; const history = [], ms = [], calls = [], held = [];
   for (let i = 0; i < pieces.length; i++) {
     clock += pieces[i].sec; if (!pieces[i].text.trim()) continue;
@@ -53,13 +53,14 @@ Reply with JSON only: {"bad":[{"n":3,"cause":"torn"|"misheard"|"translated","why
 async function judge(s, r) {
   if (!s.en) return;
   const n = r.history.length; r.bad = [];
+  if (r.history.filter((h) => !h.de).length > n / 20) throw new Error(`${r.arm}: German missing`);
   for (let pass = 0; pass < 2; pass++) {
     const [raw] = await again(() => ask(RULES, { ORIGINAL: s.ref, OFFICIAL: s.en, SENTENCES: r.history.map((h, i) => ({ n: i + 1, text: h.de })) }, "medium"));
     r.bad.push(JSON.parse(raw).bad.filter((b) => b.n >= 1 && b.n <= n));
   }
 }
 
-const ARMS = [{ name: "now", cut: "old" }, { name: "note", cut: "old", note: true }, { name: "note+cut", cut: "B", note: true }, { name: "note+cut+one", cut: "B", note: true, two: true }];
+const ARMS = [{ name: "now", cut: "old" }, { name: "note", cut: "old", note: true }, { name: "note+one", cut: "old", note: true, two: true }, { name: "note+cut+one", cut: "B", note: true, two: true }];
 const med = (a, q = 0.5) => [...a].sort((x, y) => x - y)[Math.floor(a.length * q)];
 try {
   for (const arm of ARMS) {
