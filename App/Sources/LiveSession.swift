@@ -372,7 +372,7 @@ final class LiveSession: ObservableObject {
     /// The microphone listens from the first moment and keeps everything
     /// until the server is found, so no word waits for the network.
     func startRecording() async {
-        guard SpeechModel.shared.phoneWrites || SpeechModel.testSound else { return }
+        guard SpeechModel.shared.phoneWrites || SpeechModel.sendsTestSound else { return }
         finished = nil
         problem = nil
         guard await AudioCapture.requestPermission() else {
@@ -793,7 +793,7 @@ final class LiveSession: ObservableObject {
                 }
                 var said = chunk.said
                 // Sound never leaves the phone.
-                if said == nil, !SpeechModel.testSound { continue }
+                if said == nil, !SpeechModel.sendsTestSound { continue }
                 var unsure = chunk.unsure
                 if unsure, !UploadPolicy.maySendUnsure(lastFailure: phone?.soundFailed, now: Date()) {
                     unsure = false
@@ -868,7 +868,7 @@ final class LiveSession: ObservableObject {
             onPhone = .off
             return nil
         }
-        let w = PhoneWriter(maySendSound: SpeechModel.testSound)
+        let w = PhoneWriter(maySendSound: SpeechModel.sendsTestSound)
         writer = w
         onPhone = .writing
         w.onTrouble = { [weak self, weak w] trouble in

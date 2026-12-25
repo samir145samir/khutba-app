@@ -76,7 +76,7 @@ final class SpeechModel: ObservableObject {
     /// This phone can translate a khutbah.
     var phoneWrites: Bool { wanted && state == .ready }
     /// Only for the build's own tests, which play tones instead of speech.
-    static var testSound: Bool {
+    static var sendsTestSound: Bool {
         #if DEBUG
         return UserDefaults.standard.bool(forKey: "testSound")
         #else
