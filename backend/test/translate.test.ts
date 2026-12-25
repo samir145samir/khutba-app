@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { translate, systemPrompt } from "../src/providers.ts";
+import { translate, systemPrompt, isEnd } from "../src/providers.ts";
 
 const reply = (o: unknown) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(o) } }] }));
 const env = { TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: "http://ai", HEDGE_MS: 30 } as any;
@@ -35,4 +35,11 @@ test("the second language only when asked for", async () => {
   assert.equal((await withAI(ai, () => translate(env, { ...req, also: "de" })))[0].segments[0].other, "der");
   assert.equal((await withAI(ai, () => translate(env, req)))[0].segments[0].other, undefined);
   assert.ok(!systemPrompt("en").includes('"other"')); assert.ok(systemPrompt("en", "ar", "de").includes("natural German"));
+});
+test("what is left over must be the end, otherwise everything comes in order", async () => {
+  assert.ok(isEnd("ا ب ج د ه", "د ه")); assert.ok(isEnd("ا ب", "")); assert.ok(isEnd("وأما النفس اللوامة، فهي", "وأما النفس اللوامة فهي"));
+  assert.ok(!isEnd("ا ب ج د ه", "ا ب")); assert.ok(!isEnd("ا", "ا ب"));
+  const p = { ...req, pending: "الجملة الأولى هنا والجملة الثانية هناك" }, flushes: boolean[] = [];
+  const [r] = await withAI(async (_, b) => { const f = JSON.parse(b.messages[1].content).flush; flushes.push(f); return reply(f ? { segments: [segment, segment], remainder: "" } : { segments: [segment], remainder: "الجملة الأولى هنا" }); }, () => translate(env, p));
+  assert.deepEqual(flushes, [false, true]); assert.equal(r.segments.length, 2);
 });

@@ -289,8 +289,19 @@ export async function translate(env: Env, req: TranslateRequest, meter?: Meter):
   if (!/^(gpt-[5-9]|o\d)/.test(model)) body.temperature = 0.2;
   const content = await chatLive(env, body, meter);
   const parsed = parseTranslation(content, req);
+  // It kept a sentence from the middle and went on after it: that one would
+  // come too late, behind the others. Then everything now, in order.
+  if (!req.flush && !isEnd(req.pending, parsed.remainder)) return translate(env, { ...req, flush: true }, meter);
   await removeArabicScript(env, model, parsed.segments, meter);
   return parsed;
+}
+
+/** Is `rest` the end of `text`? A corrected word here and there is fine. */
+export function isEnd(text: string, rest: string): boolean {
+  const r = normWords(rest), t = normWords(text).slice(-r.length || undefined);
+  if (!r.length) return true;
+  const wrong = r.filter((w, i) => w !== t[i]).length;
+  return r.length <= normWords(text).length && wrong <= Math.floor(r.length * 0.2);
 }
 
 /** Speech recognition ends every piece with a full stop, also in the middle of
