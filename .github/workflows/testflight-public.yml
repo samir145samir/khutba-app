@@ -2,12 +2,13 @@ name: TestFlight public
 
 # Started by hand. status: only looks. submit: sends a build to Apple's beta
 # review for outside testers. link: switches the public link on.
+# withdraw: takes a build back for good, also out of the review.
 on:
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [status, submit, link]
+        options: [status, submit, link, withdraw]
         default: status
       build: { description: Build number, required: true }
 

@@ -1,6 +1,6 @@
 // App Store Connect for the workflow "TestFlight public": looks, submits the
 // build for Apple's beta review, switches the public link on. No packages.
-//   node asc.mjs status|submit|link <build number>
+//   node asc.mjs status|submit|link|withdraw <build number>
 import crypto from "node:crypto";
 import fs from "node:fs";
 const E = process.env, [mode, version] = process.argv.slice(2), BUNDLE = "com.openkhutbah.app", GROUP = "Public test";
@@ -25,6 +25,8 @@ if (!build) throw new Error(`build ${version} not found`);
 const groups = await api("GET", `apps/${app.id}/betaGroups?limit=50`);
 let group = groups.find((g) => g.attributes.name === GROUP && !g.attributes.isInternalGroup);
 
+// For good: the build can no longer be tested, and its review ends.
+if (mode === "withdraw") await api("PATCH", `builds/${build.id}`, { type: "builds", id: build.id, attributes: { expired: true } });
 if (mode === "submit") {
   if (build.attributes.processingState !== "VALID") throw new Error("Apple is still processing this build");
   const detail = await api("GET", `apps/${app.id}/betaAppReviewDetail`), notes = fs.readFileSync(new URL("../docs/app-review.md", import.meta.url), "utf8").replace(/^# .*\n+/, "").replace(/\*\*/g, "");
