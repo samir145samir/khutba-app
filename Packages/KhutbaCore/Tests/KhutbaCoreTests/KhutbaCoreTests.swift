@@ -230,8 +230,9 @@ final class ChunkerTests: XCTestCase {
             speech += tone(0.1, amp: 0.02)
         }
         let chunks = c.append(speech)
-        let sent = chunks.reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(Double(sent) / Double(speech.count), 0.9)
+        // What waits for the next chunk is not lost.
+        let sent = chunks.reduce(0) { $0 + $1.count } + (c.flush()?.count ?? 0)
+        XCTAssertGreaterThan(Double(sent) / Double(speech.count), 0.99)
     }
 
     func testSilenceIsNotSent() {
