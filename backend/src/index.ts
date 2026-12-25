@@ -7,7 +7,8 @@
  *   GET  /v1/session/:id/ws      WebSocket: live text for everyone
  *   POST /v1/session/:id/text    { text, sec, poor } a piece of the khutbah, recognized
  *                                on the phone
- *   POST /v1/session/:id/audio   the same as sound: refused unless SOUND_ON (tests)
+ *   POST /v1/session/:id/audio   the same as sound, for languages the phone cannot
+ *                                write: never Arabic
  *   POST /v1/session/:id/end     host stopped: translate what is left
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
  *   GET  /v1/code?c=ABC123       code on the TV -> session (running now?)
@@ -94,6 +95,7 @@ async function selfCheck(env: Env): Promise<void> {
     !base || (await fetch(`${base}/models/${model}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) })).ok;
   await Promise.all([
     works("Speicher", async () => (await env.DIRECTORY.get(env.DIRECTORY.idFromName("global")).fetch("https://directory/budget")).ok),
+    works("Spracherkennung (OpenAI)", ai(env.STT_BASE_URL, env.STT_API_KEY, env.STT_MODEL)),
     works("Übersetzung (OpenAI)", ai(env.TRANSLATE_BASE_URL, env.TRANSLATE_API_KEY, env.TRANSLATE_MODEL)),
   ]);
   if (!broken.length) return;
@@ -279,8 +281,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (m[2] === "ws" && request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
       return json({ error: "expected websocket" }, 426);
     }
-    // The phone writes the text itself. Sound costs ten times as much and is
-    // private: no app version can send it any more.
+    // Arabic is written by the phone itself; sound is only for the other
+    // languages (which one it is, the session checks).
     if (m[2] === "audio" && !(env as any).SOUND_ON) return json({ error: "Please update the app.", code: "update" }, 410);
     const stub = env.SESSIONS.get(env.SESSIONS.idFromName(m[1]));
     try {

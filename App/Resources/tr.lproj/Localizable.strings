@@ -167,7 +167,6 @@
 /* The phone writes the text itself; shorter settings */
 "Arabic khutbahs" = "Arapça hutbeler";
 "Your phone writes the text" = "Metni telefonun yazsın";
-"This phone is too old for this. Everything else works as always." = "Bu telefon bunun için çok eski. Diğer her şey her zamanki gibi çalışır.";
 "%lld of 473 MB" = "%lld / 473 MB";
 "Your phone was too slow in the test. You can try again." = "Telefonun testte çok yavaştı. Yeniden deneyebilirsin.";
 "Waiting for internet" = "İnternet bekleniyor";
@@ -208,12 +207,19 @@
 "Your phone is ready." = "Telefonun hazır.";
 "It writes the khutbah itself. The sound never leaves it." = "Hutbeyi kendisi yazar. Ses telefondan hiç çıkmaz.";
 "This iPhone can read along." = "Bu iPhone ile takip edebilirsin.";
-"It is too old to write the khutbah itself. When someone else in the mosque translates, the text appears here by itself." = "Hutbeyi kendisi yazmak için çok eski. Camide başka biri çevirdiğinde metin burada kendiliğinden görünür.";
 "Your phone was too slow." = "Telefonun çok yavaştı.";
 "Close other apps and try again. Reading along always works." = "Diğer uygulamaları kapatıp tekrar dene. Takip etmek her zaman mümkün.";
 "Download" = "İndir";
-"This phone is too old for this. Reading along works as always." = "Bu telefon bunun için çok eski. Takip etmek her zamanki gibi mümkün.";
-"Needed to translate with this phone: one download of 473 MB. Reading along works without it." = "Bu telefonla çevirmek için gerekli: bir kez 473 MB indirme. Takip etmek için gerekmez.";
 "Open the app once more after the download." = "İndirmeden sonra uygulamayı bir kez daha aç.";
-"The sound never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Ses telefonundan hiç çıkmaz. Çok ısınır veya yavaşlarsa metin duraklar veya geç gelir.";
 "After 90 minutes your phone stopped listening." = "Telefonun 90 dakika sonra dinlemeyi bıraktı.";
+"Khutbah language" = "Hutbe dili";
+"Khutbah language: %@" = "Hutbe dili: %@";
+"We do not store the sound. Everyone in the mosque can read the text." = "Sesi saklamayız. Metni camideki herkes okuyabilir.";
+"The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text." = "Ses, sunucumuz üzerinden ABD'deki OpenAI'ye ve Cloudflare'e gider. Çevrilen metin orada oluşur.";
+"This is for Arabic. For a khutbah in another language, choose it in Settings." = "Bu Arapça içindir. Hutbe başka bir dildeyse onu Ayarlar’dan seç.";
+"Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "Arapça hutbeleri kendisi yazmak için iPhone 13 veya daha yenisi gerekir. Camide başka biri çevirdiğinde metin burada kendiliğinden görünür.";
+"The khutbah language only matters when your phone listens." = "Hutbe dili yalnızca telefonun dinlerken önemlidir.";
+"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA." = "Bu dilde telefonun metni kendisi yazamaz. Ses, sunucumuz üzerinden ABD'deki OpenAI'ye gider.";
+"This needs an iPhone 13 or later. Reading along works as always." = "Bunun için iPhone 13 veya daha yenisi gerekir. Takip etmek her zamanki gibi mümkün.";
+"Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Arapça hutbeleri bu telefonla çevirmek için gerekli: bir kez 473 MB indirme. Takip etmek için gerekmez.";
+"The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Arapça hutbelerin sesi telefonundan hiç çıkmaz. Çok ısınır veya yavaşlarsa metin duraklar veya geç gelir.";

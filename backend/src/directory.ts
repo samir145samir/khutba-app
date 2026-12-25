@@ -282,6 +282,9 @@ export class Directory extends DurableObject<Env> {
       const x = `x:${this.day()}`;
       await this.ctx.storage.put(x, ((await this.ctx.storage.get<number>(x)) ?? 0) + usd);
     }
+    // Turning sound into text is the expensive part and has a limit of its own.
+    const heard = ((Number(m?.audioSec) || 0) / 60) * this.setting("PRICE_STT_PER_MIN", 0.0045);
+    if (heard) { const h = `h:${this.day()}`; await this.ctx.storage.put(h, ((await this.ctx.storage.get<number>(h)) ?? 0) + heard); }
     // Summaries for archives have a small pot of their own: nobody needs a
     // khutbah for them, so they must not stop the live ones.
     if (m?.pot === "summary") {
@@ -321,7 +324,9 @@ export class Directory extends DurableObject<Env> {
     const usd = u?.usd ?? 0;
     // The last fifth belongs to khutbahs that already run: none breaks off
     // because others have just begun.
-    let why = usd < this.limit() * (q.get("running") === "0" ? NEW_UNTIL : 1) ? "" : "day";
+    const share = q.get("running") === "0" ? NEW_UNTIL : 1;
+    let why = usd < this.limit() * share ? "" : "day";
+    if (!why && q.get("sound") && ((await this.ctx.storage.get<number>(`h:${this.day()}`)) ?? 0) >= this.setting("SOUND_BUDGET_USD", 3) * share) why = "day";
     if (!why && ip && this.visitor(ip).usd >= this.setting("IP_BUDGET_USD", 4)) why = "network";
     if (!why && session && !(await this.ctx.storage.get(`s:${session}`))
       && ((await this.ctx.storage.get<number>(`x:${this.day()}`)) ?? 0) >= this.setting("UNLISTED_BUDGET_USD", 0.5)) why = "unlisted";

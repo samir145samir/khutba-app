@@ -122,7 +122,7 @@ export class Session extends DurableObject<Env> {
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS);
     }
     // Which day it is where the recording phone is (see days.ts).
-    if (sid && action === "text") { const zone = request.headers.get("x-cf-zone") ?? ""; if (zone !== (await this.ctx.storage.get("zone"))) await this.ctx.storage.put("zone", zone); }
+    if (sid && (action === "text" || action === "audio")) { const zone = request.headers.get("x-cf-zone") ?? ""; if (zone !== (await this.ctx.storage.get("zone"))) await this.ctx.storage.put("zone", zone); }
     if (action === "ws") return this.join(url, request);
     if (action === "audio" && request.method === "POST") return this.audio(request);
     if (action === "text" && request.method === "POST") return this.text(request);
@@ -275,11 +275,11 @@ export class Session extends DurableObject<Env> {
 
   /** Emergency stop: no more AI requests once this khutbah or today's budget
    *  for everyone is used up. Asked before every request that costs money. */
-  private async overBudget(): Promise<"" | "limit" | "closed"> {
+  private async overBudget(sound = false): Promise<"" | "limit" | "closed"> {
     const spent = (await this.ctx.storage.get<number>("spent")) ?? 0;
     if (spent >= this.ms("SESSION_BUDGET_USD", SESSION_BUDGET_USD)) return "limit";
     try {
-      const q = new URLSearchParams({ session: (await this.ctx.storage.get<string>("id")) ?? "", ip: this.ip, running: spent > 0 ? "1" : "0",
+      const q = new URLSearchParams({ session: (await this.ctx.storage.get<string>("id")) ?? "", ip: this.ip, running: spent > 0 ? "1" : "0", ...(sound ? { sound: "1" } : {}),
                                       zone: (await this.ctx.storage.get<string>("zone")) ?? "" });
       const r = (await (await this.directory()!.fetch(`https://directory/budget?${q}`)).json()) as { ok: boolean; why?: string };
       return r.ok ? "" : r.why === "closed" ? "closed" : "limit";
@@ -422,6 +422,8 @@ export class Session extends DurableObject<Env> {
     const wav = await request.arrayBuffer();
     if (!plainWav(wav)) return json({ error: "not a 16 kHz mono wav" }, 400);
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
+    const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
+    if ((src === "ar" || src === "auto") && (this.env as any).SOUND_ON !== "all") return json({ error: "Please update the app.", code: "update" }, 410);
     const spoken = this.arrived(request);
     const sec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
     return this.inOrder(() => this.takeIn(request, { wav, sec, spoken }));
@@ -457,7 +459,7 @@ export class Session extends DurableObject<Env> {
     const clientTrace = parseTrace(request.headers.get("x-test-trace"));
     const trace: Record<string, unknown> = { at: Date.now(), audioSec: round(audioSec, 1), client: clientTrace };
     const before = (await this.ctx.storage.get<number>("coveredAt")) ?? 0;
-    const why = (await this.overTime(spoken - audioSec * 1000, before)) ? "time" : await this.overBudget();
+    const why = (await this.overTime(spoken - audioSec * 1000, before)) ? "time" : await this.overBudget("wav" in piece);
     if (why) {
       const text = why === "limit" ? "Translation is paused: today's limit for the free service is reached." : why === "time" ? "A khutbah is translated for 90 minutes at most." : "Khutbahs are translated on Fridays.";
       this.broadcast({ type: "notice", code: why, text });

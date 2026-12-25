@@ -6,8 +6,9 @@ import Network
 import UIKit
 
 /// "Your phone writes the text": the download of the speech model and the check
-/// whether this phone is fast enough. Without it a phone can only read along:
-/// sound never leaves the phone.
+/// whether this phone is fast enough. Without it a phone can only read Arabic
+/// khutbahs along: Arabic sound never leaves the phone. The sound of other
+/// languages goes to OpenAI, after the person has agreed.
 ///
 /// The download belongs to iOS (background session): it goes on while the app
 /// is closed. `go()` looks at what is on the disk and does the next step, so
@@ -73,8 +74,14 @@ final class SpeechModel: ObservableObject {
 
     // MARK: What the rest of the app asks
 
-    /// This phone can translate a khutbah.
-    var phoneWrites: Bool { wanted && state == .ready }
+    /// The next khutbah is written on this phone.
+    var phoneWrites: Bool { wanted && state == .ready && Languages.currentSource == "ar" }
+    /// The khutbah is in a language the phone cannot write.
+    static var sendsSound: Bool { Languages.currentSource != "ar" || sendsTestSound }
+    /// This phone can translate a khutbah now.
+    var canTranslate: Bool { phoneWrites || Self.sendsSound }
+    /// What the person must have agreed to before.
+    var consentNeeded: Int { phoneWrites ? SendConsent.textOnly : SendConsent.allSound }
     /// Only for the build's own tests, which play tones instead of speech.
     static var sendsTestSound: Bool {
         #if DEBUG
@@ -123,13 +130,19 @@ final class SpeechModel: ObservableObject {
 
     // MARK: The next step
 
-    /// The engine is built for processors with "dot product" (iPhone 11 and later).
+    /// iPhone 13 and later (also the SE of 2022): older ones would get warm. The
+    /// engine itself needs a processor with "dot product".
     private static let fastChip: Bool = {
         #if targetEnvironment(simulator)
         return true
         #else
         var has: Int32 = 0, size = MemoryLayout<Int32>.size
-        return sysctlbyname("hw.optional.arm.FEAT_DotProd", &has, &size, nil, 0) == 0 && has == 1
+        guard sysctlbyname("hw.optional.arm.FEAT_DotProd", &has, &size, nil, 0) == 0, has == 1 else { return false }
+        var info = utsname()
+        uname(&info)
+        let model = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }   // "iPhone14,5"
+        guard model.hasPrefix("iPhone"), let year = Int(model.dropFirst(6).prefix { $0.isNumber }) else { return true }
+        return year >= 14
         #endif
     }()
 

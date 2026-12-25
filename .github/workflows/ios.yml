@@ -227,6 +227,11 @@ jobs:
           shoot 48-closed-nodownload light "${L[@]}" -speechState off -closedDay YES
           shoot 48-closed-ar dark "${L[@]}" -speechState off -closedDay YES "${AR[@]}"
           xcrun simctl ui "$UDID" content_size accessibility-large || true
+          shoot 49-ready-turkish-de dark "${L[@]}" -speechState off -sourceLang tr "${DE[@]}"
+          shoot 49-settings-turkish-de dark "${L[@]}" -speechState off -sourceLang tr -showSettings YES "${DE[@]}"
+          shoot 49-consent-turkish-de dark "${L[@]}" -speechState off -sourceLang tr -showConsent YES "${DE[@]}"
+          shoot 49-consent-turkish light "${L[@]}" -speechState off -sourceLang tr -showConsent YES
+          shoot 49-consent-arabic-de dark "${P[@]}" -speechState ready -showConsent YES "${DE[@]}"
           shoot 46-large-settings-de light "${P[@]}" -showSettings YES -speechState ready "${DE[@]}"
           shoot 46-large-closed-de light "${L[@]}" -speechState off -closedDay YES "${DE[@]}"
           xcrun simctl ui "$UDID" content_size large || true

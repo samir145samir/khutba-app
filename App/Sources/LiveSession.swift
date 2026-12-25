@@ -372,7 +372,7 @@ final class LiveSession: ObservableObject {
     /// The microphone listens from the first moment and keeps everything
     /// until the server is found, so no word waits for the network.
     func startRecording() async {
-        guard SpeechModel.shared.phoneWrites || SpeechModel.sendsTestSound else { return }
+        guard SpeechModel.shared.canTranslate else { return }
         finished = nil
         problem = nil
         guard await AudioCapture.requestPermission() else {
@@ -765,6 +765,8 @@ final class LiveSession: ObservableObject {
         if run != nil, let code = shareLinks?.code { testCode = code }
         markTestStart(uploading)
         let phone = startWriter(stream, uploading: uploading)
+        // Decided once for this recording, whatever is chosen meanwhile.
+        let maySendSound = SpeechModel.sendsSound
 
         // Uploads strictly one after another, so the text stays in order.
         // The connection is kept here too, so the last chunk still goes out
@@ -792,8 +794,8 @@ final class LiveSession: ObservableObject {
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
                 var said = chunk.said
-                // Sound never leaves the phone.
-                if said == nil, !SpeechModel.sendsTestSound { continue }
+                // Arabic sound never leaves the phone.
+                if said == nil, !maySendSound { continue }
                 var unsure = chunk.unsure
                 if unsure, !UploadPolicy.maySendUnsure(lastFailure: phone?.soundFailed, now: Date()) {
                     unsure = false
@@ -863,7 +865,7 @@ final class LiveSession: ObservableObject {
     private func startWriter(_ sound: AsyncStream<TimedChunk>, uploading: Bool) -> PhoneWriter? {
         let model = SpeechModel.shared
         model.recording = true
-        guard model.phoneWrites else {   // only in the build's tests
+        guard model.phoneWrites else {   // another language: the sound goes to the server
             writer = nil
             onPhone = .off
             return nil

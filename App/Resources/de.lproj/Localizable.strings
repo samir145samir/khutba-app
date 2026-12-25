@@ -167,7 +167,6 @@
 /* The phone writes the text itself; shorter settings */
 "Arabic khutbahs" = "Arabische Khutbas";
 "Your phone writes the text" = "Handy schreibt selbst mit";
-"This phone is too old for this. Everything else works as always." = "Dafür ist dieses Handy zu alt. Alles andere geht wie immer.";
 "%lld of 473 MB" = "%lld von 473 MB";
 "Your phone was too slow in the test. You can try again." = "Dein Handy war im Test zu langsam. Du kannst es noch einmal versuchen.";
 "Waiting for internet" = "Warte auf Internet";
@@ -208,12 +207,19 @@
 "Your phone is ready." = "Dein Handy ist bereit.";
 "It writes the khutbah itself. The sound never leaves it." = "Es schreibt die Khutba selbst mit. Der Ton verlässt es nie.";
 "This iPhone can read along." = "Dieses iPhone kann mitlesen.";
-"It is too old to write the khutbah itself. When someone else in the mosque translates, the text appears here by itself." = "Es ist zu alt, um selbst mitzuschreiben. Wenn jemand anderes in der Moschee übersetzt, erscheint der Text hier von selbst.";
 "Your phone was too slow." = "Dein Handy war zu langsam.";
 "Close other apps and try again. Reading along always works." = "Schließe andere Apps und versuche es noch einmal. Mitlesen geht immer.";
 "Download" = "Laden";
-"This phone is too old for this. Reading along works as always." = "Dieses Handy ist dafür zu alt. Mitlesen geht wie immer.";
-"Needed to translate with this phone: one download of 473 MB. Reading along works without it." = "Nötig, um mit diesem Handy zu übersetzen: einmal 473 MB laden. Mitlesen geht ohne.";
 "Open the app once more after the download." = "Öffne die App nach dem Download noch einmal.";
-"The sound never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Der Ton verlässt dein Handy nie. Wird es zu heiß oder zu langsam, pausiert der Text oder kommt später.";
 "After 90 minutes your phone stopped listening." = "Nach 90 Minuten hat dein Handy aufgehört zuzuhören.";
+"Khutbah language" = "Sprache der Khutba";
+"Khutbah language: %@" = "Sprache der Khutba: %@";
+"We do not store the sound. Everyone in the mosque can read the text." = "Wir speichern den Ton nicht. Den Text können alle in der Moschee lesen.";
+"The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text." = "Der Ton geht über unseren Server an OpenAI in den USA und an Cloudflare. Dort entsteht der übersetzte Text.";
+"This is for Arabic. For a khutbah in another language, choose it in Settings." = "Das gilt für Arabisch. Ist die Khutba in einer anderen Sprache, wähle sie in den Einstellungen.";
+"Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "Arabisch selbst mitschreiben geht erst ab iPhone 13. Wenn jemand anderes in der Moschee übersetzt, erscheint der Text hier von selbst.";
+"The khutbah language only matters when your phone listens." = "Die Sprache der Khutba zählt nur, wenn dein Handy zuhört.";
+"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA." = "In dieser Sprache kann dein Handy nicht selbst mitschreiben. Der Ton geht über unseren Server an OpenAI in den USA.";
+"This needs an iPhone 13 or later. Reading along works as always." = "Das geht erst ab iPhone 13. Mitlesen geht wie immer.";
+"Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Nötig, um arabische Khutbas mit diesem Handy zu übersetzen: einmal 473 MB laden. Mitlesen geht ohne.";
+"The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Der Ton arabischer Khutbas verlässt dein Handy nie. Wird es zu heiß oder zu langsam, pausiert der Text oder kommt später.";

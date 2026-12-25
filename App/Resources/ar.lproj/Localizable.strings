@@ -167,7 +167,6 @@
 /* The phone writes the text itself; shorter settings */
 "Arabic khutbahs" = "الخطب بالعربية";
 "Your phone writes the text" = "هاتفك يكتب النص";
-"This phone is too old for this. Everything else works as always." = "هذا الهاتف قديم ولا يدعم هذه الميزة. كل شيء آخر يعمل كالمعتاد.";
 "%lld of 473 MB" = "%lld من 473 ميغابايت";
 "Your phone was too slow in the test. You can try again." = "كان هاتفك بطيئًا جدًا في الاختبار. يمكنك المحاولة مرة أخرى.";
 "Waiting for internet" = "في انتظار الإنترنت";
@@ -208,12 +207,19 @@
 "Your phone is ready." = "هاتفك جاهز.";
 "It writes the khutbah itself. The sound never leaves it." = "يكتب الخطبة بنفسه ولا يغادره الصوت أبدًا.";
 "This iPhone can read along." = "يمكنك المتابعة بهذا الآيفون.";
-"It is too old to write the khutbah itself. When someone else in the mosque translates, the text appears here by itself." = "هو أقدم من أن يكتب الخطبة بنفسه. وعندما يترجم شخص آخر في المسجد يظهر النص هنا تلقائيًا.";
 "Your phone was too slow." = "كان هاتفك بطيئًا جدًا.";
 "Close other apps and try again. Reading along always works." = "أغلق التطبيقات الأخرى وحاول مجددًا. المتابعة ممكنة دائمًا.";
 "Download" = "تنزيل";
-"This phone is too old for this. Reading along works as always." = "هذا الهاتف قديم على ذلك. المتابعة ممكنة كالعادة.";
-"Needed to translate with this phone: one download of 473 MB. Reading along works without it." = "ضروري للترجمة بهذا الهاتف: تنزيل واحد بحجم 473 م.ب. المتابعة ممكنة بدونه.";
 "Open the app once more after the download." = "افتح التطبيق مرة أخرى بعد التنزيل.";
-"The sound never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "لا يغادر الصوت هاتفك أبدًا. وإذا سخن كثيرًا أو أصبح بطيئًا يتوقف النص أو يتأخر.";
 "After 90 minutes your phone stopped listening." = "توقف هاتفك عن الاستماع بعد 90 دقيقة.";
+"Khutbah language" = "لغة الخطبة";
+"Khutbah language: %@" = "لغة الخطبة: %@";
+"We do not store the sound. Everyone in the mosque can read the text." = "لا نحتفظ بالصوت، ويمكن لكل من في المسجد قراءة النص.";
+"The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text." = "ينتقل الصوت عبر خادمنا إلى OpenAI في الولايات المتحدة وإلى Cloudflare، وهناك يُكتب النص ويُترجم.";
+"This is for Arabic. For a khutbah in another language, choose it in Settings." = "هذا للعربية. إذا كانت الخطبة بلغة أخرى فاخترها في الإعدادات.";
+"Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "كتابة الخطب العربية تلقائيًا تتطلب iPhone 13 أو أحدث. وعندما يترجم شخص آخر في المسجد يظهر النص هنا تلقائيًا.";
+"The khutbah language only matters when your phone listens." = "لغة الخطبة مهمة فقط عندما يستمع هاتفك.";
+"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA." = "بهذه اللغة لا يستطيع هاتفك كتابة النص بنفسه. ينتقل الصوت عبر خادمنا إلى OpenAI في الولايات المتحدة.";
+"This needs an iPhone 13 or later. Reading along works as always." = "هذا يتطلب iPhone 13 أو أحدث. المتابعة ممكنة كالعادة.";
+"Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "ضروري لترجمة الخطب العربية بهذا الهاتف: تنزيل واحد بحجم 473 م.ب. المتابعة ممكنة بدونه.";
+"The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "صوت الخطب العربية لا يغادر هاتفك أبدًا. وإذا سخن كثيرًا أو أصبح بطيئًا يتوقف النص أو يتأخر.";

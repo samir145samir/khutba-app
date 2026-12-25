@@ -14,6 +14,8 @@ struct LiveView: View {
     @State private var showTV = false
     @State private var showConsent = false
     @State private var showDownload = false
+    @AppStorage("sourceLang") private var sourceLang = "ar"
+    private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
     @ObservedObject private var speech = SpeechModel.shared
     @State private var showCode = false
     @State private var showTextSize = false
@@ -109,8 +111,8 @@ struct LiveView: View {
         }
         .fullScreenCover(isPresented: $showDownload) { DownloadView { showDownload = false } }
         .fullScreenCover(isPresented: $showConsent) {
-            ConsentView(agree: {
-                agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: SendConsent.textOnly)
+            ConsentView(sendsSound: !isArabic, agree: {
+                agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: speech.consentNeeded)
                 showConsent = false
                 Task { await session.startRecording() }
             }, notNow: {
@@ -216,7 +218,10 @@ struct LiveView: View {
                 }
             }
             // Before Friday, at home: that is when it should be loaded.
-            if !speech.phoneWrites && !session.isRunning { downloadLine }
+            if !session.isRunning {
+                if !isArabic { quietButton("Khutbah language: \(Languages.source(sourceLang).name)") { showSettings = true } }
+                else if !speech.phoneWrites { downloadLine }
+            }
 
             Spacer(minLength: 12)
             if let f = session.finished, f.manuscript == nil, let why = reasonText(f.reason) {
@@ -276,8 +281,8 @@ struct LiveView: View {
     /// sends the audio, the others keep a backup and take over if it stops.
     private var bigButton: some View {
         Button {
-            if !speech.phoneWrites { if session.isRunning { session.readAlong() } else { showDownload = true } }
-            else if SendConsent.mustAsk(given: agreedLevel, needed: SendConsent.textOnly) { showConsent = true }
+            if !speech.canTranslate { if session.isRunning { session.readAlong() } else { showDownload = true } }
+            else if SendConsent.mustAsk(given: agreedLevel, needed: speech.consentNeeded) { showConsent = true }
             else { Task { await session.startRecording() } }
         } label: {
             VStack(spacing: 8) {

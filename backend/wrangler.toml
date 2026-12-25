@@ -53,6 +53,10 @@ PRICE_CACHED = "0.01"
 PRICE_OUT = "0.50"
 # Emergency stop: no AI requests after this much is spent in one day (UTC).
 DAILY_BUDGET_USD = "5"
+# Of that at most this much for turning sound into text (all languages but
+# Arabic, which the phone writes itself). SOUND_ON = "all" (tests): Arabic too.
+SOUND_ON = "1"
+SOUND_BUDGET_USD = "3"
 # So nobody can use up the budget of everyone: one khutbah, one internet
 # address per day, and khutbahs that were not opened at a place (all together).
 SESSION_BUDGET_USD = "0.75"
@@ -126,9 +130,10 @@ name = "khutba-live-ci"
 routes = []
 
 [env.ci.vars]
-# Tests run on every day and may send sound (production: neither).
+# Tests run on every day and may send any sound (production: neither).
 OPEN_ALWAYS = "1"
-SOUND_ON = "1"
+SOUND_ON = "all"
+SOUND_BUDGET_USD = "100000"
 UNLISTED_BUDGET_USD = "100000"
 IP_BUDGET_USD = "100000"
 IP_SESSIONS_PER_HOUR = "100000"

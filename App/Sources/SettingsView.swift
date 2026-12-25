@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("backendURL") private var backendURL = ""
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
+    @AppStorage("sourceLang") private var sourceLang = "ar"
     @AppStorage("statsEnabled") private var statsEnabled = false
     @AppStorage("statsAsked") private var statsAsked = false
     @AppStorage("testRun") private var testRun = false
@@ -23,7 +24,7 @@ struct SettingsView: View {
             Form {
                 Group {
                     languages
-                    phoneWrites
+                    if isArabic || speech.wanted { phoneWrites }
                     reading
                     tv
                     privacy
@@ -55,8 +56,16 @@ struct SettingsView: View {
             Picker("Translate into", selection: $targetLang) {
                 ForEach(Languages.targets) { Text(verbatim: $0.name).tag($0.code) }
             }
+            Picker("Khutbah language", selection: Binding(get: { Languages.source(sourceLang).code }, set: { sourceLang = $0 })) {
+                ForEach(Languages.sources) { Text(verbatim: $0.name).tag($0.code) }
+            }
+        } footer: {
+            footer(isArabic ? "The khutbah language only matters when your phone listens."
+                   : "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA.")
         }
     }
+
+    private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
 
     // MARK: The phone writes the text itself
 
@@ -91,10 +100,10 @@ struct SettingsView: View {
 
     private var phoneFooter: LocalizedStringKey {
         if speech.state == .tooOld && !speech.tooWeak { return "Your phone was too slow in the test. You can try again." }
-        if speech.state == .tooOld { return "This phone is too old for this. Reading along works as always." }
-        guard speech.wanted else { return "Needed to translate with this phone: one download of 473 MB. Reading along works without it." }
+        if speech.state == .tooOld { return "This needs an iPhone 13 or later. Reading along works as always." }
+        guard speech.wanted else { return "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." }
         guard speech.state == .ready else { return "Open the app once more after the download." }
-        return "The sound never leaves your phone. If it gets too hot or too slow, the text pauses or comes later."
+        return "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later."
     }
 
     // MARK: Text, TV

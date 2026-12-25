@@ -60,8 +60,10 @@ export function privacyPage(request: Request, env: Env): Response {
 <h2>Wer verantwortlich ist</h2>
 <p>${name}, ${MAIL}. Die Anschrift steht im <a href="/impressum">Impressum</a>.</p>` : ""}
 <h2>Der Ton</h2>
-<p>Dein Handy hört nur zu, wenn du auf „Übersetzen“ tippst und vorher zugestimmt hast. Es macht selbst aus dem Ton Text. <b>Der Ton verlässt dein Handy nicht</b>, auch nicht, wenn es zu heiß oder zu langsam wird. Dann pausiert der Text oder kommt später. Tippen mehrere in der Moschee auf „Übersetzen“, schreibt nur ein Handy mit. Die anderen halten die letzten Sekunden bereit, falls es ausfällt.</p>
-<p>Dafür lädt dein Handy einmal 473 MB von <b>Hugging Face</b>. Hugging Face sieht dabei deine Internetadresse, wie jede Website, aber nichts von der Khutba und nicht deinen Standort. Wer nur mitliest, braucht den Download nicht.</p>
+<p>Dein Handy hört nur zu, wenn du auf „Übersetzen“ tippst und vorher zugestimmt hast. Was dann mit dem Ton passiert, hängt von der Sprache der Khutba ab, die du in den Einstellungen wählst.</p>
+<p><b>Arabisch:</b> Dein Handy macht selbst aus dem Ton Text (ab iPhone 13). Der Ton verlässt dein Handy nicht, auch nicht, wenn es zu heiß oder zu langsam wird. Dann pausiert der Text oder kommt später. Dafür lädt dein Handy einmal 473 MB von <b>Hugging Face</b>. Hugging Face sieht dabei deine Internetadresse, wie jede Website, aber nichts von der Khutba und nicht deinen Standort. Wer nur mitliest, braucht den Download nicht.</p>
+<p><b>Alle anderen Sprachen:</b> Dein Handy schickt den Ton in kurzen Stücken an unseren Server. Er gibt ihn an <b>OpenAI</b> (USA) weiter, das daraus Text macht, und an <b>Cloudflare</b>, das die Tonqualität prüft und den Ton in Text umwandelt, wenn OpenAI ausfällt. Die App fragt dich vorher um Erlaubnis. Wir speichern den Ton nicht. Auch OpenAI bewahrt ihn nach <a href="https://developers.openai.com/api/docs/guides/your-data">eigenen Angaben</a> nicht auf, Cloudflare nur, <a href="https://developers.cloudflare.com/workers-ai/privacy/">solange es für die Verarbeitung nötig ist</a>.</p>
+<p>Tippen mehrere in der Moschee auf „Übersetzen“, arbeitet nur ein Handy. Die anderen halten die letzten Sekunden bereit, falls es ausfällt.</p>
 <h2>Der Text</h2>
 <p>Der Text geht an unseren Server und von dort an <b>OpenAI</b> (USA). OpenAI übersetzt ihn und schreibt die Zusammenfassung, wenn eine Khutba auf deinem Handy endet oder du sie im Archiv öffnest. Dafür wird ihr Text noch einmal gesendet, wenn er nicht mehr auf unserem Server liegt. Der Text kann dort bis zu 30 Tage in Protokollen gegen Missbrauch liegen. Zum Trainieren von KI werden diese Daten nach Angaben von OpenAI nicht benutzt.</p>
 <p>Auf unserem Server bleibt der Text einer Khutba, bis 90 Minuten lang niemand mehr gesprochen hat. Alle, die am selben Ort mitlesen oder den Link haben, können ihn sehen. Nur bei Testläufen, die jemand in den Einstellungen der App einschaltet, speichern wir den Text und technische Messwerte (zum Beispiel Akku und Netz) bis zu 7 Tage. Dein Archiv ist auf deinem Handy gespeichert, nicht bei uns. Löschst du dort eine Khutba, ist sie weg.</p>
@@ -76,13 +78,13 @@ export function privacyPage(request: Request, env: Env): Response {
 <h2>Die Geräte-Kennung</h2>
 <p>Dein Handy erzeugt eine zufällige Kennung, damit der Server weiß, welches Handy gerade zuhört. Sie enthält weder Namen noch Telefonnummer. Solange eine Khutba läuft und kurz danach, kennt der Server deshalb auch die Kennungen der Handys, die dabei sind. Löschst du die App, ist sie auf dem Handy weg, auf unserem Server spätestens einige Stunden nach der Khutba.</p>
 <h2>Wer die Daten verarbeitet</h2>
-<table><tr><td>Cloudflare</td><td>Server, Schutz vor Überlastung</td></tr><tr><td>OpenAI, USA</td><td>Übersetzung, Zusammenfassung</td></tr><tr><td>Apple</td><td>Name der Moschee, wenn du auf „Übersetzen“ tippst</td></tr><tr><td>Hugging Face</td><td>Einmaliger Download, wenn du mit deinem Handy übersetzen willst</td></tr><tr><td>Telegram</td><td>Kurze Meldungen an uns, zum Beispiel bei Störungen oder einer neuen Moschee, ohne Angaben zu Personen</td></tr></table>
+<table><tr><td>Cloudflare</td><td>Server, Schutz vor Überlastung; bei nicht arabischen Khutbas auch Kontrolle der Tonqualität und Ersatz für OpenAI</td></tr><tr><td>OpenAI, USA</td><td>Übersetzung, Zusammenfassung; bei nicht arabischen Khutbas auch Ton zu Text</td></tr><tr><td>Apple</td><td>Name der Moschee, wenn du auf „Übersetzen“ tippst</td></tr><tr><td>Hugging Face</td><td>Einmaliger Download, wenn du mit deinem Handy arabische Khutbas übersetzen willst</td></tr><tr><td>Telegram</td><td>Kurze Meldungen an uns, zum Beispiel bei Störungen oder einer neuen Moschee, ohne Angaben zu Personen</td></tr></table>
 <p>Gelöschte Daten können bei Cloudflare noch bis zu 30 Tage in Sicherungen liegen.</p>
 <p>Die Website setzt keine Cookies. Sie zählt Aufrufe, ohne dich wiederzuerkennen. Die Leseseite im Browser merkt sich deine Sprache und eine zufällige Kennung.</p>
 <h2>Deine Rechte</h2>
 <p>Grundlage für Ton, Standort und Statistik ist deine Zustimmung. Du kannst sie jederzeit in den iPhone-Einstellungen unter Open Khutbah zurücknehmen. Du kannst Auskunft, Berichtigung und Löschung verlangen und dich bei einer Datenschutzbehörde beschweren. Weil wir dich nicht kennen, brauchen wir dafür Ort und Uhrzeit der Khutba. Schreib uns an ${MAIL}.</p>
 <h2>Für Moscheen</h2>
-<p>Bitte fragt den Imam und die Moschee, ob sie einverstanden sind, bevor ihr eine Khutba übersetzen lasst. Der Ton bleibt zwar auf dem Handy, der Text der Khutba verlässt es aber.</p>`);
+<p>Bitte fragt den Imam und die Moschee, ob sie einverstanden sind, bevor ihr eine Khutba übersetzen lasst. Der Text der Khutba verlässt das Handy immer, bei nicht arabischen Khutbas auch der Ton.</p>`);
   return page(lang, "Privacy", `
 <h1>What happens to your data</h1>
 <p>Open Khutbah needs no account, no name and no email address. There are no ads and no tracking, and we do not sell data. For the translation to work, some data has to leave your phone. This page says which.</p>
@@ -90,8 +92,10 @@ export function privacyPage(request: Request, env: Env): Response {
 <h2>Who is responsible</h2>
 <p>${name}, ${MAIL}. The postal address is in the <a href="/imprint">imprint</a>.</p>` : ""}
 <h2>The sound</h2>
-<p>Your phone only listens when you tap “Translate” and have agreed first. It turns the sound into text by itself. <b>The sound does not leave your phone</b>, not even when it gets too hot or too slow. Then the text pauses or comes later. If several people in the mosque tap “Translate”, only one phone writes. The others keep the last seconds ready in case it stops.</p>
-<p>For this your phone downloads 473 MB once from <b>Hugging Face</b>. Hugging Face sees your internet address, as every website does, but nothing of the khutbah and not your location. Whoever only reads along does not need the download.</p>
+<p>Your phone only listens when you tap “Translate” and have agreed first. What then happens to the sound depends on the khutbah language you choose in Settings.</p>
+<p><b>Arabic:</b> your phone turns the sound into text by itself (iPhone 13 or later). The sound does not leave your phone, not even when it gets too hot or too slow. Then the text pauses or comes later. For this your phone downloads 473 MB once from <b>Hugging Face</b>. Hugging Face sees your internet address, as every website does, but nothing of the khutbah and not your location. Whoever only reads along does not need the download.</p>
+<p><b>All other languages:</b> your phone sends the sound to our server in short pieces. The server passes it to <b>OpenAI</b> (USA), which turns it into text, and to <b>Cloudflare</b>, which checks the sound quality and turns it into text when OpenAI fails. The app asks for your permission first. We do not store the sound. OpenAI <a href="https://developers.openai.com/api/docs/guides/your-data">says</a> it does not keep it either, and Cloudflare only <a href="https://developers.cloudflare.com/workers-ai/privacy/">as long as processing takes</a>.</p>
+<p>If several people in the mosque tap “Translate”, only one phone works. The others keep the last seconds ready in case it stops.</p>
 <h2>The text</h2>
 <p>The text goes to our server and from there to <b>OpenAI</b> (USA). OpenAI translates it and writes the summary when a khutbah ends on your phone or when you open it in your archive. For that its text is sent again if it is no longer on our server. The text can stay there for up to 30 days in logs against abuse. OpenAI says this data is not used to train AI.</p>
 <p>On our server the text of a khutbah stays until nobody has spoken for 90 minutes. Everyone who reads along at the same place or has the link can see it. Only for test runs that somebody turns on in the app's settings do we store the text and technical readings (such as battery and network) for up to 7 days. Your archive is stored on your phone, not with us. If you delete a khutbah there, it is gone.</p>
@@ -106,13 +110,13 @@ export function privacyPage(request: Request, env: Env): Response {
 <h2>Device number</h2>
 <p>Your phone creates a random number so the server knows which phone is listening. It contains no name and no phone number. While a khutbah is running and shortly after, the server therefore also knows the numbers of the phones taking part. If you delete the app, it is gone from the phone, and from our server a few hours after the khutbah at the latest.</p>
 <h2>Who processes the data</h2>
-<table><tr><td>Cloudflare</td><td>Server, protection against overload</td></tr><tr><td>OpenAI, USA</td><td>Translation, summary</td></tr><tr><td>Apple</td><td>Name of the mosque when you tap “Translate”</td></tr><tr><td>Hugging Face</td><td>One download, if you want to translate with your phone</td></tr><tr><td>Telegram</td><td>Short messages to us, for example about faults or a new mosque, without details about people</td></tr></table>
+<table><tr><td>Cloudflare</td><td>Server, protection against overload; for khutbahs not in Arabic also sound quality check and replacement for OpenAI</td></tr><tr><td>OpenAI, USA</td><td>Translation, summary; for khutbahs not in Arabic also sound to text</td></tr><tr><td>Apple</td><td>Name of the mosque when you tap “Translate”</td></tr><tr><td>Hugging Face</td><td>One download, if you want to translate Arabic khutbahs with your phone</td></tr><tr><td>Telegram</td><td>Short messages to us, for example about faults or a new mosque, without details about people</td></tr></table>
 <p>Deleted data can remain in backups at Cloudflare for up to 30 days.</p>
 <p>The website sets no cookies. It counts visits without recognising you. The reading page in the browser remembers your language and a random number.</p>
 <h2>Your rights</h2>
 <p>Sound, location and statistics are processed because you agreed. You can withdraw that at any time in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
 <h2>For mosques</h2>
-<p>Please ask the imam and the mosque whether they agree before you have a khutbah translated. The sound stays on the phone, but the text of the khutbah leaves it.</p>`);
+<p>Please ask the imam and the mosque whether they agree before you have a khutbah translated. The text of the khutbah always leaves the phone; if the khutbah is not in Arabic, the sound does too.</p>`);
 }
 
 export function supportPage(request: Request): Response {
@@ -123,8 +127,8 @@ export function supportPage(request: Request): Response {
 <h2>Die App findet meine Moschee nicht</h2><p>Prüfe in den iPhone-Einstellungen unter Open Khutbah, ob Standort und „Genauer Standort“ an sind. Du kannst auch den Code eingeben, den der Fernseher in der Moschee zeigt.</p>
 <h2>Muss ich das Handy entsperrt lassen?</h2><p>Nein. Einmal gestartet, hört es auch gesperrt weiter zu. Es hört auf, wenn du es beendest, wenn nach der Khutba zehn Minuten lang niemand spricht, wenn du weggehst oder nach 90 Minuten.</p>
 <h2>Warum nur freitags?</h2><p>Open Khutbah ist kostenlos, aber jede Übersetzung kostet uns Geld. Damit es reicht, wird nur freitags übersetzt, höchstens 90 Minuten je Khutba. Eine Beispiel-Khutba kannst du dir jeden Tag ansehen.</p>
-<h2>Welche Khutbas gehen?</h2><p>Zurzeit nur arabische. Lesen kannst du sie in 26 Sprachen. Um mit deinem Handy zu übersetzen, lade vorher einmal 473 MB, am besten zu Hause im WLAN. Mitlesen geht ohne.</p>
-<h2>Geht der Ton ins Internet?</h2><p>Nein. Dein Handy schreibt selbst mit, und der Ton verlässt es nie. Nur der Text geht zum Übersetzen über unseren Server an OpenAI in den USA.</p>
+<h2>Welche Khutbas gehen?</h2><p>Arabische schreibt dein Handy selbst mit. Dafür brauchst du ein iPhone 13 oder neuer und einmal einen Download von 473 MB, am besten zu Hause im WLAN. Für andere Sprachen wähle vorher in den Einstellungen die Sprache der Khutba. Mitlesen geht immer, in 26 Sprachen.</p>
+<h2>Geht der Ton ins Internet?</h2><p>Bei arabischen Khutbas nicht: Dein Handy schreibt selbst mit, und nur der Text geht zum Übersetzen über unseren Server an OpenAI in den USA. Bei anderen Sprachen geht auch der Ton dorthin und an Cloudflare. Die App fragt dich vorher.</p>
 <h2>Ein Satz ist falsch übersetzt</h2><p>Die Übersetzung macht eine KI, und sie macht Fehler, vor allem bei viel Hall. Koranverse erkennt die App und zeigt dafür in den meisten Sprachen eine geprüfte Übersetzung. Frag im Zweifel den Imam.</p>
 <h2>Android</h2><p>Eine App gibt es noch nicht. Mitlesen geht im Browser, über den Link oder den QR-Code auf dem Fernseher.</p>
 <h2>Kontakt</h2><p>${MAIL}</p><p><a href="/datenschutz">Datenschutz</a></p>`);
@@ -134,8 +138,8 @@ export function supportPage(request: Request): Response {
 <h2>The app does not find my mosque</h2><p>Check in the iPhone Settings under Open Khutbah that Location and “Precise Location” are on. You can also enter the code shown on the mosque's TV.</p>
 <h2>Do I have to keep the phone unlocked?</h2><p>No. Once started, it keeps listening while locked. It stops when you end it, when nobody speaks for ten minutes after the khutbah, when you walk away, or after 90 minutes.</p>
 <h2>Why only on Fridays?</h2><p>Open Khutbah is free, but every translation costs us money. To make it last, khutbahs are translated on Fridays only, for 90 minutes at most. You can see a sample khutbah on any day.</p>
-<h2>Which khutbahs work?</h2><p>Only Arabic ones for now. You can read them in 26 languages. To translate with your phone, load 473 MB once before, best at home over Wi-Fi. Reading along works without it.</p>
-<h2>Does the sound go to the internet?</h2><p>No. Your phone writes the text itself, and the sound never leaves it. Only the text goes through our server to OpenAI in the USA to be translated.</p>
+<h2>Which khutbahs work?</h2><p>Arabic ones are written by your phone itself. That needs an iPhone 13 or later and one download of 473 MB, best at home over Wi-Fi. For other languages choose the khutbah language in Settings first. Reading along always works, in 26 languages.</p>
+<h2>Does the sound go to the internet?</h2><p>Not for Arabic khutbahs: your phone writes the text itself, and only the text goes through our server to OpenAI in the USA to be translated. For other languages the sound goes there too, and to Cloudflare. The app asks you first.</p>
 <h2>A sentence is translated wrongly</h2><p>An AI translates, and it makes mistakes, especially in rooms with a lot of echo. The app recognises Quran verses and shows a verified translation for them in most languages. If in doubt, ask the imam.</p>
 <h2>Android</h2><p>There is no app yet. You can read along in the browser, with the link or the QR code on the TV.</p>
 <h2>Contact</h2><p>${MAIL}</p><p><a href="/privacy">Privacy</a></p>`);

@@ -55,6 +55,27 @@ enum Languages {
         return phone.first { code in targets.contains { $0.code == code } } ?? "en"
     }
 
-    /// The phone's recogniser knows only Arabic so far.
-    static let currentSource = "ar"
+    /// Languages a khutbah can be given in (set by the phone that records).
+    /// The phone writes Arabic itself; the sound of the others goes to OpenAI.
+    static let sources: [AppLanguage] = [
+        .init(code: "ar", name: "العربية", english: "Arabic"),
+        .init(code: "tr", name: "Türkçe", english: "Turkish"),
+        .init(code: "fa", name: "دری / فارسی", english: "Dari / Persian"),
+        .init(code: "ps", name: "پښتو", english: "Pashto"),
+        .init(code: "ur", name: "اردو", english: "Urdu"),
+        .init(code: "bs", name: "Bosanski", english: "Bosnian"),
+        .init(code: "sq", name: "Shqip", english: "Albanian"),
+        .init(code: "de", name: "Deutsch", english: "German"),
+        .init(code: "en", name: "English", english: "English"),
+        .init(code: "fr", name: "Français", english: "French"),
+        .init(code: "ru", name: "Русский", english: "Russian"),
+        .init(code: "id", name: "Bahasa Indonesia", english: "Indonesian"),
+        .init(code: "bn", name: "বাংলা", english: "Bengali"),
+        .init(code: "so", name: "Soomaali", english: "Somali"),
+    ]
+
+    static func source(_ code: String) -> AppLanguage { sources.first { $0.code == code } ?? sources[0] }
+
+    /// Arabic unless something else was chosen ("auto" is from old versions).
+    static var currentSource: String { source(UserDefaults.standard.string(forKey: "sourceLang") ?? "ar").code }
 }

@@ -90,6 +90,8 @@ struct GuideScreen<Picture: View, Details: View>: View {
 
 /// Asked once, before the microphone is ever used. Nothing is sent before.
 struct ConsentView: View {
+    /// The phone writes only Arabic itself.
+    let sendsSound: Bool
     let agree: () -> Void
     let notNow: () -> Void
 
@@ -101,8 +103,10 @@ struct ConsentView: View {
                         second: "Not now", secondAction: notNow) {
                 Color.clear
             } details: {
-                Text("The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated.").font(.title3).foregroundStyle(Theme.text)
-                Text("Everyone in the mosque can read the text.")
+                Text(sendsSound ? "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text."
+                     : "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated.")
+                    .font(.title3).foregroundStyle(Theme.text)
+                Text(sendsSound ? "We do not store the sound. Everyone in the mosque can read the text." : "Everyone in the mosque can read the text.")
                     .font(.title3).foregroundStyle(Theme.text)
                 Text("Please ask the imam if he agrees.").foregroundStyle(Theme.secondary)
                     + Text(verbatim: " ")
@@ -137,6 +141,9 @@ struct DownloadView: View {
                 } else if speech.state == .off {
                     Text("Reading along works without it.").foregroundStyle(Theme.secondary)
                 }
+                if [.off, .tooOld].contains(speech.state) {
+                    Text("This is for Arabic. For a khutbah in another language, choose it in Settings.").foregroundStyle(Theme.secondary)
+                }
             }
         }
     }
@@ -156,7 +163,7 @@ struct DownloadView: View {
         switch speech.state {
         case .loading, .waitingForWiFi, .waitingForInternet, .checking: return "You can close the app. Open it once more before the khutbah."
         case .ready: return "It writes the khutbah itself. The sound never leaves it."
-        case .tooOld: return cannot ? "It is too old to write the khutbah itself. When someone else in the mosque translates, the text appears here by itself."
+        case .tooOld: return cannot ? "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself."
                                   : "Close other apps and try again. Reading along always works."
         default: return "Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi."
         }
