@@ -196,7 +196,8 @@ final class PhoneWriter {
         onTrouble?(told)
     }
 
-    private var poorInARow = 0
+    /// Only a warning: bad sound never sends anything to the server.
+    private var watch = SoundWatch()
     /// When the sound of an unsure piece last did not get through: a connection
     /// too bad for sound still carries the texts.
     var soundFailed: Date?
@@ -248,15 +249,14 @@ final class PhoneWriter {
         policy.engineWorked()
         tell()
         let trust = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: chunk.seconds)
-        // Another language, or an echo it cannot cope with: the server hears better.
-        poorInARow = trust == .poor ? poorInARow + 1 : 0
-        if poorInARow >= 3, maySendSound, UploadPolicy.maySendUnsure(lastFailure: soundFailed, now: Date()) { giveUp(); return chunk }
+        watch.heard(sure: heard.sure, words: heard.text.split(separator: " ").count, poor: trust == .poor)
         var done = chunk
         done.writeMs = Int((now - begun) * 1000)
         done.sure = heard.sure
-        // One unsure piece: the server listens to just this one, if it may.
-        if trust == .poor, maySendSound { done.unsure = true; return done }
-        done.said = trust == .good ? .init(text: heard.text, poor: false) : .init(text: "", poor: true)
+        // One unsure piece in clear sound: the server listens to just this one,
+        // if it may. In unclear sound that would be piece after piece.
+        if trust == .poor, maySendSound, !watch.unclear { done.unsure = true; return done }
+        done.said = trust == .good ? .init(text: heard.text, poor: false, unclear: watch.unclear) : .init(text: "", poor: true, unclear: watch.unclear)
         return done
     }
 }

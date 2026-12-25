@@ -217,7 +217,7 @@ jobs:
             shoot "42-settings-$S-ar" dark "${P[@]}" -showSettings YES -speechState $S "${AR[@]}"
             shoot "42-settings-$S-tr" light "${P[@]}" -showSettings YES -speechState $S "${TR[@]}"
           done
-          for S in sending back hot slow failing; do shoot "43-live-$S-de" dark "${L[@]}" -showState $S "${DE[@]}"; done
+          for S in unclear sending back hot slow failing; do shoot "43-live-$S-de" dark "${L[@]}" -showState $S "${DE[@]}"; done
           shoot 43-live-sending light "${L[@]}" -showState sending
           shoot 43-live-sending-ar dark "${L[@]}" -showState sending "${AR[@]}"
           for S in YES NO; do

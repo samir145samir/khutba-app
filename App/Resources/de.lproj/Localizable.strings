@@ -206,3 +206,5 @@
 "Quran text and verified translations: QuranEnc (Russian: Elmir Kuliev via Tanzil). An AI translates the khutbah and can make mistakes." = "Korantext und geprüfte Übersetzungen: QuranEnc (Russisch: Elmir Kuliev über Tanzil). Die Khutba übersetzt eine KI, sie kann Fehler machen.";
 "None" = "Nichts";
 "No server is set up yet. Play the sample khutbah in Settings to try the app." = "Noch kein Server eingerichtet. Spiele in den Einstellungen die Beispiel-Khutba ab, um die App auszuprobieren.";
+"The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "Der Ton ist undeutlich, der Text kann Fehler haben. Bitte das Handy näher an einen Lautsprecher legen.";
+"The sound is unclear, so the text may contain mistakes." = "Der Ton ist undeutlich, der Text kann Fehler haben.";

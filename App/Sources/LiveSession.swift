@@ -50,6 +50,8 @@ final class LiveSession: ObservableObject {
     private static let recordingKey = "recordingSince"
     /// Too much echo or murmur: the server translates nothing until it is better.
     @Published private(set) var soundTooPoor = false
+    /// The text goes on, but may be wrong (SoundWatch).
+    @Published private(set) var soundUnclear = false
     @Published private(set) var isDemo = false
     @Published private(set) var locationDenied = false
     /// Opened with the code on the mosque's TV instead of the location.
@@ -372,6 +374,7 @@ final class LiveSession: ObservableObject {
         startedAt = Date()
         lastWords = Date()
         soundTooPoor = false
+        soundUnclear = false
         guard capture(uploading: false) else { wantsToHost = false; following = wasFollowing; return }
         interrupted = false
         mostListeners = 0
@@ -492,6 +495,7 @@ final class LiveSession: ObservableObject {
         isRunning = false
         listeners = 0
         soundTooPoor = false
+        soundUnclear = false
         assembler.reset()
         publish()
     }
@@ -599,14 +603,16 @@ final class LiveSession: ObservableObject {
             mostListeners = max(mostListeners, n)
             isRunning = live
             if micDenied && live { readAlong() }
-        case .sound(let ok):
+        case .sound(let ok, let unclear):
             soundTooPoor = !ok
+            soundUnclear = ok && unclear
         case .limit:
             problem = .limit
         case .reset(let khutbah):
             khutbahID = khutbah
             lastActive = Date()
             soundTooPoor = false
+            soundUnclear = false
             earlier = []
             assembler.reset()
             publish()
@@ -1005,6 +1011,7 @@ final class LiveSession: ObservableObject {
         case "waiting": following = true; wantsToHost = true; status = .waiting
         case "offline": text(); following = true; wantsToHost = true; status = .connecting; problem = .offline
         case "sound": text(); following = true; wantsToHost = true; soundTooPoor = true
+        case "unclear": text(); following = true; wantsToHost = true; soundUnclear = true
         case "call": text(); following = true; wantsToHost = true; problem = .call
         case "mic": following = false; micDenied = true
         case "finished": following = false; status = .noSession; finished = Finished(manuscript: nil, reason: .silence)
@@ -1086,7 +1093,7 @@ struct TimedChunk: Sendable {
     /// The phone writes, but did not understand this one: its sound goes, if it gets through.
     var unsure = false
 
-    struct Said: Equatable, Sendable { let text: String; let poor: Bool }
+    struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false }
     var seconds: Double { Double(samples.count) / 16_000 }
 }
 

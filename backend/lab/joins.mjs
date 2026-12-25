@@ -60,7 +60,7 @@ async function judge(s, r) {
   }
 }
 
-const ARMS = [{ name: "now", cut: "old" }, { name: "note", cut: "old", note: true }, { name: "note+one", cut: "old", note: true, two: true }, { name: "note+cut+one", cut: "B", note: true, two: true }];
+const ARMS = [{ name: "note", cut: "old", note: true }, { name: "note+one", cut: "old", note: true, two: true }];
 const med = (a, q = 0.5) => [...a].sort((x, y) => x - y)[Math.floor(a.length * q)];
 try {
   for (const arm of ARMS) {

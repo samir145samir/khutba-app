@@ -4,7 +4,7 @@ import { distanceMeters, JOIN_RADIUS_M } from "./directory";
 import { notify, dashboardURL } from "./notify";
 
 /** Counted under errors, but nothing is broken. */
-const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok"]);
+const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok", "unclear_sound"]);
 
 /**
  * Anonymous usage statistics. Counts what happens, never who does it:
@@ -359,7 +359,7 @@ export class Stats extends DurableObject<Env> {
       });
       return json({ ok: true });
     }
-    if (what === "bad_sound" || what === "sound_ok") return json({ ok: true }); // counted, not a fault
+    if (what === "bad_sound" || what === "sound_ok" || what === "unclear_sound") return json({ ok: true }); // counted, not a fault
     // Several real errors within 10 minutes: tell the owner (at most every 30 min).
     const now = Date.now();
     const recent = ((await this.ctx.storage.get<number[]>("ew")) ?? []).filter((t) => now - t < 10 * 60_000);

@@ -164,7 +164,7 @@ enum ServerMessage {
     case limit
     /// The server forgot this place (hours later): look for the khutbah again.
     case gone
-    case sound(ok: Bool)
+    case sound(ok: Bool, unclear: Bool)
 }
 
 /// WebSocket connection to the live session, with automatic reconnect and a
@@ -267,7 +267,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         case "reset": msg = .reset(khutbah: obj["khutbah"] as? String)
         case "notice": msg = .limit
         case "gone": msg = .gone
-        case "sound": msg = .sound(ok: obj["ok"] as? Bool ?? true)
+        case "sound": msg = .sound(ok: obj["ok"] as? Bool ?? true, unclear: obj["unclear"] as? Bool ?? false)
         default: msg = nil
         }
         if let msg { onMessage?(msg) }
@@ -336,7 +336,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         // The server counts UTF-16 and takes 4000; 22 s of speech have about 400.
         var text = said.text
         while text.utf16.count > 4000 { text.removeLast() }
-        let o: [String: Any] = ["text": text, "sec": (min(max(seconds, 0), 60) * 10).rounded() / 10, "poor": said.poor]
+        let o: [String: Any] = ["text": text, "sec": (min(max(seconds, 0), 60) * 10).rounded() / 10, "poor": said.poor, "unclear": said.unclear]
         guard let body = try? JSONSerialization.data(withJSONObject: o) else { return .failed(.status(400)) }
         return await post("text", body: body, contentType: "application/json", trace: trace, chunkID: chunkID, spokenAt: spokenAt)
     }

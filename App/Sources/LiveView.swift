@@ -283,6 +283,7 @@ struct LiveView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
         .animation(.easeOut(duration: 0.25), value: session.problem)
         .animation(.easeOut(duration: 0.25), value: session.soundTooPoor)
+        .animation(.easeOut(duration: 0.25), value: session.soundUnclear)
         .animation(.easeOut(duration: 0.25), value: session.onPhone)
     }
 
@@ -385,7 +386,11 @@ struct LiveView: View {
                 ? "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker."
                 : "The sound is not clear enough to translate right now."
         }
-        return session.problem?.text(recording: session.wantsToHost) ?? phoneWarning
+        if let text = session.problem?.text(recording: session.wantsToHost) ?? phoneWarning { return text }
+        guard session.soundUnclear else { return nil }
+        return session.wantsToHost
+            ? "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker."
+            : "The sound is unclear, so the text may contain mistakes."
     }
 
     /// Only when no sound may be sent: then the text pauses or comes late.

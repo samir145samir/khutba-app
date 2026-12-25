@@ -120,4 +120,19 @@ final class LocalSpeechTests: XCTestCase {
         XCTAssertFalse(UploadPolicy.maySendUnsure(lastFailure: t, now: t.addingTimeInterval(119)))
         XCTAssertTrue(UploadPolicy.maySendUnsure(lastFailure: t, now: t.addingTimeInterval(120)))
     }
+
+    private func warned(_ sure: [Float]) -> [Bool] {
+        var w = SoundWatch()
+        return sure.map { w.heard(sure: $0, words: 12, poor: $0 < SpeechTrust.minSure); return w.unclear }
+    }
+
+    func testUnclearSoundWarnsAndClearSoundNever() {
+        XCTAssertEqual(warned([-0.13, -0.15, -0.12, -0.09, -0.2]), [false, false, false, false, true])
+        XCTAssertFalse(warned([-0.84, -0.05, -0.15, -0.08, -0.01, -0.33, -0.01, -0.02, -0.01]).contains(true), "25 December")
+        XCTAssertEqual(warned([-0.2, -0.2, -0.2, -0.2, -0.2, -0.02, -0.02, -0.02]).suffix(3), [true, false, false])
+        XCTAssertTrue(warned(Array(repeating: -.infinity, count: 5)).last!)
+        var w = SoundWatch()
+        for _ in 0..<9 { w.heard(sure: -0.2, words: 1, poor: false) }
+        XCTAssertFalse(w.unclear, "single words say nothing")
+    }
 }

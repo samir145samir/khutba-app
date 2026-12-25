@@ -42,6 +42,8 @@ interface State {
   /** The last chunks as two recognizers (or the phone) heard them (see quality.ts). */
   heard?: Heard[];
   badSound?: boolean; // hopeless sound: nothing is translated until it is better
+  /** The phone that writes is unsure: the text goes on, with a warning. */
+  unclear?: boolean;
   trimmed?: number; // sentences dropped at the start (very long sessions)
   /** Which khutbah this is: a later one at the same place gets a new id, so
    *  phones keep both in the archive. */
@@ -162,7 +164,8 @@ export class Session extends DurableObject<Env> {
     if (device === (await this.hostDevice())) await this.ctx.storage.delete("hostLeft");
 
     await this.sendBacklog(server, att.lang);
-    if ((await this.state()).badSound) this.safeSend(server, soundNotice(true));
+    const sound = await this.state();
+    if (sound.badSound || sound.unclear) this.safeSend(server, soundNotice(!!sound.badSound, sound.unclear));
     await this.electHost();
     this.broadcastStats();
     // Forgotten in the directory (hours later): nobody else can find this
@@ -467,8 +470,17 @@ export class Session extends DurableObject<Env> {
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     trace.sttMs = sttMs;
     trace.engine = "text" in piece ? "phone" : meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
+    const unclear = "text" in piece && !!piece.unclear;
+    if (unclear !== !!(await this.state()).unclear) {
+      const st = await this.state();
+      st.unclear = unclear;
+      await this.save(st);
+      if (!st.badSound) this.broadcast(soundNotice(false, unclear));
+      if (unclear) await this.count("error", { what: "unclear_sound" });
+    }
     if ("text" in piece) {
       if (poor) trace.poor = true;
+      if (unclear) trace.unclear = true;
       const st = await this.state();
       await this.setSound(st, judgePhone(st.heard ?? [], !!st.badSound, text, audioSec, poor));
     } else if (!meter.sttFallback && needsControl((await this.state()).heard ?? [], !!(await this.state()).badSound, ++this.pieces)) this.ctx.waitUntil(this.checkSound(piece.wav, src, text));
@@ -552,7 +564,7 @@ export class Session extends DurableObject<Env> {
     if (now.bad && !was) { st.pending = ""; st.pendingSince = 0; }
     const saved = this.save(st);
     if (now.bad !== was) {
-      this.broadcast(soundNotice(now.bad));
+      this.broadcast(soundNotice(now.bad, st.unclear));
       if (now.bad) this.broadcast({ type: "pending", arabic: "" });
       await this.count("error", { what: now.bad ? "bad_sound" : "sound_ok" });
     }
@@ -566,7 +578,7 @@ export class Session extends DurableObject<Env> {
     if (!(await this.state()).history.length) return;
     try { await this.process(true, meter); } catch { /* the old rest stays untranslated */ }
     const chunks = this.mem?.chunks;
-    if (this.mem?.badSound) this.broadcast(soundNotice(false));
+    if (this.mem?.badSound || this.mem?.unclear) this.broadcast(soundNotice(false));
     this.mem = { ...freshState(), chunks };
     await this.save(this.mem);
     const old = [...(await this.ctx.storage.list({ prefix: "summary:" })).keys()];
@@ -846,8 +858,8 @@ export class Session extends DurableObject<Env> {
 const freshState = (): State => ({ pending: "", pendingSince: 0, history: [], updated: 0, khutbah: crypto.randomUUID().slice(0, 8) });
 
 /** Shown in the reader's language by the app and the web page ("code"). */
-function soundNotice(bad: boolean) {
-  return { type: "sound", ok: !bad, text: bad ? "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker." : "" };
+function soundNotice(bad: boolean, unclear = false) {
+  return { type: "sound", ok: !bad, ...(unclear ? { unclear } : {}), text: bad ? "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker." : "" };
 }
 
 function round(x: number, digits: number): number {

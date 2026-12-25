@@ -44,6 +44,32 @@ public enum SpeechTrust {
     }
 }
 
+/// Is the sound so unclear that the text may be wrong? One piece does not show
+/// it, the last five do. Measured in simulated rooms (Dec 2026): in every dome
+/// and in loud murmur (about a third of the words wrong) the warning comes after
+/// five to nine pieces, in 15 smaller rooms and the first real khutbah never.
+public struct SoundWatch: Sendable {
+    public static let unclearBelow: Float = -0.09
+    public static let clearAbove: Float = -0.07
+    static let window = 5, back = 3
+
+    public private(set) var unclear = false
+    private var last: [Float] = []
+
+    public init() {}
+
+    /// `sure`: how certain the recogniser was; `words`: how many it wrote.
+    public mutating func heard(sure: Float, words: Int, poor: Bool) {
+        // A pause or a single word says nothing about the sound.
+        guard poor || words >= 3 else { return }
+        last.append(poor || !sure.isFinite ? min(sure.isFinite ? sure : -1, SpeechTrust.minSure) : sure)
+        if last.count > Self.window { last.removeFirst() }
+        func middle(_ n: Int) -> Float { let s = last.suffix(n).sorted(); return s[s.count / 2] }
+        if unclear { unclear = middle(Self.back) <= Self.clearAbove }
+        else { unclear = last.count >= Self.window && middle(Self.window) < Self.unclearBelow }
+    }
+}
+
 /// Who writes the text right now: the phone, or the server because the phone
 /// cannot keep up. Times are seconds of any steady clock.
 public struct LocalSpeechPolicy: Sendable {

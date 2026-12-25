@@ -9,14 +9,20 @@ public final class SpeechChunker {
     public let sampleRate: Double
     public var minSeconds: Double = 10
     public var maxSeconds: Double = 22
-    /// Pause length that ends a chunk once the minimum is reached.
+    /// Pause length that ends a chunk once the minimum is reached. (Shorter
+    /// chunks come sooner but tear more sentences apart: backend/lab/joins.mjs.)
     public var pauseSeconds: Double = 0.6
+    /// Nobody pauses for `maxSeconds`: then the cut goes to the quietest place
+    /// of the last seconds, not through the middle of a word.
+    public var lookBack: Double = 8
     /// Frame size for the level measurement.
     public let frameSize: Int
 
     private var buffer: [Float] = []
     private var silentRun = 0
     private var voicedFrames = 0
+    /// Loudness of every frame in `buffer`, and whether somebody spoke.
+    private var frames: [(rms: Float, voiced: Bool)] = []
     /// Levels of the last ~3 s; the quietest tenth is the background noise.
     private var recentLevels: [Float] = []
     private var pendingFrame: [Float] = []
@@ -51,6 +57,7 @@ public final class SpeechChunker {
 
     public func reset() {
         buffer = []
+        frames = []
         silentRun = 0
         voicedFrames = 0
         pendingFrame = []
@@ -77,26 +84,47 @@ public final class SpeechChunker {
         let voiced = rms > max(noise * 2, 0.004)
 
         buffer.append(contentsOf: frame)
+        frames.append((rms, voiced))
         if voiced { voicedFrames += 1; silentRun = 0 } else { silentRun += 1 }
 
         let seconds = Double(buffer.count) / sampleRate
-        let pauseFrames = Int(pauseSeconds / 0.03)
 
         // Long stretch of pure silence: drop it instead of sending it.
         if voicedFrames == 0 && seconds > 2 {
             buffer.removeFirst(buffer.count - frameSize * 10)
+            frames.removeFirst(frames.count - 10)
             return nil
         }
-        let atPause = silentRun >= pauseFrames
-        if (seconds >= minSeconds && atPause) || seconds >= maxSeconds {
-            let chunk = buffer
-            let hadSpeech = voicedFrames >= 10
-            buffer = []
-            voicedFrames = 0
-            silentRun = 0
-            return hadSpeech ? chunk : nil
+        if seconds >= minSeconds && silentRun >= Int(pauseSeconds / 0.03) { return cut(at: frames.count) }
+        return seconds >= maxSeconds ? cut(at: quietest()) : nil
+    }
+
+    /// Everything before this frame is a chunk, the rest stays.
+    private func cut(at frame: Int) -> [Float]? {
+        let chunk = Array(buffer.prefix(frame * frameSize))
+        let hadSpeech = frames.prefix(frame).lazy.filter(\.voiced).count >= 10
+        buffer.removeFirst(chunk.count)
+        frames.removeFirst(frame)
+        voicedFrames = frames.lazy.filter(\.voiced).count
+        silentRun = 0
+        return hadSpeech ? chunk : nil
+    }
+
+    /// The quietest quarter of a second in the last seconds, and in it the
+    /// quietest moment (between fast words the dip is shorter than that).
+    private func quietest() -> Int {
+        let from = max(1, frames.count - Int(lookBack / 0.03))
+        guard from + 8 < frames.count else { return frames.count }
+        func quiet(_ width: Int, _ range: Range<Int>) -> Int {
+            var best = range.lowerBound, least = Float.infinity
+            for i in range.lowerBound...(range.upperBound - width) {
+                let sum = frames[i..<i + width].reduce(Float(0)) { $0 + $1.rms }
+                if sum < least { least = sum; best = i }
+            }
+            return best
         }
-        return nil
+        let pause = quiet(8, from..<frames.count)
+        return quiet(2, pause..<pause + 8) + 1
     }
 }
 

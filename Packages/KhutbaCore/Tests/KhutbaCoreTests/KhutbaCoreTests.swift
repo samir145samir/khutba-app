@@ -206,9 +206,12 @@ final class ChunkerTests: XCTestCase {
             speech += tone(0.5, amp: 0.25 + 0.05 * Float(i % 3))
             speech += tone(0.1, amp: 0.02)
         }
-        let chunks = c.append(speech)
-        let sent = chunks.reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(Double(sent) / Double(speech.count), 0.9)
+        var chunks = c.append(speech)
+        XCTAssertGreaterThan(chunks.count, 2)
+        // No pause: every cut is in a dip between two words.
+        for x in chunks { XCTAssertLessThan(x.suffix(300).map(abs).max()!, 0.05) }
+        if let rest = c.flush() { chunks.append(rest) }
+        XCTAssertEqual(Array(chunks.joined()), speech, "nothing lost, nothing twice")
     }
 
     func testSilenceIsNotSent() {
