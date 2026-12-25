@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { transcribe, controlTranscript, translate, translateBatch, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
+import { transcribe, controlTranscript, translate, translateBatch, usesArabicScript, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 import { judgeSound, judgePhone, needsControl, RESUME_WINDOW, type Heard } from "./quality";
 import { adhan } from "./adhan";
 import { LANGS } from "./web";
@@ -636,10 +636,13 @@ export class Session extends DurableObject<Env> {
     const flush = rest ? !!st.empty : final || now - st.pendingSince > MAX_PENDING_AGE_MS || st.pending.length > MAX_PENDING_CHARS;
     const context: ContextPair[] = st.history.slice(-3).map((s) => ({ arabic: s.arabic, english: s.english }));
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
+    // Everybody reads the same language (nearly always): one request for both
+    // English, which the rest is built on, and theirs. A third faster than two.
+    const readers = this.readerLanguages(), also = readers.length === 1 ? readers[0] : undefined;
     const call = rest ? null : adhan(piece, st.history.at(-1)?.arabic);
     let res;
     try {
-      res = call ? { segments: call, remainder: "" } : await translate(this.env, { pending: piece, context, target: "en", flush, source: src }, meter);
+      res = call ? { segments: call as Segment[], remainder: "" } : await translate(this.env, { pending: piece, context, target: "en", flush, source: src, also }, meter);
       st.refused = 0;
     } catch (e) {
       // Outages are tried again without end. But when the AI answers and
@@ -673,7 +676,9 @@ export class Session extends DurableObject<Env> {
     // All languages at the same time, so more languages add no delay.
     const langs = this.readerLanguages();
     const results = await Promise.all(langs.map((lang) =>
-      translateBatch(this.env, res.segments, lang, meter).catch(() => res.segments.map(() => ""))));
+      lang === also && res.segments.every((s) => s.other && (usesArabicScript(lang) || !/[\u0600-\u06FF]/.test(s.other))) ? res.segments.map((s) => s.other!)
+        : translateBatch(this.env, res.segments, lang, meter).catch(() => res.segments.map(() => ""))));
+    for (const s of res.segments) delete s.other;
 
     // No waiting from here to the broadcast: everyone sees the same text.
     const start = st.history.length;

@@ -36,8 +36,10 @@ export interface Env {
 }
 
 export interface ContextPair { arabic: string; english: string }
-export interface TranslateRequest { pending: string; context: ContextPair[]; target: string; flush: boolean; source?: string }
-export interface Segment { arabic: string; english: string; isQuran: boolean }
+/** `also`: a second language to answer in at the same time. */
+export interface TranslateRequest { pending: string; context: ContextPair[]; target: string; flush: boolean; source?: string; also?: string }
+/** `other`: the sentence in the language asked for with `also`. */
+export interface Segment { arabic: string; english: string; isQuran: boolean; other?: string }
 export interface TranslateResponse { segments: Segment[]; remainder: string }
 
 const GROQ = "https://api.groq.com/openai/v1";
@@ -56,7 +58,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
 };
 export const languageName = (code: string) => LANGUAGE_NAMES[code] ?? "English";
 
-export function systemPrompt(target: string, source = "ar"): string {
+export function systemPrompt(target: string, source = "ar", also?: string): string {
   const lang = languageName(target);
   const spoken = source === "auto" ? "any language (often Arabic)" : languageName(source);
   return `You translate a live Friday sermon (khutbah) spoken in ${spoken} into ${lang} for the congregation, sentence by sentence. Quran verses and supplications are recited in Arabic even when the sermon is in another language.
@@ -88,7 +90,10 @@ Example. Input: {"context":[],"pending":"أما بعد فاتقوا الله ع�
 Output: {"segments":[{"arabic":"أما بعد فاتقوا الله عباد الله","english":"To proceed: fear Allah, O servants of Allah.","isQuran":false},{"arabic":"واعلموا أن الدنيا دار ممر قال الله تعالى","english":"And know that this world (dunya) is a place of passing. Allah the Exalted said:","isQuran":false},{"arabic":"يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون","english":"O you who have believed, fear Allah as He should be feared and do not die except as Muslims.","isQuran":true}],"remainder":"وقال"}
 
 Reply with JSON only:
-{"segments":[{"arabic":"...","english":"...","isQuran":false}],"remainder":"..."}`;
+{"segments":[{"arabic":"...","english":"...","isQuran":false${also ? `,"other":"..."` : ""}}],"remainder":"..."}${also ? `
+"other" is the same sentence in natural ${languageName(also)}, translated from the original words, with Islamic terms as Muslims who speak ${languageName(also)} say them${usesArabicScript(also) ? "" : " and no Arabic script"}.` : ""}
+
+The recording is cut at pauses, so "pending" may stop in the middle of a sentence, and nothing marks that place. If its last words could go on (a condition without its answer, a list, "and yet", a subject without what is said of it), return that whole last sentence in "remainder". If "pending" begins in the middle of a sentence, it continues the last sentence of the context: translate it so that both together make sense.`;
 }
 
 export function json(data: unknown, status = 200): Response {
@@ -107,12 +112,32 @@ function price(env: Env, key: string, fallback: number): number {
 
 /** OpenAI-compatible chat call; returns the reply text and meters tokens. */
 async function chat(env: Env, body: Record<string, unknown>, meter?: Meter): Promise<string> {
+  return (await ask(env, body, meter)).text;
+}
+
+/** Most answers take one to two seconds, a few hang for ten. For the live text
+ *  a second request goes out then, and the first answer counts. */
+async function chatLive(env: Env, body: Record<string, unknown>, meter?: Meter): Promise<string> {
+  const wait = Number((env as any).HEDGE_MS ?? 3_500), stop = new AbortController();
+  let timer!: ReturnType<typeof setTimeout>;
+  const first = ask(env, body, meter, stop.signal);
+  const second = new Promise<never | { text: string }>((ok, no) => {
+    timer = setTimeout(() => ask(env, body, meter, stop.signal).then(ok, no), wait);
+    first.catch((e) => { clearTimeout(timer); no(e); }); // answered with an error: as before
+  });
+  second.catch(() => {});
+  try { return (await Promise.any([first, second])).text; }
+  catch (e) { throw e instanceof AggregateError ? e.errors[0] : e; }
+  finally { clearTimeout(timer); stop.abort(); }
+}
+
+async function ask(env: Env, body: Record<string, unknown>, meter?: Meter, stop?: AbortSignal): Promise<{ text: string }> {
   const res = await fetch(`${env.TRANSLATE_BASE_URL ?? GROQ}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.TRANSLATE_API_KEY}`, "content-type": "application/json" },
     // store: false = OpenAI keeps no copy for later use (only its 30-day abuse log).
     body: JSON.stringify({ ...(env.TRANSLATE_BASE_URL?.includes("api.openai.com") ? { store: false } : {}), ...(env.TRANSLATE_EFFORT ? { reasoning_effort: env.TRANSLATE_EFFORT, ...body } : body) }),
-    signal: AbortSignal.timeout(25_000), // a hanging request must not hold up the khutbah
+    signal: stop ? AbortSignal.any([stop, AbortSignal.timeout(25_000)]) : AbortSignal.timeout(25_000), // a hanging request must not hold up the khutbah
   });
   if (!res.ok) throw new Error(`chat ${res.status}: ${await res.text()}`);
   const out = (await res.json()) as {
@@ -127,7 +152,7 @@ async function chat(env: Env, body: Record<string, unknown>, meter?: Meter): Pro
     meter.usd += ((inTok - cached) * price(env, "PRICE_IN", 0.75) + cached * price(env, "PRICE_CACHED", 0.075)
       + outTok * price(env, "PRICE_OUT", 4.5)) / 1e6;
   }
-  return out.choices?.[0]?.message?.content ?? "";
+  return { text: out.choices?.[0]?.message?.content ?? "" };
 }
 
 /** Speech-recognition language codes (Dari is Persian for the recognizer). */
@@ -141,7 +166,7 @@ function base64(buf: ArrayBuffer): string {
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
+  let timer!: ReturnType<typeof setTimeout>;
   return Promise.race([p, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("timeout")), ms); })])
     .finally(() => clearTimeout(timer));
 }
@@ -242,7 +267,7 @@ export function parseTranslation(raw: string, req: TranslateRequest): TranslateR
   const segments: Segment[] = Array.isArray(obj?.segments)
     ? obj.segments
         .filter((s: any) => typeof s?.english === "string" && typeof s?.arabic === "string")
-        .map((s: any) => ({ arabic: s.arabic.trim(), english: s.english.trim(), isQuran: s.isQuran === true }))
+        .map((s: any) => ({ arabic: s.arabic.trim(), english: s.english.trim(), isQuran: s.isQuran === true, ...(req.also && typeof s.other === "string" && s.other.trim() ? { other: s.other.trim() } : {}) }))
         .filter((s: Segment) => s.arabic.length > 0)
     : [];
   const remainder = req.flush ? "" : typeof obj?.remainder === "string" ? obj.remainder.trim() : "";
@@ -255,17 +280,23 @@ export async function translate(env: Env, req: TranslateRequest, meter?: Meter):
     model,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: systemPrompt(req.target, req.source ?? "ar") },
-      { role: "user", content: JSON.stringify({ context: req.context.slice(-3), pending: req.pending, flush: req.flush }) },
+      { role: "system", content: systemPrompt(req.target, req.source ?? "ar", req.also) },
+      { role: "user", content: JSON.stringify({ context: req.context.slice(-3), pending: unended(req), flush: req.flush }) },
     ],
   };
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
   // Newer reasoning models (gpt-5 and later, o-series) reject a custom temperature.
   if (!/^(gpt-[5-9]|o\d)/.test(model)) body.temperature = 0.2;
-  const content = await chat(env, body, meter);
+  const content = await chatLive(env, body, meter);
   const parsed = parseTranslation(content, req);
   await removeArabicScript(env, model, parsed.segments, meter);
   return parsed;
+}
+
+/** Speech recognition ends every piece with a full stop, also in the middle of
+ *  a sentence. Without it the AI decides whether the sentence is over. */
+function unended(req: TranslateRequest): string {
+  return req.flush ? req.pending : req.pending.replace(/[\s.،؛…]+$/u, "") || req.pending;
 }
 
 const ARABIC = /[\u0600-\u06FF]/;
@@ -369,7 +400,7 @@ export async function translateBatch(env: Env, segments: Segment[], lang: string
     ],
   };
   if (model.includes("gpt-oss")) body.reasoning_effort = "low";
-  const content = await chat(env, body, meter);
+  const content = await chatLive(env, body, meter);
   const raw = content;
   const arr = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)).t;
   if (!Array.isArray(arr)) throw new Error("batch: bad reply");

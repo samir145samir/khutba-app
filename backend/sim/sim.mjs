@@ -76,9 +76,10 @@ function startAI() {
       await sleep(80 + plan.hash(words.length) * 150);
       if (plan.down || plan.translateFails(indexOf(run, words[0])) >= hits(`t${run}:${words[0]}`)) return fail();
       const pieces = user.pending.split(".").map((x) => x.trim());
+      const other = system.match(/same sentence in natural ([A-Za-z]+)/)?.[1];
       let rest = pieces.pop();
       if (user.flush && rest) { pieces.push(rest); rest = ""; }
-      answer({ segments: pieces.filter(Boolean).map((a) => ({ arabic: a, english: `EN:${indexOf(run, a.split(" ")[0])}`, isQuran: false })), remainder: rest }, plan.usage);
+      answer({ segments: pieces.filter(Boolean).map((a) => ({ arabic: a, english: `EN:${indexOf(run, a.split(" ")[0])}`, isQuran: false, ...(other && plan.hash(a.length) < 0.8 ? { other: `${other}|EN:${indexOf(run, a.split(" ")[0])}` } : {}) })), remainder: rest }, plan.usage);
     }).listen(AI_PORT, "127.0.0.1", ready);
   });
 }
