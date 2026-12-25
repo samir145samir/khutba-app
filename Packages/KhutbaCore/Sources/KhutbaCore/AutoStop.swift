@@ -11,7 +11,7 @@ public enum AutoStop {
     /// Before the first word: people tap early and the mosque is still quiet.
     public static let quietStart: TimeInterval = 45 * 60
     /// No khutbah with prayer takes longer.
-    public static let longest: TimeInterval = 2 * 60 * 60
+    public static let longest: TimeInterval = 90 * 60
     /// This far from where the recording began is another place.
     public static let distance = 300.0
 

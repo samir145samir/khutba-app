@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
 import { notify, dashboardURL, type Note } from "./notify";
+import { localDay, NEW_UNTIL } from "./days";
 
 /**
  * Knows where live khutbahs are happening. A phone that reads sends only a
@@ -75,7 +76,8 @@ export class Directory extends DurableObject<Env> {
     if (action === "locate" && request.method === "POST") return this.locate(await request.json(), request.headers);
     if (action === "touch" && request.method === "POST") return this.touch(await request.json());
     if (action === "usage" && request.method === "POST") return this.usage(await request.json());
-    if (action === "budget") return this.budget(url.searchParams.get("session"), url.searchParams.get("ip"), url.searchParams.get("pot"));
+    if (action === "budget") return this.budget(url.searchParams);
+    if (action === "open" && request.method === "POST") return this.setOpen(await request.json().catch(() => null));
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") return this.code(url.searchParams);
     if (action === "screen" && request.method === "POST") {
@@ -108,6 +110,27 @@ export class Directory extends DurableObject<Env> {
   private setting(key: string, normal: number): number {
     const v = Number((this.env as any)[key]);
     return Number.isFinite(v) && v > 0 ? v : normal;
+  }
+
+  // MARK: Fridays
+
+  private async isOpen(zone: string | null): Promise<boolean> {
+    if ((this.env as any).OPEN_ALWAYS) return true;
+    const d = localDay(Date.now(), zone);
+    return d.friday || !!(await this.ctx.storage.get(`o:${d.date}`));
+  }
+
+  private async setOpen(b: any): Promise<Response> {
+    if (typeof b?.day !== "string" || !/^20\d\d-\d\d-\d\d$/.test(b.day)) return json({ error: "bad day" }, 400);
+    if (b.on === true) await this.ctx.storage.put(`o:${b.day}`, true); else await this.ctx.storage.delete(`o:${b.day}`);
+    return json({ openDays: await this.openDays() });
+  }
+
+  private async openDays(): Promise<string[]> {
+    const past = this.day(2), keys = [...(await this.ctx.storage.list({ prefix: "o:" })).keys()].map((k) => k.slice(2));
+    const old = keys.filter((d) => d < past);
+    if (old.length) await this.ctx.storage.delete(old.map((d) => `o:${d}`));
+    return keys.filter((d) => d >= past);
   }
 
   private async entries(): Promise<Entry[]> {
@@ -189,7 +212,7 @@ export class Directory extends DurableObject<Env> {
       cells.set(key, now);
     }
     const list = (await this.entries()).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
-    return json({ near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name })) });
+    return json({ open: await this.isOpen(headers.get("x-cf-zone")), near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name })) });
   }
 
   /** Nearest active session within reach; with create=true a new one is
@@ -199,6 +222,8 @@ export class Directory extends DurableObject<Env> {
     const { lat, lon, create } = body ?? {};
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
     let best = this.nearest(await this.entries(), lat, lon);
+    const open = await this.isOpen(headers.get("x-cf-zone"));
+    if (!open && create === true) return json({ session: null, open });
     if (!best && create === true) {
       const now = Date.now(), who = this.visitor(headers.get("cf-connecting-ip"));
       who.opened = who.opened.filter((t) => now - t < 3_600_000);
@@ -222,8 +247,8 @@ export class Directory extends DurableObject<Env> {
         } catch { /* not critical */ }
       }
     }
-    return json(best ? { session: best.id, live: best.live, listeners: best.listeners }
-                     : { session: null });
+    return json(best ? { session: best.id, live: best.live, listeners: best.listeners, open }
+                     : { session: null, open });
   }
 
   /** Sessions report activity so they stay findable. */
@@ -268,7 +293,7 @@ export class Directory extends DurableObject<Env> {
       if (u.usd >= limit * share) {
         this.tell({
           key: `budget${share}:${this.day()}`, cooldownMin: Infinity, priority: prio, tags: ["money_with_wings"],
-          title: share === 1 ? "Tagesbudget erreicht: Übersetzung pausiert" : "Tagesbudget zu 80 % verbraucht",
+          title: share === 1 ? "Tagesbudget erreicht: Übersetzung pausiert" : "Tagesbudget zu 80 % verbraucht: keine neuen Khutbas",
           message: `Heute ${u.usd.toFixed(2)} $ von ${limit} $.` + (share === 1 ? " Bis Mitternacht (UTC) wird nicht mehr übersetzt. Budget anpassen: DAILY_BUDGET_USD." : ""),
           click: dashboardURL(this.env),
         });
@@ -279,7 +304,7 @@ export class Directory extends DurableObject<Env> {
 
   private limit(): number {
     const v = Number((this.env as any).DAILY_BUDGET_USD);
-    return Number.isFinite(v) && v > 0 ? v : 10;
+    return Number.isFinite(v) && v > 0 ? v : 5;
   }
 
   /** A slow message to the owner never holds up a khutbah. */
@@ -288,10 +313,15 @@ export class Directory extends DurableObject<Env> {
   /** May this khutbah cost anything more today? Nobody can use up the money
    *  of all mosques: one internet address and khutbahs that were never opened
    *  at a place have their own small limits (one khutbah: session.ts). */
-  private async budget(session: string | null, ip: string | null, pot: string | null): Promise<Response> {
+  private async budget(q: URLSearchParams): Promise<Response> {
+    const session = q.get("session"), ip = q.get("ip"), pot = q.get("pot");
+    // Summaries of old khutbahs are allowed on every day, from their small pot.
+    if (pot === null && q.has("zone") && !(await this.isOpen(q.get("zone")))) return json({ ok: false, why: "closed" });
     const u = await this.ctx.storage.get<any>(`u:${this.day()}`);
     const usd = u?.usd ?? 0;
-    let why = usd < this.limit() ? "" : "day";
+    // The last fifth belongs to khutbahs that already run: none breaks off
+    // because others have just begun.
+    let why = usd < this.limit() * (q.get("running") === "0" ? NEW_UNTIL : 1) ? "" : "day";
     if (!why && ip && this.visitor(ip).usd >= this.setting("IP_BUDGET_USD", 4)) why = "network";
     if (!why && session && !(await this.ctx.storage.get(`s:${session}`))
       && ((await this.ctx.storage.get<number>(`x:${this.day()}`)) ?? 0) >= this.setting("UNLISTED_BUDGET_USD", 0.5)) why = "unlisted";
@@ -304,7 +334,7 @@ export class Directory extends DurableObject<Env> {
         click: dashboardURL(this.env),
       });
     }
-    return json({ ok: !why, usd, limit: this.limit() });
+    return json({ ok: !why, why: why ? "limit" : "", usd, limit: this.limit() });
   }
 
   /** Costs of the last 7 days and how many khutbahs are live (no personal data). */
@@ -318,7 +348,7 @@ export class Directory extends DurableObject<Env> {
     }
     const liveEntries = (await this.entries()).filter((e) => e.live);
     const today = await this.ctx.storage.get<any>(`u:${this.day()}`);
-    return json({ dailyBudgetUsd: this.limit(), liveNow: liveEntries.length,
+    return json({ openDays: await this.openDays(), dailyBudgetUsd: this.limit(), liveNow: liveEntries.length,
                   readersNow: liveEntries.reduce((n, e) => n + (e.listeners || 0), 0), usdToday: Math.round((today?.usd ?? 0) * 1000) / 1000, days });
   }
 

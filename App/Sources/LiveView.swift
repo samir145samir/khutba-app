@@ -13,8 +13,8 @@ struct LiveView: View {
     @State private var showSettings = false
     @State private var showTV = false
     @State private var showConsent = false
-    /// What the consent on the screen covers.
-    @State private var consentLevel = SendConsent.allSound
+    @State private var showDownload = false
+    @ObservedObject private var speech = SpeechModel.shared
     @State private var showCode = false
     @State private var showTextSize = false
     @State private var showLanguage = false
@@ -82,7 +82,8 @@ struct LiveView: View {
         #if DEBUG
         .onAppear {
             // For the screenshots of the build.
-            if UserDefaults.standard.bool(forKey: "showConsent") { askConsent() }
+            if UserDefaults.standard.bool(forKey: "showConsent") { showConsent = true }
+            if UserDefaults.standard.bool(forKey: "showDownload") { showDownload = true }
             if UserDefaults.standard.bool(forKey: "showSettings") { showSettings = true }
             if UserDefaults.standard.bool(forKey: "showCode") { showCode = true }
             if UserDefaults.standard.bool(forKey: "showTV") { showTV = true }
@@ -106,9 +107,10 @@ struct LiveView: View {
         .sheet(isPresented: $showLanguage) {
             LanguageSheet(language: Binding(get: { targetLang }, set: { targetLang = $0; session.changeLanguage() }))
         }
+        .fullScreenCover(isPresented: $showDownload) { DownloadView { showDownload = false } }
         .fullScreenCover(isPresented: $showConsent) {
-            ConsentView(level: consentLevel, agree: {
-                agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: consentLevel)
+            ConsentView(agree: {
+                agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: SendConsent.textOnly)
                 showConsent = false
                 Task { await session.startRecording() }
             }, notNow: {
@@ -117,11 +119,6 @@ struct LiveView: View {
                 if session.isRunning { session.readAlong() }
             })
         }
-    }
-
-    private func askConsent() {
-        consentLevel = SpeechModel.shared.consentNeeded
-        showConsent = true
     }
 
     private func leaveSaved() {
@@ -194,13 +191,15 @@ struct LiveView: View {
     private var readyContent: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            Text(session.interrupted ? "The app was closed. Tap to go on." : session.isRunning ? "The khutbah is running" : "Tap when the khutbah begins")
+            Text(session.interrupted ? "The app was closed. Tap to go on." : session.isRunning ? "The khutbah is running" : session.closed ? "Khutbahs are translated on Fridays" : "Tap when the khutbah begins")
                 .font(.title.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, 28)
 
             bigButton.padding(.top, 36)
+                .disabled(session.closed && !session.isRunning)
+                .opacity(session.closed && !session.isRunning ? 0.35 : 1)
 
             Button { showLanguage = true } label: {
                 Text("\(Languages.target(targetLang).name) · ") + Text("Change").underline()
@@ -209,6 +208,15 @@ struct LiveView: View {
             .foregroundStyle(Theme.text)
             .frame(minHeight: 44)
             .padding(.top, 14)
+
+            if session.closed && !session.isRunning {
+                quietButton("See a sample khutbah") {
+                    UserDefaults.standard.set(true, forKey: "demoMode")
+                    Task { await session.restart() }
+                }
+            }
+            // Before Friday, at home: that is when it should be loaded.
+            if !speech.phoneWrites && !session.isRunning { downloadLine }
 
             Spacer(minLength: 12)
             if let f = session.finished, f.manuscript == nil, let why = reasonText(f.reason) {
@@ -220,6 +228,23 @@ struct LiveView: View {
             }
             if let p = session.problem { problemNote(p).padding(.top, 12) }
             Spacer(minLength: 12)
+        }
+    }
+
+    private func quietButton(_ text: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Text(text).underline().multilineTextAlignment(.center) }
+            .font(.subheadline)
+            .foregroundStyle(Theme.text)
+            .frame(minHeight: 44)
+            .padding(.horizontal, 32)
+    }
+
+    @ViewBuilder private var downloadLine: some View {
+        switch speech.state {
+        case .tooOld where speech.tooWeak: quietButton("This iPhone can only read along") { showDownload = true }
+        case .loading(let mb): quietButton("Download: \(mb) of 473 MB") { showDownload = true }
+        case .waitingForWiFi, .waitingForInternet, .checking: quietButton("The download is not finished yet") { showDownload = true }
+        default: quietButton("To translate yourself, load 473 MB once") { showDownload = true }
         }
     }
 
@@ -251,10 +276,8 @@ struct LiveView: View {
     /// sends the audio, the others keep a backup and take over if it stops.
     private var bigButton: some View {
         Button {
-            // Asked again only when more would be sent now than was agreed to.
-            // And always when sound was forbidden but the phone cannot write now.
-            let model = SpeechModel.shared
-            if (model.wanted && !model.soundIfNeeded && !model.phoneWrites) || SendConsent.mustAsk(given: agreedLevel, needed: model.consentNeeded) { askConsent() }
+            if !speech.phoneWrites { if session.isRunning { session.readAlong() } else { showDownload = true } }
+            else if SendConsent.mustAsk(given: agreedLevel, needed: SendConsent.textOnly) { showConsent = true }
             else { Task { await session.startRecording() } }
         } label: {
             VStack(spacing: 8) {

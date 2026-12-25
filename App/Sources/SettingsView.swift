@@ -8,8 +8,6 @@ struct SettingsView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("backendURL") private var backendURL = ""
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
-    @AppStorage("sourceLang") private var sourceLang = "auto"
-    @AppStorage("soundIfNeeded") private var soundIfNeeded = true
     @AppStorage("statsEnabled") private var statsEnabled = false
     @AppStorage("statsAsked") private var statsAsked = false
     @AppStorage("testRun") private var testRun = false
@@ -57,18 +55,10 @@ struct SettingsView: View {
             Picker("Translate into", selection: $targetLang) {
                 ForEach(Languages.targets) { Text(verbatim: $0.name).tag($0.code) }
             }
-            Picker("Khutbah language", selection: Binding(get: { sourceLang },
-                                                          set: { sourceLang = $0; speech.languageChosen() })) {
-                ForEach(Languages.sources) { Text(verbatim: $0.name).tag($0.code) }
-            }
-        } footer: {
-            footer("The khutbah language only matters when your phone listens. “Detect automatically” works for most khutbahs.")
         }
     }
 
     // MARK: The phone writes the text itself
-
-    private var isArabic: Bool { sourceLang == "ar" }
 
     private var phoneWrites: some View {
         Section {
@@ -76,7 +66,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Your phone writes the text")
                         .foregroundStyle(speech.state == .tooOld && speech.tooWeak ? Theme.tertiary : Theme.text)
-                    if let line = stateLine {
+                    if let line = speech.state == .ready ? Text("Ready") : speech.stateLine {
                         line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
                     }
                     if case .loading(let mb) = speech.state {
@@ -87,12 +77,8 @@ struct SettingsView: View {
                 }
             }
             .disabled(speech.state == .tooOld && speech.tooWeak)
-            if speech.wanted && !isArabic { action("Set khutbah language to Arabic") { speech.setArabic() } }
             if speech.state == .waitingForWiFi { action("Use mobile data") { speech.useMobileData() } }
             if speech.state == .failed { action("Try again") { speech.tryAgain() } }
-            if speech.wanted && speech.state == .ready && isArabic {
-                Toggle("Send sound if needed", isOn: $soundIfNeeded).foregroundStyle(Theme.text)
-            }
             if !speech.wanted && speech.hasFiles {
                 Button("Delete download (473 MB)", role: .destructive) { speech.deleteFiles() }
             }
@@ -103,32 +89,12 @@ struct SettingsView: View {
         }
     }
 
-    /// What the download does now, one sentence each.
-    private var stateLine: Text? {
-        switch speech.state {
-        case .off, .tooOld: return nil
-        case .loading(let mb): return Text("\(mb) of 473 MB")
-        case .waitingForWiFi: return Text("Waiting for Wi-Fi (473 MB)")
-        case .waitingForInternet: return Text("Waiting for internet")
-        case .checking: return Text("Checking…")
-        case .ready: return isArabic ? Text("Ready") : Text("Paused")
-        case .noSpace(let bytes): return Text("Not enough space. Please free up \(bytes.formatted(.byteCount(style: .file))).")
-        case .failed: return Text("The download did not work.")
-        }
-    }
-
-    /// Always says where the sound goes right now.
     private var phoneFooter: LocalizedStringKey {
         if speech.state == .tooOld && !speech.tooWeak { return "Your phone was too slow in the test. You can try again." }
-        if speech.state == .tooOld { return "This phone is too old for this. Everything else works as always." }
-        guard speech.wanted else {
-            return "Then only the text goes to our server, and the sound only if needed. Arabic only, one download of 473 MB."
-        }
-        guard isArabic else { return "Paused: this works only for Arabic. Right now the sound goes to our server." }
-        guard speech.state == .ready else { return "Until it is ready, the sound goes to our server as before. Open the app once more after the download." }
-        return soundIfNeeded
-            ? "If your phone gets too hot, too slow or is in Low Power Mode, it sends the sound to our server until it can go on by itself. It also sends short parts it did not understand."
-            : "The sound stays on your phone. If it gets too hot or too slow, the text pauses or comes later."
+        if speech.state == .tooOld { return "This phone is too old for this. Reading along works as always." }
+        guard speech.wanted else { return "Needed to translate with this phone: one download of 473 MB. Reading along works without it." }
+        guard speech.state == .ready else { return "Open the app once more after the download." }
+        return "The sound never leaves your phone. If it gets too hot or too slow, the text pauses or comes later."
     }
 
     // MARK: Text, TV

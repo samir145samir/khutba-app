@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { transcribe, controlTranscript, translate, translateBatch, usesArabicScript, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 import { judgeSound, judgePhone, needsControl, RESUME_WINDOW, type Heard } from "./quality";
 import { adhan } from "./adhan";
+import { MAX_KHUTBAH_MS } from "./days";
 import { LANGS } from "./web";
 import { firstPiece, firstSentence, readPhonePiece, MAX_TEXT_BODY, type PhonePiece } from "./pieces";
 
@@ -59,7 +60,7 @@ const READING = new Set(LANGS.map((l) => l[0]));
 const readingLang = (l: unknown) => (typeof l === "string" && READING.has(l) ? l : "en");
 const speechLang = (l: unknown) => (typeof l === "string" && /^[a-z]{2}$/.test(l) ? l : "auto");
 /** One khutbah may cost this much (half an hour is about 0.20 $). */
-const SESSION_BUDGET_USD = 1.5;
+const SESSION_BUDGET_USD = 0.75;
 
 const MAX_HISTORY = 1500;
 const MAX_PENDING_AGE_MS = 30_000;
@@ -120,6 +121,8 @@ export class Session extends DurableObject<Env> {
       // Also a khutbah in which nobody ever speaks is forgotten.
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS);
     }
+    // Which day it is where the recording phone is (see days.ts).
+    if (sid && action === "text") { const zone = request.headers.get("x-cf-zone") ?? ""; if (zone !== (await this.ctx.storage.get("zone"))) await this.ctx.storage.put("zone", zone); }
     if (action === "ws") return this.join(url, request);
     if (action === "audio" && request.method === "POST") return this.audio(request);
     if (action === "text" && request.method === "POST") return this.text(request);
@@ -272,13 +275,23 @@ export class Session extends DurableObject<Env> {
 
   /** Emergency stop: no more AI requests once this khutbah or today's budget
    *  for everyone is used up. Asked before every request that costs money. */
-  private async overBudget(): Promise<boolean> {
-    if (((await this.ctx.storage.get<number>("spent")) ?? 0) >= this.ms("SESSION_BUDGET_USD", SESSION_BUDGET_USD)) return true;
+  private async overBudget(): Promise<"" | "limit" | "closed"> {
+    const spent = (await this.ctx.storage.get<number>("spent")) ?? 0;
+    if (spent >= this.ms("SESSION_BUDGET_USD", SESSION_BUDGET_USD)) return "limit";
     try {
-      const q = new URLSearchParams({ session: (await this.ctx.storage.get<string>("id")) ?? "", ip: this.ip });
-      const r = (await (await this.directory()!.fetch(`https://directory/budget?${q}`)).json()) as { ok: boolean };
-      return !r.ok;
-    } catch { return false; }
+      const q = new URLSearchParams({ session: (await this.ctx.storage.get<string>("id")) ?? "", ip: this.ip, running: spent > 0 ? "1" : "0",
+                                      zone: (await this.ctx.storage.get<string>("zone")) ?? "" });
+      const r = (await (await this.directory()!.fetch(`https://directory/budget?${q}`)).json()) as { ok: boolean; why?: string };
+      return r.ok ? "" : r.why === "closed" ? "closed" : "limit";
+    } catch { return ""; }
+  }
+
+  /** One khutbah lasts 90 minutes at most. After a long silence the next one
+   *  begins (takeIn), with its own 90 minutes. */
+  private async overTime(begin: number, before: number): Promise<boolean> {
+    const began = await this.ctx.storage.get<number>("began");
+    if (!began || (before && begin - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS))) return false;
+    return Date.now() - began > this.ms("MAX_KHUTBAH_MS", MAX_KHUTBAH_MS);
   }
 
   /** Keeps this session findable in the directory (at most every 30 s,
@@ -443,15 +456,16 @@ export class Session extends DurableObject<Env> {
     // Test runs: the phone sends its own measurements; everything is recorded.
     const clientTrace = parseTrace(request.headers.get("x-test-trace"));
     const trace: Record<string, unknown> = { at: Date.now(), audioSec: round(audioSec, 1), client: clientTrace };
-    if (await this.overBudget()) {
-      this.broadcast({ type: "notice", code: "limit", text: "Translation is paused: today's limit for the free service is reached." });
-      if (clientTrace) await this.trace({ ...trace, error: "daily budget reached" });
-      return json({ error: "Today's translation limit is reached. Please try again tomorrow.", code: "limit" }, 503);
+    const before = (await this.ctx.storage.get<number>("coveredAt")) ?? 0;
+    const why = (await this.overTime(spoken - audioSec * 1000, before)) ? "time" : await this.overBudget();
+    if (why) {
+      const text = why === "limit" ? "Translation is paused: today's limit for the free service is reached." : why === "time" ? "A khutbah is translated for 90 minutes at most." : "Khutbahs are translated on Fridays.";
+      this.broadcast({ type: "notice", code: why, text });
+      if (clientTrace) await this.trace({ ...trace, error: why });
+      return json({ error: text, code: why }, 503);
     }
     const meter = newMeter();
     const started = Date.now();
-    // When the last words that arrived were spoken (failed attempts don't count).
-    const before = (await this.ctx.storage.get<number>("coveredAt")) ?? 0;
     await this.ctx.storage.put("lastAudio", Date.now());
     await this.touchDirectory(false);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_FLUSH_MS);
@@ -466,6 +480,8 @@ export class Session extends DurableObject<Env> {
     }
     const sttMs = Date.now() - started;
     if ((text || poor) && before && spoken - audioSec * 1000 - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS)) await this.newKhutbah(meter);
+    if ((text || poor) && !(await this.ctx.storage.get("began"))) await this.ctx.storage.put("began", Date.now());
+    // When the last words that arrived were spoken (failed attempts don't count).
     await this.ctx.storage.put("coveredAt", Math.max(before, spoken)); // late pieces never turn it back
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
     trace.sttMs = sttMs;
@@ -575,6 +591,7 @@ export class Session extends DurableObject<Env> {
    *  lesson later that day): empty page, new id, same place. */
   private async newKhutbah(meter: Meter) {
     await this.ctx.storage.put("spent", 0);
+    await this.ctx.storage.delete("began");
     if (!(await this.state()).history.length) return;
     try { await this.process(true, meter); } catch { /* the old rest stays untranslated */ }
     const chunks = this.mem?.chunks;

@@ -161,7 +161,7 @@ async function scenario(udid, name) {
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
   if (sc.offlineFor) { cut(true); setTimeout(() => cut(false), sc.offlineFor); }
   const out = simctl("launch", udid, BID, "-skipOnboarding", "-backendURL", `http://127.0.0.1:${FRONT}`, "-sessionID", sid,
-    "-testAudio", wav, "-testSpeed", String(sc.speed), "-testStopAt", String(sc.stop), ...(sc.args ?? []));
+    "-testAudio", wav, "-testSpeed", String(sc.speed), "-testStopAt", String(sc.stop), "-testSound", "YES", ...(sc.args ?? []));
   const pid = out.trim().split(": ")[1];
   // The recording starts when the app becomes the recording phone.
   const state = async () => (await fetch(`http://127.0.0.1:${WORKER}/v1/session/${sid}/state`)).json();

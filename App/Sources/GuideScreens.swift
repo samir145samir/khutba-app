@@ -90,8 +90,6 @@ struct GuideScreen<Picture: View, Details: View>: View {
 
 /// Asked once, before the microphone is ever used. Nothing is sent before.
 struct ConsentView: View {
-    /// What this yes covers (SendConsent).
-    let level: Int
     let agree: () -> Void
     let notNow: () -> Void
 
@@ -103,9 +101,8 @@ struct ConsentView: View {
                         second: "Not now", secondAction: notNow) {
                 Color.clear
             } details: {
-                Text(what).font(.title3).foregroundStyle(Theme.text)
-                Text(level == SendConsent.textOnly ? "Everyone in the mosque can read the text."
-                     : "We do not store the sound. Everyone in the mosque can read the text.")
+                Text("The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated.").font(.title3).foregroundStyle(Theme.text)
+                Text("Everyone in the mosque can read the text.")
                     .font(.title3).foregroundStyle(Theme.text)
                 Text("Please ask the imam if he agrees.").foregroundStyle(Theme.secondary)
                     + Text(verbatim: " ")
@@ -115,14 +112,97 @@ struct ConsentView: View {
         }
     }
 
-    private var what: LocalizedStringKey {
-        switch level {
-        case SendConsent.textOnly:
-            return "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated."
-        case SendConsent.soundIfNeeded:
-            return "Your phone writes the text. It goes through our server to OpenAI in the USA to be translated. If your phone cannot keep up or does not understand a part, that sound goes there too, and to Cloudflare."
-        default:
-            return "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text."
+}
+
+// MARK: - Once: the download
+
+/// Whoever wants to translate needs the speech recognition on the phone.
+struct DownloadView: View {
+    let close: () -> Void
+    @ObservedObject private var speech = SpeechModel.shared
+
+    var body: some View {
+        ZStack {
+            Theme.background.ignoresSafeArea()
+            GlowLight(raised: true)
+            GuideScreen(title: title, button: button, action: act, second: second, secondAction: secondAct) {
+                Color.clear
+            } details: {
+                Text(words).font(.title3).foregroundStyle(Theme.text)
+                if case .loading(let mb) = speech.state {
+                    ProgressView(value: Double(min(mb, SpeechModel.megabytes)), total: Double(SpeechModel.megabytes)).tint(Theme.accent)
+                }
+                if let line = speech.stateLine {
+                    line.monospacedDigit().foregroundStyle(Theme.secondary)
+                } else if speech.state == .off {
+                    Text("Reading along works without it.").foregroundStyle(Theme.secondary)
+                }
+            }
+        }
+    }
+
+    private var weak: Bool { speech.state == .tooOld && speech.tooWeak }
+
+    private var title: LocalizedStringKey {
+        switch speech.state {
+        case .loading, .waitingForWiFi, .waitingForInternet, .checking: return "The download is running."
+        case .ready: return "Your phone is ready."
+        case .tooOld: return weak ? "This iPhone can read along." : "Your phone was too slow."
+        default: return "Load the speech recognition once."
+        }
+    }
+
+    private var words: LocalizedStringKey {
+        switch speech.state {
+        case .loading, .waitingForWiFi, .waitingForInternet, .checking: return "You can close the app. Open it once more before the khutbah."
+        case .ready: return "It writes the khutbah itself. The sound never leaves it."
+        case .tooOld: return weak ? "It is too old to write the khutbah itself. When someone else in the mosque translates, the text appears here by itself."
+                                  : "Close other apps and try again. Reading along always works."
+        default: return "Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi."
+        }
+    }
+
+    private var button: LocalizedStringKey {
+        switch speech.state {
+        case .off, .noSpace: return "Download"
+        case .failed: return "Try again"
+        case .tooOld: return weak ? "OK" : "Try again"
+        default: return "OK"
+        }
+    }
+
+    private func act() {
+        switch speech.state {
+        case .off, .noSpace: speech.turn(true)
+        case .failed: speech.tryAgain()
+        case .tooOld: if weak { close() } else { speech.turn(true) }
+        default: close()
+        }
+    }
+
+    private var second: LocalizedStringKey? {
+        switch speech.state {
+        case .waitingForWiFi: return "Use mobile data"
+        case .off, .noSpace, .failed: return "Not now"
+        case .tooOld: return weak ? nil : "Not now"
+        default: return nil
+        }
+    }
+
+    private func secondAct() { if speech.state == .waitingForWiFi { speech.useMobileData() } else { close() } }
+}
+
+extension SpeechModel {
+    /// What the download does now, one sentence each.
+    var stateLine: Text? {
+        switch state {
+        case .off, .tooOld, .ready: return nil
+        case .loading(let mb): return Text("\(mb) of 473 MB")
+        case .waitingForWiFi: return Text("Waiting for Wi-Fi (473 MB)")
+        case .waitingForInternet: return Text("Waiting for internet")
+        case .checking: return Text("Checking…")
+        case .noSpace(let bytes): return Text("Not enough space. Please free up \(bytes.formatted(.byteCount(style: .file))).")
+        case .failed: return Text("The download did not work.")
         }
     }
 }
@@ -509,7 +589,7 @@ func reasonText(_ reason: AutoStop.Reason?) -> LocalizedStringKey? {
     switch reason {
     case .silence: return "Nobody spoke for a long time, so your phone stopped listening."
     case .left: return "You left the mosque, so your phone stopped listening."
-    case .tooLong: return "After two hours your phone stopped listening."
+    case .tooLong: return "After 90 minutes your phone stopped listening."
     case nil: return nil
     }
 }

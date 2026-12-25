@@ -17,11 +17,6 @@ struct KhutbaLiveApp: App {
         // The sample khutbah never stays on: on Friday it would run instead of the imam.
         d.removeObject(forKey: "demoMode")
         d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
-        // Since build 7 unsure pieces go as sound too: that yes is asked for again.
-        if !d.bool(forKey: "unsureSoundAsked") {
-            d.set(true, forKey: "unsureSoundAsked")
-            if d.integer(forKey: "agreedLevel") == SendConsent.soundIfNeeded { d.set(SendConsent.textOnly, forKey: "agreedLevel") }
-        }
         _ = SpeechModel.shared   // a download goes on by itself
     }
 

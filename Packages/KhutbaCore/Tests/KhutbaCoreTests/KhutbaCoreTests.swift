@@ -249,7 +249,8 @@ final class ChunkerTests: XCTestCase {
         XCTAssertEqual(r(40 * 60, 10 * 60), .silence)
         XCTAssertEqual(r(40 * 60, 0, 400), .left)
         XCTAssertEqual(r(40 * 60, 0, nil, true), .left)
-        XCTAssertEqual(r(120 * 60, 0), .tooLong)
+        XCTAssertNil(r(89 * 60, 0))
+        XCTAssertEqual(r(90 * 60, 0), .tooLong)
         // Tapped long before the imam begins: keeps waiting.
         XCTAssertNil(r(30 * 60, 30 * 60, heard: false))
         XCTAssertEqual(r(46 * 60, 46 * 60, heard: false), .silence)

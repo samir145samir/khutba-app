@@ -203,33 +203,32 @@ jobs:
 
           # The phone writes the text itself: settings, status, consent, saved.
           AR=(-AppleLanguages "(ar)" -targetLang ar); TR=(-AppleLanguages "(tr)" -AppleLocale tr_TR)
-          P=("${L[@]}" -phoneWrites YES -sourceLang ar)
+          P=("${L[@]}" -phoneWrites YES)
           shoot 41-settings-off-de dark "${L[@]}" -showSettings YES -speechState off "${DE[@]}"
           shoot 41-settings-files-de dark "${L[@]}" -showSettings YES -speechState files "${DE[@]}"
           shoot 41-settings-old-de dark "${L[@]}" -showSettings YES -speechState old "${DE[@]}"
           shoot 41-settings-nospace-de dark "${L[@]}" -showSettings YES -speechState nospace "${DE[@]}"
           for S in loading wifi ready failed; do shoot "41-settings-$S-de" dark "${P[@]}" -showSettings YES -speechState $S "${DE[@]}"; done
-          shoot 41-settings-nosound-de dark "${P[@]}" -showSettings YES -speechState ready -soundIfNeeded NO "${DE[@]}"
-          shoot 41-settings-other-de dark "${L[@]}" -phoneWrites YES -sourceLang tr -showSettings YES -speechState ready "${DE[@]}"
           shoot 42-settings-off light "${L[@]}" -showSettings YES -speechState off
           for S in loading ready; do
             shoot "42-settings-$S" light "${P[@]}" -showSettings YES -speechState $S
             shoot "42-settings-$S-ar" dark "${P[@]}" -showSettings YES -speechState $S "${AR[@]}"
             shoot "42-settings-$S-tr" light "${P[@]}" -showSettings YES -speechState $S "${TR[@]}"
           done
-          for S in unclear sending back hot slow failing; do shoot "43-live-$S-de" dark "${L[@]}" -showState $S "${DE[@]}"; done
-          shoot 43-live-sending light "${L[@]}" -showState sending
-          shoot 43-live-sending-ar dark "${L[@]}" -showState sending "${AR[@]}"
-          for S in YES NO; do
-            shoot "44-consent-sound-$S-de" dark "${P[@]}" -speechState ready -soundIfNeeded $S -showConsent YES "${DE[@]}"
-            shoot "44-consent-sound-$S" light "${P[@]}" -speechState ready -soundIfNeeded $S -showConsent YES
-            shoot "44-consent-sound-$S-ar" dark "${P[@]}" -speechState ready -soundIfNeeded $S -showConsent YES "${AR[@]}"
-          done
-          shoot 45-saved-sound-de dark "${L[@]}" -showState savedShort -soundSent 360 "${DE[@]}"
-          shoot 45-saved-nosound light "${L[@]}" -showState savedShort -soundSent 0
+          for S in unclear hot slow failing; do shoot "43-live-$S-de" dark "${L[@]}" -showState $S "${DE[@]}"; done
+          # The one download, and every day that is no Friday.
+          for S in off loading wifi ready nospace failed old; do shoot "47-download-$S-de" dark "${L[@]}" -showDownload YES -speechState $S "${DE[@]}"; done
+          shoot 47-download-off light "${L[@]}" -showDownload YES -speechState off
+          shoot 47-download-off-ar dark "${L[@]}" -showDownload YES -speechState off "${AR[@]}"
+          shoot 48-ready-nodownload-de dark "${L[@]}" -speechState off "${DE[@]}"
+          shoot 48-ready-loading-de dark "${P[@]}" -speechState loading "${DE[@]}"
+          shoot 48-ready-de dark "${P[@]}" -speechState ready "${DE[@]}"
+          shoot 48-closed-de dark "${P[@]}" -speechState ready -closedDay YES "${DE[@]}"
+          shoot 48-closed-nodownload light "${L[@]}" -speechState off -closedDay YES
+          shoot 48-closed-ar dark "${L[@]}" -speechState off -closedDay YES "${AR[@]}"
           xcrun simctl ui "$UDID" content_size accessibility-large || true
           shoot 46-large-settings-de light "${P[@]}" -showSettings YES -speechState ready "${DE[@]}"
-          shoot 46-large-sending-de light "${L[@]}" -showState sending "${DE[@]}"
+          shoot 46-large-closed-de light "${L[@]}" -speechState off -closedDay YES "${DE[@]}"
           xcrun simctl ui "$UDID" content_size large || true
           xcrun simctl ui "$UDID" appearance light
 

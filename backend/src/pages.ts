@@ -230,6 +230,8 @@ td small{display:block;color:#8e8e93;font-size:12.5px;margin-top:1px}
 form{max-width:340px;margin:12vh auto 0}
 form input{width:100%;height:48px;font:inherit;padding:0 14px;border-radius:12px;border:1px solid #38383a;background:#1c1c1e;color:#f2f2f7}
 form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,system-ui,sans-serif;border-radius:12px;border:0;background:#30d158;color:#000}
+.days{display:flex;gap:10px}.days input{flex:1;height:44px;font:inherit;padding:0 12px;border-radius:10px;border:1px solid #38383a;background:#000;color:#f2f2f7;color-scheme:dark}
+.days button,.kv button{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}#ol .kv{align-items:center}
 #err{color:#ff453a;font-size:14px;margin-top:10px;min-height:20px}
 @media (max-width:640px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.cols{height:120px}.axis span:nth-child(even){visibility:hidden}}
 </style></head><body><main>
@@ -246,6 +248,8 @@ form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,s
  <div class="card" id="lat"></div>
  <h2>Was kostet es?</h2><p class="q">Letzter Freitag und die letzten 30 Tage</p>
  <div class="two"><div class="card" id="cost"></div><div class="card"><div class="kv"><span>Kosten pro Tag, 30 Tage</span></div><div class="spark" id="spark"></div><div class="q" id="sparkn" style="margin:8px 0 0"></div></div></div>
+ <h2>Zusätzliche Tage</h2><p class="q">Übersetzt wird nur freitags. Für Eid oder einen Test kannst du hier einen Tag öffnen, mit derselben Kostengrenze.</p>
+ <div class="card"><div class="days"><input id="od" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div>
  <h2>Moscheen</h2><p class="q">Letzter Freitag im Vergleich zum Freitag davor. Ein Handy zählt am Tag nur in der ersten Moschee. Spitze: alle offenen Bildschirme gleichzeitig. Moscheen mit weniger als 5 Lesern sind ausgeblendet.</p>
  <div class="card"><table id="mt"></table></div>
  <h2>Sprachen</h2><p class="q">Worin am letzten Freitag gelesen wurde</p>
@@ -279,14 +283,25 @@ async function load(){
 }
 $("login").onsubmit=e=>{e.preventDefault();key=$("pw").value.trim();if(!key){$("err").textContent="Bitte den Schlüssel eingeben.";return}$("err").textContent="";load()};
 $("pw").oninput=()=>{$("err").textContent=""};
+function days(list){
+ $("ol").innerHTML=(list||[]).map(d=>'<div class="kv" style="border:0;padding-bottom:0"><b>'+new Date(d+"T12:00:00Z").toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})+'</b><button type="button" data-d="'+esc(d)+'">Schließen</button></div>').join("");
+}
+async function openDay(day,on){
+ const r=await fetch("/v1/admin/open",{method:"POST",headers:{"x-admin-key":key,"content-type":"application/json"},body:JSON.stringify({day,on})});
+ if(r.ok)days((await r.json()).openDays);else $("ol").textContent="Hat nicht geklappt ("+r.status+").";
+}
+$("oa").onclick=()=>{if($("od").value)openDay($("od").value,true)};
+$("ol").onclick=e=>{const d=e.target.dataset?.d;if(d)openDay(d,false)};
+$("od").value=new Date().toLocaleDateString("en-CA");
 function render(D){
+ days(D.openDays);
  const S=D.stats,F=S.fridays||[],last=F[F.length-1]||{readers:0,mosques:0,day:""},prev=F[F.length-2]||{readers:0},T=S.today||{};
  const costOf=day=>(D.costs||[]).find(c=>c.day===day)?.usd||0;
  $("upd").textContent="Stand "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
  const ch=prev.readers?Math.round((last.readers-prev.readers)/prev.readers*100):null;
  $("head").innerHTML=last.readers?("Letzten Freitag lasen <em>"+nf.format(last.readers)+" Menschen</em> in "+nf.format(last.mosques)+" Moschee"+(last.mosques===1?"":"n")+" mit"+(ch===null?".":", "+(ch>=0?ch+" % mehr":Math.abs(ch)+" % weniger")+" als die Woche davor.")):"Noch kein Freitag mit Lesern.";
  // status strip
- const live=D.liveNow||0,lat=T.latAvgMs||0,err=T.errors||0,bud=D.dailyBudgetUsd||10,today=D.usdToday||0;
+ const live=D.liveNow||0,lat=T.latAvgMs||0,err=T.errors||0,bud=D.dailyBudgetUsd||5,today=D.usdToday||0;
  const cls=(v,a,b)=>v<=a?"ok":v<=b?"warn":"bad";
  $("strip").innerHTML=[
   ["Live jetzt",live?(live+" Khutba"+(live===1?"":"s")+" · "+nf.format(D.readersNow||0)+" Leser"):"nichts live",live?"ok":""],

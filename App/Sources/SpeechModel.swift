@@ -5,8 +5,9 @@ import KhutbaCore
 import Network
 import UIKit
 
-/// The option "Your phone writes the text": its two switches, the download of
-/// the speech model and the check whether this phone is fast enough.
+/// "Your phone writes the text": the download of the speech model and the check
+/// whether this phone is fast enough. Without it a phone can only read along:
+/// sound never leaves the phone.
 ///
 /// The download belongs to iOS (background session): it goes on while the app
 /// is closed. `go()` looks at what is on the disk and does the next step, so
@@ -26,7 +27,7 @@ final class SpeechModel: ObservableObject {
     }
 
     @Published private(set) var state: State = .off
-    /// Switch 1.
+    /// The person wants to translate with this phone.
     @Published private(set) var wanted: Bool
     /// The files are on this phone (for the row "Delete download").
     @Published private(set) var hasFiles = false
@@ -35,7 +36,7 @@ final class SpeechModel: ObservableObject {
 
     private let d = UserDefaults.standard
     private enum Key {
-        static let wanted = "phoneWrites", sound = "soundIfNeeded", arabic = "arabicBySwitch"
+        static let wanted = "phoneWrites"
         static let mobile = "speechMobileData", tested = "speechTested", slow = "speechTooSlow", tries = "speechTestTries"
     }
 
@@ -49,7 +50,6 @@ final class SpeechModel: ObservableObject {
     private var frozen = false
 
     private init() {
-        UserDefaults.standard.register(defaults: [Key.sound: true])
         wanted = UserDefaults.standard.bool(forKey: Key.wanted)
         #if DEBUG
         if let picture = UserDefaults.standard.string(forKey: "speechState") { freeze(picture); return }
@@ -73,12 +73,16 @@ final class SpeechModel: ObservableObject {
 
     // MARK: What the rest of the app asks
 
-    /// Switch 2: the sound may go to the server when the phone cannot keep up.
-    var soundIfNeeded: Bool { d.bool(forKey: Key.sound) }
-    /// The next khutbah is written on this phone.
-    var phoneWrites: Bool { wanted && state == .ready && Languages.currentSource == "ar" }
-    /// What the person must have agreed to before the phone listens now.
-    var consentNeeded: Int { SendConsent.needed(phoneWrites: phoneWrites, maySendSound: soundIfNeeded) }
+    /// This phone can translate a khutbah.
+    var phoneWrites: Bool { wanted && state == .ready }
+    /// Only for the build's own tests, which play tones instead of speech.
+    static var testSound: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "testSound")
+        #else
+        return false
+        #endif
+    }
 
     // MARK: The switch
 
@@ -89,30 +93,12 @@ final class SpeechModel: ObservableObject {
         set(wanted: on)
         if on {
             broken = [:]
-            setArabic()
             if let missing = missingSpace() { giveUp(.noSpace(missing)); return }
             step()
         } else {
-            restoreLanguage()
             stopLoading()
             state = .off
         }
-    }
-
-    /// The khutbah language jumps to Arabic, visibly, in the row above.
-    func setArabic() {
-        guard Languages.currentSource != "ar" else { return }
-        d.set("ar", forKey: "sourceLang")
-        d.set(true, forKey: Key.arabic)
-    }
-
-    /// The person chose a language: it stays when the switch goes off.
-    func languageChosen() { d.set(false, forKey: Key.arabic) }
-
-    /// Otherwise a Turkish khutbah weeks later would be heard as Arabic.
-    private func restoreLanguage() {
-        if d.bool(forKey: Key.arabic) && Languages.currentSource == "ar" { d.set("auto", forKey: "sourceLang") }
-        d.set(false, forKey: Key.arabic)
     }
 
     func useMobileData() {
@@ -168,7 +154,7 @@ final class SpeechModel: ObservableObject {
 
     private func go() async {
         if tooOld {
-            if wanted { set(wanted: false); restoreLanguage() }
+            if wanted { set(wanted: false) }
             state = .tooOld
             return
         }
@@ -201,7 +187,6 @@ final class SpeechModel: ObservableObject {
     /// Off again, and the row says why.
     private func giveUp(_ why: State) {
         set(wanted: false)
-        restoreLanguage()
         stopLoading()
         state = why
     }
@@ -362,7 +347,6 @@ final class SpeechModel: ObservableObject {
         d.set(SpeechFiles.version, forKey: Key.slow)
         d.set(0, forKey: Key.tries)
         set(wanted: false)
-        restoreLanguage()
         state = .tooOld
     }
 

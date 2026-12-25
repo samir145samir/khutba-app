@@ -15,6 +15,22 @@ final class LiveSession: ObservableObject {
     /// Something the person should know, shown at the top (never in the text).
     enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer }
 
+    /// Today is no Friday: nothing can be translated.
+    @Published private(set) var closed = false
+    /// What the server said about which day.
+    private var openDay: (day: DateComponents, open: Bool)?
+
+    /// The server decides; without it Friday is Friday.
+    private func checkDay(_ said: Bool? = nil) {
+        let calendar = Calendar(identifier: .gregorian), today = calendar.dateComponents([.year, .month, .day], from: Date())
+        if let said { openDay = (today, said) }
+        var open = openDay?.day == today ? openDay?.open == true : calendar.component(.weekday, from: Date()) == 6
+        #if DEBUG
+        open = !UserDefaults.standard.bool(forKey: "closedDay")
+        #endif
+        if closed == open { closed = !open }
+    }
+
     /// A khutbah that just ended: SavedView shows it. Without a text the
     /// start screen only says why.
     struct Finished: Equatable, Identifiable {
@@ -22,9 +38,6 @@ final class LiveSession: ObservableObject {
         let reason: AutoStop.Reason?
         /// Most phones that read along at the same time.
         var readers = 0
-        /// Seconds of sound that went to the server. nil: the phone was not
-        /// meant to write by itself (Settings), so nobody asks.
-        var soundSent: Double?
         var id: String { manuscript ?? "" }
     }
 
@@ -74,9 +87,8 @@ final class LiveSession: ObservableObject {
     private var client: SessionClient?
     private var audio: AudioCapture?
     private var pipe: ChunkPipe?
-    /// Writes the text on the phone; nil: all sound goes to the server.
+    /// Writes the text on the phone.
     private var writer: PhoneWriter?
-    private var soundSent: Double?
     private var uploader: Task<Void, Never>?
     /// Recordings whose last chunks are not at the server yet.
     private var uploadsRunning = 0
@@ -135,6 +147,7 @@ final class LiveSession: ObservableObject {
         let d = UserDefaults.standard, since = d.double(forKey: Self.recordingKey)
         interrupted = since > 0 && Date().timeIntervalSince1970 - since < 2 * 60 * 60
         d.removeObject(forKey: Self.recordingKey)
+        checkDay()
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.writer?.lowMemory() }
@@ -160,6 +173,7 @@ final class LiveSession: ObservableObject {
     /// the khutbah it was connected to may be last week's.
     func foreground() async {
         if micDenied && AudioCapture.isAllowed { micDenied = false }
+        checkDay()
         guard !isDemo else { return }
         if Date().timeIntervalSince(finishedAt) > (finished?.manuscript == nil ? 1 : 12) * 60 * 60 { finished = nil }
         if wantsToHost { await checkStillThere(); return }
@@ -216,6 +230,8 @@ final class LiveSession: ObservableObject {
                 res = try await Directory.find(config, lat: lat, lon: lon)
             }
             if overtaken() { return true }
+            checkDay(res.open)
+            if closed, wantsToHost { stopRecording(); problem = nil; status = .noSession; return false }
             // The name belongs to the khutbah recorded before, not to this one.
             if !create, let found = res.session, found != sessionID || placeName == nil { placeName = res.name; placeIsMosque = false }
             if problem == .offline || problem == .noPosition || problem == .imprecise || problem == .server { problem = nil }
@@ -356,6 +372,7 @@ final class LiveSession: ObservableObject {
     /// The microphone listens from the first moment and keeps everything
     /// until the server is found, so no word waits for the network.
     func startRecording() async {
+        guard SpeechModel.shared.phoneWrites || SpeechModel.testSound else { return }
         finished = nil
         problem = nil
         guard await AudioCapture.requestPermission() else {
@@ -379,7 +396,6 @@ final class LiveSession: ObservableObject {
         interrupted = false
         mostListeners = 0
         starts += 1
-        soundSent = SpeechModel.shared.wanted ? 0 : nil
         UserDefaults.standard.set(startedAt.timeIntervalSince1970, forKey: Self.recordingKey)
         hideOldKhutbah()
         watch()
@@ -415,7 +431,7 @@ final class LiveSession: ObservableObject {
     /// The start screen says where the khutbah is now and why it ended.
     private func finish(reason: AutoStop.Reason?) {
         let id = hasManuscript ? archiveID : nil
-        finished = id == nil && reason == nil ? nil : Finished(manuscript: id, reason: reason, readers: mostListeners, soundSent: soundSent)
+        finished = id == nil && reason == nil ? nil : Finished(manuscript: id, reason: reason, readers: mostListeners)
         finishedAt = Date()
     }
 
@@ -432,7 +448,6 @@ final class LiveSession: ObservableObject {
     /// Reads along without the microphone.
     func readAlong() {
         finished = nil
-        soundSent = nil
         mostListeners = listeners
         micDenied = false
         following = true
@@ -444,7 +459,6 @@ final class LiveSession: ObservableObject {
         if isDemo { endDemo(); return }
         if wantsToHost { stopRecording(); return }
         following = false
-        soundSent = nil
         finish(reason: nil)
         if joinedByCode { leave() }
     }
@@ -608,6 +622,11 @@ final class LiveSession: ObservableObject {
             soundUnclear = ok && unclear
         case .limit:
             problem = .limit
+        case .closed:
+            checkDay(false)
+            stopRecording()
+        case .timeUp:
+            stopRecording(reason: .tooLong)
         case .reset(let khutbah):
             khutbahID = khutbah
             lastActive = Date()
@@ -773,8 +792,8 @@ final class LiveSession: ObservableObject {
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
                 var said = chunk.said
-                // Never sound that must stay on the phone.
-                if let phone, said == nil, !phone.maySendSound { continue }
+                // Sound never leaves the phone.
+                if said == nil, !SpeechModel.testSound { continue }
                 var unsure = chunk.unsure
                 if unsure, !UploadPolicy.maySendUnsure(lastFailure: phone?.soundFailed, now: Date()) {
                     unsure = false
@@ -783,7 +802,7 @@ final class LiveSession: ObservableObject {
                 var wav = said == nil ? WAVEncoder.encode(chunk.samples) : Data()
                 let id = UUID().uuidString.lowercased()
                 let first = Date()
-                var attempt = 0, refused = 0, counted = false
+                var attempt = 0, refused = 0
                 sending: while true {
                     attempt += 1
                     let sent = Date()
@@ -793,7 +812,6 @@ final class LiveSession: ObservableObject {
                     } else {
                         result = await client.upload(wav: wav, chunkID: id, spokenAt: chunk.at, trace: trace,
                                                      within: unsure ? UploadPolicy.unsureSeconds : nil)
-                        if !counted, unsure || result.reachedServer { counted = true; self?.count(soundSent: chunk.seconds) }
                     }
                     run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
                     if unsure, case .failed(let why) = result, why != .limitReached {
@@ -845,12 +863,12 @@ final class LiveSession: ObservableObject {
     private func startWriter(_ sound: AsyncStream<TimedChunk>, uploading: Bool) -> PhoneWriter? {
         let model = SpeechModel.shared
         model.recording = true
-        guard model.phoneWrites else {
+        guard model.phoneWrites else {   // only in the build's tests
             writer = nil
-            onPhone = model.wanted ? .sending : .off
+            onPhone = .off
             return nil
         }
-        let w = PhoneWriter(maySendSound: model.soundIfNeeded)
+        let w = PhoneWriter(maySendSound: SpeechModel.testSound)
         writer = w
         onPhone = .writing
         w.onTrouble = { [weak self, weak w] trouble in
@@ -883,13 +901,6 @@ final class LiveSession: ObservableObject {
         }
     }
 
-    /// For the page after the khutbah, which may already be open.
-    private func count(soundSent seconds: Double) {
-        guard let before = soundSent else { return }
-        soundSent = before + seconds
-        if finished?.soundSent != nil { finished?.soundSent = soundSent }
-    }
-
     private func uploadWorked() {
         lastUpload = Date()
         if problem == .offline || problem == .server || problem == .limit { problem = nil }
@@ -900,6 +911,7 @@ final class LiveSession: ObservableObject {
         switch f {
         case .network: problem = .offline
         case .limitReached: problem = .limit
+        case .over: break   // the notice says so and stops the recording
         case .status: problem = .server
         }
     }
@@ -1041,8 +1053,7 @@ final class LiveSession: ObservableObject {
                                                    place: "Panoramastraße, Berlin", segments: segments,
                                                    summary: state == "saved" ? summary : nil,
                                                    summarizedCount: segments.count, lang: Languages.currentTarget), state: state)
-            finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38,
-                                soundSent: UserDefaults.standard.object(forKey: "soundSent") == nil ? nil : UserDefaults.standard.double(forKey: "soundSent"))
+            finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38)
         case "running": following = false; status = .live; isRunning = true
         default: break
         }

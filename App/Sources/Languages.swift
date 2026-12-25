@@ -1,7 +1,7 @@
 import Foundation
 
-/// Languages people can read the khutbah in, and languages a khutbah can be
-/// given in. The app's own buttons stay in English for now.
+/// Languages people can read the khutbah in, and the language of
+/// the khutbah. The app's own buttons stay in English for now.
 struct AppLanguage: Identifiable, Hashable {
     let code: String
     let name: String       // in its own language
@@ -42,25 +42,6 @@ enum Languages {
         .init(code: "zh", name: "中文", english: "Chinese"),
     ]
 
-    /// Languages a khutbah can be given in (set by the phone that records).
-    static let sources: [AppLanguage] = [
-        .init(code: "auto", name: String(localized: "Detect automatically"), english: "Detect automatically"),
-        .init(code: "ar", name: "العربية", english: "Arabic"),
-        .init(code: "tr", name: "Türkçe", english: "Turkish"),
-        .init(code: "fa", name: "دری / فارسی", english: "Dari / Persian"),
-        .init(code: "ps", name: "پښتو", english: "Pashto"),
-        .init(code: "ur", name: "اردو", english: "Urdu"),
-        .init(code: "bs", name: "Bosanski", english: "Bosnian"),
-        .init(code: "sq", name: "Shqip", english: "Albanian"),
-        .init(code: "de", name: "Deutsch", english: "German"),
-        .init(code: "en", name: "English", english: "English"),
-        .init(code: "fr", name: "Français", english: "French"),
-        .init(code: "ru", name: "Русский", english: "Russian"),
-        .init(code: "id", name: "Bahasa Indonesia", english: "Indonesian"),
-        .init(code: "bn", name: "বাংলা", english: "Bengali"),
-        .init(code: "so", name: "Soomaali", english: "Somali"),
-    ]
-
     static func target(_ code: String) -> AppLanguage {
         targets.first { $0.code == code } ?? targets[0]
     }
@@ -74,7 +55,6 @@ enum Languages {
         return phone.first { code in targets.contains { $0.code == code } } ?? "en"
     }
 
-    static var currentSource: String {
-        UserDefaults.standard.string(forKey: "sourceLang") ?? "auto"
-    }
+    /// The phone's recogniser knows only Arabic so far.
+    static let currentSource = "ar"
 }

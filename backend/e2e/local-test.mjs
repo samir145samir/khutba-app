@@ -80,7 +80,7 @@ async function listen(name, dir, ...args) {
   const beat = setInterval(() => { try { ws.send('{"type":"heartbeat","level":0.1}'); } catch { /* closed */ } }, 5000);
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
   simctl("launch", udid, BID, "-skipOnboarding", "-statsAsked", "YES", "-backendURL", `http://127.0.0.1:${FRONT}`, "-sessionID", sid,
-    "-testAudio", wav, "-testSpeed", "1", "-testStopAt", "60", "-phoneWrites", "YES", "-sourceLang", "ar", "-localModelDir", dir, ...args);
+    "-testAudio", wav, "-testSpeed", "1", "-testStopAt", "60", "-phoneWrites", "YES", "-localModelDir", dir, ...args);
   await sleep(30_000);
   try { simctl("io", udid, "screenshot", `screenshots/40-local-${name}.png`); } catch { /* optional */ }
   // 60 s of listening, then up to 20 s until the last piece is written.
@@ -97,20 +97,19 @@ const errors = [];
 const check = (ok, what) => { if (!ok) errors.push(what); };
 const stop = await startServer();
 try {
-  // Switch 2 off, so a slow build machine cannot hide a fault behind the server.
-  const a = await listen("phone", models, "-soundIfNeeded", "NO");
+  const a = await listen("phone", models);
   check(a.text >= 2, "the phone sent no texts");
   check(a.audio === 0, "sound left the phone although it must not");
   check(a.heardSound === 0, "the AI got sound");
   check(a.segments.length >= 1, "no sentence appeared");
   check(words(a.arabic).length >= 15, "hardly any Arabic words in 35 s of a khutbah");
 
-  // The recogniser cannot start: by default the server takes over by itself.
+  // The recogniser cannot start: no text, and still no sound leaves the phone.
   const broken = path.join(tmp, "broken"); fs.mkdirSync(broken);
   for (const f of fs.readdirSync(models).filter((f) => f.endsWith(".gguf"))) fs.writeFileSync(path.join(broken, f), "not a model");
-  const b = await listen("fallback", broken);
-  check(b.text === 0 && b.audio >= 1 && b.heardSound >= 1, "the server did not take over after an error");
-  check(b.segments.length >= 1, "no sentence after the server took over");
+  const b = await listen("broken", broken);
+  check(b.audio === 0 && b.heardSound === 0, "sound left the phone after an error");
+  check(b.segments.length === 0, "a sentence nobody wrote");
 } finally { stop(); }
 for (const e of errors) console.log(`✗ ${e}`);
 console.log(errors.length ? "FAILED" : "OK: the phone writes the text itself");

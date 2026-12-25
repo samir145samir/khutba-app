@@ -40,6 +40,8 @@ struct LocateResult: Decodable {
     let session: String?
     let live: Bool?
     var name: String?
+    /// The service runs today (Fridays and days the owner opened).
+    var open: Bool?
 }
 
 enum Directory {
@@ -51,7 +53,7 @@ enum Directory {
         let lon: Double
         let name: String?
     }
-    private struct NearbyAnswer: Decodable { let near: [Nearby] }
+    private struct NearbyAnswer: Decodable { let near: [Nearby]; let open: Bool? }
 
     /// The server's JOIN_RADIUS_M (backend/src/directory.ts).
     private static let joinRadius: Double = 150
@@ -63,7 +65,9 @@ enum Directory {
         let cell: [Double] = [(lat * 100).rounded() / 100, (lon * 100).rounded() / 100]
         let (data, status) = try await ask(config, body: ["cell": cell])
         if status == 200, let answer = try? JSONDecoder().decode(NearbyAnswer.self, from: data) {
-            return pick(answer.near, lat: lat, lon: lon)
+            var found = pick(answer.near, lat: lat, lon: lon)
+            found.open = answer.open
+            return found
         }
         // 400 (or no list) is a server from before 25 Dec 2026: it needs the position.
         guard status == 200 || status == 400 else { throw URLError(.badServerResponse) }
@@ -162,6 +166,10 @@ enum ServerMessage {
     case reset(khutbah: String?)
     /// Today's budget of the free service is used up.
     case limit
+    /// No Friday any more.
+    case closed
+    /// This khutbah has had its 90 minutes.
+    case timeUp
     /// The server forgot this place (hours later): look for the khutbah again.
     case gone
     case sound(ok: Bool, unclear: Bool)
@@ -265,7 +273,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         case "pending": msg = .pending(obj["arabic"] as? String ?? "")
         case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0, live: obj["live"] as? Bool ?? false)
         case "reset": msg = .reset(khutbah: obj["khutbah"] as? String)
-        case "notice": msg = .limit
+        case "notice": msg = obj["code"] as? String == "closed" ? .closed : obj["code"] as? String == "time" ? .timeUp : .limit
         case "gone": msg = .gone
         case "sound": msg = .sound(ok: obj["ok"] as? Bool ?? true, unclear: obj["unclear"] as? Bool ?? false)
         default: msg = nil
@@ -368,8 +376,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             if code == 409 { return .notHost }
             if (200..<300).contains(code) { return .ok }
-            if code == 503, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["code"] as? String == "limit" {
-                return .failed(.limitReached)
+            if code == 503, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let why = obj["code"] as? String {
+                return .failed(why == "limit" ? .limitReached : why == "closed" || why == "time" ? .over : .status(code))
             }
             return .failed(.status(code))
         } catch {

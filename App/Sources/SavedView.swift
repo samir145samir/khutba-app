@@ -175,10 +175,6 @@ struct SavedView: View {
             }
             line
             row("Duration", Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
-            if let s = finished.soundSent {
-                line
-                row("Sound sent", soundSent(s))
-            }
             if finished.readers > 1 {
                 line
                 row("Readers", String(localized: "\(finished.readers) phones"))
@@ -186,13 +182,6 @@ struct SavedView: View {
         }
         .overlay(alignment: .top) { line }
         .overlay(alignment: .bottom) { line }
-    }
-
-    /// Never "0 min": seconds below a minute, "None" only if nothing went out.
-    private func soundSent(_ seconds: Double) -> String {
-        if seconds <= 0 { return String(localized: "None") }
-        if seconds < 60 { return Duration.seconds(max(1, Int(seconds.rounded()))).formatted(.units(allowed: [.seconds], width: .abbreviated)) }
-        return Duration.seconds(Int((seconds / 60).rounded()) * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
     private var line: some View { Rectangle().fill(Theme.hairline).frame(height: 0.5) }

@@ -5,9 +5,9 @@
  *   POST /v1/locate              { lat, lon, create } -> nearest session (or new one)
  *   POST /v1/summarize           { segments } -> summary (khutbahs whose session expired)
  *   GET  /v1/session/:id/ws      WebSocket: live text for everyone
- *   POST /v1/session/:id/audio   audio/wav chunk from the current host
- *   POST /v1/session/:id/text    { text, sec, poor } the same chunk, recognized on
- *                                the phone (one phone may switch between the two)
+ *   POST /v1/session/:id/text    { text, sec, poor } a piece of the khutbah, recognized
+ *                                on the phone
+ *   POST /v1/session/:id/audio   the same as sound: refused unless SOUND_ON (tests)
  *   POST /v1/session/:id/end     host stopped: translate what is left
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
  *   GET  /v1/code?c=ABC123       code on the TV -> session (running now?)
@@ -29,11 +29,12 @@ import { notify, dashboardURL } from "./notify";
 import { imprintPage, privacyPage, supportPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
-function withPlace(request: Request): Request {
+function withPlace(request: Request, zone?: string): Request {
   const r = new Request(request);
   const cf = (request as any).cf ?? {};
   if (cf.country) r.headers.set("x-cf-country", String(cf.country));
   if (cf.city) r.headers.set("x-cf-city", String(cf.city));
+  r.headers.set("x-cf-zone", String(zone ?? cf.timezone ?? "")); // always set: nobody chooses their own day
   return r;
 }
 
@@ -93,7 +94,6 @@ async function selfCheck(env: Env): Promise<void> {
     !base || (await fetch(`${base}/models/${model}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) })).ok;
   await Promise.all([
     works("Speicher", async () => (await env.DIRECTORY.get(env.DIRECTORY.idFromName("global")).fetch("https://directory/budget")).ok),
-    works("Spracherkennung (OpenAI)", ai(env.STT_BASE_URL, env.STT_API_KEY, env.STT_MODEL)),
     works("Übersetzung (OpenAI)", ai(env.TRANSLATE_BASE_URL, env.TRANSLATE_API_KEY, env.TRANSLATE_MODEL)),
   ]);
   if (!broken.length) return;
@@ -178,8 +178,14 @@ async function route(request: Request, env: Env): Promise<Response> {
           stats.fetch("https://stats/admin").then((r: Response) => r.json()),
           directory.fetch("https://directory/stats?days=91").then((r: Response) => r.json()),
         ]);
-        return json({ stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd });
+        return json({ stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays });
       }
+    }
+
+    // The owner opens a day that is no Friday (Eid, a test).
+    if (url.pathname === "/v1/admin/open" && request.method === "POST" && directory) {
+      if (!env.ADMIN_KEY || !sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
+      return directory.fetch("https://directory/open", { method: "POST", body: await request.text() });
     }
 
     // Web pages: read along in a browser (/s/<id>), mosque TV screen
@@ -240,7 +246,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
 
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/stats")) {
-      return directory.fetch(withPlace(request));
+      return directory.fetch(withPlace(request, (env as any).TEST_ZONE));
     }
 
     // Anonymous app events (opened today, manuscript saved, feedback ...).
@@ -273,10 +279,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (m[2] === "ws" && request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
       return json({ error: "expected websocket" }, 426);
     }
+    // The phone writes the text itself. Sound costs ten times as much and is
+    // private: no app version can send it any more.
+    if (m[2] === "audio" && !(env as any).SOUND_ON) return json({ error: "Please update the app.", code: "update" }, 410);
     const stub = env.SESSIONS.get(env.SESSIONS.idFromName(m[1]));
     try {
       // The session object learns its own id from this header.
-      const fwd = withPlace(request);
+      const fwd = withPlace(request, (env as any).TEST_ZONE);
       fwd.headers.set("x-session-id", m[1]);
       return await stub.fetch(fwd);
     } catch {

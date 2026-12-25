@@ -51,6 +51,10 @@ jobs:
           npm test
           npx tsc --noEmit
 
+      - name: Fridays, 90 minutes, no sound, money
+        if: steps.check.outputs.ok == 'true'
+        working-directory: backend
+        run: npm run -s limits
       # Real server code, simulated phones, faults on purpose. One lost or
       # doubled word stops the deploy (backend/sim/sim.mjs).
       - name: 300 simulated khutbahs

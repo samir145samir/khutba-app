@@ -12,6 +12,8 @@ public enum UploadPolicy {
         case status(Int)
         /// Today's budget is used up: sending again cannot help.
         case limitReached
+        /// No Friday, or this khutbah has had its 90 minutes.
+        case over
     }
 
     /// Without network, chunks wait this long for the connection to return.
@@ -40,7 +42,7 @@ public enum UploadPolicy {
             return age < maxOfflineSeconds ? delay : nil
         case .status(let code) where code == 429 || code >= 500:
             return age < maxServerSeconds ? delay : nil
-        case .status, .limitReached:
+        case .status, .limitReached, .over:
             return nil
         }
     }

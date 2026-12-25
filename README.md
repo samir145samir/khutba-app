@@ -4,10 +4,11 @@ Native iOS app (SwiftUI) that translates Arabic Friday khutbahs live into Englis
 
 ## How it works
 
-1. **Phone:** records the microphone, detects speech pauses and sends 10–22 s chunks (silence is never sent).
-   Or (Settings, Arabic only, off by default) the phone turns the sound into text itself and sends only the text. If it gets too hot
-   or too slow it sends the sound until it can go on; people can forbid that. The model is downloaded once from Hugging Face (473 MB).
-2. **Server** (`backend/`, Cloudflare Worker): Speech recognition (gpt-transcribe, with Whisper on Cloudflare as reserve and to notice hopeless sound), then translation by a language model (GPT-6 Luna) into complete sentences. API keys live only here.
+1. **Phone:** records the microphone, cuts it at pauses into 10–22 s pieces and turns them into text itself (Cohere Transcribe 2.0 Nano through
+   llama.cpp, Arabic only, one download of 473 MB from Hugging Face). The sound never leaves the phone. Without the download a phone can only read along.
+2. **Server** (`backend/`, Cloudflare Worker): takes the text and lets a language model (GPT-6 Luna) translate it into complete sentences. API keys live only here.
+   It works on Fridays and on days the owner opens in the dashboard, 90 minutes per khutbah, up to `DAILY_BUDGET_USD` per day (`days.ts`, `directory.ts`,
+   tested by `npm run limits`). It refuses sound unless `SOUND_ON` is set, which only the tests do.
 3. **Phone:** checks every sentence against the Quran database stored on the phone (`Packages/KhutbaCore`). If it finds a verse, it shows the Arabic text, the Saheeh International translation and the surah and ayah.
 
 Rough running costs: about 0.18 $ for 30 minutes in English and German. Without a server address the app runs in demo mode.
@@ -42,11 +43,11 @@ Not covered: the real microphone, a locked screen, battery and heat.
 ## What the app promises
 
 - The microphone listens from the first tap; without internet it keeps up to 10 minutes and sends them later.
-- A recording ends by itself after 10 minutes without speech, when the phone leaves the mosque, or after 2 hours (`AutoStop.swift`).
+- A recording ends by itself after 10 minutes without speech, when the phone leaves the mosque, or after 90 minutes (`AutoStop.swift`).
 - No sound and no text is sent before the person agreed (`ConsentView`).
 - Whoever only reads sends a cell of about 1 km, not the position; the phone picks the khutbah itself (`Directory.find`). Whoever
   records sends the exact place. Servers from before 25 Dec 2026 do not know cells: only then the app falls back to the position.
-- The server keeps no sound. The text of a khutbah stays until nobody has spoken for 90 minutes (test runs: 7 days). OpenAI can keep
+- The server gets no sound. The text of a khutbah stays until nobody has spoken for 90 minutes (test runs: 7 days). OpenAI can keep
   the text sent for translation for up to 30 days.
 - Privacy and help pages: `backend/src/legal.ts`.
 - Test settings (server address, test run) appear after five taps on the version number in Settings.
