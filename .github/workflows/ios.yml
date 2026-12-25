@@ -33,7 +33,7 @@ jobs:
       - name: Core tests (Quran matcher, sentence assembler, audio chunker)
         run: |
           set -o pipefail
-          swift test --package-path Packages/KhutbaCore 2>&1 | tail -60
+          swift test --package-path Packages/KhutbaCore 2>&1 | tee /tmp/core.log | tail -60 || { grep -E 'error:' /tmp/core.log; exit 1; }
 
       - name: Generate Xcode project
         run: |
