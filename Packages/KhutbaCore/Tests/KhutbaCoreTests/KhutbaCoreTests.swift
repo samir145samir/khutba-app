@@ -198,6 +198,29 @@ final class ChunkerTests: XCTestCase {
         XCTAssertEqual(chunks.count, 1)
     }
 
+    /// No pause of 0.6 s before the maximum: cut in the 0.3 s breath, lose nothing.
+    func testHardCutTakesTheLongestBreath() {
+        let c = SpeechChunker()
+        let sound = speech(18) + silence(0.3) + speech(5)
+        let chunks = c.append(sound)
+        XCTAssertEqual(chunks.count, 1)
+        let first = Double(chunks[0].count) / 16_000
+        XCTAssertGreaterThan(first, 17.9)
+        XCTAssertLessThan(first, 18.4)
+        XCTAssertEqual(c.waitingSeconds, Double(sound.count) / 16_000 - first, accuracy: 0.001)
+        XCTAssertEqual(chunks[0] + (c.flush() ?? []), sound)
+    }
+
+    /// Not even a breath: the maximum still holds.
+    func testHardCutWithoutBreath() {
+        let c = SpeechChunker()
+        var sound: [Float] = []   // the dips last 60 ms: between two words, no breath
+        while sound.count < 24 * 16_000 { sound += tone(0.39, amp: 0.25) + tone(0.06, amp: 0.03) }
+        let chunks = c.append(sound)
+        XCTAssertEqual(chunks.count, 1)
+        XCTAssertEqual(Double(chunks[0].count) / 16_000, 22, accuracy: 0.1)
+    }
+
     /// Regression: long continuous speech must not be mistaken for silence.
     func testLongContinuousSpeechIsKept() {
         let c = SpeechChunker()

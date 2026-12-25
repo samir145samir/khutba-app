@@ -3,6 +3,9 @@ import Foundation
 /// Cuts a continuous 16 kHz mono stream into chunks at natural pauses.
 /// Chunks are at least `minSeconds` long (the transcription API bills a
 /// 10 s minimum) and at most `maxSeconds` (to keep the delay short).
+/// An imam who speaks on without a pause is cut at his longest short breath
+/// shortly before the maximum, not in the middle of a word: a sentence torn
+/// apart there loses its meaning in the translation.
 /// Silence-only chunks are dropped so they cost nothing.
 public final class SpeechChunker {
 
@@ -11,15 +14,23 @@ public final class SpeechChunker {
     public var maxSeconds: Double = 22
     /// Pause length that ends a chunk once the minimum is reached.
     public var pauseSeconds: Double = 0.6
+    /// Without such a pause: how far back from the maximum a breath is looked for.
+    public var lookBackSeconds: Double = 6
     /// Frame size for the level measurement.
     public let frameSize: Int
 
     private var buffer: [Float] = []
+    /// Speech or not, for every frame in `buffer`.
+    private var voicedFlags: [Bool] = []
     private var silentRun = 0
     private var voicedFrames = 0
     /// Levels of the last ~3 s; the quietest tenth is the background noise.
     private var recentLevels: [Float] = []
     private var pendingFrame: [Float] = []
+
+    /// Seconds of sound that wait for the next chunk: the last chunk ended this
+    /// long before the newest sample.
+    public var waitingSeconds: Double { Double(buffer.count + pendingFrame.count) / sampleRate }
 
     /// Last measured level in 0...1, for the on-screen meter.
     public private(set) var level: Float = 0
@@ -51,6 +62,7 @@ public final class SpeechChunker {
 
     public func reset() {
         buffer = []
+        voicedFlags = []
         silentRun = 0
         voicedFrames = 0
         pendingFrame = []
@@ -77,6 +89,7 @@ public final class SpeechChunker {
         let voiced = rms > max(noise * 2, 0.004)
 
         buffer.append(contentsOf: frame)
+        voicedFlags.append(voiced)
         if voiced { voicedFrames += 1; silentRun = 0 } else { silentRun += 1 }
 
         let seconds = Double(buffer.count) / sampleRate
@@ -85,18 +98,32 @@ public final class SpeechChunker {
         // Long stretch of pure silence: drop it instead of sending it.
         if voicedFrames == 0 && seconds > 2 {
             buffer.removeFirst(buffer.count - frameSize * 10)
+            voicedFlags.removeFirst(voicedFlags.count - 10)
             return nil
         }
         let atPause = silentRun >= pauseFrames
         if (seconds >= minSeconds && atPause) || seconds >= maxSeconds {
-            let chunk = buffer
-            let hadSpeech = voicedFrames >= 10
-            buffer = []
-            voicedFrames = 0
-            silentRun = 0
+            let frames = atPause ? voicedFlags.count : breath() ?? voicedFlags.count
+            let chunk = Array(buffer.prefix(frames * frameSize))
+            let hadSpeech = voicedFlags.prefix(frames).filter { $0 }.count >= 10
+            buffer.removeFirst(chunk.count)
+            voicedFlags.removeFirst(frames)
+            voicedFrames = voicedFlags.filter { $0 }.count
+            silentRun = voicedFlags.reversed().prefix { !$0 }.count
             return hadSpeech ? chunk : nil
         }
         return nil
+    }
+
+    /// The middle of the longest quiet stretch (at least 90 ms) in the last
+    /// `lookBackSeconds`, as a number of frames; of equal ones the latest.
+    private func breath() -> Int? {
+        var best = 2, at: Int?, run = 0
+        for i in max(0, voicedFlags.count - Int(lookBackSeconds / 0.03))..<voicedFlags.count {
+            run = voicedFlags[i] ? 0 : run + 1
+            if run > 2 && run >= best { best = run; at = i + 1 - run / 2 }
+        }
+        return at
     }
 }
 

@@ -1127,7 +1127,7 @@ final class ChunkPipe: @unchecked Sendable {
     func feed(_ samples: [Float]) {
         queue.async {
             if self.uploading {
-                for c in self.chunker.append(samples) { self.onChunk(c, Date()) }
+                for c in self.chunker.append(samples) { self.onChunk(c, Date().addingTimeInterval(-self.chunker.waitingSeconds)) }
                 self.onLevel(self.chunker.level)
             } else {
                 self.buffer.add(samples, keep: self.keep)
@@ -1161,7 +1161,7 @@ final class ChunkPipe: @unchecked Sendable {
             while i < missed.count {
                 let end = min(i + step, missed.count)
                 for c in self.chunker.append(Array(missed[i..<end])) {
-                    self.onChunk(c, now.addingTimeInterval(-Double(missed.count - end) / rate))
+                    self.onChunk(c, now.addingTimeInterval(-Double(missed.count - end) / rate - self.chunker.waitingSeconds))
                 }
                 i = end
             }
