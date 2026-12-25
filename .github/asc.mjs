@@ -28,8 +28,9 @@ let group = groups.find((g) => g.attributes.name === GROUP && !g.attributes.isIn
 if (mode === "submit") {
   if (build.attributes.processingState !== "VALID") throw new Error("Apple is still processing this build");
   const detail = await api("GET", `apps/${app.id}/betaAppReviewDetail`), notes = fs.readFileSync(new URL("../docs/app-review.md", import.meta.url), "utf8").replace(/^# .*\n+/, "").replace(/\*\*/g, "");
-  if (!E.PHONE?.trim() || !E.FIRST || !E.LAST) throw new Error("contact is missing");
-  await api("PATCH", `betaAppReviewDetails/${detail.id}`, { type: "betaAppReviewDetails", id: detail.id, attributes: { contactFirstName: E.FIRST, contactLastName: E.LAST, contactPhone: E.PHONE.trim(), contactEmail: "hallo@openkhutbah.com", demoAccountRequired: false, notes } });
+  const owner = (await api("GET", "users?filter[roles]=ACCOUNT_HOLDER&limit=1"))[0]?.attributes; // the contact is the account's owner
+  if (!E.PHONE?.trim() || !owner?.firstName || !owner?.lastName) throw new Error("contact is missing");
+  await api("PATCH", `betaAppReviewDetails/${detail.id}`, { type: "betaAppReviewDetails", id: detail.id, attributes: { contactFirstName: owner.firstName, contactLastName: owner.lastName, contactPhone: E.PHONE.trim(), contactEmail: "hallo@openkhutbah.com", demoAccountRequired: false, notes } });
   const TEXT = {
     "en-US": ["Open Khutbah translates the Friday sermon while it is being held. One phone in the mosque listens, everyone there reads along in their own language. Free, without an account.\n\nThis is a test version. The translation is made by a machine and can contain mistakes. Please ask the imam before your phone listens.", "Try a khutbah from start to end and tell us what went wrong. To see it without a mosque: Settings, Help, Play a sample khutbah."],
     "de-DE": ["Open Khutbah übersetzt die Freitagspredigt, während sie gehalten wird. Ein Handy in der Moschee hört zu, alle dort lesen in ihrer Sprache mit. Kostenlos und ohne Konto.\n\nDas ist eine Testversion. Die Übersetzung macht eine Maschine, sie kann Fehler enthalten. Bitte frag den Imam, bevor dein Handy zuhört.", "Probiere eine Khutba von Anfang bis Ende aus und schreib uns, was nicht geklappt hat. Ohne Moschee: Einstellungen, Hilfe, Beispiel-Khutba abspielen."],

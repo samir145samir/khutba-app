@@ -29,8 +29,6 @@ jobs:
           KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           P8: ${{ secrets.APPSTORE_KEY_P8 }}
           PHONE: ${{ secrets.APPLE_REVIEW_PHONE }}
-          FIRST: Samir
-          LAST: Abu Salim
           MODE: ${{ inputs.mode }}
           BUILD: ${{ inputs.build }}
         run: |
