@@ -14,14 +14,14 @@ on:
       script:
         description: Which test
         type: choice
-        options: [compare, reference_en, turkish_openai, joins]
+        options: [luna46, compare, reference_en, turkish_openai, joins]
         default: compare
 
 permissions:
   contents: read
 
 concurrency:
-  group: compare-lab
+  group: compare-lab-46
 
 jobs:
   compare:
@@ -37,7 +37,7 @@ jobs:
       - name: Wait for the sentences
         run: |
           for i in $(seq 90); do
-            if git fetch -q --depth 1 origin lab-input 2> /dev/null && git show "FETCH_HEAD:$GITHUB_RUN_ID.enc" > in.enc 2> /dev/null; then break; fi; sleep 10
+            if git fetch -q --depth 1 origin lab-input-46 2> /dev/null && git show "FETCH_HEAD:$GITHUB_RUN_ID.enc" > in.enc 2> /dev/null; then break; fi; sleep 10
           done
           openssl cms -decrypt -binary -inform DER -in in.enc -inkey "$RUNNER_TEMP/in.key" -out "$RUNNER_TEMP/in.json"
       - name: Translate and judge
