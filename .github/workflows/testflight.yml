@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       runner: { description: GitHub machine (macos-15 when macos-26 is busy), default: macos-26 }
+      tests: { description: With the hidden test section (only for our own phones, never for the public link), type: boolean, default: false }
 
 permissions:
   contents: read
@@ -51,7 +52,7 @@ jobs:
           # Signed only in the next step, which is the only one that sees the key.
           xcodebuild -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/app.xcarchive \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CODE_SIGNING_ALLOWED=NO archive | tail -30
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=${{ inputs.tests && 'OWNTEST' || 'STORE' }} CODE_SIGNING_ALLOWED=NO archive | tail -30
 
       - name: Sign and upload
         env:

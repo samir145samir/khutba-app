@@ -231,6 +231,7 @@ final class PhoneWriter {
     }
 
     private func write(_ chunk: TimedChunk) async -> TimedChunk? {
+        let begun = now
         var heard = await LocalSpeech.shared.transcribe(chunk.samples)
         if heard == nil && !maySendSound {
             LocalSpeech.shared.unload()   // one fresh start
@@ -248,6 +249,8 @@ final class PhoneWriter {
         poorInARow = trust == .poor ? poorInARow + 1 : 0
         if poorInARow >= 3, maySendSound { giveUp(); return chunk }
         var done = chunk
+        done.writeMs = Int((now - begun) * 1000)
+        done.sure = heard.sure
         done.said = trust == .good ? .init(text: heard.text, poor: false) : .init(text: "", poor: true)
         return done
     }

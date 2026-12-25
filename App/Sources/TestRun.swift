@@ -1,5 +1,6 @@
 import AVFoundation
 import Network
+import os
 import UIKit
 
 /// Test run (Settings › Advanced): while recording, the phone sends its own
@@ -59,7 +60,7 @@ final class TestRun: @unchecked Sendable {
     }
 
     /// Measurements for the X-Test-Trace header of one upload.
-    func header(chunk: [Float], queuedMs: Int) -> String {
+    func header(chunk: [Float], queuedMs: Int, writeMs: Int? = nil, sure: Float? = nil) -> String {
         lock.lock(); defer { lock.unlock() }
         seq += 1
         var sum: Float = 0
@@ -74,6 +75,9 @@ final class TestRun: @unchecked Sendable {
             "thermal": ProcessInfo.processInfo.thermalState.rawValue,
             "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
         ]
+        if let writeMs { o["writeMs"] = writeMs }
+        if let sure, sure.isFinite { o["sure"] = (Double(sure) * 1000).rounded() / 1000 }
+        o["freeMB"] = Int(os_proc_available_memory() / 1_048_576)
         let battery = UIDevice.current.batteryLevel
         if battery >= 0 { o["battery"] = (Double(battery) * 100).rounded() / 100 }
         o["charging"] = [.charging, .full].contains(UIDevice.current.batteryState)

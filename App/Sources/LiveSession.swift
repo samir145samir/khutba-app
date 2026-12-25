@@ -763,7 +763,7 @@ final class LiveSession: ObservableObject {
                 var trace: String?
                 if let run {
                     run.write(chunk.samples)
-                    trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000))
+                    trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000), writeMs: chunk.writeMs, sure: chunk.sure)
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
                 var said = chunk.said
@@ -1067,6 +1067,9 @@ struct TimedChunk: Sendable {
     var handOver = false
     /// Written on this phone: then only this is sent, never the sound.
     var said: Said?
+    /// For the test run: how long writing took and how sure it was.
+    var writeMs: Int?
+    var sure: Float?
 
     struct Said: Equatable, Sendable { let text: String; let poor: Bool }
     var seconds: Double { Double(samples.count) / 16_000 }
