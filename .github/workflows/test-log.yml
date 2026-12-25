@@ -1,0 +1,26 @@
+name: Test log
+# Fetches the log of ONE test run the owner asked to have looked at. The text
+# belongs to others and this repository is public, so it leaves encrypted.
+on:
+  workflow_dispatch:
+    inputs:
+      code: { description: Code of the test run, required: true, type: string }
+permissions: { contents: read }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          CODE: ${{ inputs.code }}
+        run: |
+          [[ "$CODE" =~ ^[0-9A-Fa-f]{6}$ ]] || { echo "::error::not a test code"; exit 1; }
+          [ -n "$ADMIN_KEY" ] || { echo "::error::ADMIN_KEY is not set"; exit 1; }
+          printf 'header = "x-admin-key: %s"\n' "$ADMIN_KEY" > "$RUNNER_TEMP/h"
+          code=$(curl -s -K "$RUNNER_TEMP/h" -o "$RUNNER_TEMP/log.json" -w '%{http_code}' "https://openkhutbah.com/v1/trace/$CODE")
+          rm "$RUNNER_TEMP/h"; echo "answer $code"; [ "$code" = 200 ]
+          openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/log.json" -out log.enc backend/lab/results-key.pem
+      - uses: actions/upload-artifact@v4
+        with: { name: test-log, path: log.enc, retention-days: 1 }
