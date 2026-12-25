@@ -1,0 +1,39 @@
+name: TestFlight public
+
+# Started by hand. status: only looks. submit: sends a build to Apple's beta
+# review for outside testers. link: switches the public link on.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [status, submit, link]
+        default: status
+      build: { description: Build number, required: true }
+
+permissions:
+  contents: read
+
+concurrency: testflight-public
+
+jobs:
+  apple:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - env:
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          P8: ${{ secrets.APPSTORE_KEY_P8 }}
+          PHONE: ${{ secrets.APPLE_REVIEW_PHONE }}
+          FIRST: Samir
+          LAST: Abu Salim
+          MODE: ${{ inputs.mode }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          [ -n "$PHONE" ] && echo "phone: there" || echo "phone: missing"
+          case "$PHONE" in +*) echo "phone: starts with +";; esac
+          node .github/asc.mjs "$MODE" "$BUILD"

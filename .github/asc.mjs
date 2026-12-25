@@ -1,0 +1,56 @@
+// App Store Connect for the workflow "TestFlight public": looks, submits the
+// build for Apple's beta review, switches the public link on. No packages.
+//   node asc.mjs status|submit|link <build number>
+import crypto from "node:crypto";
+import fs from "node:fs";
+const E = process.env, [mode, version] = process.argv.slice(2), BUNDLE = "com.openkhutbah.app", GROUP = "Public test";
+const b64 = (x) => Buffer.from(x).toString("base64url");
+function token() {
+  const now = Math.floor(Date.now() / 1000), body = `${b64(JSON.stringify({ alg: "ES256", kid: E.KEY_ID.trim(), typ: "JWT" }))}.${b64(JSON.stringify({ iss: E.ISSUER.trim(), iat: now, exp: now + 900, aud: "appstoreconnect-v1" }))}`;
+  return `${body}.${crypto.sign("sha256", Buffer.from(body), { key: E.P8, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
+}
+async function api(method, path, data, soft = false) {
+  const r = await fetch(`https://api.appstoreconnect.apple.com/v1/${path}`, { method, headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" }, body: data && JSON.stringify({ data }) });
+  const t = await r.text(), o = t ? JSON.parse(t) : {};
+  if (!r.ok) { const why = (o.errors ?? []).map((e) => `${e.code}: ${e.detail}`).join(" | "); if (soft) { console.log(`${method} ${path.split("?")[0]}: ${r.status} ${why}`); return null; } throw new Error(`${method} ${path.split("?")[0]}: ${r.status} ${why}`); }
+  return o.data;
+}
+const rel = (type, id) => ({ data: { type, id } });
+
+const app = (await api("GET", `apps?filter[bundleId]=${BUNDLE}`))[0]; if (!app) throw new Error("app not found");
+const builds = await api("GET", `builds?filter[app]=${app.id}&limit=10&sort=-uploadedDate`);
+const build = builds.find((b) => b.attributes.version === version);
+for (const b of builds) console.log(`build ${b.attributes.version}: ${b.attributes.processingState}, expired ${b.attributes.expired}`);
+if (!build) throw new Error(`build ${version} not found`);
+const groups = await api("GET", `apps/${app.id}/betaGroups?limit=50`);
+let group = groups.find((g) => g.attributes.name === GROUP && !g.attributes.isInternalGroup);
+
+if (mode === "submit") {
+  if (build.attributes.processingState !== "VALID") throw new Error("Apple is still processing this build");
+  const detail = await api("GET", `apps/${app.id}/betaAppReviewDetail`), notes = fs.readFileSync(new URL("../docs/app-review.md", import.meta.url), "utf8").replace(/^# .*\n+/, "").replace(/\*\*/g, "");
+  if (!E.PHONE?.trim() || !E.FIRST || !E.LAST) throw new Error("contact is missing");
+  await api("PATCH", `betaAppReviewDetails/${detail.id}`, { type: "betaAppReviewDetails", id: detail.id, attributes: { contactFirstName: E.FIRST, contactLastName: E.LAST, contactPhone: E.PHONE.trim(), contactEmail: "hallo@openkhutbah.com", demoAccountRequired: false, notes } });
+  const TEXT = {
+    "en-US": ["Open Khutbah translates the Friday sermon while it is being held. One phone in the mosque listens, everyone there reads along in their own language. Free, without an account.\n\nThis is a test version. The translation is made by a machine and can contain mistakes. Please ask the imam before your phone listens.", "Try a khutbah from start to end and tell us what went wrong. To see it without a mosque: Settings, Help, Play a sample khutbah."],
+    "de-DE": ["Open Khutbah übersetzt die Freitagspredigt, während sie gehalten wird. Ein Handy in der Moschee hört zu, alle dort lesen in ihrer Sprache mit. Kostenlos und ohne Konto.\n\nDas ist eine Testversion. Die Übersetzung macht eine Maschine, sie kann Fehler enthalten. Bitte frag den Imam, bevor dein Handy zuhört.", "Probiere eine Khutba von Anfang bis Ende aus und schreib uns, was nicht geklappt hat. Ohne Moschee: Einstellungen, Hilfe, Beispiel-Khutba abspielen."],
+  };
+  const about = await api("GET", `apps/${app.id}/betaAppLocalizations`), news = await api("GET", `builds/${build.id}/betaBuildLocalizations`);
+  for (const [locale, [description, whatsNew]] of Object.entries(TEXT)) {
+    const a = { description, feedbackEmail: "hallo@openkhutbah.com", marketingUrl: "https://openkhutbah.com", privacyPolicyUrl: "https://openkhutbah.com/privacy" }, old = about.find((l) => l.attributes.locale === locale), on = news.find((l) => l.attributes.locale === locale);
+    if (old) await api("PATCH", `betaAppLocalizations/${old.id}`, { type: "betaAppLocalizations", id: old.id, attributes: a });
+    else await api("POST", "betaAppLocalizations", { type: "betaAppLocalizations", attributes: { ...a, locale }, relationships: { app: rel("apps", app.id) } });
+    if (on) await api("PATCH", `betaBuildLocalizations/${on.id}`, { type: "betaBuildLocalizations", id: on.id, attributes: { whatsNew } });
+    else await api("POST", "betaBuildLocalizations", { type: "betaBuildLocalizations", attributes: { locale, whatsNew }, relationships: { build: rel("builds", build.id) } });
+  }
+  group ??= await api("POST", "betaGroups", { type: "betaGroups", attributes: { name: GROUP, feedbackEnabled: true }, relationships: { app: rel("apps", app.id) } });
+  await api("POST", `betaGroups/${group.id}/relationships/builds`, [{ type: "builds", id: build.id }]);
+  // Adding the build may already have sent it to Apple.
+  if (!(await api("GET", `builds/${build.id}/betaAppReviewSubmission`, undefined, true))) await api("POST", "betaAppReviewSubmissions", { type: "betaAppReviewSubmissions", relationships: { build: rel("builds", build.id) } });
+}
+if ((mode === "submit" || mode === "link") && group) {
+  await api("PATCH", `betaGroups/${group.id}`, { type: "betaGroups", id: group.id, attributes: { publicLinkEnabled: true, publicLinkLimitEnabled: true, publicLinkLimit: 100 } }, true);
+  group = await api("GET", `betaGroups/${group.id}`);
+}
+const s = await api("GET", `builds/${build.id}/betaAppReviewSubmission`, undefined, true), d = await api("GET", `builds/${build.id}/buildBetaDetail`, undefined, true);
+console.log(`review: ${s?.attributes?.betaReviewState ?? "not submitted"}, external: ${d?.attributes?.externalBuildState}, internal: ${d?.attributes?.internalBuildState}`);
+console.log(`group: ${group ? `${group.attributes.name}, public link ${group.attributes.publicLinkEnabled ? group.attributes.publicLink : "off"}` : "none"}`);
