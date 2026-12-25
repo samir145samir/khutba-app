@@ -141,13 +141,13 @@ struct DownloadView: View {
         }
     }
 
-    private var weak: Bool { speech.state == .tooOld && speech.tooWeak }
+    private var cannot: Bool { speech.state == .tooOld && speech.tooWeak }
 
     private var title: LocalizedStringKey {
         switch speech.state {
         case .loading, .waitingForWiFi, .waitingForInternet, .checking: return "The download is running."
         case .ready: return "Your phone is ready."
-        case .tooOld: return weak ? "This iPhone can read along." : "Your phone was too slow."
+        case .tooOld: return cannot ? "This iPhone can read along." : "Your phone was too slow."
         default: return "Load the speech recognition once."
         }
     }
@@ -156,7 +156,7 @@ struct DownloadView: View {
         switch speech.state {
         case .loading, .waitingForWiFi, .waitingForInternet, .checking: return "You can close the app. Open it once more before the khutbah."
         case .ready: return "It writes the khutbah itself. The sound never leaves it."
-        case .tooOld: return weak ? "It is too old to write the khutbah itself. When someone else in the mosque translates, the text appears here by itself."
+        case .tooOld: return cannot ? "It is too old to write the khutbah itself. When someone else in the mosque translates, the text appears here by itself."
                                   : "Close other apps and try again. Reading along always works."
         default: return "Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi."
         }
@@ -166,7 +166,7 @@ struct DownloadView: View {
         switch speech.state {
         case .off, .noSpace: return "Download"
         case .failed: return "Try again"
-        case .tooOld: return weak ? "OK" : "Try again"
+        case .tooOld: return cannot ? "OK" : "Try again"
         default: return "OK"
         }
     }
@@ -175,7 +175,7 @@ struct DownloadView: View {
         switch speech.state {
         case .off, .noSpace: speech.turn(true)
         case .failed: speech.tryAgain()
-        case .tooOld: if weak { close() } else { speech.turn(true) }
+        case .tooOld: if cannot { close() } else { speech.turn(true) }
         default: close()
         }
     }
@@ -184,7 +184,7 @@ struct DownloadView: View {
         switch speech.state {
         case .waitingForWiFi: return "Use mobile data"
         case .off, .noSpace, .failed: return "Not now"
-        case .tooOld: return weak ? nil : "Not now"
+        case .tooOld: return cannot ? nil : "Not now"
         default: return nil
         }
     }

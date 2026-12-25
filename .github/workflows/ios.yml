@@ -46,7 +46,7 @@ jobs:
           xcodebuild -project KhutbaLive.xcodeproj -scheme KhutbaLive \
             -sdk iphonesimulator -configuration Debug -derivedDataPath build/sim \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -60
+            CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; tail -20 /tmp/build.log; exit 1; }
 
       - name: Start local backend with fake AI provider (end-to-end test)
         run: |
