@@ -19,7 +19,6 @@
 "Share as text" = "Metin olarak paylaş";
 "Share live link" = "Canlı bağlantıyı paylaş";
 "Show original text" = "Orijinal metni göster";
-"Start recording" = "Kaydı başlat";
 "Text size" = "Yazı boyutu";
 "This khutbah was deleted." = "Bu hutbe silindi.";
 "Translate into" = "Çeviri dili";
@@ -53,7 +52,6 @@
 "Looking for the khutbah near you" = "Yakınındaki hutbe aranıyor";
 "The khutbah is running" = "Hutbe devam ediyor";
 "The text appears here as soon as the imam speaks." = "İmam konuşur konuşmaz metin burada görünür.";
-"Stop" = "Durdur";
 "Quran · %@" = "Kur'an · %@";
 "Quran recitation" = "Kur'an tilaveti";
 "AI translation" = "Yapay zekâ çevirisi";
@@ -61,7 +59,7 @@
 "Translate" = "Çevir";
 "Tap when the khutbah begins" = "Hutbe başlayınca dokun";
 "Location is off." = "Konum kapalı.";
-"Open Settings" = "Ayarları Aç";
+"Open Settings" = "Ayarları aç";
 
 "Listening…" = "Dinliyor…";
 "The microphone is in use, for example by a call. Listening continues afterwards." = "Mikrofon şu anda kullanımda, örneğin bir arama nedeniyle. Sonrasında otomatik olarak devam eder.";
@@ -85,7 +83,7 @@
 "No internet. Your phone keeps listening and sends everything as soon as it can." = "İnternet yok. Telefonun dinlemeye devam ediyor ve bağlantı gelince hepsini gönderecek.";
 "No internet. The text goes on as soon as you are connected." = "İnternet yok. Bağlanınca metin devam edecek.";
 "The server does not answer. Your phone keeps trying." = "Sunucu yanıt vermiyor. Telefonun denemeye devam ediyor.";
-"Today's limit of the free service is reached. Translation goes on tomorrow." = "Ücretsiz hizmetin günlük sınırına ulaşıldı. Çeviri yarın devam edecek.";
+"Today's limit of the free service is reached. Translation goes on next Friday." = "Ücretsiz hizmetin günlük sınırına ulaşıldı. Çeviri gelecek cuma devam edecek.";
 "Your position is not found yet. The app keeps trying." = "Konumun henüz bulunamadı. Uygulama denemeye devam ediyor.";
 "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings." = "Konumun camiyi bulmak için fazla belirsiz. Ayarlar'da Open Khutbah için “Kesin Konum”u aç.";
 "The microphone could not be started. Please try again." = "Mikrofon başlatılamadı. Lütfen yeniden dene.";
@@ -223,3 +221,11 @@
 "This needs an iPhone 13 or later. Reading along works as always." = "Bunun için iPhone 13 veya daha yenisi gerekir. Takip etmek her zamanki gibi mümkün.";
 "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Arapça hutbeleri bu telefonla çevirmek için gerekli: bir kez 473 MB indirme. Takip etmek için gerekmez.";
 "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Arapça hutbelerin sesi telefonundan hiç çıkmaz. Çok ısınır veya yavaşlarsa metin duraklar veya geç gelir.";
+"The download is waiting for Wi-Fi." = "İndirme Wi-Fi bekliyor.";
+"The download is waiting for internet." = "İndirme interneti bekliyor.";
+"Your phone is being checked." = "Telefonun kontrol ediliyor.";
+"Please keep the app open for a moment." = "Lütfen uygulamayı kısa bir süre açık tut.";
+"Delete the download?" = "İndirilen silinsin mi?";
+"Delete" = "Sil";
+"To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "Arapça hutbeleri bu telefonla çevirmek için 473 MB'ı yeniden indirmen gerekir.";
+"Copied" = "Kopyalandı";

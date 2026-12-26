@@ -45,7 +45,7 @@ targets:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes: [audio]
         UIAppFonts: [AmiriQuran.ttf]
-        NSMicrophoneUsageDescription: When you tap Translate, Open Khutbah listens to the khutbah and sends the sound to our server to be translated. If you let your phone write the text, the sound is sent only if you allow it and it is needed.
+        NSMicrophoneUsageDescription: When you tap Translate, Open Khutbah listens to the khutbah. For Arabic khutbahs the sound stays on your phone. For other languages it goes through our server to OpenAI and Cloudflare to be translated, only if you agree.
         NSLocationWhenInUseUsageDescription: Open Khutbah uses your location to find the live khutbah in the mosque you are in.
         NSLocationTemporaryUsageDescriptionDictionary:
           FindMosque: Your exact location tells apart mosques that are close to each other.

@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage("showTestSettings") private var showTests = false
     @State private var versionTaps = 0
     @State private var showTV = false
+    @State private var askToDelete = false
     /// The preview has the size the khutbah has (see ItemCard).
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
@@ -89,7 +90,12 @@ struct SettingsView: View {
             if speech.state == .waitingForWiFi { action("Use mobile data") { speech.useMobileData() } }
             if speech.state == .failed { action("Try again") { speech.tryAgain() } }
             if !speech.wanted && speech.hasFiles {
-                Button("Delete download (473 MB)", role: .destructive) { speech.deleteFiles() }
+                Button("Delete download (473 MB)", role: .destructive) { askToDelete = true }
+                    .confirmationDialog("Delete the download?", isPresented: $askToDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { speech.deleteFiles() }
+                    } message: {
+                        Text("To translate Arabic khutbahs with this phone, you would have to load 473 MB again.")
+                    }
             }
         } header: {
             Text("Arabic khutbahs")

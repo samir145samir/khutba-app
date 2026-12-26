@@ -309,6 +309,10 @@ struct LiveView: View {
             Rectangle().fill(Theme.hairline).frame(height: 0.5)
             transcript
         }
+        // VoiceOver says a new warning at once; nobody has to find it.
+        .onChange(of: warning.map { String(localized: $0) }) { _, text in
+            if let text { AccessibilityNotification.Announcement(text).post() }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
         .animation(.easeOut(duration: 0.25), value: session.problem)
         .animation(.easeOut(duration: 0.25), value: session.soundTooPoor)
@@ -409,7 +413,7 @@ struct LiveView: View {
             .contentShape(Rectangle())
     }
 
-    private var warning: LocalizedStringKey? {
+    private var warning: LocalizedStringResource? {
         if session.soundTooPoor {
             return session.wantsToHost
                 ? "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker."
@@ -423,7 +427,7 @@ struct LiveView: View {
     }
 
     /// Only when no sound may be sent: then the text pauses or comes late.
-    private var phoneWarning: LocalizedStringKey? {
+    private var phoneWarning: LocalizedStringResource? {
         guard session.isHost, session.wantsToHost else { return nil }
         switch session.onPhone {
         case .hot: return "Your phone is too hot. The text goes on when it has cooled down."
@@ -433,7 +437,7 @@ struct LiveView: View {
         }
     }
 
-    private func warningBar(_ text: LocalizedStringKey) -> some View {
+    private func warningBar(_ text: LocalizedStringResource) -> some View {
         Text(text)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Theme.text)
@@ -858,13 +862,13 @@ struct TextSizeSlider: View {
 
 extension LiveSession.Problem {
     /// Says what happens and what goes on by itself.
-    func text(recording: Bool) -> LocalizedStringKey {
+    func text(recording: Bool) -> LocalizedStringResource {
         switch self {
         case .offline: return recording
             ? "No internet. Your phone keeps listening and sends everything as soon as it can."
             : "No internet. The text goes on as soon as you are connected."
         case .server: return "The server does not answer. Your phone keeps trying."
-        case .limit: return "Today's limit of the free service is reached. Translation goes on tomorrow."
+        case .limit: return "Today's limit of the free service is reached. Translation goes on next Friday."
         case .call: return "The microphone is in use, for example by a call. Listening continues afterwards."
         case .noPosition: return "Your position is not found yet. The app keeps trying."
         case .imprecise: return "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings."
@@ -879,6 +883,8 @@ struct TVLinkSheet: View {
     @EnvironmentObject private var session: LiveSession
     @State private var url: URL?
     @State private var problem: LocalizedStringKey?
+    /// Counts the taps for two seconds, then the button says "Copy" again.
+    @State private var copied = 0
 
     var body: some View {
         ScrollView {
@@ -921,7 +927,18 @@ struct TVLinkSheet: View {
                     HStack {
                         ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                         Spacer()
-                        Button { UIPasteboard.general.url = url } label: { Label("Copy", systemImage: "doc.on.doc") }
+                        Button {
+                            UIPasteboard.general.url = url
+                            copied += 1
+                            AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+                        } label: {
+                            Label(copied > 0 ? "Copied" : "Copy", systemImage: copied > 0 ? "checkmark" : "doc.on.doc")
+                        }
+                        .task(id: copied) {
+                            guard copied > 0 else { return }
+                            try? await Task.sleep(for: .seconds(2))
+                            if !Task.isCancelled { copied = 0 }
+                        }
                     }
                     .font(.headline)
                     .frame(minHeight: 44)

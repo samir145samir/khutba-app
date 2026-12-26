@@ -152,7 +152,10 @@ struct DownloadView: View {
 
     private var title: LocalizedStringKey {
         switch speech.state {
-        case .loading, .waitingForWiFi, .waitingForInternet, .checking: return "The download is running."
+        case .loading: return "The download is running."
+        case .waitingForWiFi: return "The download is waiting for Wi-Fi."
+        case .waitingForInternet: return "The download is waiting for internet."
+        case .checking: return "Your phone is being checked."
         case .ready: return "Your phone is ready."
         case .tooOld: return cannot ? "This iPhone can read along." : "Your phone was too slow."
         default: return "Load the speech recognition once."
@@ -161,7 +164,8 @@ struct DownloadView: View {
 
     private var words: LocalizedStringKey {
         switch speech.state {
-        case .loading, .waitingForWiFi, .waitingForInternet, .checking: return "You can close the app. Open it once more before the khutbah."
+        case .checking: return "Please keep the app open for a moment."
+        case .loading, .waitingForWiFi, .waitingForInternet: return "You can close the app. Open it once more before the khutbah."
         case .ready: return "It writes the khutbah itself. The sound never leaves it."
         case .tooOld: return cannot ? "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself."
                                   : "Close other apps and try again. Reading along always works."

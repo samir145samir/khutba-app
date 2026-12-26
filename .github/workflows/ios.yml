@@ -221,7 +221,7 @@ jobs:
           done
           for S in unclear hot slow failing; do shoot "43-live-$S-de" dark "${L[@]}" -showState $S "${DE[@]}"; done
           # The one download, and every day that is no Friday.
-          for S in off loading wifi ready nospace failed old; do shoot "47-download-$S-de" dark "${L[@]}" -showDownload YES -speechState $S "${DE[@]}"; done
+          for S in off loading wifi checking ready nospace failed old; do shoot "47-download-$S-de" dark "${L[@]}" -showDownload YES -speechState $S "${DE[@]}"; done
           shoot 47-download-off light "${L[@]}" -showDownload YES -speechState off
           shoot 47-download-off-ar dark "${L[@]}" -showDownload YES -speechState off "${AR[@]}"
           shoot 48-ready-nodownload-de dark "${L[@]}" -speechState off "${DE[@]}"

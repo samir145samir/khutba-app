@@ -19,7 +19,6 @@
 "Share as text" = "Als Text teilen";
 "Share live link" = "Live-Link teilen";
 "Show original text" = "Originaltext anzeigen";
-"Start recording" = "Aufnahme starten";
 "Text size" = "Schriftgröße";
 "This khutbah was deleted." = "Diese Khutba wurde gelöscht.";
 "Translate into" = "Übersetzen in";
@@ -53,7 +52,6 @@
 "Looking for the khutbah near you" = "Suche die Khutba in deiner Nähe";
 "The khutbah is running" = "Die Khutba läuft gerade";
 "The text appears here as soon as the imam speaks." = "Der Text erscheint hier, sobald der Imam spricht.";
-"Stop" = "Stopp";
 "Quran · %@" = "Koran · %@";
 "Quran recitation" = "Koranrezitation";
 "AI translation" = "KI-Übersetzung";
@@ -85,7 +83,7 @@
 "No internet. Your phone keeps listening and sends everything as soon as it can." = "Kein Internet. Dein Handy hört weiter zu und schickt alles, sobald es geht.";
 "No internet. The text goes on as soon as you are connected." = "Kein Internet. Der Text geht weiter, sobald du verbunden bist.";
 "The server does not answer. Your phone keeps trying." = "Der Server antwortet nicht. Dein Handy versucht es weiter.";
-"Today's limit of the free service is reached. Translation goes on tomorrow." = "Das Tageslimit des kostenlosen Dienstes ist erreicht. Morgen geht die Übersetzung weiter.";
+"Today's limit of the free service is reached. Translation goes on next Friday." = "Das Tageslimit des kostenlosen Dienstes ist erreicht. Nächsten Freitag geht die Übersetzung weiter.";
 "Your position is not found yet. The app keeps trying." = "Dein Standort ist noch nicht gefunden. Die App versucht es weiter.";
 "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings." = "Dein Standort ist zu ungenau, um die Moschee zu finden. Schalte in den Einstellungen für Open Khutbah „Genauer Standort“ ein.";
 "The microphone could not be started. Please try again." = "Das Mikrofon ließ sich nicht starten. Versuche es bitte noch einmal.";
@@ -109,7 +107,7 @@
 "Yes, count it" = "Ja, mitzählen";
 "No" = "Nein";
 "We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings." = "Wir wüssten gern, wie viele Handys mitlesen und in welchen Sprachen, Städten und Moscheen. Kein Name, und nichts von dem, was du liest. Die App funktioniert ohne das genauso. Du kannst es in den Einstellungen ändern.";
-"Text size and language" = "Textgröße und Sprache";
+"Text size and language" = "Schriftgröße und Sprache";
 "Language" = "Sprache";
 
 /* The way through the khutbah, December 2026 */
@@ -162,7 +160,7 @@
 "No text arrived, so nothing was saved." = "Es kam kein Text an, deshalb ist nichts gespeichert.";
 "Allow the precise location" = "Genauen Standort erlauben";
 "Summary" = "Zusammenfassung";
-"Readers" = "Mitgelesen";
+"Readers" = "Mitgelesen haben";
 
 /* The phone writes the text itself; shorter settings */
 "Arabic khutbahs" = "Arabische Khutbas";
@@ -173,7 +171,7 @@
 "Checking…" = "Wird geprüft…";
 "Ready" = "Bereit";
 "Not enough space. Please free up %@." = "Zu wenig Speicherplatz. Bitte gib %@ frei.";
-"The download did not work." = "Das Laden hat nicht geklappt.";
+"The download did not work." = "Der Download hat nicht geklappt.";
 "Delete download (473 MB)" = "Download löschen (473 MB)";
 "Waiting for Wi-Fi (473 MB)" = "Warte auf WLAN (473 MB)";
 "Use mobile data" = "Mobile Daten nutzen";
@@ -209,7 +207,7 @@
 "This iPhone can read along." = "Dieses iPhone kann mitlesen.";
 "Your phone was too slow." = "Dein Handy war zu langsam.";
 "Close other apps and try again. Reading along always works." = "Schließe andere Apps und versuche es noch einmal. Mitlesen geht immer.";
-"Download" = "Laden";
+"Download" = "Herunterladen";
 "Open the app once more after the download." = "Öffne die App nach dem Download noch einmal.";
 "After 90 minutes your phone stopped listening." = "Nach 90 Minuten hat dein Handy aufgehört zuzuhören.";
 "Khutbah language" = "Sprache der Khutba";
@@ -223,3 +221,11 @@
 "This needs an iPhone 13 or later. Reading along works as always." = "Das geht erst ab iPhone 13. Mitlesen geht wie immer.";
 "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Nötig, um arabische Khutbas mit diesem Handy zu übersetzen: einmal 473 MB laden. Mitlesen geht ohne.";
 "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Der Ton arabischer Khutbas verlässt dein Handy nie. Wird es zu heiß oder zu langsam, pausiert der Text oder kommt später.";
+"The download is waiting for Wi-Fi." = "Der Download wartet auf WLAN.";
+"The download is waiting for internet." = "Der Download wartet auf Internet.";
+"Your phone is being checked." = "Dein Handy wird geprüft.";
+"Please keep the app open for a moment." = "Lass die App bitte kurz offen.";
+"Delete the download?" = "Download löschen?";
+"Delete" = "Löschen";
+"To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "Um arabische Khutbas mit diesem Handy zu übersetzen, müsstest du die 473 MB noch einmal laden.";
+"Copied" = "Kopiert";
