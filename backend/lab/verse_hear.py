@@ -7,7 +7,7 @@ shard, shards = int(sys.argv[1]), int(sys.argv[2])
 lab.KHUTBAHS = [(f"{y}-01-01", None) for y in range(2022, 2027)]; idx = lab.index(); lab.KHUTBAHS = [("2026-12-04", None), ("2026-07-31", None), ("2026-04-03", None)]
 days = sorted(d for d in idx if d not in KNOWN and ("ar", "mp3") in idx[d] and ("ar", "doc") in idx[d])
 random.Random(7).shuffle(days); print(len(days), "sermons to choose from", flush=True); out = []
-for n, d in enumerate(days[:24]):
+for n, d in enumerate(days[24:48], 24):
     if n % shards != shard: continue
     try:
         ref = lab.reference(lab.docx(lab.get(idx[d][("ar", "doc")]))); y = lab.pcm(lab.get(idx[d][("ar", "mp3")]), 1500); t0 = time.time()
