@@ -1,58 +1,43 @@
 name: Local lab
 
-# Which models that fit on a phone understand a khutbah in a mosque? The same
-# sermons and rooms as "Audio lab", on GitHub's computers. No keys, no costs.
+# This branch only: the phone's speech model on sermons no test has used, for
+# the search for verses. No keys, no costs. Results come back over the branch.
 on:
   workflow_dispatch:
-    inputs:
-      models:
-        default: '["cohere2","cohere2nano","audar-turbo","audar-flash","qwen17"]'
-      rooms:
-        default: '["clean","small","hall","bighall"]'
-      sermons:
-        default: "6"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   hear:
+    if: github.ref_name != 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(inputs.models) }}
-        room: ${{ fromJSON(inputs.rooms) }}
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    env:
+      BRANCH: ${{ github.ref_name }}
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Listen
         working-directory: backend/lab
-        env:
-          MODEL: ${{ matrix.model }}
-          ROOM: ${{ matrix.room }}
-          N: ${{ inputs.sermons }}
         run: |
           sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          case "$MODEL" in
-            cohere*) pip install -q -U transformers librosa soundfile sentencepiece accelerate ;;
-            audar-edge)
-              pip install -q "mlx[cpu]==0.31.2" soundfile transformers==4.57.6 safetensors huggingface_hub
-              python -c "from huggingface_hub import snapshot_download as d; d('audarai/Audar-ASR-V2-Edge', local_dir='/tmp/edge')"
-              export EDGE_DIR=/tmp/edge ;;
-            whisper*) pip install -q faster-whisper ;;
-            *) pip install -q qwen-asr ;;
-          esac
-          pip install -q numpy scipy pyroomacoustics
-          case "$MODEL" in whisper) MODE=ar ;; *) MODE="loc:$MODEL" ;; esac
+          pip install -q -U transformers librosa soundfile sentencepiece accelerate numpy scipy pyroomacoustics
           set -o pipefail
-          python lab.py hear --room "$ROOM" --mode "$MODE" --n "$N" --seconds 240 --out r.json 2>&1 | grep -v -i "warning\|warn(" | tail -40
-          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$MODEL-$ROOM.enc" results-key.pem
-      - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.model }}-${{ matrix.room }}", path: backend/lab/*.enc, retention-days: 5 }
+          python verse_hear.py "$SHARD" 12 r.json "2026-12-04,2026-07-31,2026-04-03,2025-08-01,2025-04-25,2024-11-29,2026-02-20,2026-03-20,2025-03-14,2026-04-17,2024-11-01,2025-01-10,2025-04-18,2026-06-12,2024-10-25" 2>&1 | grep -v -i "warning\|warn(" | tail -20 | tee log.txt
+      - if: always()
+        run: |
+          mkdir -p lab-run/verses && git config user.name ci && git config user.email ci@users.noreply.github.com
+          openssl cms -encrypt -binary -aes256 -outform DER -in backend/lab/r.json -out "lab-run/verses/$SHARD.enc" backend/lab/results-key.pem
+          cp backend/lab/log.txt "lab-run/verses/$SHARD.txt"
+          git add lab-run && git commit -qm "Lab run: verses $SHARD (encrypted) [skip ci]"
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH" && exit 0; sleep $((RANDOM % 9 + 2)); done; exit 1
