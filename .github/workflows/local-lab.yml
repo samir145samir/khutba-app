@@ -1,7 +1,6 @@
 name: Local lab
 
-# This branch only: the phone's speech model on sermons no test has used, for
-# the search for verses. No keys, no costs. Results come back over the branch.
+# This branch only: the search for verses, compiled and tested without a Mac.
 on:
   workflow_dispatch:
 
@@ -9,35 +8,22 @@ permissions:
   contents: write
 
 jobs:
-  hear:
+  swift:
     if: github.ref_name != 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    timeout-minutes: 15
     env:
       BRANCH: ${{ github.ref_name }}
-      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: Listen
-        working-directory: backend/lab
-        run: |
-          sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -U transformers librosa soundfile sentencepiece accelerate numpy scipy pyroomacoustics
-          set -o pipefail
-          python verse_hear.py "$SHARD" 12 r.json "2026-12-04,2026-07-31,2026-04-03,2025-08-01,2025-04-25,2024-11-29,2026-02-20,2026-03-20,2025-03-14,2026-04-17,2024-11-01,2025-01-10,2025-04-18,2026-06-12,2024-10-25" 2>&1 | grep -v -i "warning\|warn(" | tail -20 | tee log.txt
+      - run: |
+          P=$RUNNER_TEMP/p; cp -r Packages/KhutbaCore "$P"; cd "$P"
+          cd Sources/KhutbaCore; ls | grep -v -E "^(ArabicNormalizer|QuranIndex|TranscriptAssembler).swift$|^Resources$" | xargs rm -rf
+          sed -i 's/try? (packed as NSData).decompressed(using: .zlib) as Data/Optional(packed)/' QuranIndex.swift; cd ../..
+          rm Tests/KhutbaCoreTests/LocalSpeechTests.swift
+          (which swift && swift --version && time swift test --filter "QuranMatchTests|AssemblerTests") > "$RUNNER_TEMP/log.txt" 2>&1 || echo FAILED >> "$RUNNER_TEMP/log.txt"
       - if: always()
         run: |
-          mkdir -p lab-run/verses2 && git config user.name ci && git config user.email ci@users.noreply.github.com
-          openssl cms -encrypt -binary -aes256 -outform DER -in backend/lab/r.json -out "lab-run/verses2/$SHARD.enc" backend/lab/results-key.pem
-          cp backend/lab/log.txt "lab-run/verses2/$SHARD.txt"
-          git add lab-run && git commit -qm "Lab run: verses2 $SHARD (encrypted) [skip ci]"
-          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH" && exit 0; sleep $((RANDOM % 9 + 2)); done; exit 1
+          mkdir -p lab-run && git config user.name ci && git config user.email ci@users.noreply.github.com
+          grep -E "error|FAILED|Executed|real|Swift version|failed" "$RUNNER_TEMP/log.txt" | head -80 > lab-run/swift.txt; tail -5 "$RUNNER_TEMP/log.txt" >> lab-run/swift.txt
+          git add lab-run && git commit -qm "Lab run: swift [skip ci]" && git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH"
