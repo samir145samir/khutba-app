@@ -1,0 +1,15 @@
+Swift version 6.4.3 (swift-6.4.3-RELEASE)
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:22: error: QuranMatchTests.testBundledTranslations : XCTAssertTrue failed - 
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:24: error: QuranMatchTests.testBundledTranslations : XCTAssertTrue failed - 
+Test Case 'QuranMatchTests.testBundledTranslations' failed (0.101 seconds)
+Test Suite 'QuranMatchTests' failed at 2026-12-26 12:29:34.817
+	 Executed 15 tests, with 2 failures (0 unexpected) in 0.249 (0.249) seconds
+Test Suite 'Selected tests' failed at 2026-12-26 12:29:34.817
+	 Executed 15 tests, with 2 failures (0 unexpected) in 0.249 (0.249) seconds
+real	0m27.450s
+FAILED
+
+real	0m27.450s
+user	0m9.075s
+sys	0m1.046s
+FAILED
