@@ -30,6 +30,7 @@ struct LiveView: View {
     /// The text follows the imam until the person scrolls back.
     @State private var atEnd = true
     @State private var scrolledBack = false
+    @State private var heights = RowHeights()
 
     /// The text is shown once someone chose to read or record.
     private var showTranscript: Bool { session.following || session.wantsToHost || session.isDemo }
@@ -444,6 +445,35 @@ struct LiveView: View {
             .accessibilityAddTraits(.updatesFrequently)
     }
 
+    /// The lines of the list. Before each block stands an empty one to scroll to.
+    private var rows: [TranscriptRow] {
+        let items = session.items, begins = Set(session.blocks), newest = session.blocks.last ?? 0
+        var out: [TranscriptRow] = []
+        for (i, item) in items.enumerated() {
+            let first = begins.contains(i), last = i == items.count - 1 || begins.contains(i + 1)
+            if first { out.append(TranscriptRow(id: Self.begin(i), kind: .begin)) }
+            out.append(TranscriptRow(id: item.id.uuidString,
+                                     kind: .item(item, BlockPlace(first: first, last: last, new: i >= newest))))
+        }
+        return out
+    }
+
+    private static func begin(_ index: Int) -> String { "block-\(index)" }
+
+    /// Most people still read the block before. It moves to the top and the new
+    /// one begins below it, at two thirds of the screen at the latest.
+    private func showNewest(_ proxy: ScrollViewProxy) {
+        let items = session.items, blocks = session.blocks
+        guard blocks.count > 1, let new = blocks.last, new <= items.count, heights.screen > 0 else {
+            withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+            return
+        }
+        // Lines that were never on the screen have no height: then it is a long block.
+        let before = items[blocks[blocks.count - 2]..<new].reduce(CGFloat(0)) { $0 + (heights.of[$1.id.uuidString] ?? heights.screen) }
+        let share = min(before / heights.screen, 0.62)
+        withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(Self.begin(new), anchor: UnitPoint(x: 0, y: share)) }
+    }
+
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -461,12 +491,16 @@ struct LiveView: View {
                                 .padding(.horizontal, 32)
                         }
                     }
-                    ForEach(Array(session.items.enumerated()), id: \.element.id) { index, item in
-                        ItemCard(item: item, showArabic: showArabic, scale: textScale,
-                                 current: index == session.items.count - 1)
-                            .environment(\.readingLanguage, Languages.currentTarget)
-                            .id(item.id)
-                            .transition(.opacity)
+                    ForEach(rows) { row in
+                        switch row.kind {
+                        case .begin:
+                            Color.clear.frame(height: 0).accessibilityHidden(true)
+                        case .item(let item, let place):
+                            ItemCard(item: item, showArabic: showArabic, scale: textScale, place: place)
+                                .environment(\.readingLanguage, Languages.currentTarget)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.of[row.id] = $0 }
+                                .transition(.opacity)
+                        }
                     }
                     if session.status == .live && isActive {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
@@ -479,15 +513,16 @@ struct LiveView: View {
             .simultaneousGesture(DragGesture().onChanged { g in
                 if g.translation.height > 24 { scrolledBack = true }
             })
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
             .onChange(of: session.items.count) {
-                if !scrolledBack || atEnd { withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
+                if !scrolledBack || atEnd { showNewest(proxy) }
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
                 if scrolledBack && !atEnd {
                     Button {
                         scrolledBack = false
-                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                        showNewest(proxy)
                     } label: {
                         Text("Back to the live text")
                             .font(.subheadline.weight(.semibold))
@@ -585,14 +620,33 @@ func isArabicScript(_ text: String) -> Bool {
     text.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
 }
 
-/// One line of the khutbah: original above, translation below.
-/// The newest line is bright, with a thin green line between the two; Quran
+/// Where a line stands in its block: what was translated in one go.
+struct BlockPlace: Equatable {
+    let first, last, new: Bool
+}
+
+struct TranscriptRow: Identifiable {
+    enum Kind { case begin, item(TranscriptItem, BlockPlace) }
+    let id: String
+    let kind: Kind
+}
+
+/// Measured while drawing. A class, so that measuring draws nothing anew.
+final class RowHeights {
+    var of: [String: CGFloat] = [:]
+    var screen: CGFloat = 0
+}
+
+/// One line of the khutbah: original above, translation below. A line at the
+/// side holds the sentences of a block together, green for the newest; Quran
 /// verses sit in a soft box. Sizes never change while reading.
 struct ItemCard: View {
     let item: TranscriptItem
     let showArabic: Bool
     let scale: Double
-    var current: Bool = false
+    /// nil in the archive, where nothing is new.
+    var place: BlockPlace?
+    private var new: Bool { place?.new ?? false }
     @Environment(\.readingLanguage) private var lang
 
     /// Follows the text size set in iOS; "scale" is the Aa button on top.
@@ -603,21 +657,35 @@ struct ItemCard: View {
     private func sameLanguage(_ original: String) -> Bool { lang == "ar" && isArabicScript(original) }
 
     var body: some View {
+        if let place {
+            card.padding(.leading, 8)
+                .overlay(alignment: .leading) {
+                    UnevenRoundedRectangle(topLeadingRadius: place.first ? 2 : 0, bottomLeadingRadius: place.last ? 2 : 0,
+                                           bottomTrailingRadius: place.last ? 2 : 0, topTrailingRadius: place.first ? 2 : 0)
+                        .fill(place.new ? Theme.accent : Theme.quietLine)
+                        .frame(width: 4)
+                        .padding(.top, place.first ? 8 : 0)
+                        .padding(.bottom, place.last ? 8 : 0)
+                        .padding(.leading, 8)
+                        .accessibilityHidden(true)
+                }
+                .padding(.bottom, place.last ? 22 : 0)
+        } else { card }
+    }
+
+    @ViewBuilder private var card: some View {
         switch item {
         case .speech(_, let ar, let en):
-            VStack(alignment: .leading, spacing: 4) {
-                if showArabic && !sameLanguage(ar) { original(ar, size: 19, color: current ? Theme.text : Theme.tertiary)
-                    // Always there, so the text does not jump when it moves on.
-                    Rectangle().fill(Theme.accent.opacity(current ? 0.6 : 0)).frame(height: 1.5).padding(.vertical, 4)
-                }
-                translated(en, size: 20, weight: .medium, color: current ? Theme.text : Theme.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                if showArabic && !sameLanguage(ar) { original(ar, size: 19, color: new ? Theme.text : Theme.secondary) }
+                translated(en, size: 20, weight: .medium, color: new ? Theme.text : Theme.read)
             }
             .padding(.vertical, 12)
             .padding(.leading, 18)
             .padding(.trailing, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) {
-                if !current { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.horizontal, 18) }
+                if place == nil { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.horizontal, 18) }
             }
         case .quran(_, let verses):
             let first = QuranIndex.shared.translation(of: verses[0], in: lang)

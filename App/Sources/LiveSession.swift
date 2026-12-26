@@ -51,6 +51,8 @@ final class LiveSession: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var listeners = 0
     @Published private(set) var items: [TranscriptItem] = []
+    /// Where each block of `items` begins (see TranscriptAssembler).
+    private(set) var blocks: [Int] = []
     @Published private(set) var pendingArabic: String = ""
     @Published private(set) var problem: Problem?
     @Published private(set) var micDenied = false
@@ -720,6 +722,7 @@ final class LiveSession: ObservableObject {
     }
 
     private func publish() {
+        blocks = assembler.blocks   // first: the screen is drawn when `items` changes
         items = assembler.items
         pendingArabic = assembler.pending
     }
@@ -1057,6 +1060,15 @@ final class LiveSession: ObservableObject {
                                                    summarizedCount: segments.count, lang: Languages.currentTarget), state: state)
             finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38)
         case "running": following = false; status = .live; isRunning = true
+        case "blocks":   // one after the other, to see where the page stops
+            text(); following = true; wantsToHost = true; isRunning = true; listeners = 38
+            Task {
+                for block in DemoScript.blocks {
+                    try? await Task.sleep(for: .seconds(1))
+                    assembler.ingest(block)
+                    publish()
+                }
+            }
         default: break
         }
     }
@@ -1208,23 +1220,31 @@ final class ChunkPipe: @unchecked Sendable {
 }
 
 enum DemoScript {
+    #if DEBUG
+    /// Only for the screenshots of the build.
+    static let blocks: [[TranslatedSegment]] = [
+        [.init(arabic: "وكل يوم يمضي يقربنا من لقاء الله", english: "Jeder Tag, der vergeht, bringt uns der Begegnung mit Allah näher.", isQuran: false)],
+        [.init(arabic: "الصبر ليس ضعفا بل هو قوة", english: "Geduld ist keine Schwäche, sondern Stärke.", isQuran: false),
+         .init(arabic: "ومن صبر اليوم فرح غدا", english: "Wer heute geduldig ist, freut sich morgen.", isQuran: false),
+         .init(arabic: "فاصبروا وأعينوا إخوانكم", english: "Seid also geduldig und helft euren Geschwistern.", isQuran: false)],
+        [.init(arabic: "بروا والديكم وصلوا أرحامكم", english: "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.", isQuran: false),
+         .init(arabic: "وأحسنوا إلى جيرانكم", english: "Und seid gut zu euren Nachbarn.", isQuran: false)]
+    ]
+    #endif
+
     static let responses: [(String, TranslateResponse)] = [
         ("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
          TranslateResponse(segments: [
             .init(arabic: "إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
                   english: "All praise is due to Allah. We praise Him, seek His help and His forgiveness, and we seek refuge in Allah from the evils of our own selves.",
-                  isQuran: false)], remainder: "")),
-        ("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون",
-         TranslateResponse(segments: [
+                  isQuran: false),
             .init(arabic: "يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون",
                   english: "", isQuran: true)], remainder: "")),
         ("أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
          TranslateResponse(segments: [
             .init(arabic: "أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
                   english: "O people, this world (dunya) is a place of passing, and the Hereafter (akhirah) is the place of staying, so take from your passage provision for your stay.",
-                  isQuran: false)], remainder: "")),
-        ("قل هو الله أحد الله الصمد",
-         TranslateResponse(segments: [
+                  isQuran: false),
             .init(arabic: "قل هو الله أحد الله الصمد", english: "", isQuran: true)], remainder: ""))
     ]
 }

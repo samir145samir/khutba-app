@@ -138,6 +138,33 @@ final class AssemblerTests: XCTestCase {
         XCTAssertEqual(a.pending, "و")
     }
 
+    private func said(_ arabic: String, _ english: String = "x") -> TranslatedSegment {
+        TranslatedSegment(arabic: arabic, english: english, isQuran: false)
+    }
+
+    func testWhatComesTogetherIsOneBlock() {
+        let a = TranscriptAssembler(quran: .shared)
+        a.ingest([said("جملة أولى"), said("جملة ثانية")])
+        a.ingest([])
+        a.ingest([said("جملة ثالثة")])
+        XCTAssertEqual(a.blocks, [0, 2])
+        a.reset()
+        XCTAssertEqual(a.blocks, [])
+    }
+
+    func testBlocksSurviveReconnectAndNewLanguage() {
+        let a = TranscriptAssembler(quran: .shared)
+        a.ingest([said("جملة أولى"), said("جملة ثانية")])
+        a.ingest([said("جملة ثالثة")])
+        a.replaceAll(with: [said("جملة أولى", "y"), said("جملة ثانية", "y"), said("جملة ثالثة", "y")], pending: "")
+        XCTAssertEqual(a.blocks, [0, 2])
+        a.replaceAll(with: ["جملة أولى", "جملة ثانية", "جملة ثالثة", "جملة رابعة", "جملة خامسة"].map { said($0) }, pending: "")
+        XCTAssertEqual(a.blocks, [0, 2, 3])
+        // Another khutbah: nothing to go on from.
+        a.replaceAll(with: [said("بداية"), said("جملة أخرى")], pending: "")
+        XCTAssertEqual(a.blocks, [0])
+    }
+
     func testOldPendingForcesFlush() {
         let a = TranscriptAssembler(quran: .shared)
         let t0 = Date()

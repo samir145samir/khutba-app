@@ -60,6 +60,11 @@ public final class TranscriptAssembler {
     /// Everything received from the server, in order (saved as the manuscript).
     public private(set) var segments: [TranslatedSegment] = []
     public private(set) var pending: String = ""
+    /// Where each block begins in `items`. A block is what came from the server
+    /// in one go; the screen keeps it together, so readers find their place.
+    public private(set) var blocks: [Int] = []
+    /// The same places counted in `segments`, to find them again after a reconnect.
+    private var blockSegments: [Int] = []
     private var pendingSince: Date?
     private let quran: QuranIndex
     private let target: String
@@ -169,6 +174,7 @@ public final class TranscriptAssembler {
     /// Appends segments translated by the server; returns the new screen items.
     @discardableResult
     public func ingest(_ segments: [TranslatedSegment]) -> [TranscriptItem] {
+        let begin = items.count, first = self.segments.count
         self.segments.append(contentsOf: segments)
         var new: [TranscriptItem] = []
         for seg in segments {
@@ -176,15 +182,33 @@ public final class TranscriptAssembler {
             items.append(contentsOf: made)   // appended one by one so split verses are merged
             new.append(contentsOf: made)
         }
+        if !new.isEmpty { blocks.append(begin); blockSegments.append(first) }
         return new
     }
 
-    /// Replaces everything with the server's full history (on (re)connect).
+    /// Replaces everything with the server's full history (on (re)connect, and
+    /// in a new language). What was on the screen keeps its blocks, what came
+    /// meanwhile is one new block.
     public func replaceAll(with segments: [TranslatedSegment], pending: String) {
+        let old = self.segments
+        let goesOn = !old.isEmpty && segments.count >= old.count && zip(old, segments).allSatisfy { $0.arabic == $1.arabic }
+        let begins = Set(goesOn ? blockSegments + [old.count] : [0])
         lastVerse = nil
         items = []
+        blocks = []
+        blockSegments = []
         self.segments = segments
-        for seg in segments { items.append(contentsOf: items(for: seg)) }
+        var waiting: Int?
+        for (i, seg) in segments.enumerated() {
+            if begins.contains(i) { waiting = i }
+            let made = items(for: seg)
+            if let first = waiting, !made.isEmpty {
+                blocks.append(items.count)
+                blockSegments.append(first)
+                waiting = nil
+            }
+            items.append(contentsOf: made)
+        }
         self.pending = pending
     }
 
@@ -195,6 +219,8 @@ public final class TranscriptAssembler {
     public func reset() {
         lastVerse = nil
         items = []
+        blocks = []
+        blockSegments = []
         segments = []
         pending = ""
         pendingSince = nil

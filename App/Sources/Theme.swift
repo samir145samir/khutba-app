@@ -9,6 +9,11 @@ enum Theme {
     static let card = dynamic(light: 0xF4F7F5, dark: 0x1C1C1E)
     static let text = dynamic(light: 0x13201A, dark: 0xF2F2F7)
     static let secondary = dynamic(light: 0x4F6157, dark: 0xA6A6AD)
+    /// The khutbah that is not new any more. Most people read a few sentences
+    /// behind, so it is nearly as strong as the new text (10:1).
+    static let read = dynamic(light: 0x2C3B33, dark: 0xD6D6DC)
+    /// The line beside a block that is not new any more.
+    static let quietLine = dynamic(light: 0xA9C3B4, dark: 0x2F5A40)
     /// The quietest text. Still 4.5:1 on every surface (older eyes, dim screens).
     static let tertiary = dynamic(light: 0x5C6F65, dark: 0x98989F)
     /// Text and symbols on the accent colour.

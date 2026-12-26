@@ -131,6 +131,10 @@ jobs:
           # For the Turkish start page.
           shoot 04f-ready-dark-tr dark "${L[@]}" -AppleLanguages "(tr)" -AppleLocale tr_TR
           shoot 24-arabic-reader dark "${L[@]}" -showState sound -targetLang ar -AppleLanguages "(ar)"
+          # Blocks that come one after the other: the one before stays at the top.
+          shoot 34-blocks-de light "${L[@]}" -showState blocks -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 34-blocks-dark-de dark "${L[@]}" -showState blocks -AppleLanguages "(de)" -AppleLocale de_DE
+          shoot 34-blocks-largest-de light "${L[@]}" -showState blocks -textScale 2.0 -AppleLanguages "(de)" -AppleLocale de_DE
           # Very large text (iOS setting) and the largest size in the app.
           xcrun simctl ui "$UDID" content_size accessibility-large || true
           shoot 25-large-live light -screenshotDemo
