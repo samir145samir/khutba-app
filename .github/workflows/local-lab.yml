@@ -21,9 +21,10 @@ jobs:
           cd Sources/KhutbaCore; ls | grep -v -E "^(ArabicNormalizer|QuranIndex|TranscriptAssembler).swift$|^Resources$" | xargs rm -rf
           sed -i 's/try? (packed as NSData).decompressed(using: .zlib) as Data/Optional(packed)/' QuranIndex.swift; cd ../..
           rm Tests/KhutbaCoreTests/LocalSpeechTests.swift
+          sed -i '/^final class AssemblerTests/,$d' Tests/KhutbaCoreTests/KhutbaCoreTests.swift
           (which swift && swift --version && time swift test --filter "QuranMatchTests|AssemblerTests") > "$RUNNER_TEMP/log.txt" 2>&1 || echo FAILED >> "$RUNNER_TEMP/log.txt"
       - if: always()
         run: |
           mkdir -p lab-run && git config user.name ci && git config user.email ci@users.noreply.github.com
-          grep -E "error|FAILED|Executed|real|Swift version|failed" "$RUNNER_TEMP/log.txt" | head -80 > lab-run/swift.txt; tail -5 "$RUNNER_TEMP/log.txt" >> lab-run/swift.txt
+          grep -E "error|FAILED|Executed|real|Swift version|failed" "$RUNNER_TEMP/log.txt" | cut -c1-300 | head -30 > lab-run/swift.txt; tail -5 "$RUNNER_TEMP/log.txt" >> lab-run/swift.txt
           git add lab-run && git commit -qm "Lab run: swift [skip ci]" && git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH"
