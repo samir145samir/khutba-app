@@ -123,14 +123,17 @@ public final class TranscriptAssembler {
         return newItems
     }
 
-    /// Number of the last Quran verse shown, to follow a recitation in order.
-    private var lastVerse: Int?
+    /// The last words said, and where in the Quran the last verse shown ended,
+    /// to notice "Allah says" and to follow a recitation in order.
+    private var before = ""
+    private var lastEnd: QuranIndex.End?
 
     func items(for seg: TranslatedSegment) -> [TranscriptItem] {
-        var (verses, share) = quran.find(seg.arabic, after: lastVerse, lenient: seg.isQuran)
+        var (verses, share, end) = quran.find(seg.arabic, before: before, last: lastEnd, flagged: seg.isQuran)
+        before = ArabicNormalizer.split(before + " " + seg.arabic).suffix(12).joined(separator: " ")
+        lastEnd = end
         let segWords = max(ArabicNormalizer.words(seg.arabic).count, 1)
         if !verses.isEmpty {
-            lastVerse = verses.last?.number
             // The imam often recites one verse in pieces: show each verse once.
             if case .quran(_, let shown)? = items.last {
                 verses.removeAll { v in shown.contains { $0.number == v.number } }
@@ -181,7 +184,8 @@ public final class TranscriptAssembler {
 
     /// Replaces everything with the server's full history (on (re)connect).
     public func replaceAll(with segments: [TranslatedSegment], pending: String) {
-        lastVerse = nil
+        before = ""
+        lastEnd = nil
         items = []
         self.segments = segments
         for seg in segments { items.append(contentsOf: items(for: seg)) }
@@ -193,7 +197,8 @@ public final class TranscriptAssembler {
     }
 
     public func reset() {
-        lastVerse = nil
+        before = ""
+        lastEnd = nil
         items = []
         segments = []
         pending = ""
