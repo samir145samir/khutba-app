@@ -1,0 +1,2 @@
+done: 0/0 pieces, 87 live; 0/0 pieces, 90 live; 0/0 pieces, 83 live; 0/0 pieces, 81 live; 0/0 pieces, 64 live; 0/0 pieces, 81 live; 0/0 pieces, 75 live; 0/0 pieces, 54 live; 0/0 pieces, 92 live; 0/0 pieces, 104 live; 0/0 pieces, 79 live; 0/0 pieces, 72 live; 0/0 pieces, 58 live; 0/0 pieces, 76 live; 0/0 pieces, 56 live; 0/0 pieces, 93 live; 0/0 pieces, 79 live; 0/0 pieces, 69 live; 0/0 pieces, 64 live; 0/0 pieces, 95 live
+spent 0.1265 $ of 1 $
