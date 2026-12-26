@@ -1,0 +1,77 @@
+Swift version 6.4.3 (swift-6.4.3-RELEASE)
+error: SwiftCompile normal x86_64 /home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift failed with a nonzero exit code. Command line:     cd /home/runner/work/_temp
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:169:24: [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:170:24: [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:171:22: [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+    [0;36m|[0;0m                      `- [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:175:24: [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:176:22: [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+    [0;36m|[0;0m                      `- [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:180:22: [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+    [0;36m|[0;0m                      `- [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:181:22: [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+    [0;36m|[0;0m                      `- [1;31merror: [1;39mcannot find 'UploadPolicy' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:202:17: [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+    [0;36m|[0;0m                 `- [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:212:17: [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+    [0;36m|[0;0m                 `- [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:219:17: [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+    [0;36m|[0;0m                 `- [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:234:17: [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+    [0;36m|[0;0m                 `- [1;31merror: [1;39mcannot find 'SpeechChunker' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:240:17: [1;31merror: [1;39mcannot find 'WAVEncoder' in scope[0;0m
+    [0;36m|[0;0m                 `- [1;31merror: [1;39mcannot find 'WAVEncoder' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:249:24: [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:250:24: [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:251:24: [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:252:24: [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:253:24: [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:255:24: [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+    [0;36m|[0;0m                        `- [1;31merror: [1;39mcannot find 'Retention' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:261:120: [1;31merror: [1;39mcannot find type 'AutoStop' in scope[0;0m
+    [0;36m|[0;0m                                                                                                                        `- [1;31merror: [1;39mcannot find type 'AutoStop' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:262:13: [1;31merror: [1;39mcannot find 'AutoStop' in scope[0;0m
+    [0;36m|[0;0m             `- [1;31merror: [1;39mcannot find 'AutoStop' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:265:46: [1;31merror: [1;39mtype 'Equatable' has no member 'silence'[0;0m
+    [0;36m|[0;0m                                              `- [1;31merror: [1;39mtype 'Equatable' has no member 'silence'[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:266:45: [1;31merror: [1;39mtype 'Equatable' has no member 'left'[0;0m
+    [0;36m|[0;0m                                             `- [1;31merror: [1;39mtype 'Equatable' has no member 'left'[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:267:51: [1;31merror: [1;39mtype 'Equatable' has no member 'left'[0;0m
+    [0;36m|[0;0m                                                   `- [1;31merror: [1;39mtype 'Equatable' has no member 'left'[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:269:40: [1;31merror: [1;39mtype 'Equatable' has no member 'tooLong'[0;0m
+    [0;36m|[0;0m                                        `- [1;31merror: [1;39mtype 'Equatable' has no member 'tooLong'[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:272:60: [1;31merror: [1;39mtype 'Equatable' has no member 'silence'[0;0m
+    [0;36m|[0;0m                                                            `- [1;31merror: [1;39mtype 'Equatable' has no member 'silence'[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:277:46: [1;31merror: [1;39mcannot find type 'WalkDetector' in scope[0;0m
+    [0;36m|[0;0m                                              `- [1;31merror: [1;39mcannot find type 'WalkDetector' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:282:21: [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+    [0;36m|[0;0m                     `- [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:285:22: [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+    [0;36m|[0;0m                      `- [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:286:9: [1;31merror: [1;39mthe compiler is unable to type-check this expression in reasonable time; try breaking up the expression into distinct sub-expressions[0;0m
+    [0;36m|[0;0m         `- [1;31merror: [1;39mthe compiler is unable to type-check this expression in reasonable time; try breaking up the expression into distinct sub-expressions[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:288:22: [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+    [0;36m|[0;0m                      `- [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:291:20: [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+    [0;36m|[0;0m                    `- [1;31merror: [1;39mcannot find 'WalkDetector' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:298:17: [1;31merror: [1;39mcannot find 'SoundBuffer' in scope[0;0m
+    [0;36m|[0;0m                 `- [1;31merror: [1;39mcannot find 'SoundBuffer' in scope[0;0m
+/home/runner/work/_temp/p/Tests/KhutbaCoreTests/KhutbaCoreTests.swift:299:82: [1;31merror: [1;39mcannot find 'SoundBuffer' in scope[0;0m
+    [0;36m|[0;0m                                                                                  `- [1;31merror: [1;39mcannot find 'SoundBuffer' in scope[0;0m
+error: Build failed
+error: fatalError
+real	0m22.953s
+FAILED
+
+real	0m22.953s
+user	0m14.228s
+sys	0m1.312s
+FAILED
