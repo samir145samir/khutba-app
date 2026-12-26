@@ -18,37 +18,43 @@ on:
         default: compare
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: compare-lab
 
+# This branch only: key, input and result travel over the branch itself (folder
+# lab-run, encrypted), because artifacts cannot be reached from where it is run.
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    if: github.ref_name != 'main'
+    env:
+      BRANCH: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj "/CN=lab-input" -keyout "$RUNNER_TEMP/in.key" -out in.pem 2> /dev/null
-      - uses: actions/upload-artifact@v4
-        with: { name: input-key, path: in.pem, retention-days: 1 }
+      - run: |
+          mkdir -p lab-run && git config user.name ci && git config user.email ci@users.noreply.github.com
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj "/CN=lab-input" -keyout "$RUNNER_TEMP/in.key" -out "lab-run/$GITHUB_RUN_ID.pem" 2> /dev/null
+          git add lab-run && git commit -qm "Lab run: one-time key [skip ci]" && git push -q origin "HEAD:$BRANCH"
       - name: Wait for the sentences
         run: |
-          for i in $(seq 90); do
-            if git fetch -q --depth 1 origin lab-input 2> /dev/null && git show "FETCH_HEAD:$GITHUB_RUN_ID.enc" > in.enc 2> /dev/null; then break; fi; sleep 10
+          for i in $(seq 60); do
+            git pull -q --ff-only origin "$BRANCH" && [ -f "lab-run/$GITHUB_RUN_ID.enc" ] && break; sleep 5
           done
-          openssl cms -decrypt -binary -inform DER -in in.enc -inkey "$RUNNER_TEMP/in.key" -out "$RUNNER_TEMP/in.json"
-      - name: Translate and judge
+          openssl cms -decrypt -binary -inform DER -in "lab-run/$GITHUB_RUN_ID.enc" -inkey "$RUNNER_TEMP/in.key" -out "$RUNNER_TEMP/in.json"
+      - name: Translate
         working-directory: backend/lab
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           LAB_BUDGET_USD: ${{ inputs.budget }}
           SCRIPT: ${{ inputs.script }}
-        run: node --experimental-strip-types "$SCRIPT.mjs" "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
+        run: node --experimental-strip-types "$SCRIPT.mjs" "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json" | tee "$RUNNER_TEMP/log.txt"
       - if: always()
-        run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out compare.enc backend/lab/results-key.pem
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: results, path: compare.enc, retention-days: 3 }
+        run: |
+          openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out "lab-run/$GITHUB_RUN_ID.out.enc" backend/lab/results-key.pem
+          cp "$RUNNER_TEMP/log.txt" "lab-run/$GITHUB_RUN_ID.txt"
+          git add lab-run && git commit -qm "Lab run: result (encrypted) [skip ci]" && git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH"
