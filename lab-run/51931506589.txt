@@ -1,0 +1,2 @@
+done: 26/26 pieces, 28 live; 24/24 pieces, 32 live; 20/20 pieces, 26 live; 25/25 pieces, 36 live; 25/25 pieces, 25 live; 17/17 pieces, 30 live
+spent 0.0252 $ of 0.2 $
