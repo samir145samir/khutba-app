@@ -14,7 +14,8 @@ let package = Package(
         ),
         .testTarget(
             name: "KhutbaCoreTests",
-            dependencies: ["KhutbaCore"]
+            dependencies: ["KhutbaCore"],
+            resources: [.copy("search-cases.json")]
         )
     ]
 )

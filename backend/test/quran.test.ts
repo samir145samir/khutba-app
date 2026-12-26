@@ -50,3 +50,13 @@ test("quran: ordinary speech stays speech", () => {
   assert.deepEqual(ids("إن الحمد لله نحمده ونستعينه ونستغفره"), []);
   assert.deepEqual(show([["اتقوا الله", false]]), ["speech"]);
 });
+test("quran: a quote after \"Allah says\" is found from few words, words in several verses are not", () => {
+  assert.deepEqual(show([["قال الله تعالى", false], ["وأقيموا الصلاة وآتوا الزكاة واركعوا مع الراكعين", false]]), ["speech", "2:43"]);
+  assert.deepEqual(show([["يا أيها الذين آمنوا اذكروا نعمة الله عليكم", true]]), ["ai-verse"]);
+  assert.deepEqual(show([["له الملك وله الحمد وهو على كل شيء قدير", false]]), ["speech"]);
+});
+// Pieces of the Quran, cut and misheard: QuranIndex.swift is tested with the same file.
+test("quran: the browser and the app answer the same", () => {
+  const cases = JSON.parse(fs.readFileSync(new URL("../../Packages/KhutbaCore/Tests/KhutbaCoreTests/search-cases.json", import.meta.url), "utf8"));
+  for (const c of cases) { const r = index.find(c.text, c.before, c.last === undefined ? null : { q: c.last, ago: 1 }, c.flagged); assert.deepEqual([r.verses.map((v: any) => `${v.surah}:${v.ayah}`), Math.round(r.share * 100)], [c.verses, c.share], c.text); }
+});

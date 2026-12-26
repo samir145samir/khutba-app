@@ -31,14 +31,19 @@ public enum ArabicNormalizer {
         return String(out).split(separator: " ").map(String.init)
     }
 
-    /// Consonant skeleton of a normalized word: long vowels removed, because
-    /// Uthmani and plain spelling differ mostly in where they write them.
-    public static func skeleton(_ word: String) -> String {
-        let s = word.filter { $0 != "ا" && $0 != "و" && $0 != "ي" }
-        return s.isEmpty ? word : s
+    /// Like `words`, with what the Quran writes as one word or as two always
+    /// written as two.
+    public static func split(_ text: String) -> [String] {
+        words(text).flatMap { $0 == "مما" ? ["من", "ما"] : $0 == "ومما" ? ["ومن", "ما"] : [$0] }
     }
 
-    public static func skeletonWords(_ text: String) -> [String] {
-        words(text).map(skeleton)
+    /// Consonant skeleton of a normalized word: long vowels removed, because
+    /// Uthmani and plain spelling differ mostly in where they write them, and
+    /// one way to write the last letter of نعمة.
+    public static func skeleton(_ word: String) -> String {
+        var s = word.filter { $0 != "ا" && $0 != "و" && $0 != "ي" }
+        if s.isEmpty { return word }
+        if s.count > 2, s.last == "ت" { s.removeLast(); s.append("ه") }
+        return s
     }
 }

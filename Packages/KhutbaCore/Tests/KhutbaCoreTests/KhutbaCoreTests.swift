@@ -83,6 +83,22 @@ final class QuranMatchTests: XCTestCase {
         }
     }
 
+    /// Pieces of the Quran, cut and misheard: quran.js is tested with the same file.
+    func testBrowserAndAppAnswerTheSame() throws {
+        struct Case: Decodable { let text: String; let before: String; let flagged: Bool; let last: Int?; let verses: [String]; let share: Int }
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "search-cases", withExtension: "json"))
+        for c in try JSONDecoder().decode([Case].self, from: Data(contentsOf: url)) {
+            let r = q.find(c.text, before: c.before, last: c.last.map { .init(q: $0, ago: 1) }, flagged: c.flagged)
+            XCTAssertEqual(r.verses.map(\.id), c.verses, c.text)
+            XCTAssertEqual((r.share * 100).rounded(), Double(c.share), accuracy: 1, c.text)
+        }
+    }
+
+    func testWordsOfSeveralVersesStayOpen() {
+        XCTAssertEqual(ids("يا أيها الذين آمنوا اذكروا نعمة الله عليكم"), [])
+        XCTAssertEqual(ids("له الملك وله الحمد وهو على كل شيء قدير"), [])
+    }
+
     func testPartOfALongVerseIsStillFound() {
         XCTAssertEqual(ids("ولقد وصينا الذين أوتوا الكتاب من قبلكم وإياكم أن اتقوا الله"), ["4:131"])
         XCTAssertEqual(ids("إن أكرمكم عند الله أتقاكم إن الله عليم خبير"), ["49:13"])
