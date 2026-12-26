@@ -73,3 +73,14 @@ body.tv.blank .wait{display:flex;align-items:center;flex:1 1 0;min-height:0;padd
 .wait .addr{color:var(--text);font-weight:600;margin-top:3vh}
 @media (orientation:portrait){body.tv.blank .wait{display:block;text-align:center}.wait .qr{width:60vw;height:60vw;margin:4vh auto}.wait h1{font-size:5vh}.wait p{font-size:2.6vh}.join div:first-child{display:none}}
 .big .empty{max-width:70vw}.big .empty h1{font-size:7vh}.big .empty p{font-size:3.6vh}
+/* The code stands beside the text while the khutbah runs, large enough to be
+   scanned from the front rows and by those who come late. */
+@media (orientation:landscape){
+body.tv:not(.blank) header{height:12vh}
+body.tv:not(.blank) select{margin-right:0}
+body.tv:not(.blank) main{width:auto;margin-right:calc(36vh + 7vw)}
+body.tv:not(.blank) .join{position:absolute;right:4vw;bottom:8vh;width:36vh;flex-direction:column-reverse;align-items:stretch;text-align:left}
+.join .qr{width:36vh;height:36vh;padding:2.2vh;border-radius:2.2vh}
+.join div:first-child{margin:2.2vh 0 0;font-size:2.8vh}
+.join .addr{margin-top:.6vh;font-size:2.3vh;white-space:nowrap}
+}
