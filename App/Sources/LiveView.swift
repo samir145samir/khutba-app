@@ -79,8 +79,9 @@ struct LiveView: View {
             guard onboarded else { return }
             // The first screen and the logo have to be gone.
             try? await Task.sleep(for: .milliseconds(1300))
-            if !Task.isCancelled && !showTranscript && speech.shouldAsk {
-                withAnimation(.spring(duration: 0.45)) { Router.shared.askDownload = true }
+            await Notices.shared.refresh()
+            if !Task.isCancelled && !showTranscript, let next = Router.nextQuestion {
+                withAnimation(.spring(duration: 0.45)) { Router.shared.question = next }
             }
         }
         .onChange(of: gate.status) {
@@ -91,7 +92,7 @@ struct LiveView: View {
             UIApplication.shared.isIdleTimerDisabled = showTranscript
             scrolledBack = false
             // The khutbah comes first; the question comes again at the next start.
-            if showTranscript { Router.shared.askDownload = false }
+            if showTranscript { Router.shared.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false }
         }
         #if DEBUG

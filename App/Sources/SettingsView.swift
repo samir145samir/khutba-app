@@ -4,6 +4,7 @@ import KhutbaCore
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var speech = SpeechModel.shared
+    @ObservedObject private var notices = Notices.shared
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("backendURL") private var backendURL = ""
@@ -34,6 +35,7 @@ struct SettingsView: View {
                         languages
                         if isArabic || speech.wanted { phoneWrites }
                         reading
+                        notifications
                         tv
                         privacy
                         support
@@ -48,9 +50,11 @@ struct SettingsView: View {
                 .scrollContentBackground(.hidden)
                 #if DEBUG
                 .task {
-                    guard UserDefaults.standard.bool(forKey: "showEndOfPage") else { return }
+                    let d = UserDefaults.standard
+                    guard d.bool(forKey: "showEndOfPage") || d.bool(forKey: "showNoticeSettings") else { return }
                     try? await Task.sleep(for: .seconds(1))
-                    pages.scrollTo("sources", anchor: .bottom)
+                    if d.bool(forKey: "showEndOfPage") { pages.scrollTo("sources", anchor: .bottom) }
+                    else { pages.scrollTo("notifications", anchor: .top) }
                 }
                 .navigationDestination(isPresented: $showSources) { SourcesView() }
                 #endif
@@ -145,6 +149,23 @@ struct SettingsView: View {
             .padding(.vertical, 4)
             Toggle("Show original text", isOn: $showArabic).foregroundStyle(Theme.text)
         }
+    }
+
+    private var notifications: some View {
+        Section {
+            Toggle("When the translation stops", isOn: notice(.stopped)).foregroundStyle(Theme.text)
+            Toggle("Fridays at \(Notices.fridayTime)", isOn: notice(.friday)).foregroundStyle(Theme.text)
+        } header: {
+            Text("Notifications").id("notifications")
+        } footer: {
+            footer(notices.status == .denied
+                   ? "Notifications are off for Open Khutbah in the iPhone settings."
+                   : "Both are on as soon as you allow notifications. They come from your phone, not from our server.")
+        }
+    }
+
+    private func notice(_ kind: Notices.Kind) -> Binding<Bool> {
+        Binding(get: { notices.isOn(kind) }, set: { notices.turn(kind, $0) })
     }
 
     private var tv: some View {

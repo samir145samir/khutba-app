@@ -4,6 +4,7 @@ import XCTest
 /// allowed yet. Runs on the Release build, without any launch argument that
 /// changes what the app does.
 final class FirstStartTests: XCTestCase {
+    private let noticesTitle = "Wir melden uns nur, wenn es wichtig ist"
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     private func picture(_ name: String) {
@@ -41,6 +42,23 @@ final class FirstStartTests: XCTestCase {
         XCTAssertTrue(translate.waitForExistence(timeout: 10), "the start screen did not come")
         picture("4-ready")
         XCTAssertFalse(app.buttons["Nur mitlesen"].exists)
+
+        // One question after the other: the download, then the notifications.
+        let load = app.buttons["Herunterladen"].firstMatch
+        if load.waitForExistence(timeout: 5) {
+            XCTAssertFalse(app.staticTexts[noticesTitle].exists, "two questions at once")
+            press(app.buttons["Nicht jetzt"].firstMatch)
+        }
+        XCTAssertTrue(app.staticTexts[noticesTitle].waitForExistence(timeout: 10), "the card about notifications did not come")
+        XCTAssertFalse(load.exists, "two questions at once")
+        XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked before our card was read")
+        sleep(1)
+        picture("4b-notices")
+        press(app.buttons["Weiter"].firstMatch)
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Apple's question about notifications did not come")
+        picture("4c-apple-asks-notices")
+        question.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts[noticesTitle].waitForNonExistence(timeout: 5))
 
         // The first khutbah: consent, Apple's question, Do Not Disturb.
         press(translate)

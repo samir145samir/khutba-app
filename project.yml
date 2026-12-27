@@ -54,6 +54,11 @@ targets:
           NSAllowsLocalNetworking: true
         KLBackendURL: $(KL_BACKEND_URL)
         KLAppToken: $(KL_APP_TOKEN)
+    entitlements:
+      path: App/KhutbaLive.entitlements
+      properties:
+        # "Your translation has stopped" comes through Do Not Disturb (Notices.swift).
+        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.khutbalive.ios

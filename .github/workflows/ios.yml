@@ -123,6 +123,11 @@ jobs:
           shoot 31-ask-download-ar light "${L[@]}" -askDownload YES -AppleLanguages "(ar)"
           shoot 31-ask-download-tr dark "${L[@]}" -askDownload YES -AppleLanguages "(tr)" -AppleLocale tr_TR
           shoot 31-ask-download-light-de light "${L[@]}" -askDownload YES "${DE[@]}"
+          shoot 33-ask-notices-de dark "${L[@]}" -askNotices YES "${DE[@]}"
+          shoot 33-ask-notices-light-de light "${L[@]}" -askNotices YES "${DE[@]}"
+          shoot 33-ask-notices-ar light "${L[@]}" -askNotices YES -AppleLanguages "(ar)"
+          shoot 33-ask-notices-tr dark "${L[@]}" -askNotices YES -AppleLanguages "(tr)" -AppleLocale tr_TR
+          shoot 33-notice-settings-de dark "${L[@]}" -showSettings YES -showNoticeSettings YES "${DE[@]}"
           shoot 32-quiet-dark-tr dark "${L[@]}" -showState quiet -AppleLanguages "(tr)" -AppleLocale tr_TR
           shoot 32-quiet-ar light "${L[@]}" -showState quiet -AppleLanguages "(ar)"
           shoot 28-stats-question light "${L[@]}" -showStatsQuestion YES

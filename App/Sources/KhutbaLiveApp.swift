@@ -38,8 +38,21 @@ struct KhutbaLiveApp: App {
                     if onboarded { await AppTest.run(session) }
                     #endif
                 }
+                #if DEBUG
+                .task {
+                    guard let kind = UserDefaults.standard.string(forKey: "showNotice").flatMap(Notices.Kind.init) else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    Notices.shared.show(kind)
+                }
+                #endif
                 .onChange(of: phase) {
-                    if phase == .active { LocationGate.shared.refresh() }
+                    if phase == .active {
+                        LocationGate.shared.refresh()
+                        Notices.shared.withdrawShown()
+                        // Open again after iOS had closed it: the start screen says so.
+                        if !session.wantsToHost { Notices.shared.withdraw(.stopped) }
+                        Task { await Notices.shared.refresh() }
+                    }
                     if phase == .active && onboarded && !screenshotDemo {
                         Analytics.appOpened()
                         Task { await session.foreground() }
@@ -54,6 +67,7 @@ enum AppTab: Hashable { case live, library }
 /// Two screens: Live and Archive. On iOS 26 the tab bar is Liquid Glass.
 struct RootTabs: View {
     @ObservedObject private var router = Router.shared
+    @EnvironmentObject private var session: LiveSession
 
     var body: some View {
         TabView(selection: $router.tab) {
@@ -65,30 +79,43 @@ struct RootTabs: View {
                 .tag(AppTab.library)
         }
         .tint(Theme.accent)
-        .accessibilityHidden(router.askDownload)
+        .accessibilityHidden(router.question != nil)
         .overlay {
             Group {
-                if router.askDownload {
+                if let question = router.question {
                     ZStack(alignment: .bottom) {
                         Color.black.opacity(0.6).ignoresSafeArea().accessibilityHidden(true)
-                        DownloadCard(load: { answer(true) }, notNow: { answer(false) })
-                            .transition(.move(edge: .bottom))
+                        Group {
+                            switch question {
+                            case .download: DownloadCard(load: { answer(true) }, notNow: { answer(false) })
+                            case .notices: NoticesCard(next: askForNotices)
+                            }
+                        }
+                        .transition(.move(edge: .bottom))
                     }
                     .transition(.opacity)
                 }
             }
             // While the card slides away, the tabs below it can be tapped already.
-            .allowsHitTesting(router.askDownload)
+            .allowsHitTesting(router.question != nil)
         }
     }
 
     private func answer(_ yes: Bool) {
-        withAnimation(.spring(duration: 0.35)) { router.askDownload = false }
+        withAnimation(.spring(duration: 0.35)) { router.question = nil }
         // Asking iOS for the free space can take a moment: the card goes first.
         Task {
             try? await Task.sleep(for: .milliseconds(450))
             SpeechModel.shared.answer(yes)
+            // The khutbah comes first; the question comes again at the next start.
+            guard !session.following, !session.wantsToHost, !session.isDemo, let next = Router.nextQuestion else { return }
+            withAnimation(.spring(duration: 0.45)) { router.question = next }
         }
+    }
+
+    private func askForNotices() {
+        withAnimation(.spring(duration: 0.35)) { router.question = nil }
+        Task { await Notices.shared.ask() }
     }
 }
 

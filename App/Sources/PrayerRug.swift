@@ -7,6 +7,8 @@ struct PrayerRug: View {
     var loaded: Double?
     /// Ends in the page, like the map.
     var fades = false
+    /// The phone rings instead of loading: no beads (NoticesCard).
+    var bell = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
 
@@ -23,7 +25,13 @@ struct PrayerRug: View {
                 Self.place(&g, in: size)
                 drawRugs(g)
             }
-            if let loaded {
+            if bell {
+                Canvas { g, size in
+                    var g = g
+                    Self.place(&g, in: size)
+                    drawPhone(g)
+                }
+            } else if let loaded {
                 beadsAndPhone(lit: loaded * Double(Self.beads))
             } else {
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tl in
@@ -139,6 +147,7 @@ struct PrayerRug: View {
         let body = Path(roundedRect: CGRect(x: -18, y: -34, width: 36, height: 68), cornerRadius: 8.6)
         g.fill(body, with: .color(Color(white: 0.045)))
         g.stroke(body, with: .color(Color(white: 0.56)), lineWidth: 1.8)
+        if bell { drawBell(g); return }
         let sign = Path {
             if loaded == 1 {
                 $0.addLines([CGPoint(x: -9, y: 0), CGPoint(x: -3, y: 7), CGPoint(x: 9, y: -7)])
@@ -151,6 +160,28 @@ struct PrayerRug: View {
         g.stroke(sign, with: .color(Color(red: 0.19, green: 0.82, blue: 0.35)),
                  style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
     }
+
+    private func drawBell(_ g: GraphicsContext) {
+        let green = Color(red: 0.19, green: 0.82, blue: 0.35)
+        g.fill(Path {
+            $0.move(to: CGPoint(x: 0, y: -13))
+            $0.addCurve(to: CGPoint(x: -8, y: -4), control1: CGPoint(x: -5.5, y: -13), control2: CGPoint(x: -8, y: -9))
+            $0.addCurve(to: CGPoint(x: -12, y: 6.5), control1: CGPoint(x: -8, y: 2.5), control2: CGPoint(x: -10.5, y: 4))
+            $0.addLine(to: CGPoint(x: 12, y: 6.5))
+            $0.addCurve(to: CGPoint(x: 8, y: -4), control1: CGPoint(x: 10.5, y: 4), control2: CGPoint(x: 8, y: 2.5))
+            $0.addCurve(to: CGPoint(x: 0, y: -13), control1: CGPoint(x: 8, y: -9), control2: CGPoint(x: 5.5, y: -13))
+            $0.closeSubpath()
+            $0.addEllipse(in: CGRect(x: -3, y: 8, width: 6, height: 4))
+        }, with: .color(green))
+        // It rings: two arcs on each side.
+        for (radius, strength) in [(CGFloat(34), 0.9), (44, 0.4)] {
+            for middle in [0.0, 180.0] {
+                g.stroke(Path { $0.addArc(center: .zero, radius: radius, startAngle: .degrees(middle - 34),
+                                          endAngle: .degrees(middle + 34), clockwise: false) },
+                         with: .color(Theme.accent.opacity(strength)), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+            }
+        }
+    }
 }
 
 /// Asked once after the first start, over the start screen: may the phone load
@@ -158,15 +189,34 @@ struct PrayerRug: View {
 struct DownloadCard: View {
     let load: () -> Void
     let notNow: () -> Void
+
+    var body: some View {
+        RugCard(title: "Load once to translate", text: "You need this to translate khutbahs. 473 MB, once.") {
+            PrayerRug()
+        } answers: {
+            Button(action: load) { Text("Download").lineLimit(1).minimumScaleFactor(0.6) }
+                .buttonStyle(MainButton())
+            Button(action: notNow) { Text("Not now").lineLimit(1).minimumScaleFactor(0.6) }
+                .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
+        }
+    }
+}
+
+/// A question that comes up from below: picture, one sentence, one or two lines, buttons.
+struct RugCard<Picture: View, Answers: View>: View {
+    let title: LocalizedStringKey
+    let text: LocalizedStringKey
+    @ViewBuilder let picture: Picture
+    @ViewBuilder let answers: Answers
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // Very large text scrolls; both answers always stay in view below it.
+        // Very large text scrolls; the answers always stay in view below it.
         ViewThatFits(in: .vertical) {
-            VStack(spacing: 0) { question; answers }
+            VStack(spacing: 0) { question; buttons }
             VStack(spacing: 0) {
                 ScrollView { question }
-                answers
+                buttons
             }
         }
         .foregroundStyle(Theme.text)
@@ -180,16 +230,16 @@ struct DownloadCard: View {
 
     private var question: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // At the largest sizes the words need the room: the size of the download must be seen at once.
+            // At the largest sizes the words need the room: they must be seen at once.
             if typeSize < .accessibility3 {
-                PrayerRug().frame(height: typeSize.isAccessibilitySize ? 150 : 226)
+                picture.frame(height: typeSize.isAccessibilitySize ? 150 : 226)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Load once to translate")
+                Text(title)
                     .font(.title.weight(.bold))
                     .tracking(-0.3)
                     .accessibilityAddTraits(.isHeader)
-                Text("You need this to translate khutbahs. 473 MB, once.").font(.body)
+                Text(text).font(.body)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,16 +248,11 @@ struct DownloadCard: View {
         }
     }
 
-    private var answers: some View {
-        VStack(spacing: 10) {
-            Button(action: load) { Text("Download").lineLimit(1).minimumScaleFactor(0.6) }
-                .buttonStyle(MainButton())
-            Button(action: notNow) { Text("Not now").lineLimit(1).minimumScaleFactor(0.6) }
-                .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
-        }
-        // One line each, so that they leave room for the question.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(20)
+    private var buttons: some View {
+        VStack(spacing: 10) { answers }
+            // One line each, so that they leave room for the question.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(20)
     }
 }

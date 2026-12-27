@@ -584,8 +584,13 @@ final class Router: ObservableObject {
     static let shared = Router()
     @Published var tab: AppTab = UserDefaults.standard.string(forKey: "initialTab") == "library" ? .library : .live
     @Published var manuscript: String?
-    /// The question about the download lies over the tab bar too.
-    @Published var askDownload = false
+    /// Questions after the first start, one after the other. They lie over the tab bar too.
+    enum Question { case download, notices }
+    @Published var question: Question?
+
+    @MainActor static var nextQuestion: Question? {
+        SpeechModel.shared.shouldAsk ? .download : Notices.shared.shouldAsk ? .notices : nil
+    }
 
     func open(manuscript id: String) { manuscript = id; tab = .library }
 }
