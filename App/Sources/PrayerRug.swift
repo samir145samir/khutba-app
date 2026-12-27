@@ -180,7 +180,10 @@ struct DownloadCard: View {
 
     private var question: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PrayerRug().frame(height: typeSize.isAccessibilitySize ? 150 : 226)
+            // At the largest sizes the words need the room: the size of the download must be seen at once.
+            if typeSize < .accessibility3 {
+                PrayerRug().frame(height: typeSize.isAccessibilitySize ? 150 : 226)
+            }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Load once to translate")
                     .font(.title.weight(.bold))
