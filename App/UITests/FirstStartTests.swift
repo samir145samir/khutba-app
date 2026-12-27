@@ -45,10 +45,11 @@ final class FirstStartTests: XCTestCase {
 
         // One question after the other: the download, then the notifications.
         let load = app.buttons["Herunterladen"].firstMatch
-        if load.waitForExistence(timeout: 5) {
-            XCTAssertFalse(app.staticTexts[noticesTitle].exists, "two questions at once")
-            press(app.buttons["Nicht jetzt"].firstMatch)
-        }
+        XCTAssertTrue(load.waitForExistence(timeout: 10), "the card about the download did not come first")
+        XCTAssertFalse(app.staticTexts[noticesTitle].exists, "two questions at once")
+        sleep(1)
+        picture("4a-download-card")
+        press(app.buttons["Nicht jetzt"].firstMatch)
         XCTAssertTrue(app.staticTexts[noticesTitle].waitForExistence(timeout: 10), "the card about notifications did not come")
         XCTAssertFalse(load.exists, "two questions at once")
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked before our card was read")
