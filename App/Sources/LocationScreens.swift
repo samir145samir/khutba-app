@@ -28,7 +28,6 @@ struct LocationPrimerView: View {
 struct LocationOffView: View {
     let openSettings: () -> Void
     let enterCode: () -> Void
-    let sample: () -> Void
     let settings: () -> Void
 
     var body: some View {
@@ -38,9 +37,6 @@ struct LocationOffView: View {
         } details: {
             Text("Without it the app cannot find your mosque.")
                 .font(.title3).foregroundStyle(Theme.text)
-            Button(action: sample) {
-                Text("See a sample khutbah").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
-            }
         }
         .overlay(alignment: .topTrailing) {
             Button(action: settings) {

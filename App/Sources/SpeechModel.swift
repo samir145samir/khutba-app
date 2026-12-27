@@ -39,6 +39,7 @@ final class SpeechModel: ObservableObject {
     private enum Key {
         static let wanted = "phoneWrites"
         static let mobile = "speechMobileData", tested = "speechTested", slow = "speechTooSlow", tries = "speechTestTries"
+        static let asked = "speechAsked"
     }
 
     private var loader: SpeechLoader?
@@ -93,12 +94,29 @@ final class SpeechModel: ObservableObject {
 
     // MARK: The switch
 
+    /// Every phone that can write is asked once, after the first start, whether
+    /// it may load the speech recognition (size named first: App Review 4.2.3).
+    var shouldAsk: Bool {
+        #if DEBUG   // the build's tests are only asked for the picture
+        guard d.bool(forKey: "askDownload") else { return false }
+        #endif
+        return !wanted && !tooOld && !hasFiles && !d.bool(forKey: Key.asked)
+    }
+
+    func answer(_ yes: Bool) {
+        d.set(true, forKey: Key.asked)
+        if yes { turn(true) }
+    }
+
     func turn(_ on: Bool) {
         guard !frozen, on != wanted else { return }
         if on && tooWeak { state = .tooOld; return }
         if on { d.removeObject(forKey: Key.slow); d.set(0, forKey: Key.tries) }
         set(wanted: on)
         if on {
+            // Whoever agrees now may load over mobile data too. Only downloads
+            // from an older version still wait for the Wi-Fi they were promised.
+            d.set(true, forKey: Key.mobile)
             broken = [:]
             if let missing = missingSpace() { giveUp(.noSpace(missing)); return }
             step()

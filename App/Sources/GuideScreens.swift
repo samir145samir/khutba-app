@@ -158,7 +158,7 @@ struct DownloadView: View {
         case .checking: return "Your phone is being checked."
         case .ready: return "Your phone is ready."
         case .tooOld: return cannot ? "This iPhone can read along." : "Your phone was too slow."
-        default: return "Load the speech recognition once."
+        default: return "Load once to translate"
         }
     }
 
@@ -169,7 +169,7 @@ struct DownloadView: View {
         case .ready: return "It writes the khutbah itself. The sound never leaves it."
         case .tooOld: return cannot ? "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself."
                                   : "Close other apps and try again. Reading along always works."
-        default: return "Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi."
+        default: return "You need this to translate khutbahs. 473 MB, once."
         }
     }
 
@@ -491,43 +491,6 @@ struct MicOffView: View {
             Text("If someone else in the mosque translates, the text appears here by itself.")
                 .foregroundStyle(Theme.secondary)
         }
-    }
-}
-
-// MARK: - The reading language
-
-/// Only the languages, each in its own name.
-struct LanguageSheet: View {
-    @Binding var language: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List(Languages.targets) { l in
-                Button {
-                    language = l.code
-                    dismiss()
-                } label: {
-                    HStack {
-                        Text(verbatim: l.name).foregroundStyle(Theme.text)
-                        Spacer()
-                        if l.code == language { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent) }
-                    }
-                    .font(.title3)
-                    .frame(minHeight: 40)
-                    .contentShape(Rectangle())
-                }
-                .listRowBackground(Theme.background)
-                .listRowSeparatorTint(Theme.hairline)
-                .accessibilityAddTraits(l.code == language ? .isSelected : [])
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .navigationTitle("Read in")
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.large])
     }
 }
 

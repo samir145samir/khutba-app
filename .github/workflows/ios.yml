@@ -119,7 +119,9 @@ jobs:
           DE=(-AppleLanguages "(de)" -AppleLocale de_DE)
           shoot 30-end light "${L[@]}" -showState reading -showEnd YES
           shoot 30-end-dark-de dark "${L[@]}" -showState reading -showEnd YES "${DE[@]}"
-          shoot 31-language-dark-de dark "${L[@]}" -showLanguage YES "${DE[@]}"
+          shoot 31-ask-download-de dark "${L[@]}" -askDownload YES "${DE[@]}"
+          shoot 31-ask-download-ar light "${L[@]}" -askDownload YES -AppleLanguages "(ar)"
+          shoot 31-ask-download-tr dark "${L[@]}" -askDownload YES -AppleLanguages "(tr)" -AppleLocale tr_TR
           shoot 32-quiet-dark-tr dark "${L[@]}" -showState quiet -AppleLanguages "(tr)" -AppleLocale tr_TR
           shoot 32-quiet-ar light "${L[@]}" -showState quiet -AppleLanguages "(ar)"
           shoot 28-stats-question light "${L[@]}" -showStatsQuestion YES
@@ -191,11 +193,11 @@ jobs:
           sleep 8
           xcrun simctl io "$UDID" screenshot screenshots/09-manuscript.png
           # App in German and in Arabic (right to left).
-          for L in de ar; do
+          for LANG2 in de ar; do
             xcrun simctl terminate "$UDID" "$BID" || true
-            xcrun simctl launch "$UDID" "$BID" -screenshotDemo -AppleLanguages "($L)"
+            xcrun simctl launch "$UDID" "$BID" -screenshotDemo -AppleLanguages "($LANG2)"
             sleep 5
-            xcrun simctl io "$UDID" screenshot screenshots/11-ui-$L.png
+            xcrun simctl io "$UDID" screenshot screenshots/11-ui-$LANG2.png
           done
 
           # After the end: saved, summary on its way, without internet, too short.
