@@ -32,7 +32,7 @@ struct KhutbaLiveApp: App {
                 }
                 .task(id: onboarded) {
                     if screenshotDemo { session.loadDemoInstantly(); return }
-                    if onboarded { Analytics.appOpened(); await session.start() }
+                    if onboarded { SpeechModel.shared.loadByItself(); Analytics.appOpened(); await session.start() }
                     #if DEBUG
                     if let state = UserDefaults.standard.string(forKey: "showState") { session.show(state: state) }
                     if onboarded { await AppTest.run(session) }

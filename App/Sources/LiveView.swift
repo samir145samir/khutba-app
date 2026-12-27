@@ -19,7 +19,6 @@ struct LiveView: View {
     @ObservedObject private var speech = SpeechModel.shared
     @State private var showCode = false
     @State private var showTextSize = false
-    @State private var showLanguage = false
     @State private var showReport = false
     @State private var askToEnd = false
     /// "Do Not Disturb", once after every start.
@@ -51,7 +50,7 @@ struct LiveView: View {
             } else if noLocation {
                 if gate.undecided { LocationPrimerView { gate.ask() } }
                 else {
-                    LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true }, sample: playSample,
+                    LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true },
                                     settings: { showSettings = true })
                 }
             } else if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
@@ -92,7 +91,6 @@ struct LiveView: View {
             if UserDefaults.standard.bool(forKey: "showCode") { showCode = true }
             if UserDefaults.standard.bool(forKey: "showTV") { showTV = true }
             if UserDefaults.standard.bool(forKey: "showStatsQuestion") { askStats = true }
-            if UserDefaults.standard.bool(forKey: "showLanguage") { showLanguage = true }
             if UserDefaults.standard.bool(forKey: "showReport") { showReport = true }
             if UserDefaults.standard.bool(forKey: "showEnd") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { askToEnd = true }
@@ -109,9 +107,6 @@ struct LiveView: View {
             Task { await session.restart() }
         }) { SettingsView() }
         .sheet(isPresented: $showCode) { CodeView() }
-        .sheet(isPresented: $showLanguage) {
-            LanguageSheet(language: Binding(get: { targetLang }, set: { targetLang = $0; session.changeLanguage() }))
-        }
         .sheet(isPresented: $showReport) {
             ReportView(session: session.sessionID ?? "", lang: targetLang, sentences: session.lastSentences,
                        hide: session.wantsToHost ? nil : { session.hide() })
@@ -128,11 +123,6 @@ struct LiveView: View {
                 if session.isRunning { session.readAlong() }
             })
         }
-    }
-
-    private func playSample() {
-        UserDefaults.standard.set(true, forKey: "demoMode")
-        Task { await session.restart() }
     }
 
     private func leaveSaved() {
@@ -215,23 +205,6 @@ struct LiveView: View {
                 .disabled(session.closed && !session.isRunning)
                 .opacity(session.closed && !session.isRunning ? 0.35 : 1)
 
-            Button { showLanguage = true } label: {
-                Text("\(Languages.target(targetLang).name) · ") + Text("Change").underline()
-            }
-            .font(.subheadline)
-            .foregroundStyle(Theme.text)
-            .frame(minHeight: 44)
-            .padding(.top, 14)
-
-            if session.closed && !session.isRunning {
-                quietButton("See a sample khutbah", playSample)
-            }
-            // Before Friday, at home: that is when it should be loaded.
-            if !session.isRunning {
-                if !isArabic { quietButton("Khutbah language: \(Languages.source(sourceLang).name)") { showSettings = true } }
-                else if !speech.phoneWrites { downloadLine }
-            }
-
             Spacer(minLength: 12)
             if let f = session.finished, f.manuscript == nil, let why = reasonText(f.reason) {
                 (Text(why) + Text(verbatim: " ") + Text("No text arrived, so nothing was saved."))
@@ -242,23 +215,6 @@ struct LiveView: View {
             }
             if let p = session.problem { problemNote(p).padding(.top, 12) }
             Spacer(minLength: 12)
-        }
-    }
-
-    private func quietButton(_ text: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Text(text).underline().multilineTextAlignment(.center) }
-            .font(.subheadline)
-            .foregroundStyle(Theme.text)
-            .frame(minHeight: 44)
-            .padding(.horizontal, 32)
-    }
-
-    @ViewBuilder private var downloadLine: some View {
-        switch speech.state {
-        case .tooOld where speech.tooWeak: quietButton("This iPhone can only read along") { showDownload = true }
-        case .loading(let mb): quietButton("Download: \(mb) of 473 MB") { showDownload = true }
-        case .waitingForWiFi, .waitingForInternet, .checking: quietButton("The download is not finished yet") { showDownload = true }
-        default: quietButton("To translate yourself, load 473 MB once") { showDownload = true }
         }
     }
 

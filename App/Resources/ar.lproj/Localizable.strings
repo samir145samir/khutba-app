@@ -140,6 +140,7 @@
 "%lld phones" = "%lld هاتفًا";
 "We need your location." = "نحتاج إلى موقعك.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "ليشترك كل من في مسجدك في ترجمة واحدة. هكذا يبقى التطبيق مجانيًا.";
+"Your phone also loads its speech recognition once: 473 MB, only over Wi-Fi." = "ينزّل هاتفك أيضًا ميزة التعرّف على الكلام مرة واحدة: 473 ميغابايت، عبر الواي فاي فقط.";
 "Only while you use the app." = "فقط أثناء استخدامك للتطبيق.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[الخصوصية](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[سياسة الخصوصية](https://openkhutbah.com/privacy)";
@@ -150,7 +151,6 @@
 "Back" = "رجوع";
 "Without it your phone cannot hear the imam." = "من دون الميكروفون لا يستطيع هاتفك سماع الإمام.";
 "If someone else in the mosque translates, the text appears here by itself." = "إذا كان شخص آخر في المسجد يترجم، يظهر النص هنا تلقائيًا.";
-"Read in" = "لغة القراءة";
 "Your phone is listening." = "هاتفك يستمع.";
 "The text comes as soon as the imam speaks." = "يظهر النص حالما يتكلم الإمام.";
 "No khutbah heard yet." = "لم تُسمع خطبة بعد.";
@@ -191,11 +191,6 @@
 "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "الصوت غير واضح، وقد يحتوي النص على أخطاء. يرجى تقريب الهاتف من مكبر الصوت.";
 "The sound is unclear, so the text may contain mistakes." = "الصوت غير واضح، وقد يحتوي النص على أخطاء.";
 "Khutbahs are translated on Fridays" = "تُترجَم الخطب يوم الجمعة";
-"See a sample khutbah" = "شاهد خطبة تجريبية";
-"This iPhone can only read along" = "هذا الآيفون يتيح المتابعة فقط";
-"Download: %lld of 473 MB" = "التنزيل: %lld من 473 ميغابايت";
-"The download is not finished yet" = "لم يكتمل التنزيل بعد";
-"To translate yourself, load 473 MB once" = "للترجمة بنفسك نزّل 473 ميغابايت مرة واحدة";
 "Load the speech recognition once." = "نزّل التعرّف على الكلام مرة واحدة.";
 "Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi." = "عندها يكتب هاتفك الخطبة بنفسه ولا يغادره الصوت أبدًا. 473 ميغابايت، ويُفضَّل في البيت عبر Wi-Fi.";
 "Reading along works without it." = "المتابعة ممكنة بدونه.";
@@ -210,7 +205,6 @@
 "Open the app once more after the download." = "افتح التطبيق مرة أخرى بعد التنزيل.";
 "After 90 minutes your phone stopped listening." = "توقف هاتفك عن الاستماع بعد 90 دقيقة.";
 "Khutbah language" = "لغة الخطبة";
-"Khutbah language: %@" = "لغة الخطبة: %@";
 "We do not store the sound. Everyone in the mosque can read the text." = "لا نحتفظ بالصوت، ويمكن لكل من في المسجد قراءة النص.";
 "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text." = "ينتقل الصوت عبر خادمنا إلى OpenAI في الولايات المتحدة وإلى Cloudflare، وهناك يُكتب النص ويُترجم.";
 "This is for Arabic. For a khutbah in another language, choose it in Settings." = "هذا للعربية. إذا كانت الخطبة بلغة أخرى فاخترها في الإعدادات.";

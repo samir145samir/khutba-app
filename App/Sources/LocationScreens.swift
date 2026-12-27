@@ -13,6 +13,11 @@ struct LocationPrimerView: View {
         } details: {
             Text("So everyone in your mosque can share one translation. That keeps the app free.")
                 .font(.title3).foregroundStyle(Theme.text)
+            // Apple wants the size named before the download (guideline 4.2.3).
+            if !SpeechModel.shared.tooWeak {
+                Text("Your phone also loads its speech recognition once: 473 MB, only over Wi-Fi.")
+                    .foregroundStyle(Theme.text)
+            }
             (Text("Only while you use the app.") + Text(verbatim: " ")
                 + Text("[Privacy](https://openkhutbah.com/privacy)").underline())
                 .foregroundStyle(Theme.secondary)
@@ -28,7 +33,6 @@ struct LocationPrimerView: View {
 struct LocationOffView: View {
     let openSettings: () -> Void
     let enterCode: () -> Void
-    let sample: () -> Void
     let settings: () -> Void
 
     var body: some View {
@@ -38,9 +42,6 @@ struct LocationOffView: View {
         } details: {
             Text("Without it the app cannot find your mosque.")
                 .font(.title3).foregroundStyle(Theme.text)
-            Button(action: sample) {
-                Text("See a sample khutbah").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
-            }
         }
         .overlay(alignment: .topTrailing) {
             Button(action: settings) {

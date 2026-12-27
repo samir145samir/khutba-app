@@ -140,6 +140,7 @@
 "%lld phones" = "%lld telefon";
 "We need your location." = "Konumuna ihtiyacımız var.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "Camindeki herkes tek bir çeviriyi paylaşsın diye. Uygulama böylece ücretsiz kalır.";
+"Your phone also loads its speech recognition once: 473 MB, only over Wi-Fi." = "Telefonun ayrıca konuşma tanımayı bir kez indirir: 473 MB, yalnızca Wi-Fi ile.";
 "Only while you use the app." = "Yalnızca uygulamayı kullanırken.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[Gizlilik](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[Gizlilik politikası](https://openkhutbah.com/privacy)";
@@ -150,7 +151,6 @@
 "Back" = "Geri";
 "Without it your phone cannot hear the imam." = "Mikrofon olmadan telefonun imamı duyamaz.";
 "If someone else in the mosque translates, the text appears here by itself." = "Camide başka biri çeviriyorsa metin burada kendiliğinden görünür.";
-"Read in" = "Okuma dili";
 "Your phone is listening." = "Telefonun dinliyor.";
 "The text comes as soon as the imam speaks." = "İmam konuşur konuşmaz metin gelir.";
 "No khutbah heard yet." = "Henüz hutbe duyulmadı.";
@@ -191,11 +191,6 @@
 "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "Ses net değil, metinde hatalar olabilir. Lütfen telefonu bir hoparlöre yaklaştır.";
 "The sound is unclear, so the text may contain mistakes." = "Ses net değil, metinde hatalar olabilir.";
 "Khutbahs are translated on Fridays" = "Hutbeler cuma günleri çevrilir";
-"See a sample khutbah" = "Örnek bir hutbeye bak";
-"This iPhone can only read along" = "Bu iPhone yalnızca takip edebilir";
-"Download: %lld of 473 MB" = "İndirme: %lld / 473 MB";
-"The download is not finished yet" = "İndirme henüz bitmedi";
-"To translate yourself, load 473 MB once" = "Kendin çevirmek için bir kez 473 MB indir";
 "Load the speech recognition once." = "Konuşma tanımayı bir kez indir.";
 "Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi." = "Böylece telefonun hutbeyi kendisi yazar ve ses telefondan hiç çıkmaz. 473 MB, en iyisi evde Wi-Fi ile.";
 "Reading along works without it." = "Takip etmek için gerekmez.";
@@ -210,7 +205,6 @@
 "Open the app once more after the download." = "İndirmeden sonra uygulamayı bir kez daha aç.";
 "After 90 minutes your phone stopped listening." = "Telefonun 90 dakika sonra dinlemeyi bıraktı.";
 "Khutbah language" = "Hutbe dili";
-"Khutbah language: %@" = "Hutbe dili: %@";
 "We do not store the sound. Everyone in the mosque can read the text." = "Sesi saklamayız. Metni camideki herkes okuyabilir.";
 "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text." = "Ses, sunucumuz üzerinden ABD'deki OpenAI'ye ve Cloudflare'e gider. Çevrilen metin orada oluşur.";
 "This is for Arabic. For a khutbah in another language, choose it in Settings." = "Bu Arapça içindir. Hutbe başka bir dildeyse onu Ayarlar’dan seç.";

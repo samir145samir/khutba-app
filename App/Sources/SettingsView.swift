@@ -88,7 +88,7 @@ struct SettingsView: View {
 
     private var phoneWrites: some View {
         Section {
-            Toggle(isOn: Binding(get: { speech.wanted }, set: { speech.turn($0) })) {
+            Toggle(isOn: Binding(get: { speech.wanted }, set: { speech.choose($0) })) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Your phone writes the text")
                         .foregroundStyle(speech.state == .tooOld && speech.tooWeak ? Theme.tertiary : Theme.text)
