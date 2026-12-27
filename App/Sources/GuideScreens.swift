@@ -130,7 +130,7 @@ struct DownloadView: View {
             Theme.background.ignoresSafeArea()
             GlowLight(raised: true)
             GuideScreen(title: title, button: button, action: act, second: second, secondAction: secondAct) {
-                Color.clear
+                if speech.state == .tooOld { Color.clear } else { PrayerRug(loaded: loaded, fades: true) }
             } details: {
                 Text(words).font(.title3).foregroundStyle(Theme.text)
                 if case .loading(let mb) = speech.state {
@@ -145,6 +145,16 @@ struct DownloadView: View {
                     Text("This is for Arabic. For a khutbah in another language, choose it in Settings.").foregroundStyle(Theme.secondary)
                 }
             }
+        }
+    }
+
+    /// For the prayer beads. Nil before the download has begun.
+    private var loaded: Double? {
+        switch speech.state {
+        case .loading(let mb): return min(0.99, Double(mb) / Double(SpeechModel.megabytes))
+        case .checking, .ready: return 1
+        case .off: return nil
+        default: return 0
         }
     }
 
@@ -574,6 +584,8 @@ final class Router: ObservableObject {
     static let shared = Router()
     @Published var tab: AppTab = UserDefaults.standard.string(forKey: "initialTab") == "library" ? .library : .live
     @Published var manuscript: String?
+    /// The question about the download lies over the tab bar too.
+    @Published var askDownload = false
 
     func open(manuscript id: String) { manuscript = id; tab = .library }
 }
