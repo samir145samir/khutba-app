@@ -11,16 +11,17 @@ routes = [
 
 # Secrets (set with `npx wrangler secret put NAME`):
 #   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password),
+#   CARE_KEY (numbers and reports, only to read: /v1/care),
 #   NTFY_TOPIC (push messages to the owner, see src/notify.ts),
 #   OPERATOR (imprint: "name|street|town")
 
 # Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
 # Groq: base URLs https://api.groq.com/openai/v1, models
 # whisper-large-v3-turbo and openai/gpt-oss-120b.
-# Friday 19:00 UTC (20:00 in Berlin in winter, 21:00 in summer): push report.
+# Every 15 minutes, every day: self-check. The same run sends the messages kept
+# back at night (from 07:00) and the evening report (20:00, both Berlin time).
 [triggers]
-# Every 15 minutes around Friday prayer (08:00-15:00 UTC): self-check.
-crons = ["0 19 * * 5", "*/15 8-14 * * 5"]
+crons = ["*/15 * * * *"]
 
 # Landing page (public/). Static files are served before the worker runs.
 [assets]

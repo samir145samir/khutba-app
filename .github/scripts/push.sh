@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: push.sh TITLE MESSAGE [LINK] - sends an urgent message to the owner
+# Usage: push.sh TITLE MESSAGE [LINK] - sends a message to the owner (ICON: 🚨)
 # via the Telegram bot (TELEGRAM_BOT_TOKEN) or ntfy (NTFY_TOPIC, NTFY_TOKEN).
 title="$1"; message="$2"; link="${3:-}"
 if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
@@ -10,9 +10,9 @@ c=[u["message"]["chat"]["id"] for u in r if u.get("message",{}).get("chat",{}).g
 print(c[0] if c else "")')}"
   [ -z "$chat" ] && { echo "no Telegram chat yet (send /start to the bot)"; exit 0; }
   python3 - "$chat" "$title" "$message" "$link" > /tmp/tg.json <<'PY'
-import json,sys
+import json,os,sys
 chat,title,msg,link=sys.argv[1:5]
-b={"chat_id":chat,"text":f"🚨 <b>{title}</b>\n{msg}","parse_mode":"HTML"}
+b={"chat_id":chat,"text":f"{os.environ.get('ICON') or '🚨'} <b>{title}</b>\n{msg}","parse_mode":"HTML"}
 if link: b["reply_markup"]={"inline_keyboard":[[{"text":"Öffnen","url":link}]]}
 print(json.dumps(b))
 PY

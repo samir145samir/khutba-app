@@ -82,7 +82,7 @@
  "p1alt": [
   "Die App zeigt eine Beispiel-Khutba: oben der arabische Satz, darunter die deutsche Übersetzung",
   "The app shows a sample khutbah: the Arabic sentence with the English translation below it",
-  "Uygulama örnek bir hutbe gösteriyor: üstte Arapça cümle, altında çevirisi"
+  "Uygulama örnek bir hutbe gösteriyor: üstte Arapça cümle, altında Türkçe çevirisi"
  ],
  "p1": [
   "Live übersetzt.",
@@ -110,9 +110,9 @@
   "Hutbe başlayınca Çevir’e dokun. Hesap gerekmez."
  ],
  "p3alt": [
-  "Archiv der App mit gespeicherten Khutbas",
-  "Archive of the app with saved khutbahs",
-  "Kaydedilmiş hutbelerle uygulamanın arşivi"
+  "Archiv der App: drei Khutbas mit Thema, Datum und Moschee",
+  "Archive of the app: three khutbahs with topic, date and mosque",
+  "Uygulamanın arşivi: konusu, tarihi ve camisiyle üç hutbe"
  ],
  "p3": [
   "Dein Archiv.",

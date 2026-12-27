@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { notify } from "../src/notify.ts";
+import { notify, sendHeld } from "../src/notify.ts";
 
 function memory() {
   const m = new Map<string, unknown>();
-  return { get: async <T>(k: string) => m.get(k) as T | undefined, put: async (k: string, v: unknown) => { m.set(k, v); } };
+  return { get: async <T>(k: string) => m.get(k) as T | undefined, put: async (k: string, v: unknown) => { if (v === undefined) throw new TypeError("put() called with undefined value."); m.set(k, v); } };
 }
 
 test("notify: sends once per cooldown, nothing without a topic", async () => {
@@ -64,4 +64,29 @@ test("notify: once ever is sent once, and a failed message is not swallowed", as
     assert.equal(await notify(env, st, f), true);           // ... but soon
     assert.equal(calls, 3);
   } finally { globalThis.fetch = orig; }
+});
+
+test("notify: what is not urgent waits at night and comes as one message in the morning", async () => {
+  const orig = globalThis.fetch, now = Date.now;
+  const sent: any[] = [];
+  let up = true;
+  globalThis.fetch = (async (_u: string, init: any) => { if (up) sent.push(JSON.parse(init.body)); return new Response("{}", { status: up ? 200 : 500 }); }) as any;
+  const at = (t: string) => { Date.now = () => Date.parse(t); };
+  try {
+    const st = memory(), env = { NTFY_TOPIC: "t" } as any;
+    at("2026-12-27T23:30:00Z"); // 00:30 in Berlin
+    await notify(env, st, { key: "a", title: "Neue Moschee", message: "Köln" });
+    await notify(env, st, { key: "a", title: "Neue Moschee", message: "Köln" });   // cooldown
+    await notify(env, st, { key: "b", title: "Langsam", message: "3×", priority: 4 });
+    assert.equal(sent.length, 0);
+    assert.equal(await notify(env, st, { key: "c", title: "Störung", message: "x", priority: 5 }), true);
+    await sendHeld(env, st);
+    assert.equal(sent.length, 1);                            // still night
+    at("2026-12-28T06:00:00Z"); // 07:00
+    up = false; await sendHeld(env, st); up = true;          // not delivered: kept
+    await sendHeld(env, st); await sendHeld(env, st);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[1].title, "Heute Nacht");
+    assert.equal(sent[1].message, "• Neue Moschee: Köln\n• Langsam: 3×");
+  } finally { globalThis.fetch = orig; Date.now = now; }
 });
