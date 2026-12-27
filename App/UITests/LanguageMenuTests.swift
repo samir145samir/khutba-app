@@ -1,7 +1,7 @@
 import XCTest
 
 /// The languages can be scrolled while the screen behind them changes: a
-/// running download draws it anew several times a second. Debug build.
+/// running download draws it anew with every megabyte. Debug build.
 final class LanguageMenuTests: XCTestCase {
     private func picture(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -29,9 +29,12 @@ final class LanguageMenuTests: XCTestCase {
             let start = from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)))
         }
-        sleep(2)   // the download goes on; the menu must stay where it is
-        picture("\(name)-2-scrolled")
         XCTAssertTrue(last.exists && last.isHittable, "\(name): the last language cannot be reached")
+        let before = last.frame
+        sleep(5)   // the download goes on; the menu must stay where it is
+        picture("\(name)-2-scrolled")
+        XCTAssertTrue(last.exists && last.isHittable, "\(name): the menu jumped back")
+        XCTAssertEqual(last.frame.midY, before.midY, accuracy: 2, "\(name): the menu moved")
         last.tap()
         sleep(1)
         picture("\(name)-3-chosen")

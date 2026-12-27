@@ -457,7 +457,8 @@ final class SpeechModel: ObservableObject {
         case "loading": state = .loading(210)
         case "counting":   // a download that runs, for LanguageMenuTests
             state = .loading(0)
-            Task { for mb in 1...Self.megabytes { try? await Task.sleep(for: .milliseconds(250)); state = .loading(mb) } }
+            // Slow enough for the test, which waits until the screen rests.
+            Task { while true { for mb in 1..<Self.megabytes { try? await Task.sleep(for: .milliseconds(1500)); state = .loading(mb) } } }
         case "wifi": state = .waitingForWiFi
         case "offline": state = .waitingForInternet
         case "checking": state = .checking

@@ -8,8 +8,8 @@ jobs:
   test:
     strategy:
       fail-fast: false
-      matrix: { screens: [new, old] }
-    runs-on: macos-15
+      matrix: { screens: [new, old], machine: [macos-15, macos-26] }
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,10 @@ jobs:
             -destination "id=$UDID" -resultBundlePath out.xcresult -derivedDataPath build/ui \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -80
       - if: always()
-        run: mkdir -p att; xcrun xcresulttool export attachments --path out.xcresult --output-path att || true
+        run: |
+          mkdir -p att; xcrun xcresulttool export attachments --path out.xcresult --output-path att || true
+          cat att/manifest.json | tr -d '\n ' | sed 's/^/MANIFEST /'; echo
+          for f in att/*.png att/*.jpeg att/*.heic; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 45 -Z 700 "$f" --out s.jpg >/dev/null; echo "PIC $(basename $f) $(base64 < s.jpg | tr -d '\n')"; done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "menu-${{ matrix.screens }}", path: att }
+        with: { name: "menu-${{ matrix.screens }}-${{ matrix.machine }}", path: att }
