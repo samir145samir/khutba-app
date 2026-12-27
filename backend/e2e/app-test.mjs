@@ -82,8 +82,9 @@ http.createServer(async (q, s) => {
     const at = body.indexOf("RIFF"), len = body.readUInt32LE(at + 40);
     return s.end(JSON.stringify({ text: hear(body.subarray(at + 44, at + 44 + len)).map((n) => spell(n) + (endsSentence(n) ? "." : "")).join(" ") }));
   }
-  const user = JSON.parse(JSON.parse(body).messages[1].content);
-  const answer = (o) => s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(o) } }] }));
+  const answer = (o) => s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(o) } }] })), said = JSON.parse(body).messages;
+  if (said[0].content.startsWith("You summarize")) return answer({ title: "Test", summary: "Test.", keyPoints: [] });
+  const user = JSON.parse(said[1].content);
   if (Array.isArray(user)) return answer({ t: user.map((x) => `T ${x.en}`) });
   const pieces = user.pending.split(".").map((x) => x.trim());
   let rest = pieces.pop();

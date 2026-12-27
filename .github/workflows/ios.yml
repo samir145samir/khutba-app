@@ -214,7 +214,7 @@ jobs:
           shoot 51-sources-de light "${L[@]}" -showSettings YES -showSources YES "${DE[@]}"
           shoot 51-sources-dark dark "${L[@]}" -showSettings YES -showSources YES
           shoot 52-settings-end-de light "${L[@]}" -showSettings YES -showEndOfPage YES -agreedLevel 2 "${DE[@]}"
-          shoot 53-archive-end-de light "${L[@]}" -initialTab library -openFirstManuscript YES -showEndOfPage YES "${DE[@]}"
+          shoot 53-archive-end-de light "${L[@]}" -initialTab library -openFirstManuscript YES -showEndOfPage YES -agreedLevel 0 "${DE[@]}"   # 0: the app keeps the level of the picture before
           for S in paused removed; do shoot "54-$S-de" light "${L[@]}" -showState $S "${DE[@]}"; done
 
           # The phone writes the text itself: settings, status, consent, saved.
@@ -330,13 +330,17 @@ jobs:
           path: KhutbaLive-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: screenshots
           path: screenshots
 
+      # Also after a failed test: the pictures help to find out why.
       - name: Publish screenshots and IPA to the ci-output branch
+        if: ${{ !cancelled() }}
         run: |
-          mkdir -p /tmp/out && cp screenshots/*.png KhutbaLive-unsigned.ipa /tmp/out/ && cp screenshots/*.pdf /tmp/out/ 2>/dev/null || true
+          mkdir -p /tmp/out && cp screenshots/*.png /tmp/out/
+          cp KhutbaLive-unsigned.ipa screenshots/*.pdf /tmp/out/ 2>/dev/null || true
           echo "${GITHUB_SHA}" > /tmp/out/COMMIT
           cd /tmp/out
           git init -q -b ci-output
