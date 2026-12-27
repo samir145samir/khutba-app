@@ -1,6 +1,8 @@
 name: Uptime check
 
-# Every 15 minutes: is openkhutbah.com answering? If not, a push message
+# Is openkhutbah.com answering? Only the second watcher: GitHub starts this
+# every few hours, not every 15 minutes. UptimeRobot looks every 5 minutes,
+# and the server checks itself (backend/src/index.ts). If not, a push message
 # goes to the owner (Telegram bot or ntfy, same as the server's messages).
 on:
   schedule:

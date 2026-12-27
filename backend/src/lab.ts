@@ -94,7 +94,7 @@ export async function lab(request: Request, env: Env & { AI?: any }, action: str
   if (action === "ping" && request.method === "POST") {
     const mem = new Map<string, unknown>();
     const ok = await notify(env, { get: async (k: string) => mem.get(k) as any, put: async (k: string, v: unknown) => { mem.set(k, v); } },
-      { key: "ping", title: "Open Khutbah ist verbunden", message: "Ab jetzt bekommst du hier Fehler, Budget-Warnungen, neue Moscheen, Testläufe und den Freitagsbericht.", priority: 5, cooldownMin: 0, tags: ["tada"], click: "https://openkhutbah.com/admin" });
+      { key: "ping", title: "Open Khutbah ist verbunden", message: "Ab jetzt bekommst du hier Fehler, Budget-Warnungen, neue Moscheen, Testläufe und abends die Zahlen des Tages. Mit /heute, /woche, /kosten und /stand kannst du selbst nachsehen.", priority: 5, cooldownMin: 0, tags: ["tada"], click: "https://openkhutbah.com/admin" });
     return json({ ok });
   }
   // Sends one push message to a given topic (checks the path to ntfy from the server).

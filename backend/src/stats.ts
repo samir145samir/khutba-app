@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
 import { distanceMeters, JOIN_RADIUS_M } from "./directory";
-import { notify, dashboardURL } from "./notify";
+import { notify, sendHeld, dashboardURL } from "./notify";
 
 /** Counted under errors, but nothing is broken. */
 const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok", "unclear_sound"]);
@@ -102,7 +102,9 @@ export class Stats extends DurableObject<Env> {
       case "mosque": return json(await this.mosqueReport(url.searchParams.get("id") ?? ""));
       case "trace": return this.addTrace(body);
       case "trace-get": return json(await this.getTrace(url.searchParams.get("code") ?? ""));
-      case "summary": return json(await this.fridaySummary(url.searchParams.get("send") === "1"));
+      case "summary": return json(await this.daySummary(Number(url.searchParams.get("usd")) || 0));
+      case "check": return this.checked(body);
+      case "held": await sendHeld(this.env, this.ctx.storage); return json({ ok: true });
       case "mosque-of": {
         const m = await this.ctx.storage.get<{ m: string }>(`sm:${url.searchParams.get("session") ?? ""}`);
         return json({ mosque: m?.m ?? null });
@@ -474,26 +476,50 @@ export class Stats extends DurableObject<Env> {
     return { found: true, meta, entries: [...lines.values()] };
   }
 
-  /** Friday evening: one message with the day's numbers. */
-  private async fridaySummary(send: boolean) {
-    const d = dayKey();
+  /** In the evening: one message with the day's numbers, if there was a
+   *  khutbah. On Fridays also if there was none. */
+  private async daySummary(usd: number) {
+    const d = dayKey(), friday = new Date().getUTCDay() === 5;
     const a = { ...emptyDay(), ...((await this.ctx.storage.get<DayAgg>(`a:${d}`)) ?? {}) };
+    const used = a.readers > 0 || a.sessions > 0;
+    if (!used && !friday) return { sent: false };
     const mosques = a.ev.mosques_active ?? 0;
     const errors = Object.entries(a.err).filter(([k]) => !NO_FAULT.has(k)).reduce((x, [, n]) => x + n, 0);
     const langs = Object.entries(a.lang).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k]) => k).join(", ");
-    const lat = a.latN ? (a.latSum / a.latN / 1000).toFixed(1) : "–";
-    const text = a.readers || a.sessions
-      ? `${a.readers} Leser in ${mosques} Moschee${mosques === 1 ? "" : "n"} · ${a.sessions} Khutba${a.sessions === 1 ? "" : "s"} · ${Math.round(a.audioSec / 60)} Min. Audio\n`
-        + `Sprachen: ${langs || "–"} · Ø ${lat} s bis zum Text · Fehler: ${errors}`
+    const lat = a.latN ? (a.latSum / a.latN / 1000).toFixed(1).replace(".", ",") : "–";
+    const text = used
+      ? `${a.readers} Leser in ${mosques} Moschee${mosques === 1 ? "" : "n"} · ${a.sessions} Khutba${a.sessions === 1 ? "" : "s"} · ${Math.round(a.audioSec / 60)} Min. übersetzt\n`
+        + `Sprachen: ${langs || "–"} · Ø ${lat} s bis zum Text\n`
+        + `Fehler: ${errors} · Kosten: ${usd.toFixed(2).replace(".", ",")} $`
         + (a.err.stt_fallback ? ` · ${a.err.stt_fallback}× Whisper-Ersatz` : "") + (a.err.bad_sound ? ` · ${a.err.bad_sound}× Ton zu schlecht` : "")
       : "Heute keine Khutba über Open Khutbah.";
-    if (send) {
+    const sent = await notify(this.env, this.ctx.storage, {
+      key: `summary:${d}`, cooldownMin: Infinity, priority: 2, tags: ["bar_chart"],
+      title: friday ? "Freitagsbericht" : "Tagesbericht", message: text, click: dashboardURL(this.env),
+    });
+    return { sent };
+  }
+
+  /** The self-check's result (index.ts): tells the owner once when something
+   *  breaks, again every 3 hours while it stays broken, and when it is over. */
+  private async checked(b: any): Promise<Response> {
+    const broken: string[] = Array.isArray(b?.broken) ? b.broken.filter((x: unknown) => typeof x === "string") : [];
+    const since = await this.ctx.storage.get<number>("broken-since");
+    if (broken.length) {
+      const start = since ?? Date.now();
+      if (!since) await this.ctx.storage.put("broken-since", start);
       await notify(this.env, this.ctx.storage, {
-        key: `summary:${d}`, cooldownMin: Infinity, priority: 2, tags: ["bar_chart"],
-        title: "Freitagsbericht", message: text, click: dashboardURL(this.env),
+        key: `selfcheck:${start}`, cooldownMin: 180, priority: 5, tags: ["rotating_light"], title: "Störung",
+        message: `Funktioniert gerade nicht: ${broken.join(", ")}.`, click: dashboardURL(this.env),
+      });
+    } else if (since) {
+      await this.ctx.storage.delete("broken-since");
+      await notify(this.env, this.ctx.storage, {
+        key: `selfcheck-over:${since}`, cooldownMin: Infinity, priority: 4, tags: ["white_check_mark"], title: "Störung vorbei",
+        message: `Alles läuft wieder. Dauer: etwa ${Math.max(15, Math.round((Date.now() - since) / 60_000))} Minuten.`, click: dashboardURL(this.env),
       });
     }
-    return { text };
+    return json({ ok: true });
   }
 
   // MARK: Reading

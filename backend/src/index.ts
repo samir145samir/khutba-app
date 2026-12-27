@@ -15,6 +15,8 @@
  *   POST /v1/screen              { lat, lon } -> fixed code for the TV of this mosque
  *   POST /v1/report              { session, reason, note, lang } report a khutbah
  *   POST /v1/admin/...           the owner: open a day, stop, remove a khutbah
+ *   GET  /v1/care                numbers and reports, only to read (CARE_KEY)
+ *   POST /telegram               the owner's bot: /heute, /woche ... (telegram.ts)
  *   POST /v1/event               anonymous app event (opened, saved, feedback)
  *   GET  /v1/public, /stats      public numbers; /m/:id mosque report; /admin dashboard
  *
@@ -28,7 +30,9 @@ export { Stats } from "./stats";
 import { livePage, messagePage, siteLang, LANGS } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { lab, labKeyOk } from "./lab";
-import { notify, dashboardURL } from "./notify";
+import { notify, berlinHour, dashboardURL } from "./notify";
+import { onTelegram } from "./telegram";
+import { careData } from "./care";
 import { imprintPage, privacyPage, sourcesPage, supportPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
@@ -52,11 +56,16 @@ function sameSecret(a: string, b: string): boolean {
 const SESSION_PATH = /^\/v1\/session\/([a-z0-9-]{1,64})\/(ws|audio|text|end|state|summary|testmark)$/;
 
 export default {
-  /** Cron (wrangler.toml): Friday evening report as a push message. */
-  async scheduled(event: { cron?: string }, env: Env): Promise<void> {
-    if (event?.cron?.startsWith("*/")) return selfCheck(env);
-    if (!env.STATS) return;
-    await env.STATS.get(env.STATS.idFromName("global")).fetch("https://stats/summary?send=1");
+  /** Every 15 minutes (wrangler.toml): does everything work? In the morning
+   *  the messages of the night, in the evening the day's numbers. */
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    await selfCheck(env);
+    if (!env.STATS || !env.DIRECTORY) return;
+    const stats = env.STATS.get(env.STATS.idFromName("global")), directory = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
+    await Promise.all([stats.fetch("https://stats/held"), directory.fetch("https://directory/held")]);
+    if (berlinHour() !== 20) return;
+    const { usdToday } = (await (await directory.fetch("https://directory/stats?days=1")).json()) as { usdToday: number };
+    await stats.fetch(`https://stats/summary?usd=${usdToday}`);
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -82,7 +91,7 @@ const SAFE = {
   "referrer-policy": "strict-origin-when-cross-origin",
 };
 
-/** Fridays every 15 minutes: do storage and the AI key really work? Costs
+/** Every 15 minutes: do storage and the AI key really work? Costs
  *  nothing (asks only for the names of the models). */
 async function selfCheck(env: Env): Promise<void> {
   const broken: string[] = [];
@@ -100,12 +109,23 @@ async function selfCheck(env: Env): Promise<void> {
     works("Spracherkennung (OpenAI)", ai(env.STT_BASE_URL, env.STT_API_KEY, env.STT_MODEL)),
     works("Übersetzung (OpenAI)", ai(env.TRANSLATE_BASE_URL, env.TRANSLATE_API_KEY, env.TRANSLATE_MODEL)),
   ]);
-  if (!broken.length) return;
-  const mem = new Map<string, unknown>();   // storage itself may be what is broken
+  try {
+    if ((await env.STATS.get(env.STATS.idFromName("global")).fetch("https://stats/check", { method: "POST", body: JSON.stringify({ broken }) })).ok) return;
+  } catch { /* storage itself is what is broken */ }
+  const mem = new Map<string, unknown>();
   await notify(env, { get: async (k: string) => mem.get(k) as any, put: async (k: string, v: unknown) => { mem.set(k, v); } }, {
-    key: "selfcheck", cooldownMin: 0, priority: 5, tags: ["rotating_light"], title: "Störung vor der Khutba",
-    message: `Funktioniert gerade nicht: ${broken.join(", ")}.`, click: dashboardURL(env),
+    key: "selfcheck", cooldownMin: 0, priority: 5, tags: ["rotating_light"], title: "Störung",
+    message: `Funktioniert gerade nicht: ${broken.join(", ") || "Speicher"}.`, click: dashboardURL(env),
   });
+}
+
+/** Everything the owner may see (dashboard, Telegram, care). */
+async function ownerData(stats: any, directory: any): Promise<any> {
+  const get = (r: Response) => r.json() as Promise<any>;
+  const [s, g, d] = await Promise.all([
+    stats.fetch("https://stats/admin").then(get), directory.fetch("https://directory/guard").then(get), directory.fetch("https://directory/stats?days=91").then(get),
+  ]);
+  return { stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g };
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
@@ -125,9 +145,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
 
     // Guessing passwords is slow.
-    if (/^\/v1\/(admin|trace|lab)\b/.test(url.pathname) && env.RATE_LIMITER) {
+    if (/^\/v1\/(admin|care|trace|lab)\b/.test(url.pathname) && env.RATE_LIMITER) {
       const { success } = await env.RATE_LIMITER.limit({ key: "key:" + (request.headers.get("cf-connecting-ip") ?? "x") });
       if (!success) return json({ error: "rate limited" }, 429);
+    }
+
+    // The owner asks the bot for the numbers.
+    if (url.pathname === "/telegram" && request.method === "POST" && stats && directory) {
+      return onTelegram(request, env as any, () => ownerData(stats, directory));
     }
 
     // Statistics pages and their data.
@@ -179,12 +204,14 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (url.pathname === "/v1/admin") {
         if (!env.ADMIN_KEY) return json({ error: "dashboard off" }, 503);
         if (!sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
-        const [s, g, d] = await Promise.all([
-          stats.fetch("https://stats/admin").then((r: Response) => r.json()),
-          directory.fetch("https://directory/guard").then((r: Response) => r.json()),
-          directory.fetch("https://directory/stats?days=91").then((r: Response) => r.json()),
-        ]);
-        return json({ stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g });
+        return json(await ownerData(stats, directory));
+      }
+      // The same for whoever looks after the app: can read, never change.
+      if (url.pathname === "/v1/care" && stats && directory) {
+        const key = (env as any).CARE_KEY as string | undefined;
+        if (!key) return json({ error: "off" }, 503);
+        if (!sameSecret(request.headers.get("x-care-key") ?? "", key)) return json({ error: "unauthorized" }, 401);
+        return json({ version: (env as any).VERSION ?? "", ...careData(await ownerData(stats, directory)) });
       }
     }
 

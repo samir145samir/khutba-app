@@ -90,6 +90,9 @@ The Arabic Quran text (Uthmani) and all Quran translations come from [QuranEnc](
 ## Statistics (off until the person agrees)
 
 - `/admin` – owner dashboard (password: GitHub secret `ADMIN_KEY`, set on deploy). Also: stop everything, take one khutbah down (its phone is blocked for 30 days), read reports (kept 30 days).
+- `/v1/care` – the same numbers and reports as JSON, only to read (header `x-care-key`, GitHub secret `CARE_KEY`).
+- Telegram bot of the owner: `/heute`, `/woche`, `/kosten`, `/stand` (`src/telegram.ts`), an evening report, warnings. The server checks itself every 15 minutes; UptimeRobot looks from outside.
+- Releases wait for the owner's yes when the GitHub environment `production` has a required reviewer (server, TestFlight).
 - `/stats` – public live numbers; `/m/<id>` – report for one mosque (from the app: “Mosque report”)
 - What is counted: unique phones per day/week/month (device IDs hashed with salts that are deleted when the
   period ends), readers per mosque (a phone counts once a day, in the first mosque where it reads), languages, channel (app/browser/TV), hour, city and country (from the
