@@ -39,7 +39,7 @@ final class SpeechModel: ObservableObject {
     private enum Key {
         static let wanted = "phoneWrites"
         static let mobile = "speechMobileData", tested = "speechTested", slow = "speechTooSlow", tries = "speechTestTries"
-        static let refused = "speechRefused"   // switched off by hand
+        static let asked = "speechAsked"
     }
 
     private var loader: SpeechLoader?
@@ -94,21 +94,18 @@ final class SpeechModel: ObservableObject {
 
     // MARK: The switch
 
-    /// Every phone loads the speech recognition by itself, over Wi-Fi, once the
-    /// first screen has named the size. Not where it could never run, and not
-    /// again after somebody has switched it off in the settings.
-    func loadByItself() {
-        #if DEBUG   // the build's tests must not load 473 MB
-        guard d.bool(forKey: "loadByItself") else { return }
+    /// Every phone that can write is asked once, after the first start, whether
+    /// it may load the speech recognition (size named first: App Review 4.2.3).
+    var shouldAsk: Bool {
+        #if DEBUG   // the build's tests are only asked for the picture
+        guard d.bool(forKey: "askDownload") else { return false }
         #endif
-        guard !wanted, !tooOld, !d.bool(forKey: Key.refused) else { return }
-        turn(true)
+        return !wanted && !tooOld && !hasFiles && !d.bool(forKey: Key.asked)
     }
 
-    /// The switch in the settings.
-    func choose(_ on: Bool) {
-        d.set(!on, forKey: Key.refused)
-        turn(on)
+    func answer(_ yes: Bool) {
+        d.set(true, forKey: Key.asked)
+        if yes { turn(true) }
     }
 
     func turn(_ on: Bool) {

@@ -140,7 +140,8 @@
 "%lld phones" = "%lld Handys";
 "We need your location." = "Wir brauchen deinen Standort.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "Damit alle in deiner Moschee eine Übersetzung teilen. So bleibt die App kostenlos.";
-"Your phone also loads its speech recognition once: 473 MB, only over Wi-Fi." = "Dein Handy lädt außerdem einmal seine Spracherkennung: 473 MB, nur im WLAN.";
+"Load the speech recognition?" = "Spracherkennung laden?";
+"Then your phone can translate khutbahs itself. 473 MB, once, only over Wi-Fi." = "Dann kann dein Handy Khutbas selbst übersetzen. Einmal 473 MB, nur im WLAN.";
 "Only while you use the app." = "Nur, solange du die App nutzt.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[Datenschutz](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[Datenschutzerklärung](https://openkhutbah.com/privacy)";

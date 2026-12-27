@@ -14,6 +14,9 @@ struct LiveView: View {
     @State private var showTV = false
     @State private var showConsent = false
     @State private var showDownload = false
+    /// Asked once, after the first start: may the phone load its speech recognition?
+    @AppStorage("onboarded") private var onboarded = false
+    @State private var askDownload = false
     @AppStorage("sourceLang") private var sourceLang = "ar"
     private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
     @ObservedObject private var speech = SpeechModel.shared
@@ -44,6 +47,12 @@ struct LiveView: View {
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
+                .alert("Load the speech recognition?", isPresented: $askDownload) {
+                    Button("Download") { speech.answer(true) }
+                    Button("Not now", role: .cancel) { speech.answer(false) }
+                } message: {
+                    Text("Then your phone can translate khutbahs itself. 473 MB, once, only over Wi-Fi.")
+                }
             if !noLocation && !session.micDenied { GlowLight(raised: showTranscript) }
             if session.micDenied {
                 MicOffView(openSettings: gate.openSettings, back: session.dismissMicOff)
@@ -72,6 +81,12 @@ struct LiveView: View {
             Button("No") { statsEnabled = false; statsAsked = true }
         } message: {
             Text("We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings.")
+        }
+        .task(id: onboarded) {
+            guard onboarded else { return }
+            // The first screen and the logo have to be gone.
+            try? await Task.sleep(for: .milliseconds(1300))
+            if !Task.isCancelled && !showTranscript && speech.shouldAsk { askDownload = true }
         }
         .onChange(of: gate.status) {
             if gate.allowed { Task { await session.start() } }
