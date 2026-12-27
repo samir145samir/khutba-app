@@ -83,7 +83,7 @@
 "No internet. Your phone keeps listening and sends everything as soon as it can." = "لا يوجد اتصال بالإنترنت. يواصل هاتفك الاستماع ويرسل كل شيء فور عودة الاتصال.";
 "No internet. The text goes on as soon as you are connected." = "لا يوجد اتصال بالإنترنت. سيتابع النص فور عودة الاتصال.";
 "The server does not answer. Your phone keeps trying." = "الخادم لا يستجيب، ويواصل هاتفك المحاولة.";
-"Today's limit of the free service is reached. Translation goes on next Friday." = "بلغت الخدمة المجانية حدّها اليومي. ستستأنف الترجمة يوم الجمعة القادم.";
+"Today's limit of the free service is reached. There is no more translation today." = "بلغت الخدمة المجانية حدّها اليومي. لن تُترجم خطب أخرى اليوم.";
 "Your position is not found yet. The app keeps trying." = "لم يُحدَّد موقعك بعد، ويواصل التطبيق المحاولة.";
 "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings." = "موقعك غير دقيق بما يكفي للعثور على المسجد. فعّل «الموقع الدقيق» لتطبيق Open Khutbah من الإعدادات.";
 "The microphone could not be started. Please try again." = "تعذّر تشغيل الميكروفون. يُرجى المحاولة مرة أخرى.";

@@ -40,7 +40,7 @@ struct LocateResult: Decodable {
     let session: String?
     let live: Bool?
     var name: String?
-    /// The service runs today (Fridays and days the owner opened).
+    /// The service runs today (every day, or Fridays and days the owner opened).
     var open: Bool?
     /// The owner has stopped everything for now.
     var stopped: Bool?

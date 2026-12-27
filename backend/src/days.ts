@@ -1,5 +1,5 @@
-/** When the free service runs: on Fridays, and on days the owner opens in the
- *  dashboard (Eid, tests). Which day it is, is decided where the phone is. */
+/** When the free service runs: every day, or on Fridays and the days the owner
+ *  opens (Eid, tests). The owner switches between the two in the dashboard. Which day it is, is decided where the phone is. */
 const ZONE = "Europe/Berlin";
 
 export function localDay(now: number, zone: string | null | undefined): { date: string; friday: boolean } {

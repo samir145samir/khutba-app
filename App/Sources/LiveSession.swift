@@ -15,18 +15,18 @@ final class LiveSession: ObservableObject {
     /// Something the person should know, shown at the top (never in the text).
     enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer, removed }
 
-    /// Today is no Friday: nothing can be translated.
+    /// Only Fridays are open at the moment, and today is none: nothing can be translated.
     @Published private(set) var closed = false
     /// The owner has stopped the translation for everyone, for now.
     @Published private(set) var stoppedByOwner = false
     /// What the server said about which day.
     private var openDay: (day: DateComponents, open: Bool)?
 
-    /// The server decides; without it Friday is Friday.
+    /// The server decides (the owner chooses the days); without it nothing is closed.
     private func checkDay(_ said: Bool? = nil) {
         let calendar = Calendar(identifier: .gregorian), today = calendar.dateComponents([.year, .month, .day], from: Date())
         if let said { openDay = (today, said) }
-        var open = openDay?.day == today ? openDay?.open == true : calendar.component(.weekday, from: Date()) == 6
+        var open = openDay?.day == today ? openDay?.open == true : true
         #if DEBUG
         open = !UserDefaults.standard.bool(forKey: "closedDay")
         #endif

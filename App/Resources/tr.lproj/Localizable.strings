@@ -83,7 +83,7 @@
 "No internet. Your phone keeps listening and sends everything as soon as it can." = "İnternet yok. Telefonun dinlemeye devam ediyor ve bağlantı gelince hepsini gönderecek.";
 "No internet. The text goes on as soon as you are connected." = "İnternet yok. Bağlanınca metin devam edecek.";
 "The server does not answer. Your phone keeps trying." = "Sunucu yanıt vermiyor. Telefonun denemeye devam ediyor.";
-"Today's limit of the free service is reached. Translation goes on next Friday." = "Ücretsiz hizmetin günlük sınırına ulaşıldı. Çeviri gelecek cuma devam edecek.";
+"Today's limit of the free service is reached. There is no more translation today." = "Ücretsiz hizmetin günlük sınırına ulaşıldı. Bugün artık çeviri yapılmayacak.";
 "Your position is not found yet. The app keeps trying." = "Konumun henüz bulunamadı. Uygulama denemeye devam ediyor.";
 "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings." = "Konumun camiyi bulmak için fazla belirsiz. Ayarlar'da Open Khutbah için “Kesin Konum”u aç.";
 "The microphone could not be started. Please try again." = "Mikrofon başlatılamadı. Lütfen yeniden dene.";

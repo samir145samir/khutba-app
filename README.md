@@ -8,7 +8,7 @@ Native iOS app (SwiftUI) that translates Arabic Friday khutbahs live into Englis
    llama.cpp, Arabic only, one download of 473 MB from Hugging Face). Arabic sound never leaves the phone (iPhone 13 or later).
    Khutbahs in other languages go to the server as sound, after the person has agreed.
 2. **Server** (`backend/`, Cloudflare Worker): takes the text (or turns the sound of other languages into text with gpt-transcribe) and lets a language model (GPT-6 Luna) translate it into complete sentences. API keys live only here.
-   It works on Fridays and on days the owner opens in the dashboard, 90 minutes per khutbah, up to `DAILY_BUDGET_USD` per day (`days.ts`, `directory.ts`,
+   It works every day, or on Fridays and single days only (the owner switches this in the dashboard), 90 minutes per khutbah, up to `DAILY_BUDGET_USD` per day (`days.ts`, `directory.ts`,
    tested by `npm run limits`). It refuses Arabic sound (`SOUND_ON = "all"` in tests only); sound for other languages has its own limit, `SOUND_BUDGET_USD`.
 3. **Phone:** checks every sentence against the Quran database stored on the phone (`Packages/KhutbaCore`). If it finds a verse, it shows the Arabic text, the Saheeh International translation and the surah and ayah.
 

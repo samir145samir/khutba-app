@@ -1,5 +1,5 @@
 // The rules that protect the owner's money, against the real server code:
-// only Fridays (or a day the owner opened), 90 minutes, no Arabic sound, a
+// every day or only Fridays (and days the owner opened), 90 minutes, no Arabic sound, a
 // limit for all sound, and the last
 // fifth of the day's money only for khutbahs that already run.
 //   node sim/limits.mjs
@@ -47,6 +47,13 @@ const shut = zones.find((z) => !localDay(now, z).friday), today = localDay(now, 
 
 let stop = await server({ TEST_ZONE: shut });
 try {
+  // Every day until the owner says otherwise.
+  const every = await phone();
+  check(every.at.open === true && (await every.say()).status === 200, `every day is not open: ${JSON.stringify(every.at)}`);
+  check((await post("/v1/admin/open", { everyDay: false })).status === 401, "a stranger can choose the days");
+  check((await post("/v1/admin/open", { everyDay: false }, { "x-admin-key": KEY })).everyDay === false, "the owner cannot choose Fridays only");
+  check((await every.say()).code === "closed", "a running khutbah goes on after the switch to Fridays only"); every.close();
+  calls = 0;
   const a = await phone();
   check(a.at.session === null && a.at.open === false, `not Friday, but a khutbah opens: ${JSON.stringify(a.at)}`);
   check((await post("/v1/locate", { cell: [10, 10] })).open === false, "readers do not learn that it is no Friday");
@@ -61,6 +68,8 @@ try {
   check(b.at.open === true && (await b.say()).status === 200, "the opened day is not open"); b.close();
   await post("/v1/admin/open", { day: today, on: false }, { "x-admin-key": KEY });
   check((await phone()).at.open === false, "the closed day is still open");
+  await post("/v1/admin/open", { everyDay: true }, { "x-admin-key": KEY });
+  check((await phone()).at.open === true, "every day is not open again");
 } finally { await stop(); }
 
 stop = await server({ OPEN_ALWAYS: "1", MAX_KHUTBAH_MS: "4000", NEW_KHUTBAH_MS: "6000", DAILY_BUDGET_USD: "1", SESSION_BUDGET_USD: "100" });

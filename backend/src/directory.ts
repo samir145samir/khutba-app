@@ -129,14 +129,18 @@ export class Directory extends DurableObject<Env> {
     return Number.isFinite(v) && v > 0 ? v : normal;
   }
 
-  // MARK: Fridays
+  // MARK: Which days
 
   private async isOpen(zone: string | null): Promise<boolean> {
     if (await this.stopped()) return false;
     if ((this.env as any).OPEN_ALWAYS) return true;
+    if (!(await this.fridaysOnly())) return true;
     const d = localDay(Date.now(), zone);
     return d.friday || !!(await this.ctx.storage.get(`o:${d.date}`));
   }
+
+  /** The owner's choice in the dashboard; every day until they choose otherwise. */
+  private async fridaysOnly(): Promise<boolean> { return !!(await this.ctx.storage.get("fridays-only")); }
 
   // MARK: The owner's stop switch, reports, taking a khutbah down
 
@@ -206,6 +210,7 @@ export class Directory extends DurableObject<Env> {
     const running = await this.entries();
     return {
       stopped: await this.stopped(),
+      everyDay: !(await this.fridaysOnly()),
       running: running.map((e) => ({ session: e.id, mosque: e.name ?? "", live: e.live, listeners: e.listeners, since: e.created })),
       reports: [...(await this.ctx.storage.list<Report>({ prefix: "rep:" }))].reverse().map(([id, r]) => ({ id, ...r, running: running.some((e) => e.id === r.session) })),
     };
@@ -224,6 +229,10 @@ export class Directory extends DurableObject<Env> {
   }
 
   private async setOpen(b: any): Promise<Response> {
+    if (typeof b?.everyDay === "boolean") {
+      if (b.everyDay) await this.ctx.storage.delete("fridays-only"); else await this.ctx.storage.put("fridays-only", true);
+      return json(await this.guard());
+    }
     if (typeof b?.day !== "string" || !/^20\d\d-\d\d-\d\d$/.test(b.day)) return json({ error: "bad day" }, 400);
     if (b.on === true) await this.ctx.storage.put(`o:${b.day}`, true); else await this.ctx.storage.delete(`o:${b.day}`);
     return json({ openDays: await this.openDays() });

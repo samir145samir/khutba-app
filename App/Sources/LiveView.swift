@@ -896,7 +896,7 @@ extension LiveSession.Problem {
             ? "No internet. Your phone keeps listening and sends everything as soon as it can."
             : "No internet. The text goes on as soon as you are connected."
         case .server: return "The server does not answer. Your phone keeps trying."
-        case .limit: return "Today's limit of the free service is reached. Translation goes on next Friday."
+        case .limit: return "Today's limit of the free service is reached. There is no more translation today."
         case .call: return "The microphone is in use, for example by a call. Listening continues afterwards."
         case .noPosition: return "Your position is not found yet. The app keeps trying."
         case .imprecise: return "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings."

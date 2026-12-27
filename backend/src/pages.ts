@@ -232,6 +232,7 @@ form input{width:100%;height:48px;font:inherit;padding:0 14px;border-radius:12px
 form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,system-ui,sans-serif;border-radius:12px;border:0;background:#30d158;color:#000}
 .days{display:flex;gap:10px}.days input{flex:1;height:44px;font:inherit;padding:0 12px;border-radius:10px;border:1px solid #38383a;background:#000;color:#f2f2f7;color-scheme:dark}
 .days button,.kv button{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}#ol .kv{align-items:center}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:#000}.seg button{flex:1;min-height:44px;padding:0 8px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:9px;border:0;background:none;color:#aeaeb2}.seg button[aria-pressed=true]{background:#30d158;color:#000}
 .halt{display:flex;align-items:center;justify-content:space-between;gap:14px}.halt b{display:block;font-size:17px}.halt span{color:#8e8e93;font-size:14px}
 button.red{background:#ff453a!important;color:#000!important}button.sure{background:#ffd60a!important;color:#000!important}
 .act{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}
@@ -247,6 +248,8 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
  <div class="strip" id="strip"></div>
  <h2>Stopp und Meldungen</h2><p class="q">Der Stopp hält die Übersetzung überall an, bis du sie wieder einschaltest. Einzelne Khutbas kannst du entfernen: Ihr Text wird gelöscht und das Handy, das sie übersetzt hat, für 30 Tage gesperrt.</p>
  <div class="card" id="gs"></div><div class="card" id="gr" style="margin-top:12px"></div><div class="card" id="gm" style="margin-top:12px"></div>
+ <h2>Wann wird übersetzt?</h2><p class="q">Gilt sofort für alle Handys. Die Kostengrenze am Tag bleibt in beiden Fällen gleich.</p>
+ <div class="card"><div class="seg" id="gd"></div><div id="fd"><p class="q" style="margin:14px 0 10px">Für Eid oder einen Test kannst du einzelne Tage dazunehmen.</p><div class="days"><input id="od" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div></div>
  <h2>Wächst es?</h2><p class="q">Leser und Moscheen an den letzten Freitagen</p>
  <div class="card"><div class="cols" id="fr"></div><div class="axis" id="fra"></div><div class="sub2" id="frs"></div></div>
  <h2>Kommen die Leute wieder?</h2><p class="q">Leser am letzten Freitag, nach ihrem letzten Mitlesen</p>
@@ -255,8 +258,6 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
  <div class="card" id="lat"></div>
  <h2>Was kostet es?</h2><p class="q">Letzter Freitag und die letzten 30 Tage</p>
  <div class="two"><div class="card" id="cost"></div><div class="card"><div class="kv"><span>Kosten pro Tag, 30 Tage</span></div><div class="spark" id="spark"></div><div class="q" id="sparkn" style="margin:8px 0 0"></div></div></div>
- <h2>Zusätzliche Tage</h2><p class="q">Übersetzt wird nur freitags. Für Eid oder einen Test kannst du hier einen Tag öffnen, mit derselben Kostengrenze.</p>
- <div class="card"><div class="days"><input id="od" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div>
  <h2>Moscheen</h2><p class="q">Letzter Freitag im Vergleich zum Freitag davor. Ein Handy zählt am Tag nur in der ersten Moschee. Spitze: alle offenen Bildschirme gleichzeitig. Moscheen mit weniger als 5 Lesern sind ausgeblendet.</p>
  <div class="card"><table id="mt"></table></div>
  <h2>Sprachen</h2><p class="q">Worin am letzten Freitag gelesen wurde</p>
@@ -301,7 +302,9 @@ const WHY={wrong:"Übersetzung falsch",abuse:"Keine Khutba oder beleidigend",con
 function guard(G){
  if(!G)return;
  const when=t=>new Date(t).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
- $("gs").innerHTML='<div class="halt"><div><b class="'+(G.stopped?"bad":"ok")+'">'+(G.stopped?"Übersetzung ist gestoppt":"Übersetzung läuft normal")+'</b><span>'+(G.stopped?"Niemand kann gerade übersetzen.":"Freitags und an geöffneten Tagen.")+'</span></div><button type="button" class="act '+(G.stopped?"":"red")+'" data-act="stop" data-on="'+(G.stopped?"":"1")+'">'+(G.stopped?"Wieder einschalten":"Alles stoppen")+'</button></div>';
+ $("gs").innerHTML='<div class="halt"><div><b class="'+(G.stopped?"bad":"ok")+'">'+(G.stopped?"Übersetzung ist gestoppt":"Übersetzung läuft normal")+'</b><span>'+(G.stopped?"Niemand kann gerade übersetzen.":G.everyDay?"An allen Tagen.":"Freitags und an geöffneten Tagen.")+'</span></div><button type="button" class="act '+(G.stopped?"":"red")+'" data-act="stop" data-on="'+(G.stopped?"":"1")+'">'+(G.stopped?"Wieder einschalten":"Alles stoppen")+'</button></div>';
+ $("gd").innerHTML=[["1","An allen Tagen"],["","Nur freitags"]].map(([v,t])=>'<button type="button" data-act="open" data-on="'+v+'" aria-pressed="'+(G.everyDay===!!v)+'">'+t+'</button>').join("");
+ $("fd").style.display=G.everyDay?"none":"";
  $("gr").innerHTML='<b>Khutbas gerade</b>'+(G.running.length?G.running.map(e=>'<div class="rp"><b>'+esc(e.mosque||"Ohne Namen")+'</b><small>'+(e.live?"läuft":"Pause oder vorbei")+' · '+nf.format(e.listeners||0)+' dabei · seit '+when(e.since)+'</small><button type="button" class="act" data-act="remove" data-id="'+esc(e.session)+'">Entfernen</button></div>').join(""):'<div class="empty">Gerade läuft keine.</div>');
  $("gm").innerHTML='<b>Meldungen</b>'+(G.reports.length?G.reports.map(r=>'<div class="rp"><b>'+esc(WHY[r.reason]||r.reason)+'</b><small>'+when(r.at)+' · '+esc(r.mosque||"Moschee unbekannt")+(r.lang?' · gelesen auf '+esc(DE[LN[r.lang]]||LN[r.lang]||r.lang):"")+'</small>'+(r.note?'<div>„'+esc(r.note)+'“</div>':"")+(r.text.length?'<blockquote>'+r.text.map(esc).join("<br>")+'</blockquote>':"")+(r.from==="phone"&&r.text.length?'<small>Diese Sätze hat das Handy geschickt, wir können sie nicht prüfen.</small>':"")+'<div class="bt">'+(r.running?'<button type="button" class="act" data-act="remove" data-id="'+esc(r.session)+'">Khutba entfernen</button>':"")+'<button type="button" class="act" data-act="report-done" data-id="'+esc(r.id)+'">Erledigt</button></div></div>').join(""):'<div class="empty">Keine offenen Meldungen.</div>');
 }
@@ -311,7 +314,7 @@ $("dash").onclick=async e=>{
  const a=b.dataset.act,on=b.dataset.on==="1";
  if((a==="remove"||(a==="stop"&&on))&&!b.classList.contains("sure")){const t=b.textContent;b.classList.add("sure");b.textContent=a==="stop"?"Wirklich alles stoppen?":"Wirklich entfernen?";setTimeout(()=>{if(b.isConnected){b.classList.remove("sure");b.textContent=t}},5000);return}
  b.disabled=true;
- const body=a==="stop"?{on}:a==="remove"?{session:b.dataset.id}:{id:b.dataset.id};
+ const body=a==="stop"?{on}:a==="open"?{everyDay:on}:a==="remove"?{session:b.dataset.id}:{id:b.dataset.id};
  const r=await fetch("/v1/admin/"+a,{method:"POST",headers:{"x-admin-key":key,"content-type":"application/json"},body:JSON.stringify(body)}).catch(()=>null);
  if(r?.ok)guard(await r.json());else{b.disabled=false;b.textContent="Hat nicht geklappt, noch einmal"}
 };

@@ -188,7 +188,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       }
     }
 
-    // The owner opens a day that is no Friday (Eid, a test), stops everything,
+    // The owner chooses the days (all, or Fridays and single ones), stops everything,
     // takes one khutbah down or has dealt with a report.
     const order = url.pathname.match(/^\/v1\/admin\/(open|stop|remove|report-done)$/);
     if (order && request.method === "POST" && directory) {
