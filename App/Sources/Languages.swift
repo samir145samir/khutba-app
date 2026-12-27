@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 /// Languages people can read the khutbah in, and the language of
 /// the khutbah. The app's own buttons stay in English for now.
@@ -78,30 +78,4 @@ enum Languages {
 
     /// Arabic unless something else was chosen ("auto" is from old versions).
     static var currentSource: String { source(UserDefaults.standard.string(forKey: "sourceLang") ?? "ar").code }
-}
-
-/// The menu with the languages. The screens around it are drawn anew all the
-/// time (every megabyte of the download, every sentence); each time the open
-/// menu would jump back to its beginning. So it only changes with the choice.
-struct LanguagePicker: View, Equatable {
-    private let title: LocalizedStringKey
-    private let languages: [AppLanguage]
-    private let choose: (String) -> Void
-    /// The choice when this was made: a binding would already tell the new one.
-    private let code: String
-
-    init(_ title: LocalizedStringKey, languages: [AppLanguage], selection: Binding<String>) {
-        self.title = title
-        self.languages = languages
-        code = selection.wrappedValue
-        choose = { selection.wrappedValue = $0 }
-    }
-
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.code == b.code }
-
-    var body: some View {
-        Picker(title, selection: Binding(get: { code }, set: { choose($0) })) {
-            ForEach(languages) { Text(verbatim: $0.name).tag($0.code) }
-        }
-    }
 }
