@@ -202,6 +202,7 @@
     sock.onopen = function () {
       if (ws !== sock) return;
       retry = 1000; opened = true; lost = false;
+      if (document.hidden) away();
       badSound = false;   // if it still is, the server says so right after
       if (first !== lang) sock.send(JSON.stringify({ type: "lang", value: lang }));
       status();
@@ -254,6 +255,9 @@
       retry = Math.min(retry * 2, 15000);
     };
   }
+
+  /** Only who looks at the page counts as reading along. */
+  function away() { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "away", value: document.hidden })); }
 
   /** A dead line looks open for minutes. Every 15 s the page asks; if the
    *  question before got no answer, it connects anew. */
@@ -357,7 +361,7 @@
     window.addEventListener("resize", fit);
     if (navigator.wakeLock) { var keep = function () { navigator.wakeLock.request("screen").catch(function () {}); }; keep(); document.addEventListener("visibilitychange", function () { if (!document.hidden) keep(); }); }
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { find(); if (sid && !ws) connect(); else pulse(); } });
+  document.addEventListener("visibilitychange", function () { away(); if (!document.hidden) { find(); if (sid && !ws) connect(); else pulse(); } });
   loadVerses(); render(); connect();
   if (CFG.code) { find(); wait(); }
 })();
