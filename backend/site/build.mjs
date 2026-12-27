@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { map } from "./map.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), pub = path.join(here, "../public");
 const web = fs.readFileSync(path.join(here, "../src/web.ts"), "utf8");
@@ -32,6 +33,7 @@ LANGS.forEach((lang, i) => {
     head: head(lang, s.h1.replace(/\.$/, ""), `${s.h1sub} ${s.endsub}`),
     switch: LANGS.filter((l) => l !== lang).map((l) => `<a class="sw" lang="${l}" hreflang="${l}" href="${l === "de" ? "/?l=de" : `/${l}/`}" aria-label="${NAMES[l]}">${l.toUpperCase()}</a>`).join(""),
     langlist: reading.map(([c, n]) => `<bdi lang="${c}">${n}</bdi>`).join(""),
+    map: map({ yours: s.mapYours, other: s.mapOther, you: s.mapYou, host: s.mapHost, langs: ["Shqip", "Türkçe", "English", "Français", "اردو", "Deutsch", "Bosanski"].filter((n) => n !== NAMES[lang]).slice(0, 6) }),
     tvline1: demo[5][lang], tvline2: demo[6][lang],
   });
   const html = template.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (s[k] === undefined) throw new Error(`no text for {{${k}}} in ${lang}`); return s[k]; });

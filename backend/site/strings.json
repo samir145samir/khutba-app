@@ -80,19 +80,19 @@
   "Hepsi bu kadar."
  ],
  "p1alt": [
-  "Erklärbildschirm der App: Ein Handy hört zu, alle in der Moschee lesen mit",
-  "Screen of the app: one phone listens, everyone in the mosque reads along",
-  "Uygulama ekranı: bir telefon dinler, camideki herkes okur"
+  "Die App zeigt eine Beispiel-Khutba: oben der arabische Satz, darunter die deutsche Übersetzung",
+  "The app shows a sample khutbah: the Arabic sentence with the English translation below it",
+  "Uygulama örnek bir hutbe gösteriyor: üstte Arapça cümle, altında çevirisi"
  ],
  "p1": [
-  "Ein Handy hört zu.",
-  "One phone listens.",
-  "Bir telefon dinler."
+  "Live übersetzt.",
+  "Translated live.",
+  "Canlı çeviri."
  ],
  "p1t": [
-  "Alle in der Moschee teilen sich eine Übersetzung. Fällt eins aus, springt das nächste ein.",
-  "Everyone in the mosque shares one translation. If one phone stops, the next takes over.",
-  "Camideki herkes aynı çeviriyi paylaşır. Biri durursa sıradaki devralır."
+  "Oben steht, was der Imam auf Arabisch sagt, darunter die Übersetzung in deiner Sprache.",
+  "Above is what the imam says in Arabic, below it the translation in your language.",
+  "Üstte imamın Arapça söylediği, altında senin dilindeki çevirisi yazar."
  ],
  "p2alt": [
   "Startbildschirm der App mit dem Knopf Übersetzen",
@@ -124,6 +124,66 @@
   "Every khutbah you followed stays on your phone.",
   "Takip ettiğin her hutbe telefonunda kalır."
  ],
+ "locH": [
+  "Warum wir deinen Standort brauchen.",
+  "Why we need your location.",
+  "Konumuna neden ihtiyacımız var?"
+ ],
+ "loc1": [
+  "Ein Handy hört dem Imam zu, und alle in derselben Moschee bekommen die Übersetzung. An deinem Standort erkennt die App, welche Khutba deine ist. So wird jede Khutba nur einmal übersetzt, und die App kann kostenlos bleiben.",
+  "One phone listens to the imam, and everyone in the same mosque gets the translation. Your location tells the app which khutbah is yours. That way each khutbah is translated only once, and the app can stay free.",
+  "Bir telefon imamı dinler, aynı camideki herkes çeviriyi alır. Uygulama hangi hutbenin seninki olduğunu konumundan anlar. Böylece her hutbe yalnızca bir kez çevrilir ve uygulama ücretsiz kalabilir."
+ ],
+ "mapLabel": [
+  "Zeichnung: zwei Moscheen von oben. In deiner Moschee hört ein Handy zu und gibt den Text an alle anderen weiter, jedes in seiner Sprache. Die andere Moschee hat ihre eigene Khutba.",
+  "Drawing: two mosques from above. In your mosque one phone listens and passes the text on to all the others, each in its own language. The other mosque has its own khutbah.",
+  "Çizim: yukarıdan iki cami. Senin camindeki bir telefon dinler ve metni diğerlerine, her birine kendi dilinde aktarır. Diğer caminin kendi hutbesi vardır."
+ ],
+ "mapYours": [
+  "Deine Moschee",
+  "Your mosque",
+  "Senin camin"
+ ],
+ "mapOther": [
+  "Andere Moschee",
+  "Another mosque",
+  "Başka bir cami"
+ ],
+ "mapYou": [
+  "Du",
+  "You",
+  "Sen"
+ ],
+ "mapHost": [
+  "Übersetzt",
+  "Translates",
+  "Çeviriyor"
+ ],
+ "locRead": [
+  "Wenn du mitliest",
+  "When you read along",
+  "Okurken"
+ ],
+ "locReadT": [
+  "Dein Handy schickt uns nicht den genauen Ort, nur ein Feld von etwa einem Kilometer. Die richtige Khutba sucht es selbst heraus und verbindet sich mit ihr.",
+  "Your phone does not send us the exact place, only a square of about one kilometre. It picks the right khutbah itself and connects to it.",
+  "Telefonun bize tam yerini değil, yalnızca yaklaşık bir kilometrelik bir alanı gönderir. Doğru hutbeyi kendisi bulur ve ona bağlanır."
+ ],
+ "locHost": [
+  "Wenn du übersetzt",
+  "When you translate",
+  "Çevirirken"
+ ],
+ "locHostT": [
+  "Dein genauer Standort geht an unseren Server und an Apple Karten. So bekommt die Khutba den Namen der Moschee, und die anderen finden sie.",
+  "Your exact location goes to our server and to Apple Maps. That gives the khutbah the name of the mosque, and the others can find it.",
+  "Tam konumun sunucumuza ve Apple Haritalar’a gider. Böylece hutbe caminin adını alır ve diğerleri onu bulur."
+ ],
+ "locNote": [
+  "Nur, solange du die App nutzt. Ohne Standort kannst du den Code eingeben, den der Fernseher in der Moschee zeigt. <a href=\"/datenschutz\">Alles zum Datenschutz</a>",
+  "Only while you use the app. Without location you can enter the code shown on the mosque’s TV. <a href=\"/privacy?lang=en\">All about privacy</a>",
+  "Yalnızca uygulamayı kullanırken. Konum olmadan da camideki televizyonda görünen kodu girebilirsin. <a href=\"/privacy?lang=en\">Gizlilik (İngilizce)</a>"
+ ],
  "langsH": [
   "26 Sprachen. Jeder liest in seiner.",
   "26 languages. Everyone reads in their own.",
@@ -143,6 +203,61 @@
   "Koranverse erkennt sie. In 19 Sprachen steht dann eine geprüfte Übersetzung da, mit dem Namen des Übersetzers.",
   "It recognises Quran verses. In 19 languages a verified translation then appears, with the name of the translator.",
   "Kur’an ayetlerini tanır. 19 dilde, çevirmenin adıyla birlikte doğrulanmış bir meal gösterilir."
+ ],
+ "goalH": [
+  "Unser Ziel: alles auf deinem Handy.",
+  "Our goal: everything on your phone.",
+  "Hedefimiz: her şey telefonunda."
+ ],
+ "goal1": [
+  "Ohne Server, in allen Sprachen. So weit sind wir noch nicht. Das ist der Stand heute:",
+  "Without a server, in every language. We are not there yet. This is where we are today:",
+  "Sunucu olmadan, bütün dillerde. Henüz o noktada değiliz. Bugünkü durum şu:"
+ ],
+ "onPhone": [
+  "Auf deinem Handy",
+  "On your phone",
+  "Telefonunda"
+ ],
+ "onServer": [
+  "Noch auf einem Server",
+  "Still on a server",
+  "Henüz bir sunucuda"
+ ],
+ "w1": [
+  "Arabisch mitschreiben",
+  "Writing down Arabic",
+  "Arapçayı yazıya dökmek"
+ ],
+ "w1t": [
+  "Ab iPhone 13 macht dein Handy den Ton selbst zu Text. Der Ton verlässt dein Handy nicht.",
+  "From iPhone 13 on, your phone turns the sound into text itself. The sound does not leave your phone.",
+  "iPhone 13 ve sonrasında telefonun sesi kendisi metne çevirir. Ses telefonundan çıkmaz."
+ ],
+ "w2": [
+  "Andere Khutba-Sprachen mitschreiben",
+  "Writing down other khutbah languages",
+  "Diğer hutbe dillerini yazıya dökmek"
+ ],
+ "w2t": [
+  "Spricht der Imam zum Beispiel Türkisch oder Deutsch, geht der Ton über unseren Server an OpenAI und Cloudflare. Die App fragt dich vorher.",
+  "If the imam speaks Turkish or German, for example, the sound goes through our server to OpenAI and Cloudflare. The app asks you first.",
+  "İmam örneğin Türkçe veya Almanca konuşuyorsa ses, sunucumuz üzerinden OpenAI ve Cloudflare’a gider. Uygulama önce sana sorar."
+ ],
+ "w3": [
+  "Übersetzen",
+  "Translating",
+  "Çevirmek"
+ ],
+ "w3t": [
+  "Der Text geht über unseren Server an ein großes Sprachmodell (LLM) von OpenAI und kommt in deiner Sprache zurück.",
+  "The text goes through our server to a large language model (LLM) from OpenAI and comes back in your language.",
+  "Metin, sunucumuz üzerinden OpenAI’ın büyük bir dil modeline (LLM) gider ve senin dilinde geri gelir."
+ ],
+ "goal2": [
+  "Sprachmodelle, die auf ein Handy passen, machen beim Übersetzen einer Khutba heute noch zu viele Fehler. Sobald eines gut genug ist, ob von anderen oder von uns selbst trainiert, liefern wir es nach.",
+  "Language models that fit on a phone still make too many mistakes when translating a khutbah. As soon as one is good enough, whether made by others or trained by us, we will deliver it.",
+  "Telefona sığan dil modelleri hutbe çevirisinde bugün hâlâ çok fazla hata yapıyor. Biri yeterince iyi olur olmaz, başkalarının ya da bizim eğittiğimiz bir model olsun, onu uygulamaya ekleyeceğiz."
  ],
  "promise": [
   "Unser Versprechen",
@@ -220,9 +335,9 @@
   "Neye ihtiyacın var"
  ],
  "n1": [
-  "Ein iPhone ab iOS 17, das zuhört",
-  "One iPhone with iOS 17 or later that listens",
-  "Dinleyecek bir iPhone (iOS 17 veya üstü)"
+  "Ein iPhone ab iOS 17, das zuhört. Für Arabisch ab iPhone 13",
+  "One iPhone with iOS 17 or later that listens. For Arabic: iPhone 13 or later",
+  "Dinleyecek bir iPhone (iOS 17 veya üstü). Arapça için iPhone 13 veya üstü"
  ],
  "n2": [
   "Internet in der Moschee",
