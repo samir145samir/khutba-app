@@ -14,89 +14,11 @@
 @font-face{font-family:Atkinson;src:url(/assets/atk-700.woff2) format("woff2");font-weight:700}
 @font-face{font-family:Kufi;src:url(/assets/reem-600.woff2) format("woff2");font-weight:600}
 *{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{background:#070a09;color:#eef0ea;font-family:Atkinson,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 .stage{position:relative;height:100svh;overflow:hidden;background:#0d1311}
 svg.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
-.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px 24px;z-index:3}
-.top img{height:30px}
-.top .live{font-size:13px;color:#b9c2bc;display:flex;gap:8px;align-items:center}
-
-@keyframes pulse{50%{opacity:.35}}
-.subs{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:120px 22px calc(34px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(7,10,9,0) 0,rgba(7,10,9,.82) 46%,#070a09 100%);text-align:center}
-.box{max-width:820px;margin:0 auto;min-height:170px;display:flex;flex-direction:column;justify-content:flex-end}
-.qlabel{font-size:13px;color:#d8b874;letter-spacing:.02em;margin-bottom:10px;opacity:0;transition:opacity .5s}
-.ar{font-family:Naskh,"Geeza Pro",serif;direction:rtl;font-size:clamp(26px,4.2vw,44px);line-height:1.7;color:#f3f1ea}
-.ar.q{font-family:"Amiri Quran",Naskh,serif;font-size:clamp(24px,3.8vw,40px);line-height:2.05;color:#f1dfb4}
-.ar span{opacity:.14;transition:opacity .35s ease}
-.ar span.on{opacity:1}
-.tr{font-size:clamp(18px,2.4vw,27px);line-height:1.35;font-weight:700;margin-top:10px;min-height:2.7em;opacity:0;transform:translateY(6px);transition:opacity .5s,transform .5s}
-.tr.on{opacity:1;transform:none}
-.lang{font-size:12px;color:#7f8a84;margin-top:8px;min-height:16px;transition:opacity .4s}
-.play{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:12px;background:none;border:0;color:#eef0ea;cursor:pointer;font:inherit}
-.play .c{width:84px;height:84px;border-radius:50%;background:rgba(8,12,10,.42);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;place-items:center;transition:transform .2s}
-.play:active .c{transform:scale(.94)}
-.play span{font-size:14px;color:#eef0ea;background:rgba(8,12,10,.55);padding:6px 12px;border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.play{top:96px;transform:translateX(-50%);flex-direction:row;gap:10px;background:rgba(8,12,10,.5);border:1px solid rgba(255,255,255,.3);border-radius:28px;padding:6px 16px 6px 6px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}.play .c{width:40px;height:40px;background:#eef0ea;border:0}.play .c svg{fill:#0b100e;width:18px;height:18px}.play span{background:none;padding:0;font-size:15px;font-weight:700;white-space:nowrap}
-.play.gone{opacity:0;pointer-events:none;transition:opacity .4s}
-.mute{position:absolute;z-index:4;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#cfd6d1;display:none;place-items:center;cursor:pointer}
-.fg{position:absolute;z-index:3;left:50%;bottom:0;width:min(100vw,560px);aspect-ratio:1;transform:translateX(-50%)}
-@media (min-aspect-ratio:1/1){.fg{left:44%;width:min(46vw,600px)}}
-.fg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.cine{position:absolute;z-index:3;left:0;right:0;top:calc(30% + 4px);padding:0 22px;text-align:center;transition:opacity .6s}
-.cine .ar{font-size:clamp(26px,4.4vw,46px);text-shadow:0 2px 18px rgba(0,0,0,.7)}
-.cine .hint{font-size:13px;color:#a9b3ad;margin-top:6px}
-.scr{position:absolute;left:54.4%;top:16.4%;width:39.3%;height:73.6%;border-radius:11% / 6%;overflow:hidden;background:#000;transform-origin:50% 100%;opacity:0;transition:opacity .25s}
-.scr.lit{opacity:1}
-.scr .in{position:absolute;inset:0;display:flex;flex-direction:column}
-.scr .hd{display:flex;align-items:center;gap:6px;padding:14% 7% 3%;font-size:clamp(10px,2.5vw,13px);color:#98989f;font-weight:700}
-.scr .hd i{width:6px;height:6px;border-radius:50%;background:#30d158}
-.scr .lg{margin-left:auto;color:#30d158;font-weight:700;background:none;border:0;font:inherit;cursor:pointer;padding:4px 0}
-.feed{flex:1;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding-bottom:16%}
-.it{padding:6px 7% 7px;border-bottom:1px solid #38383a;transition:all .5s}
-.it .o{font-family:Naskh,serif;direction:rtl;text-align:right;font-size:clamp(10px,2.4vw,13px);color:#636366;line-height:1.6}
-.it .t[dir=rtl],.qb .t[dir=rtl]{font-family:Naskh,serif;text-align:right;line-height:1.7}
-.it .t{font-size:clamp(11px,2.7vw,14px);color:#98989f;line-height:1.3}
-.it.cur{border-left:3px solid #30d158;padding-left:calc(7% - 3px);border-bottom:0}
-.it.cur .o{font-size:clamp(12px,3vw,16px);color:#98989f}
-.it.cur .t{font-size:clamp(14px,3.6vw,19px);font-weight:700;color:#f2f2f7}
-.it .t .rest{color:transparent}
-.it .o span{transition:opacity .3s}
-.caret{display:inline-block;width:2px;height:1.05em;vertical-align:-.15em;margin:0 1px;background:#30d158;box-shadow:0 0 8px #30d158}
-.qb{margin:4px 4%;padding:9px 4% 10px;border-radius:12px;background:#1e3327;animation:qin .7s ease-out both}
-.qb .h{font-size:clamp(9px,2.1vw,11px);color:#30d158;font-weight:700;display:flex;justify-content:space-between;gap:6px}
-.qb .h span:last-child{color:#98989f;font-weight:400}
-.qb .o{font-family:"Amiri Quran",Naskh,serif;direction:rtl;text-align:right;font-size:clamp(13px,3.2vw,17px);line-height:2;color:#f2f2f7}
-.qb .t{font-size:clamp(11px,2.6vw,13px);color:#c7c7cc;line-height:1.35}
-.qb .s{font-size:clamp(9px,2vw,10px);color:#7c7c82;margin-top:4px}
-@keyframes qin{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
-.glow{position:absolute;left:44%;top:6%;width:60%;height:90%;border-radius:50%;background:radial-gradient(closest-side,rgba(48,209,88,.22),rgba(48,209,88,0));opacity:0;transition:opacity .6s;pointer-events:none}
-.end{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;padding:0 26px;background:rgba(5,8,7,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .8s}
-.end.on{opacity:1;pointer-events:auto}
-.end .w{max-width:760px;margin:0 auto;width:100%}
-.end h1{font-family:Kufi,sans-serif;font-weight:600;font-size:clamp(36px,6vw,68px);line-height:1.05}
-.end p{font-size:clamp(18px,2.2vw,22px);color:#cfd6d1;margin-top:18px}
-.end .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:30px}
-.end .store{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 22px;border-radius:27px;background:#fff;color:#0b100e;font-weight:700}
-.end .again{background:none;border:1px solid rgba(255,255,255,.3);color:#eef0ea;height:54px;padding:0 20px;border-radius:27px;font:inherit;cursor:pointer}
 .nl{font-size:10px;fill:#d7f5e1;font-family:Atkinson,sans-serif}
-@media (min-aspect-ratio:1/1){.fg{left:36%}}
-@media (prefers-reduced-motion:reduce){.ar span,.tr{transition:none}}
-.story{position:relative;height:200svh}
-.pin{position:sticky;top:0;height:100svh}
-.top .nav{color:#cfd6d1;text-decoration:none;font-size:14px}
-.tag{position:absolute;z-index:4;left:50%;top:150px;transform:translateX(-50%);font-size:12px;color:#9aa49e;white-space:nowrap}
-.dim{position:absolute;inset:0;z-index:5;background:#050807;opacity:0;pointer-events:none}
-.dev{position:absolute;z-index:6;left:0;top:0;width:100px;height:200px;border-radius:13% / 6%;border:7px solid #1b211f;background:#000;overflow:hidden;opacity:0;box-shadow:0 30px 90px rgba(0,0,0,.65);transform-origin:0 0;will-change:transform}
-.dev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .45s}
-.steps{position:absolute;z-index:7;pointer-events:none}
-.st{position:absolute;left:0;right:0;opacity:0;transform:translateY(24px);transition:opacity .5s,transform .5s}
-.st.on{opacity:1;transform:none}
-.st h2{font-family:Kufi,sans-serif;font-weight:600;font-size:clamp(30px,4.2vw,56px);line-height:1.06;color:#f3f1ea}
-.st p{font-size:clamp(16px,1.6vw,20px);line-height:1.5;color:#a8b2ac;margin-top:14px;max-width:30em}
-@media (min-aspect-ratio:1/1){.steps{left:8vw;width:40vw;top:50%;transform:translateY(-50%);height:40vh}.st{top:0}}
-@media (max-aspect-ratio:1/1){.steps{left:22px;right:22px;bottom:calc(26px + env(safe-area-inset-bottom));height:28svh}.st{bottom:0}.st h2{font-size:30px}.st p{font-size:16px;margin-top:8px}}
-.hint{position:absolute;z-index:4;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:12px;color:#9aa49e;display:flex;gap:6px;align-items:center;animation:bob 2.4s ease-in-out infinite}
-@keyframes bob{50%{transform:translate(-50%,4px)}}
 body{background:#0b100e}
 .sec{max-width:1120px;margin:0 auto;padding:130px 24px}
 .sec h2{font-family:Kufi,sans-serif;font-weight:600;font-size:clamp(34px,4.6vw,60px);line-height:1.05;color:#f3f1ea;text-wrap:balance}
@@ -128,7 +50,6 @@ body{background:#0b100e}
 .fi nav{margin-left:auto;display:flex;gap:22px}.fi nav a{color:#a8b2ac;text-decoration:none;font-size:14px}
 .foot .c{max-width:1120px;margin:24px auto 0;color:#6f7a75;font-size:13px}
 @media (max-width:860px){.pl,.split,.split2{grid-template-columns:1fr}.split,.split2{gap:48px}.sec{padding:96px 22px}.fi nav{margin-left:0}}
-.iph{position:absolute;z-index:6;left:0;top:0;width:226px;height:420px;transform-origin:0 0;opacity:0;will-change:transform}
 .iph.on{opacity:1}
 .iph .scrn{position:absolute;left:0;top:0;width:402px;height:874px;transform-origin:0 0;background:#000;border-radius:56px;overflow:hidden;color:#f2f2f7;font-family:-apple-system,"SF Pro Text",Atkinson,sans-serif;box-shadow:0 0 0 9px #1a201e,0 0 0 10px #2b3330,0 40px 100px rgba(0,0,0,.6)}
 .aglow{position:absolute;left:-20%;right:-20%;top:-260px;height:520px;background:radial-gradient(closest-side,rgba(15,107,67,.55),rgba(15,107,67,0));pointer-events:none}
@@ -152,7 +73,7 @@ body{background:#0b100e}
 .aqb .h{display:flex;gap:6px;align-items:center;font-size:13px;color:#30d158;font-weight:600}
 .aqb .h .tr{margin-left:auto;color:#8e8e93;font-weight:400}
 .aqb .o{font-family:"Amiri Quran",Naskh,serif;direction:rtl;text-align:right;font-size:22px;line-height:1.95;color:#f2f2f7;margin-top:2px}
-.aqb .t{font-size:15px;line-height:1.35;color:#aeaeb2}
+.aqb .t{margin-top:4px;font-size:15px;line-height:1.35;color:#aeaeb2}
 .ait .t[dir=rtl],.aqb .t[dir=rtl]{text-align:right}
 @keyframes qin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .lis{position:absolute;left:24px;bottom:150px;display:flex;align-items:center;gap:5px;color:#8e8e93;font-size:16px}
@@ -205,29 +126,12 @@ body{background:#000}
 .fbar{padding:110px 22px calc(36px + env(safe-area-inset-bottom));font-family:-apple-system,system-ui,Atkinson,sans-serif}
 .glassbar{max-width:680px;margin:0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:14px 20px;padding:12px 14px 12px 22px;border-radius:40px;background:rgba(40,40,40,.62);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .glassbar img{height:26px}
-.soon{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 16px;border-radius:21px;background:#f2f2f7;color:#000;font-weight:600;font-size:15px}
+.soon{display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px;border-radius:21px;background:#f2f2f7;color:#000;font-weight:600;font-size:15px}
 .glassbar nav{margin-left:auto;display:flex;gap:18px;padding-right:8px}.glassbar nav a{color:#98989f;text-decoration:none;font-size:14px}
 .fbar .c{text-align:center;color:#636366;font-size:13px;margin-top:18px}
 @media (max-width:760px){.tvw{grid-template-columns:minmax(0,1fr)}.ap{padding-top:90px}.glassbar{border-radius:28px;justify-content:center}.glassbar nav{margin-left:0}}
 a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 
-/* The sentence that says what this is, there from the first moment. */
-.stage::before{content:"";position:absolute;z-index:2;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(5,8,7,.92),rgba(5,8,7,.62) 55%,rgba(5,8,7,0));pointer-events:none}
-.top{align-items:flex-start}.tnav{display:flex;gap:18px;align-items:center;margin-top:4px}.tnav .sw{color:#a9b3ad;font-size:14px;text-decoration:none}
-.head{position:absolute;z-index:4;left:24px;right:24px;top:84px;transition:opacity .5s}
-.head h1{font-family:Kufi,"Turk",sans-serif;font-weight:600;font-size:clamp(26px,8vw,40px);line-height:1.1;color:#f3f1ea;text-wrap:balance}
-.head p{font-size:17px;line-height:1.4;color:#c6cec9;margin-top:10px}
-.cine{top:232px}.cine .ar{text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 18px rgba(0,0,0,.8)}
-.head h1,.end h2{word-spacing:.1em}
-#story{overflow-x:clip}
-.play{left:24px;top:auto;bottom:calc(52px + env(safe-area-inset-bottom));transform:none}
-.play.gone{display:none}
-.hint{left:24px;transform:none;animation:none}
-.end{visibility:hidden;transition:opacity .8s,visibility 0s .8s}.end.on{visibility:visible;transition:opacity .8s}
-.end h2{font-family:Kufi,sans-serif;font-weight:600;font-size:clamp(36px,6vw,68px);line-height:1.05}
-@media (min-aspect-ratio:1/1){.head{left:max(24px,5vw);right:auto;width:min(36vw,560px);top:16vh}.head h1{font-size:clamp(30px,3.6vw,56px)}.head p{font-size:clamp(17px,1.4vw,21px)}.cine{top:calc(24% + 4px);left:46%;padding:0 22px 0 0}.play,.hint{left:max(24px,5vw)}.head p{max-width:27vw}.stage::before{height:100%;background:linear-gradient(90deg,rgba(5,8,7,.86),rgba(5,8,7,.5) 34%,rgba(5,8,7,0) 52%)}}
-@media (min-aspect-ratio:1/1) and (max-height:560px){.head{top:60px;width:31vw}.head h1{font-size:25px}.head p{font-size:14px;margin-top:6px}.cine{left:62%;top:20%}.cine .ar{font-size:20px}.play{bottom:34px;transform:scale(.8);transform-origin:0 100%}.hint{bottom:8px}}
-.store:not([href]),.soon:not([href]){background:none;color:#eef0ea;padding:0}
 .langs{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:28px;font-size:clamp(20px,2.4vw,28px);line-height:1.45;font-weight:600;color:#d6d9d6}
 .steps3{list-style:none;padding:0;margin:34px 0 0;max-width:680px;counter-reset:s}
 .steps3 li{counter-increment:s;position:relative;padding:16px 0 16px 44px;border-top:1px solid #2c2c2e;font-size:18px;line-height:1.45;color:#d6d9d6}
@@ -235,7 +139,7 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 .tv2{width:100%;min-width:0}.cap{height:auto;min-height:52px;padding:10px 20px}
 .aqb .h .tr{opacity:1;transform:none;min-height:0;margin-top:0;font-size:inherit;line-height:inherit}
 .tvi.cur{border-left:0;box-shadow:inset 4px 0 0 #30d158}.tvi.cur .t{font-size:clamp(20px,3.2vw,38px);line-height:1.15}.tvi{border-bottom:0}
-.note{color:#98989f}.glassbar nav a{padding:6px 0}.glassbar nav{flex-wrap:wrap}.fbar .c{color:#8e8e93}
+.note{color:#98989f}.glassbar nav a{padding:14px 5px}.glassbar nav{flex-wrap:wrap;justify-content:center;gap:0 4px;padding-right:0}.glassbar{row-gap:4px}.fbar .c{color:#8e8e93}
 /* Why we need your location: the map (site/map.mjs), full width on phones. */
 .map{position:relative;margin-top:34px;border-radius:22px;overflow:hidden}.map svg{display:block;width:100%;height:auto;font:500 12.5px -apple-system,system-ui,Atkinson,sans-serif}
 .map .mapn{display:none}
@@ -247,21 +151,71 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 @media (max-width:760px){.map{margin:30px -22px 0;border-radius:0}.map .mapn{display:block}.map .mapw{display:none}.map::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#000,rgba(0,0,0,0) 9%,rgba(0,0,0,0) 88%,#000);pointer-events:none}.two{grid-template-columns:1fr}}
 /* What runs on the phone and what on the server. */
 .cell em{display:block;font-style:normal;font-size:14px;font-weight:600;color:#30d158;margin-top:2px}.cell em.srv{color:#aeaeb2}.ico.srv{background:#5a5a5f}
-/* The button for the public beta: on the first screen, in its own section and at the end. */
-.hcta,.get{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 24px 0 10px;border-radius:28px;background:#fff;color:#000;font:600 17px/1 -apple-system,"SF Pro Text",system-ui,Atkinson,sans-serif;letter-spacing:-.02em;white-space:nowrap;transition:opacity .15s,transform .15s}
-.store.cta,.soon.cta{font-family:-apple-system,"SF Pro Text",system-ui,Atkinson,sans-serif;font-weight:600;letter-spacing:-.02em}
-.hcta:active,.get:active{opacity:.75;transform:scale(.97)}
-.hcta{position:absolute;z-index:4;right:24px;bottom:calc(51px + env(safe-area-inset-bottom))}.hcta:not([href]),.play.gone+.hcta{display:none}
-.get{margin-top:28px}.hcta img,.get img{border-radius:50%}.bt{display:block;font-size:19px;line-height:1.05;text-align:left}.bt small{display:block;font-size:12px;font-weight:500;letter-spacing:-.005em;color:#3a3a3c;margin-bottom:1px}
-.cta[data-state=beta] .bt+.ctl,.cta:not([data-state=beta]) .bt{display:none}.cta:not([data-state=beta])>img{display:none}.hcta:not([data-state=beta]),.get:not([data-state=beta]){padding:0 24px}
-@media (min-aspect-ratio:1/1){.hcta{right:auto;left:max(24px,5vw);bottom:calc(120px + env(safe-area-inset-bottom))}}
-@media (min-aspect-ratio:1/1) and (max-height:560px){.hcta{left:calc(max(24px,5vw) + 132px);bottom:34px;transform:scale(.8);transform-origin:0 100%}}
-@media (max-width:350px){.hcta{right:16px;padding:0 18px}.hcta img{display:none}}
+/* The first screen. The words and buttons (.copy) lie on the page and scroll away with it.
+   The scene (.stage) stays pinned; layout() in the script keeps everything in it that
+   moves below .copy, or beside it in low landscape windows. */
+/* On iPhones the toolbar shrinks while scrolling: the stage is as tall as the window ever
+   gets (lvh), laid out for the small one (svh), so no gap opens under it. */
+.story{position:relative;height:200vh;height:calc(100svh + 100lvh);overflow-x:clip}
+.stage{position:sticky;top:0;height:100vh;height:100lvh;overflow:hidden;background:#080c0b}
+.stage::before{content:"";position:absolute;z-index:2;inset:0 0 auto;height:calc(var(--c,46svh) + 90px);background:linear-gradient(180deg,rgba(5,8,7,.96),rgba(5,8,7,.86) 62%,rgba(5,8,7,0));pointer-events:none}
+.copy{--in:max(6px,calc(3vw - env(safe-area-inset-left)));position:absolute;z-index:8;top:0;left:0;right:0;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center;height:64px;margin:0 6px}.top img{height:28px;width:auto}
+.tnav{display:flex;margin-right:-13px}.tnav a{display:grid;place-items:center;min-width:44px;height:44px;padding:0 8px;color:#b9c2bc;font-size:14px;text-decoration:none}
+.head{display:grid;justify-content:center;margin-top:12px}
+.say{grid-area:1/1;transition:opacity .4s .45s,visibility 0s}
+.say h1,.say h2{font-family:Kufi,"Turk",sans-serif;font-weight:600;font-size:clamp(25px,7.9vw,44px);line-height:1.12;color:#f3f1ea;text-wrap:balance;word-spacing:.08em}
+.say p{font-size:clamp(15px,4.1vw,18px);line-height:1.4;color:#c6cec9;margin-top:10px;text-wrap:balance}
+.end p{font-size:clamp(14px,3.85vw,18px)}.end span{display:inline-block}
+.end,.ended .say{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.ended .end{opacity:1;visibility:visible;transition:opacity .4s .45s,visibility 0s}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 8px;margin-top:20px}
+.hcta,.get,.bar .cta{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 22px;border-radius:24px;background:#fff;color:#000;font:600 17px/1 -apple-system,"SF Pro Text",system-ui,Atkinson,sans-serif;letter-spacing:-.02em;white-space:nowrap;transition:opacity .15s,transform .15s}
+.hcta:active,.get:active,.bar .cta:active{opacity:.75;transform:scale(.97)}
+.hcta:not([href]){display:none}
+.snd{position:relative}
+.snd button{position:absolute;left:0;top:0;visibility:hidden;display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border:0;border-radius:24px;background:none;color:#eef0ea;font:600 16px/1 -apple-system,"SF Pro Text",system-ui,Atkinson,sans-serif;letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
+.row[data-s=play] #play,.row[data-s=mute] #mute,.row[data-s=again] #again{visibility:visible;position:relative}
+.snd button:active{opacity:.6}
+.copy :focus-visible,.bar :focus-visible,.get:focus-visible{outline:2px solid #30d158;outline-offset:3px}
+@media (max-width:389px){.hcta{padding:0 18px}.snd button{padding:0 8px;gap:7px}.row{column-gap:4px}}
+@media (max-width:350px){.hcta{padding:0 16px;font-size:16px}.snd button{font-size:15px;gap:6px}}
+@media (max-height:520px){.top{height:54px}.head{margin-top:4px}.say p{margin-top:6px}.row{margin-top:12px}}
+@media (min-width:700px) and (min-height:561px){.top{height:76px;margin:0 max(16px,calc(50vw - 576px))}.head{margin-top:2.6vh}.say h1,.say h2{font-size:clamp(34px,4.5vw,66px);letter-spacing:-.01em}.say p{font-size:clamp(18px,1.6vw,22px);margin-top:14px}.row{margin-top:26px}}
+@media (min-aspect-ratio:1/1) and (max-height:560px){.copy{text-align:left}.head{justify-content:start;width:42vw;margin:calc(17svh - 34px) 0 0 var(--in)}.row{justify-content:flex-start;margin-left:var(--in);width:46vw}.say h1,.say h2{font-size:clamp(23px,3.7vw,40px)}.say p{font-size:clamp(14px,1.9vw,18px)}.stage::before{height:100%;background:linear-gradient(90deg,rgba(5,8,7,.94),rgba(5,8,7,.82) 36%,rgba(5,8,7,0) 60%)}}
+@media (max-width:760px) and (min-aspect-ratio:1/1) and (max-height:560px){.hcta{height:44px;padding:0 16px;font-size:15px}.snd button{height:44px;padding:0 8px;font-size:15px}.row{gap:0 4px}}
+.ar{font-family:Naskh,"Geeza Pro",serif;direction:rtl;color:#f3f1ea}.ar span{opacity:.14;transition:opacity .35s}.ar span.on{opacity:1}
+.cine{position:absolute;z-index:4;left:0;right:0;bottom:calc(26px + var(--low,0px) + env(safe-area-inset-bottom));padding:0 22px;text-align:center;font-size:clamp(27px,3.4vw,46px);line-height:1.6;opacity:0;transition:opacity .35s}.cine.on{opacity:1}
+.cine::before{content:"";position:absolute;z-index:-1;inset:-50px 0 calc(-90px - var(--low,0px));background:linear-gradient(180deg,rgba(5,8,7,0),rgba(5,8,7,.82) 48%,rgba(5,8,7,.9))}
+.fg{position:absolute;z-index:3;left:0;top:0}.fg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:scaleX(-1)}
+.glow{position:absolute;left:-4%;top:6%;width:60%;height:90%;border-radius:50%;background:radial-gradient(closest-side,rgba(48,209,88,.22),rgba(48,209,88,0));opacity:0;pointer-events:none}
+.dim{position:absolute;inset:0;z-index:5;background:#050807;opacity:0;pointer-events:none}
+.iph{position:absolute;z-index:6;left:0;top:0;opacity:0;will-change:transform}.iph.on{opacity:1}
+.hands{transform:scaleX(-1)}
+/* After the first screen: a slim bar with the button, away again where a button is in view. */
+.bar{position:fixed;z-index:20;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(4px + env(safe-area-inset-top)) max(16px,calc(50vw - 490px),env(safe-area-inset-right)) 4px max(22px,calc(50vw - 490px),env(safe-area-inset-left));background:rgba(10,12,11,.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.1);transform:translateY(-100%);visibility:hidden;transition:transform .35s,visibility 0s .35s}
+.bar.on{transform:none;visibility:visible;transition:transform .35s}
+.bar img{height:24px;width:auto}
+/* The white pill is 34 px high, the area to tap 44 px. */
+.bar .cta{position:relative;height:44px;padding:0 16px;font-size:15px;background:none;isolation:isolate}.bar .cta::before{content:"";position:absolute;z-index:-1;inset:5px 0;border-radius:17px;background:#fff}
+.get{margin-top:28px}.soon.cta{font-weight:600;letter-spacing:-.02em}.soon:not([href]){background:none;color:#eef0ea;padding:0}
+.cta[data-state=beta] .bt+.ctl,.cta:not([data-state=beta]) .bt{display:none}
+section[id]{scroll-margin-top:20px}
+.ap,.fbar{padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right))}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="story" id="story"><section class="stage pin" aria-label="{{sceneLabel}}">
+<div class="story" id="story">
+<div class="copy" id="copy">
+ <div class="top"><img src="/assets/logo-light.png" alt="Open Khutbah" width="55" height="30"><nav class="tnav"><a class="nav" href="#moscheen">{{forMosques}}</a>{{switch}}</nav></div>
+ <div class="head" id="head"><div class="say"><h1>{{h1}}</h1><p>{{h1sub}}</p></div><div class="say end" id="end"><h2><span>{{end1}}</span> <span>{{end2}}</span></h2><p>{{endsubs}}</p></div></div>
+ <div class="row" id="row" data-s="play"><a class="hcta cta" data-cta {{ctaAttr}}><span class="bt">{{beta4}}</span><span class="ctl">{{ctaText}}</span></a><div class="snd">
+  <button id="play"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 6.4v7.2l5.8-3.6z" fill="currentColor"/></svg>{{play}}</button>
+  <button id="mute"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16 9a4 4 0 0 1 0 6"/></svg><span id="mutet">{{mute}}</span></button>
+  <button id="again"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 6.2A7.2 7.2 0 1 1 2.8 10M4 2.6v3.8h3.8"/></svg>{{again}}</button></div></div>
+</div>
+<section class="stage" aria-label="{{sceneLabel}}">
 <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 <defs>
  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1210"/><stop offset=".7" stop-color="#18211d"/><stop offset="1" stop-color="#1b2520"/></linearGradient>
@@ -274,7 +228,8 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f2d9a2" stop-opacity=".5"/><stop offset="1" stop-color="#f2d9a2" stop-opacity="0"/></linearGradient>
  <radialGradient id="vig" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
 </defs>
-<rect width="1600" height="900" fill="url(#wall)"/>
+<rect x="-1600" y="-2000" width="4800" height="2150" fill="#080c0b"/><rect x="-1600" y="890" width="4800" height="1600" fill="#0c2219"/>
+<rect x="-800" width="2800" height="900" fill="url(#wall)"/>
 <g id="arcade"></g>
 <g id="shafts" style="mix-blend-mode:screen"></g>
 <ellipse cx="800" cy="420" rx="420" ry="330" fill="url(#mglow)"/>
@@ -289,7 +244,7 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
  <rect x="690" y="636" width="220" height="10" fill="#2b2a22"/>
 </g>
 <g id="lamps"></g>
-<path d="M0 640H1600V900H0Z" fill="url(#floor)"/>
+<path d="M-800 640H2000V900H-800Z" fill="url(#floor)"/>
 <g id="rows" stroke="#21573f" stroke-opacity=".75"></g>
 <g id="minbar">
  <path d="M872 648L872 640L1012 470L1012 648Z" fill="#080c0a"/>
@@ -319,35 +274,20 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 </g>
 <g id="people"></g>
 <g id="dust" fill="#fff6dc"></g>
-<rect width="1600" height="900" fill="url(#vig)"/>
+<rect id="vigr" width="1600" height="900" fill="url(#vig)"/>
 </svg>
-<div class="top"><img src="/assets/logo-light.png" alt="Open Khutbah"><nav class="tnav"><a class="nav" href="#moscheen">{{forMosques}}</a>{{switch}}</nav></div>
-<div class="head" id="head"><h1>{{h1}}</h1><p>{{h1sub}}</p></div>
-<button class="play" id="play"><div class="c"><svg width="30" height="30" viewBox="0 0 24 24" fill="#eef0ea" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></div><span>{{play}}</span></button><a class="hcta cta" data-cta {{ctaAttr}}><img src="/assets/icon-192.png" alt="" width="36" height="36"><span class="bt"><small>{{beta3}}</small>{{beta4}}</span><span class="ctl">{{ctaText}}</span></a>
-<button class="mute" id="mute" aria-label="{{mute}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16 9a4 4 0 0 1 0 6"/></svg></button>
-<div class="end" id="end"><div class="w">
- <h2>{{end}}</h2>
- <p>{{endsub}}</p>
- <div class="row"><a class="store cta" data-cta {{ctaAttr}}><span class="ctl">{{ctaText}}</span></a><button class="again" id="again">{{again}}</button></div>
-</div></div>
-<div class="cine" id="cine"><div class="ar" id="car"></div></div>
+<div class="ar cine" id="cine" lang="ar" aria-hidden="true"></div>
 <div class="fg" id="fg">
  <div class="glow" id="glow"></div>
  <svg viewBox="0 0 560 560" aria-hidden="true">
   <g id="man">
-   <g id="shoulders"><path d="M-70 560C-60 478-10 420 84 394C136 380 168 372 184 350L252 350C268 372 300 380 352 394C446 420 496 478 506 560Z" fill="#030505"/>
+   <g id="shoulders"><path d="M-70 860V560C-60 478-10 420 84 394C136 380 168 372 184 350L252 350C268 372 300 380 352 394C446 420 496 478 506 560V860Z" fill="#030505"/>
    <path d="M10 450C40 415 85 398 130 386" fill="none" stroke="#f2d9a2" stroke-opacity=".2" stroke-width="3"/><path id="rim2" d="M256 356C280 374 310 382 340 390" fill="none" stroke="#30d158" stroke-width="4" stroke-opacity="0"/></g>
    <g id="mhead"><path d="M184 300L252 300L256 356L180 356Z" fill="#030505"/>
     <ellipse cx="218" cy="268" rx="52" ry="62" fill="#030505"/><path d="M168 250Q218 196 268 250Q218 238 168 250Z" fill="#0b100e"/>
     <path d="M174 240Q218 196 262 240" fill="none" stroke="#f2d9a2" stroke-opacity=".3" stroke-width="3"/><path id="rim1" d="M262 232Q276 268 262 306" fill="none" stroke="#30d158" stroke-width="4" stroke-opacity="0"/></g>
-   <g id="phone" transform="translate(0 540)">
-    <g transform="rotate(-3 410 500)"><rect x="298" y="86" width="226" height="420" rx="28" fill="#050707" stroke="#1d2622" stroke-width="3"/></g>
-    <path d="M276 470C290 440 316 448 322 480L326 560L262 560Z" fill="#030505"/>
-    <path d="M500 450C526 440 544 462 536 500L520 560L470 560Z" fill="#030505"/>
-   </g>
   </g>
  </svg>
- <div class="scr" id="scr"></div>
 </div>
 <div class="dim" id="dim"></div>
 <div class="iph" id="iph" aria-label="{{phoneLabel}}">
@@ -361,8 +301,8 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
  </div>
  <svg class="hands" viewBox="0 0 226 420" aria-hidden="true"><path d="M-22 344C-8 314 18 322 24 354L28 470L-36 470Z" fill="#030505"/><path d="M202 324C228 314 246 336 238 374L222 470L172 470Z" fill="#030505"/></svg>
 </div>
-<div class="hint" id="hint">{{scroll}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
 </section></div>
+<div class="bar" id="bar"><img src="/assets/logo-light.png" alt="" width="55" height="30"><a class="cta" data-cta {{ctaAttr}}><span class="ctl">{{ctaText}}</span></a></div>
 <section class="ap screens">
  <h2>{{s1}}</h2>
  <div class="row3">
@@ -374,7 +314,7 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 <section class="ap" id="beta" {{betaHidden}}>
  <h2>{{betaH}}</h2>
  <p class="sub">{{beta1}}</p>
- <a class="get cta" data-cta {{ctaAttr}}><img src="/assets/icon-192.png" alt="" width="36" height="36"><span class="bt"><small>{{beta3}}</small>{{beta4}}</span><span class="ctl">{{ctaText}}</span></a>
+ <a class="get cta" data-cta {{ctaAttr}}><span class="bt">{{beta4}}</span><span class="ctl">{{ctaText}}</span></a>
  <p class="note">{{beta2}}</p>
 </section>
 <section class="ap" id="standort">
@@ -455,30 +395,30 @@ const P=new URLSearchParams(location.search);
 
 // arcade: columns and arches behind
 const arc=$('arcade');
-for(let x=-60;x<1700;x+=230){ if(Math.abs(x+115-800)<170) continue;
+for(let x=-980;x<2100;x+=230){ if(Math.abs(x+115-800)<170) continue;
  el('path',{d:`M${x+30} 640V330q0-70 85-110q85 40 85 110v310z`,fill:'#111916'},arc);
  el('path',{d:`M${x+30} 330q0-70 85-110q85 40 85 110`,fill:'none',stroke:'#2a3630','stroke-width':2},arc);
  el('rect',{x:x+6,y:200,width:24,height:440,fill:'#0b100e'},arc);
  el('rect',{x:x,y:196,width:36,height:10,fill:'#0b100e'},arc);
 }
-el('rect',{x:0,y:0,width:1600,height:150,fill:'#080c0b'},arc);
-for(let x=40;x<1600;x+=120) el('path',{d:`M${x} 150v-40q20-28 40 0v40z`,fill:'#0f1613'},arc);
+el('rect',{x:-800,y:0,width:2800,height:150,fill:'#080c0b'},arc);
+for(let x=-800;x<2000;x+=120) el('path',{d:`M${x} 150v-40q20-28 40 0v40z`,fill:'#0f1613'},arc);
 // windows + light shafts
 const sh=$('shafts');
-[[180,118],[420,118],[1180,118],[1420,118]].forEach(([x,y],i)=>{
+[[180,118],[420,118],[1180,118],[1420,118],[-300,118],[-60,118],[1660,118]].forEach(([x,y],i)=>{
  el('path',{d:`M${x} ${y}v-26q16-22 32 0v26z`,fill:'#e9dcb8','fill-opacity':.55},arc);
  const g=el('path',{d:`M${x} ${y}L${x+32} ${y}L${x+32+260} ${y+620}L${x+20+150} ${y+620}Z`,fill:'url(#shaft)'},sh);
  g.dataset.ph=i;
 });
 // lamps
 const lp=$('lamps');
-[[360,300],[560,250],[1120,260],[1300,310],[800,170]].forEach(([x,y])=>{
+[[360,300],[560,250],[1120,260],[1300,310],[800,170],[140,270],[1510,250],[-90,300],[-310,260],[-520,300],[1740,300]].forEach(([x,y])=>{
  el('line',{x1:x,y1:150,x2:x,y2:y,stroke:'#2b322d','stroke-width':1.5},lp);
  el('circle',{cx:x,cy:y+8,r:60,fill:'url(#lamp)'},lp);
  el('path',{d:`M${x-9} ${y}h18l-4 14h-10z`,fill:'#f7dba0'},lp);
 });
 // carpet rows with perspective
-const rw=$('rows');[652,668,688,714,746,786,836,896].forEach(y=>el('line',{x1:0,y1:y,x2:1600,y2:y,'stroke-width':y>700?3:2},rw));
+const rw=$('rows');[652,668,688,714,746,786,836,896].forEach(y=>el('line',{x1:-800,y1:y,x2:2000,y2:y,'stroke-width':y>700?3:2},rw));
 // stairs
 const st=$('stairs');for(let i=0;i<8;i++){const x=908+i*12,y=618-i*18;el('rect',{x,y,width:14,height:648-y,fill:'#0a0e0c'},st)}
 // congregation
@@ -502,7 +442,7 @@ function person(x,y,s,kind,child){
  people.push({b,hd,ph:rnd()*6.28,turn:rnd()<.25,hy});
 }
 [[700,.78,13],[790,1,11],[900,1.32,8]].forEach(([y,s,n],r)=>{
- const step=1600/n; for(let i=0;i<=n;i++){
+ const step=1600/n; for(let i=-Math.ceil(n/2);i<=n*1.25;i++){
   let x=i*step+(r%2?step/2:0)+(rnd()-.5)*24;
   if(r===0 && x>860 && x<1080) continue;
   person(x,y,s*(0.92+rnd()*.14),HEAD[Math.floor(rnd()*HEAD.length)],r>0&&rnd()<.1);
@@ -514,7 +454,7 @@ const du=$('dust'),motes=[];for(let i=0;i<46;i++){const m=el('circle',{r:(rnd()*
 const PHONE_UP=4.4, SCREEN_ON=5.1, FIRST_PHONE=2, END=35.2, LOOP=DUR+6;
 // One phone reads in one language, as in the app.
 const PAGE=document.documentElement.lang, langOf=()=>PAGE;let lang=langOf(FIRST_PHONE);
-const car=$('car'),cine=$('cine'),scr=$('scr'),glow=$('glow'),feed=$('feed'),endc=$('end'),iph=$('iph'),scrn=$('scrn');let SCROLLP=0;
+const cine=$('cine'),row=$('row'),glow=$('glow'),feed=$('feed'),endc=$('end'),iph=$('iph'),scrn=$('scrn');let SCROLLP=0,UP=0,upAt=0;
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function segAt(t){let i=0;for(let k=0;k<SUBS.length;k++)if(t>=SUBS[k].s-.15)i=k;return i}
 const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
@@ -525,12 +465,15 @@ function buildFeed(upto){lang=langOf(upto);feed.innerHTML=SUBS.slice(FIRST_PHONE
  return cur?`<div class="ait cur"><div class="o">${q.ar.split(' ').map(w=>'<span>'+esc(w)+'</span>').join(' ')}</div><div class="t"><span class="w"></span><i class="caret"></i><span class="rest"></span></div></div>`:`<div class="ait"><div class="o">${esc(q.ar)}</div><div class="t">${esc(q[lg])}</div></div>`}).join('');
  built=upto;builtLang=lang;}
 function story(t){
- const ended=t>=END&&SCROLLP<.01; endc.classList.toggle('on',ended);$('head').style.opacity=ended?0:''; iph.style.visibility=ended?'hidden':''; if(ended)return;
- const i=segAt(t),s=SUBS[i],pre=i<FIRST_PHONE;
- // act 1: large Arabic, no help
- cine.style.opacity=pre?1:0;
- if(pre){ if(car.dataset.i!=i){car.dataset.i=i;car.innerHTML=s.ar.split(' ').map(w=>'<span>'+esc(w)+'</span>').join(' ')}
-  const f=Math.min(1,Math.max(0,(t-s.s)/((s.e-s.s)*.8)));const sp=car.querySelectorAll('span');sp.forEach((x,k)=>x.classList.toggle('on',reduce||k<Math.ceil(f*sp.length)))}
+  // the end: headline and sub line change in place, the buttons stay where they are
+  const ended=t>=END;$('head').classList.toggle('ended',ended);
+  const s0=ended?'again':withAudio?'mute':'play';
+  if(row.dataset.s!==s0){const had=row.querySelector('.snd').contains(document.activeElement);row.dataset.s=s0;if(had)$(s0).focus({preventScroll:true})}
+  const i=segAt(t),s=SUBS[i];
+  // act 1: large Arabic, no help; it leaves before the phone comes
+  const pre=i<FIRST_PHONE&&t<PHONE_UP-.3&&SCROLLP<.01;cine.classList.toggle('on',pre);
+  if(pre){ if(cine.dataset.i!=i){cine.dataset.i=i;cine.innerHTML=s.ar.split(' ').map(w=>'<span>'+esc(w)+'</span>').join(' ')}
+   const f=Math.min(1,Math.max(0,(t-s.s)/((s.e-s.s)*.8)));const sp=cine.querySelectorAll('span');sp.forEach((x,k)=>x.classList.toggle('on',reduce||k<Math.ceil(f*sp.length)))}
  // the man: tilts, looks at his neighbour, shrugs; later nods now and then
  let rot=0,dx=0,shr=0;
  if(!reduce){ rot=ease((t-1.0)/.6)*-7*(1-ease((t-2.4)/.5)); const lk=ease((t-2.5)/.5)*(1-ease((t-3.6)/.5)); dx=lk*16; rot+=lk*9;
@@ -538,10 +481,12 @@ function story(t){
   if(t>9){const n=(t-9)%6.5;rot+= n<.8?Math.sin(n/.8*Math.PI)*-4:0}}
  $('mhead').setAttribute('transform',`translate(${dx} ${-shr}) rotate(${rot} 218 350)`);
  $('shoulders').setAttribute('transform',`translate(0 ${-shr*.7})`);
- const up=reduce?(t>PHONE_UP?1:0):ease((t-PHONE_UP)/.8);
- scr.style.transform=`translateY(${(1-up)*112}%) rotate(-3deg)`;
- const on=t>SCREEN_ON; iph.classList.toggle('on',SCROLLP>0||t>PHONE_UP-.1); glow.style.opacity=on?1:0; placePhone();
- $('rim1').setAttribute('stroke-opacity',on?.55:0);$('rim2').setAttribute('stroke-opacity',on?.4:0);
+  // it rises, and sinks again just before the story starts over
+  const want=reduce?(t>PHONE_UP?1:0):ease((t-PHONE_UP)/.9)*(1-ease((t-LOOP+1)/.9));
+ // never faster than half a second, also when the story jumps (sound on, once more, scrolling)
+ const now=performance.now(),step=(now-upAt)/450;upAt=now;UP=reduce||fixed!==null?want:UP+Math.max(-step,Math.min(step,want-UP));
+  const on=t>SCREEN_ON; iph.classList.toggle('on',SCROLLP>0||UP>0); glow.style.opacity=on?UP:0; placePhone();
+ $('rim1').setAttribute('stroke-opacity',on?UP*.55:0);$('rim2').setAttribute('stroke-opacity',on?UP*.4:0);
  if(on){ const k=Math.max(i,FIRST_PHONE),q=SUBS[k];
   if(built!==k||builtLang!==lang)buildFeed(k);
   const cur=feed.querySelector('.ait.cur');
@@ -552,14 +497,11 @@ function story(t){
    c.style.opacity=(p>0&&p<1)?1:0}
  }
 }
-$('again').onclick=()=>{endc.classList.remove('on');if(withAudio||au.currentTime>0){au.currentTime=0;au.play().catch(()=>{});withAudio=true}else start=performance.now()};
+$('again').onclick=()=>{if(sound&&au.currentTime>0){au.currentTime=0;au.play().then(()=>{withAudio=true}).catch(()=>{})}else start=performance.now()};
 // neighbours read along in their own languages
 const NL=['Türkçe','English','Deutsch','Türkçe','English'];
 const nphones=[];people.slice(0,14).forEach((p,k)=>{if(k%3)return;const r=el('rect',{x:-9,y:-40,width:18,height:28,rx:3,fill:'#bff3d0',opacity:0},p.b);
  const tx=el('text',{x:0,y:-48,'text-anchor':'middle',class:'nl',opacity:0},p.b);tx.textContent=NL[nphones.length%NL.length];nphones.push({r,tx,at:10+nphones.length*1.4})});
-// framing: portrait screens show mihrab + minbar
-const svg=$('scene');function framing(){const r=innerWidth/innerHeight;if(r<0.9){svg.setAttribute('viewBox','712 0 888 900');svg.setAttribute('preserveAspectRatio','xMinYMid slice')}else{svg.setAttribute('viewBox','0 0 1600 900');svg.setAttribute('preserveAspectRatio','xMidYMid slice')}}
-framing();addEventListener('resize',framing);
 // loop
 const au=$('au'),play=$('play'),mute=$('mute');
 let start=performance.now(),withAudio=false;
@@ -579,33 +521,66 @@ function frame(){const t=clock(),T=performance.now()/1000;
   document.querySelectorAll('#shafts path').forEach(p=>p.setAttribute('opacity',(.75+.25*Math.sin(T*.3+ +p.dataset.ph)).toFixed(2)));
  }
  if(fixed===null)requestAnimationFrame(frame)}
-frame();
 // The sound (350 KB) is only loaded for people who tap. iPhones allow sound only
 // inside the tap, so a silent moment opens the player until the file is here.
 let sound=null;
-play.onclick=()=>{const go=()=>au.play().then(()=>{withAudio=true;play.classList.add('gone');mute.style.display='grid'}).catch(()=>{});
+const setMuted=m=>{au.muted=m;$('wave').style.display=m?'none':'';$('mutet').textContent=m?'{{unmute}}':'{{mute}}'};
+play.onclick=()=>{setMuted(false);const go=()=>au.play().then(()=>{withAudio=true;story(0)}).catch(()=>{});
  if(sound){au.currentTime=0;go();return}
  au.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';au.play().catch(()=>{});
  fetch('/assets/khutba.mp3').then(r=>r.blob()).then(b=>{sound=URL.createObjectURL(b);au.src=sound;go()}).catch(()=>{})};
-au.onended=()=>{if(!sound||!withAudio)return;withAudio=false;start=performance.now()-END*1000;play.classList.remove('gone');mute.style.display='none'};
-mute.onclick=()=>{au.muted=!au.muted;$('wave').style.display=au.muted?'none':''};
+au.onended=()=>{if(!sound||!withAudio)return;withAudio=false;start=performance.now()-END*1000};
+// a call or the lock screen stops the sound: the story goes on without it
+au.onpause=()=>{if(!withAudio||au.ended)return;withAudio=false;start=performance.now()-au.currentTime*1000};
+mute.onclick=()=>setMuted(!au.muted);
 
-// one app, two places: in his hand, then big in the middle while you scroll
-function rectHand(){const r=scr.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}}
-function rectBig(){const W=innerWidth,H=innerHeight;const h=Math.min(H*.84,820),w=h*402/874;return{x:(W-w)/2,y:(H-h)/2,w,h}}
-function placePhone(){const A=rectHand(),B=rectBig(),z=ease(Math.min(1,SCROLLP));
- const x=A.x+(B.x-A.x)*z,y=A.y+(B.y-A.y)*z,w=A.w+(B.w-A.w)*z,h=w*874/402;
- iph.style.width=w+'px';iph.style.height=h+'px';iph.style.transform=`translate(${x}px,${y}px) rotate(${-3*(1-z)}deg)`;
- scrn.style.transform=`scale(${w/402})`;scrn.style.boxShadow=z>.02?'':'0 0 0 9px #1a201e';
- iph.querySelector('.hands').style.opacity=1-z*2;feed.style.bottom=(200+(1-z)*110)+'px'; // in his hand the thumb covers the lower part
- }
-{const story=$('story'),dim=$('dim'),hint=$('hint'),fg=$('fg');
- function onScroll(){SCROLLP=Math.min(1,Math.max(0,-story.getBoundingClientRect().top/innerHeight));const z=ease(SCROLLP);
+// One app, two places: in his hand, then big in the middle while you scroll.
+// layout() measures the words once and puts the scene under them (or beside them in low
+// landscape windows): he sits on the right below the preacher and holds the phone on the left.
+const svg=$('scene'),fg=$('fg'),copy=$('copy'),stage=document.querySelector('.stage'),hands=iph.querySelector('.hands');
+const MAN=.393,TOP=.164,CROWN=.368; // in his drawing: width of the phone, its upper edge, the top of his head
+let G=null,cta='{{ctaState}}';
+function layout(){
+ const W=stage.clientWidth,S=stage.clientHeight,H=$('story').clientHeight-S,split=W>=H&&H<=560,GAP=split?0:Math.min(38,H*.06);
+ const C=copy.offsetHeight,free=split?62:C+GAP,zone=H-free;
+ const w=split?Math.min(218,W*.29):Math.min(W*.56,Math.max(218,Math.min(330,zone*.56))),F=w/MAN;
+ const y=Math.max(free,H-(1-TOP)*F);
+ const cx=split?Math.max($('head').getBoundingClientRect().right,$('row').getBoundingClientRect().right)+20+w/2:W<700?22+w/2:W/2;
+ const hx=cx+.348*F,hy=y+(CROWN-TOP)*F; // his head
+ G={W,H,S,C,split,free,w,y,x:cx-w/2};
+ fg.style.cssText+=`;width:${F}px;height:${F}px;transform:translate(${cx-.2585*F}px,${y-TOP*F}px)`;
+ stage.style.setProperty('--c',C+'px');stage.style.setProperty('--low',S-H+'px');
+ // the preacher stands above his head, the lit niche behind the phone
+ const base=hy-10,k=Math.max(W/2400,Math.min(.95,(base-(split?56:C+8))/262)),px=Math.min(hx,W-30*k),vw=W/k,vh=S/k;
+ const vx=Math.min(2000-vw,Math.max(-800,1040-px/k)),vy=470-base/k;
+ svg.setAttribute('viewBox',`${vx} ${vy} ${vw} ${vh}`);
+ for(const [a,v] of [['x',vx],['y',vy],['width',vw],['height',vh]])$('vigr').setAttribute(a,v);
+}
+function placePhone(){if(!G)return;const {W,H,S}=G,s=SCROLLP*H;
+ // beside the words it waits until they are gone, below them it follows them up
+ const z=ease(G.split?(SCROLLP-.4)/.6:SCROLLP),bw=Math.max(G.split?G.w:0,Math.min(H*.84,820)*402/874),bh=bw*874/402,by=Math.max((H-bh)/2,H*.07);
+ const w=G.w+(bw-G.w)*z,h=w*874/402,x=G.x+((W-bw)/2-G.x)*z,k=w/402,up=Math.max(UP,ease(SCROLLP*6));
+ let y=G.y+(by-G.y)*z;if(!G.split)y=Math.max(y,G.free-s);
+ const cut=874-(H-y)/k; // what the lower edge cuts off; the text stays above it
+ y+=(1-up)*(S-y+30);
+ iph.style.width=w+'px';iph.style.height=h+'px';iph.style.transform=`translate(${x}px,${y}px) rotate(${3*(1-z)}deg)`;
+ scrn.style.transform=`scale(${k})`;scrn.style.boxShadow=z>.02?'':'0 0 0 9px #1a201e,0 0 0 10px #3a4540';
+ hands.style.opacity=1-z*2;feed.style.bottom=Math.max(200+(1-z)*110,cut+26)+'px'; // in his hand the thumb covers the lower part
+}
+{const story=$('story'),dim=$('dim'),bar=$('bar'),others=[...document.querySelectorAll('.get,.fbar')];
+ function onScroll(){SCROLLP=Math.min(1,Math.max(0,-story.getBoundingClientRect().top/G.H));const z=ease(SCROLLP);
   if(SCROLLP>0&&clock()<6&&!withAudio)start=performance.now()-12000;
   dim.style.opacity=z*.8;svg.style.transformOrigin='70% 70%';svg.style.transform=z?`scale(${1+z*.3})`:'';
-  fg.style.opacity=1-z;hint.style.opacity=Math.max(0,1-SCROLLP*8);
-  ['play','head','cine','end'].forEach(i=>$(i).style.visibility=SCROLLP>.05?'hidden':'');placePhone()}
- addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',onScroll);onScroll();}
+  fg.style.opacity=1-z;
+  copy.style.opacity=G.split?Math.max(0,1-SCROLLP*3):'';copy.style.visibility=G.split&&SCROLLP>.33?'hidden':'';
+  bar.classList.toggle('on',cta!=='soon'&&story.getBoundingClientRect().bottom<56&&!others.some(e=>{const r=e.getBoundingClientRect();return r.height&&r.top<innerHeight&&r.bottom>0}));
+  placePhone()}
+ const again=()=>{layout();onScroll()};
+ addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',again);
+ if('ResizeObserver' in window)new ResizeObserver(again).observe(copy); // fonts, button state
+ again();}
+
+frame();
 
 // anonymous website counter: no cookie, no ID, nothing stored on the device
 {const P0=new URLSearchParams(location.search),K=P0.get('k');
@@ -617,7 +592,7 @@ function placePhone(){const A=rectHand(),B=rectBig(),z=ease(Math.min(1,SCROLLP))
   if(/youtube|youtu\.be/.test(h))return 'youtube';if(/(^|\.)x\.com$|twitter|(^|\.)t\.co$/.test(h))return 'x';return 'other'})();
  const sent={},post=b=>{try{const j=JSON.stringify(b);if(navigator.sendBeacon&&navigator.sendBeacon('/v1/web',new Blob([j],{type:'application/json'})))return;fetch('/v1/web',{method:'POST',headers:{'content-type':'application/json'},body:j,keepalive:true}).catch(()=>{})}catch(e){}};
  const send=(e,x)=>{if(sent[e])return;sent[e]=1;post(Object.assign({e,src},x||{}))};
- let cta='{{ctaState}}';
+
  const LBL={soon:'{{soon}}',beta:'{{beta}}',preorder:'{{pre}}',live:'{{get}}'};
  function applyCta(c){if(!c)return;cta=c.state||'soon';document.getElementById('beta').hidden=cta!=='beta';document.querySelectorAll('[data-cta]').forEach(a=>{a.dataset.state=cta;a.querySelector('.ctl').textContent=LBL[cta]||LBL.soon;if(cta!=='soon'&&c.url){a.href=c.url;a.target='_blank';a.rel='noopener'}else a.removeAttribute('href')})}
  sent.view=1;fetch('/v1/web',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:'view',src})}).then(r=>r.json()).then(d=>applyCta(d.cta)).catch(()=>{});
