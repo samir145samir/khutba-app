@@ -34,7 +34,7 @@ LANGS.forEach((lang, i) => {
   const s = Object.fromEntries(Object.entries(strings).map(([k, v]) => [k, v[i]]));
   Object.assign(s, {
     lang, pics: lang, path: lang === "de" ? "/" : `/${lang}/`,
-    head: head(lang, s.h1.replace(/\.$/, ""), `${s.h1sub} ${s.endsub}`),
+    head: head(lang, s.h1.replace(/\.$/, ""), `${s.descr} ${s.endsub}`),
     switch: LANGS.filter((l) => l !== lang).map((l) => `<a class="sw" lang="${l}" hreflang="${l}" href="${l === "de" ? "/?l=de" : `/${l}/`}" aria-label="${NAMES[l]}">${l.toUpperCase()}</a>`).join(""),
     langlist: reading.map(([c, n]) => `<bdi lang="${c}">${n}</bdi>`).join(""),
     ctaState, ctaText: s[CTA_TEXT[ctaState]], betaHidden: ctaState === "beta" ? "" : "hidden",
