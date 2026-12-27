@@ -14,6 +14,7 @@
 @font-face{font-family:Atkinson;src:url(/assets/atk-700.woff2) format("woff2");font-weight:700}
 @font-face{font-family:Kufi;src:url(/assets/reem-600.woff2) format("woff2");font-weight:600}
 *{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{background:#070a09;color:#eef0ea;font-family:Atkinson,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 .stage{position:relative;height:100svh;overflow:hidden;background:#0d1311}
 svg.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -138,7 +139,7 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 .tv2{width:100%;min-width:0}.cap{height:auto;min-height:52px;padding:10px 20px}
 .aqb .h .tr{opacity:1;transform:none;min-height:0;margin-top:0;font-size:inherit;line-height:inherit}
 .tvi.cur{border-left:0;box-shadow:inset 4px 0 0 #30d158}.tvi.cur .t{font-size:clamp(20px,3.2vw,38px);line-height:1.15}.tvi{border-bottom:0}
-.note{color:#98989f}.glassbar nav a{padding:6px 0}.glassbar nav{flex-wrap:wrap}.fbar .c{color:#8e8e93}
+.note{color:#98989f}.glassbar nav a{padding:14px 5px}.glassbar nav{flex-wrap:wrap;justify-content:center;gap:0 4px;padding-right:0}.glassbar{row-gap:4px}.fbar .c{color:#8e8e93}
 /* Why we need your location: the map (site/map.mjs), full width on phones. */
 .map{position:relative;margin-top:34px;border-radius:22px;overflow:hidden}.map svg{display:block;width:100%;height:auto;font:500 12.5px -apple-system,system-ui,Atkinson,sans-serif}
 .map .mapn{display:none}
@@ -153,17 +154,19 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 /* The first screen. The words and buttons (.copy) lie on the page and scroll away with it.
    The scene (.stage) stays pinned; layout() in the script keeps everything in it that
    moves below .copy, or beside it in low landscape windows. */
-.story{position:relative;height:200svh;overflow-x:clip}
-.stage{position:sticky;top:0;height:100svh;overflow:hidden;background:#080c0b}
+/* On iPhones the toolbar shrinks while scrolling: the stage is as tall as the window ever
+   gets (lvh), laid out for the small one (svh), so no gap opens under it. */
+.story{position:relative;height:200vh;height:calc(100svh + 100lvh);overflow-x:clip}
+.stage{position:sticky;top:0;height:100vh;height:100lvh;overflow:hidden;background:#080c0b}
 .stage::before{content:"";position:absolute;z-index:2;inset:0 0 auto;height:calc(var(--c,46svh) + 90px);background:linear-gradient(180deg,rgba(5,8,7,.96),rgba(5,8,7,.86) 62%,rgba(5,8,7,0));pointer-events:none}
-.copy{position:absolute;z-index:8;top:0;left:0;right:0;padding:0 16px;text-align:center}
+.copy{--in:max(6px,calc(3vw - env(safe-area-inset-left)));position:absolute;z-index:8;top:0;left:0;right:0;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));text-align:center}
 .top{display:flex;justify-content:space-between;align-items:center;height:64px;margin:0 6px}.top img{height:28px;width:auto}
-.tnav{display:flex;gap:4px;margin-right:-8px}.tnav a{display:grid;place-items:center;min-width:36px;height:44px;padding:0 8px;color:#b9c2bc;font-size:14px;text-decoration:none}
+.tnav{display:flex;margin-right:-13px}.tnav a{display:grid;place-items:center;min-width:44px;height:44px;padding:0 8px;color:#b9c2bc;font-size:14px;text-decoration:none}
 .head{display:grid;justify-content:center;margin-top:12px}
 .say{grid-area:1/1;transition:opacity .4s .45s,visibility 0s}
 .say h1,.say h2{font-family:Kufi,"Turk",sans-serif;font-weight:600;font-size:clamp(25px,7.9vw,44px);line-height:1.12;color:#f3f1ea;text-wrap:balance;word-spacing:.08em}
 .say p{font-size:clamp(15px,4.1vw,18px);line-height:1.4;color:#c6cec9;margin-top:10px;text-wrap:balance}
-.end h2 span{display:inline-block}
+.end p{font-size:clamp(14px,3.85vw,18px)}.end span{display:inline-block}
 .end,.ended .say{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 .ended .end{opacity:1;visibility:visible;transition:opacity .4s .45s,visibility 0s}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 8px;margin-top:20px}
@@ -175,21 +178,22 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 .row[data-s=play] #play,.row[data-s=mute] #mute,.row[data-s=again] #again{visibility:visible}
 .snd button:active{opacity:.6}
 .copy :focus-visible,.bar :focus-visible,.get:focus-visible{outline:2px solid #30d158;outline-offset:3px}
-@media (max-width:350px){.hcta{padding:0 16px;font-size:16px}.snd button{padding:0 8px;font-size:15px;gap:6px}.row{column-gap:4px}}
+@media (max-width:389px){.hcta{padding:0 18px}.snd button{padding:0 8px;gap:7px}.row{column-gap:4px}}
+@media (max-width:350px){.hcta{padding:0 16px;font-size:16px}.snd button{font-size:15px;gap:6px}}
 @media (max-height:520px){.top{height:54px}.head{margin-top:4px}.say p{margin-top:6px}.row{margin-top:12px}}
 @media (min-width:700px) and (min-height:561px){.top{height:76px;margin:0 max(16px,calc(50vw - 576px))}.head{margin-top:2.6vh}.say h1,.say h2{font-size:clamp(34px,4.5vw,66px);letter-spacing:-.01em}.say p{font-size:clamp(18px,1.6vw,22px);margin-top:14px}.row{margin-top:26px}}
-@media (min-aspect-ratio:1/1) and (max-height:560px){.copy{text-align:left}.head{justify-content:start;width:42vw;margin:calc(17svh - 34px) 0 0 max(6px,3vw)}.row{justify-content:flex-start;margin-left:max(6px,3vw);width:44vw}.say h1,.say h2{font-size:clamp(23px,3.7vw,40px)}.say p{font-size:clamp(14px,1.9vw,18px)}.stage::before{height:100%;background:linear-gradient(90deg,rgba(5,8,7,.94),rgba(5,8,7,.82) 36%,rgba(5,8,7,0) 60%)}}
+@media (min-aspect-ratio:1/1) and (max-height:560px){.copy{text-align:left}.head{justify-content:start;width:42vw;margin:calc(17svh - 34px) 0 0 var(--in)}.row{justify-content:flex-start;margin-left:var(--in);width:46vw}.say h1,.say h2{font-size:clamp(23px,3.7vw,40px)}.say p{font-size:clamp(14px,1.9vw,18px)}.stage::before{height:100%;background:linear-gradient(90deg,rgba(5,8,7,.94),rgba(5,8,7,.82) 36%,rgba(5,8,7,0) 60%)}}
 @media (max-width:760px) and (min-aspect-ratio:1/1) and (max-height:560px){.hcta{height:44px;padding:0 16px;font-size:15px}.snd button{height:44px;padding:0 8px;font-size:15px}.row{gap:0 4px}}
 .ar{font-family:Naskh,"Geeza Pro",serif;direction:rtl;color:#f3f1ea}.ar span{opacity:.14;transition:opacity .35s}.ar span.on{opacity:1}
-.cine{position:absolute;z-index:4;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));padding:0 22px;text-align:center;font-size:clamp(27px,3.4vw,46px);line-height:1.6;opacity:0;transition:opacity .35s}.cine.on{opacity:1}
-.cine::before{content:"";position:absolute;z-index:-1;inset:-50px 0 -90px;background:linear-gradient(180deg,rgba(5,8,7,0),rgba(5,8,7,.82) 48%,rgba(5,8,7,.9))}
+.cine{position:absolute;z-index:4;left:0;right:0;bottom:calc(26px + var(--low,0px) + env(safe-area-inset-bottom));padding:0 22px;text-align:center;font-size:clamp(27px,3.4vw,46px);line-height:1.6;opacity:0;transition:opacity .35s}.cine.on{opacity:1}
+.cine::before{content:"";position:absolute;z-index:-1;inset:-50px 0 calc(-90px - var(--low,0px));background:linear-gradient(180deg,rgba(5,8,7,0),rgba(5,8,7,.82) 48%,rgba(5,8,7,.9))}
 .fg{position:absolute;z-index:3;left:0;top:0}.fg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:scaleX(-1)}
 .glow{position:absolute;left:-4%;top:6%;width:60%;height:90%;border-radius:50%;background:radial-gradient(closest-side,rgba(48,209,88,.22),rgba(48,209,88,0));opacity:0;pointer-events:none}
 .dim{position:absolute;inset:0;z-index:5;background:#050807;opacity:0;pointer-events:none}
 .iph{position:absolute;z-index:6;left:0;top:0;opacity:0;will-change:transform}.iph.on{opacity:1}
 .hands{transform:scaleX(-1)}
 /* After the first screen: a slim bar with the button, away again where a button is in view. */
-.bar{position:fixed;z-index:20;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(4px + env(safe-area-inset-top)) max(16px,calc(50vw - 490px)) 4px max(22px,calc(50vw - 490px));background:rgba(10,12,11,.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.1);transform:translateY(-100%);visibility:hidden;transition:transform .35s,visibility 0s .35s}
+.bar{position:fixed;z-index:20;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(4px + env(safe-area-inset-top)) max(16px,calc(50vw - 490px),env(safe-area-inset-right)) 4px max(22px,calc(50vw - 490px),env(safe-area-inset-left));background:rgba(10,12,11,.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.1);transform:translateY(-100%);visibility:hidden;transition:transform .35s,visibility 0s .35s}
 .bar.on{transform:none;visibility:visible;transition:transform .35s}
 .bar img{height:24px;width:auto}
 /* The white pill is 34 px high, the area to tap 44 px. */
@@ -197,6 +201,7 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 .get{margin-top:28px}.soon.cta{font-weight:600;letter-spacing:-.02em}.soon:not([href]){background:none;color:#eef0ea;padding:0}
 .cta[data-state=beta] .bt+.ctl,.cta:not([data-state=beta]) .bt{display:none}
 section[id]{scroll-margin-top:20px}
+.ap,.fbar{padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right))}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -204,7 +209,7 @@ section[id]{scroll-margin-top:20px}
 <div class="story" id="story">
 <div class="copy" id="copy">
  <div class="top"><img src="/assets/logo-light.png" alt="Open Khutbah" width="55" height="30"><nav class="tnav"><a class="nav" href="#moscheen">{{forMosques}}</a>{{switch}}</nav></div>
- <div class="head" id="head"><div class="say"><h1>{{h1}}</h1><p>{{h1sub}}</p></div><div class="say end" id="end"><h2><span>{{end1}}</span> <span>{{end2}}</span></h2><p>{{endsub}}</p></div></div>
+ <div class="head" id="head"><div class="say"><h1>{{h1}}</h1><p>{{h1sub}}</p></div><div class="say end" id="end"><h2><span>{{end1}}</span> <span>{{end2}}</span></h2><p>{{endsubs}}</p></div></div>
  <div class="row" id="row" data-s="play"><a class="hcta cta" data-cta {{ctaAttr}}><span class="bt">{{beta4}}</span><span class="ctl">{{ctaText}}</span></a><div class="snd">
   <button id="play"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 6.4v7.2l5.8-3.6z" fill="currentColor"/></svg>{{play}}</button>
   <button id="mute"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16 9a4 4 0 0 1 0 6"/></svg><span id="mutet">{{mute}}</span></button>
@@ -276,7 +281,7 @@ section[id]{scroll-margin-top:20px}
  <div class="glow" id="glow"></div>
  <svg viewBox="0 0 560 560" aria-hidden="true">
   <g id="man">
-   <g id="shoulders"><path d="M-70 560C-60 478-10 420 84 394C136 380 168 372 184 350L252 350C268 372 300 380 352 394C446 420 496 478 506 560Z" fill="#030505"/>
+   <g id="shoulders"><path d="M-70 860V560C-60 478-10 420 84 394C136 380 168 372 184 350L252 350C268 372 300 380 352 394C446 420 496 478 506 560V860Z" fill="#030505"/>
    <path d="M10 450C40 415 85 398 130 386" fill="none" stroke="#f2d9a2" stroke-opacity=".2" stroke-width="3"/><path id="rim2" d="M256 356C280 374 310 382 340 390" fill="none" stroke="#30d158" stroke-width="4" stroke-opacity="0"/></g>
    <g id="mhead"><path d="M184 300L252 300L256 356L180 356Z" fill="#030505"/>
     <ellipse cx="218" cy="268" rx="52" ry="62" fill="#030505"/><path d="M168 250Q218 196 268 250Q218 238 168 250Z" fill="#0b100e"/>
@@ -462,7 +467,8 @@ function buildFeed(upto){lang=langOf(upto);feed.innerHTML=SUBS.slice(FIRST_PHONE
 function story(t){
   // the end: headline and sub line change in place, the buttons stay where they are
   const ended=t>=END;$('head').classList.toggle('ended',ended);
-  row.dataset.s=ended?'again':withAudio?'mute':'play';
+  const s0=ended?'again':withAudio?'mute':'play';
+  if(row.dataset.s!==s0){const had=row.querySelector('.snd').contains(document.activeElement);row.dataset.s=s0;if(had)$(s0).focus({preventScroll:true})}
   const i=segAt(t),s=SUBS[i];
   // act 1: large Arabic, no help; it leaves before the phone comes
   const pre=i<FIRST_PHONE&&t<PHONE_UP-.3&&SCROLLP<.01;cine.classList.toggle('on',pre);
@@ -518,12 +524,15 @@ function frame(){const t=clock(),T=performance.now()/1000;
 // The sound (350 KB) is only loaded for people who tap. iPhones allow sound only
 // inside the tap, so a silent moment opens the player until the file is here.
 let sound=null;
-play.onclick=()=>{const go=()=>au.play().then(()=>{withAudio=true;story(0);if(document.activeElement===play||document.activeElement===document.body)mute.focus({preventScroll:true})}).catch(()=>{});
+const setMuted=m=>{au.muted=m;$('wave').style.display=m?'none':'';$('mutet').textContent=m?'{{unmute}}':'{{mute}}'};
+play.onclick=()=>{setMuted(false);const go=()=>au.play().then(()=>{withAudio=true;story(0)}).catch(()=>{});
  if(sound){au.currentTime=0;go();return}
  au.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';au.play().catch(()=>{});
  fetch('/assets/khutba.mp3').then(r=>r.blob()).then(b=>{sound=URL.createObjectURL(b);au.src=sound;go()}).catch(()=>{})};
 au.onended=()=>{if(!sound||!withAudio)return;withAudio=false;start=performance.now()-END*1000};
-mute.onclick=()=>{au.muted=!au.muted;$('wave').style.display=au.muted?'none':'';$('mutet').textContent=au.muted?'{{unmute}}':'{{mute}}'};
+// a call or the lock screen stops the sound: the story goes on without it
+au.onpause=()=>{if(!withAudio||au.ended)return;withAudio=false;start=performance.now()-au.currentTime*1000};
+mute.onclick=()=>setMuted(!au.muted);
 
 // One app, two places: in his hand, then big in the middle while you scroll.
 // layout() measures the words once and puts the scene under them (or beside them in low
@@ -532,28 +541,28 @@ const svg=$('scene'),fg=$('fg'),copy=$('copy'),stage=document.querySelector('.st
 const MAN=.393,TOP=.164,CROWN=.368; // in his drawing: width of the phone, its upper edge, the top of his head
 let G=null,cta='{{ctaState}}';
 function layout(){
- const W=stage.clientWidth,H=stage.clientHeight,split=W>=H&&H<=560,GAP=split?0:Math.min(38,H*.06);
+ const W=stage.clientWidth,S=stage.clientHeight,H=$('story').clientHeight-S,split=W>=H&&H<=560,GAP=split?0:Math.min(38,H*.06);
  const C=copy.offsetHeight,free=split?62:C+GAP,zone=H-free;
  const w=split?Math.min(218,W*.29):Math.min(W*.56,Math.max(218,Math.min(330,zone*.56))),F=w/MAN;
  const y=Math.max(free,H-(1-TOP)*F);
  const cx=split?Math.max($('head').getBoundingClientRect().right,$('row').getBoundingClientRect().right)+20+w/2:W<700?22+w/2:W/2;
  const hx=cx+.348*F,hy=y+(CROWN-TOP)*F; // his head
- G={W,H,C,split,free,w,y,x:cx-w/2};
+ G={W,H,S,C,split,free,w,y,x:cx-w/2};
  fg.style.cssText+=`;width:${F}px;height:${F}px;transform:translate(${cx-.2585*F}px,${y-TOP*F}px)`;
- stage.style.setProperty('--c',C+'px');
+ stage.style.setProperty('--c',C+'px');stage.style.setProperty('--low',S-H+'px');
  // the preacher stands above his head, the lit niche behind the phone
- const base=hy-10,k=Math.max(W/2400,Math.min(.95,(base-(split?56:C+8))/262)),px=Math.min(hx,W-30*k),vw=W/k,vh=H/k;
+ const base=hy-10,k=Math.max(W/2400,Math.min(.95,(base-(split?56:C+8))/262)),px=Math.min(hx,W-30*k),vw=W/k,vh=S/k;
  const vx=Math.min(2000-vw,Math.max(-800,1040-px/k)),vy=470-base/k;
  svg.setAttribute('viewBox',`${vx} ${vy} ${vw} ${vh}`);
  for(const [a,v] of [['x',vx],['y',vy],['width',vw],['height',vh]])$('vigr').setAttribute(a,v);
 }
-function placePhone(){if(!G)return;const {W,H}=G,s=SCROLLP*H;
+function placePhone(){if(!G)return;const {W,H,S}=G,s=SCROLLP*H;
  // beside the words it waits until they are gone, below them it follows them up
  const z=ease(G.split?(SCROLLP-.4)/.6:SCROLLP),bw=Math.max(G.split?G.w:0,Math.min(H*.84,820)*402/874),bh=bw*874/402,by=Math.max((H-bh)/2,H*.07);
  const w=G.w+(bw-G.w)*z,h=w*874/402,x=G.x+((W-bw)/2-G.x)*z,k=w/402,up=Math.max(UP,ease(SCROLLP*6));
  let y=G.y+(by-G.y)*z;if(!G.split)y=Math.max(y,G.free-s);
  const cut=874-(H-y)/k; // what the lower edge cuts off; the text stays above it
- y+=(1-up)*(H-y+30);
+ y+=(1-up)*(S-y+30);
  iph.style.width=w+'px';iph.style.height=h+'px';iph.style.transform=`translate(${x}px,${y}px) rotate(${3*(1-z)}deg)`;
  scrn.style.transform=`scale(${k})`;scrn.style.boxShadow=z>.02?'':'0 0 0 9px #1a201e,0 0 0 10px #3a4540';
  hands.style.opacity=1-z*2;feed.style.bottom=Math.max(200+(1-z)*110,cut+26)+'px'; // in his hand the thumb covers the lower part

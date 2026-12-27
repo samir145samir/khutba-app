@@ -33,6 +33,7 @@ const ctaState = setting("APP_STORE_STATE"), ctaUrl = setting("APP_STORE_URL"), 
 LANGS.forEach((lang, i) => {
   const s = Object.fromEntries(Object.entries(strings).map(([k, v]) => [k, v[i]]));
   Object.assign(s, {
+    endsubs: s.endsub.replace(/^(.*?\.) (.*)$/, "<span>$1</span> <span>$2</span>"),
     lang, pics: lang, path: lang === "de" ? "/" : `/${lang}/`,
     head: head(lang, s.h1.replace(/\.$/, ""), `${s.descr} ${s.endsub}`),
     switch: LANGS.filter((l) => l !== lang).map((l) => `<a class="sw" lang="${l}" hreflang="${l}" href="${l === "de" ? "/?l=de" : `/${l}/`}" aria-label="${NAMES[l]}">${l.toUpperCase()}</a>`).join(""),
