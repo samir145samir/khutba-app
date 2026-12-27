@@ -28,34 +28,40 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Group {
-                    languages
-                    if isArabic || speech.wanted { phoneWrites }
-                    reading
-                    tv
-                    privacy
-                    support
-                    about
-                    if showTests { tests }
+            ScrollViewReader { pages in
+                Form {
+                    Group {
+                        languages
+                        if isArabic || speech.wanted { phoneWrites }
+                        reading
+                        tv
+                        privacy
+                        support
+                        about
+                        if showTests { tests }
+                    }
+                    .listRowBackground(Theme.card)
+                    .listRowSeparatorTint(Theme.hairline)
                 }
-                .listRowBackground(Theme.card)
-                .listRowSeparatorTint(Theme.hairline)
-            }
-            .environment(\.defaultMinListRowHeight, 50)
-            .listSectionSpacing(24)
-            .scrollContentBackground(.hidden)
-            #if DEBUG
-            .picturedFromTheEnd()
-            .navigationDestination(isPresented: $showSources) { SourcesView() }
-            #endif
-            .sheet(isPresented: $showTV) { TVLinkSheet() }
-            .background(Theme.background)
-            .tint(Theme.accent)
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                .environment(\.defaultMinListRowHeight, 50)
+                .listSectionSpacing(24)
+                .scrollContentBackground(.hidden)
+                #if DEBUG
+                .task {
+                    guard UserDefaults.standard.bool(forKey: "showEndOfPage") else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    pages.scrollTo("sources", anchor: .bottom)
+                }
+                .navigationDestination(isPresented: $showSources) { SourcesView() }
+                #endif
+                .sheet(isPresented: $showTV) { TVLinkSheet() }
+                .background(Theme.background)
+                .tint(Theme.accent)
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
             }
         }
     }
@@ -198,6 +204,7 @@ struct SettingsView: View {
                     #endif
                 }
             NavigationLink { SourcesView() } label: { Text("Sources and licences").foregroundStyle(Theme.text) }
+                .id("sources")
         } footer: {
             footer("Quran verses: \(quranSource). An AI translates the khutbah and can make mistakes.")
         }

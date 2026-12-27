@@ -1100,7 +1100,7 @@ final class LiveSession: ObservableObject {
             let titles = [("Diese Welt ist nur ein Durchgang", 0), ("Geduld in schweren Zeiten", 7), ("Die Rechte der Nachbarn", 14)]
             for (title, days) in titles {
                 let day = Date().addingTimeInterval(-Double(days) * 86_400)
-                ManuscriptStore.shared.save(Manuscript(id: "picture-\(days)", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
+                ManuscriptStore.shared.save(Manuscript(id: "picture-\(days)", session: "picture", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
                                                        segments: assembler.segments, summary: KhutbaSummary(title: title, summary: "", keyPoints: []),
                                                        summarizedCount: assembler.segments.count, lang: "de"))
             }
