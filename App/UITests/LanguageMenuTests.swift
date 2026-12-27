@@ -21,8 +21,9 @@ final class LanguageMenuTests: XCTestCase {
     /// Scrolls to the last language, stays there for a while and chooses it.
     private func chooseLast(_ app: XCUIApplication, _ name: String) {
         let first = app.buttons["English"].firstMatch, last = app.buttons["中文"].firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 5), "the menu did not open")
+        let open = first.waitForExistence(timeout: 5)
         picture("\(name)-1-open")
+        XCTAssertTrue(open, "\(name): the menu did not open")
         for _ in 0..<6 where !(last.exists && last.isHittable) {
             let from = app.buttons["Bosanski"].firstMatch.exists ? app.buttons["Bosanski"].firstMatch : app.buttons["Italiano"].firstMatch
             guard from.exists else { break }
@@ -50,6 +51,8 @@ final class LanguageMenuTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Übersetzen in'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no row for the language")
         sleep(1)
+        picture("settings-0-closed")
+        print("TREE", row.debugDescription)
         row.tap()
         chooseLast(app, "settings")
     }

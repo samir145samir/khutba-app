@@ -8,14 +8,14 @@ jobs:
   test:
     strategy:
       fail-fast: false
-      matrix: { screens: [new], machine: [macos-15, macos-26] }
+      matrix: { screens: [new, before], machine: [macos-15, macos-26] }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - if: matrix.screens == 'old'
-        run: git checkout 6523e95 -- App/Sources/SettingsView.swift App/Sources/LiveView.swift
+      - if: matrix.screens == 'before'
+        run: git checkout eacd9e3 -- App/Sources/SettingsView.swift
       - run: |
           set -o pipefail
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
@@ -26,7 +26,7 @@ jobs:
           xcodebuild test -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
             -only-testing:KhutbaLiveUITests/LanguageMenuTests \
             -destination "id=$UDID" -resultBundlePath out.xcresult -derivedDataPath build/ui \
-            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -80
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -250
       - if: always()
         run: |
           mkdir -p att; xcrun xcresulttool export attachments --path out.xcresult --output-path att || true
