@@ -20,6 +20,7 @@ interface Entry {
   listeners: number;
   live: boolean;       // someone is recording right now
   name?: string;       // the mosque's name from the phone that records, for the readers
+  city?: string;       // and its town, for their archive
 }
 
 /** What one internet address did (only in memory, never stored). */
@@ -320,7 +321,7 @@ export class Directory extends DurableObject<Env> {
     const [lat, lon] = [cell[0], cell[1] as number].map((x) => Math.round(x / CELL_DEG) * CELL_DEG);
     if (!this.mayLook(lat, lon, headers)) return json({ error: "too many" }, 429);
     const list = (await this.entries()).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
-    return json({ open: await this.isOpen(headers.get("x-cf-zone")), stopped: await this.stopped(), near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name })) });
+    return json({ open: await this.isOpen(headers.get("x-cf-zone")), stopped: await this.stopped(), near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name, city: e.city })) });
   }
 
   private mayLook(lat: number, lon: number, headers: Headers): boolean {
@@ -347,7 +348,8 @@ export class Directory extends DurableObject<Env> {
       if (who.opened.length >= this.setting("IP_SESSIONS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
       who.opened.push(now);
       best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
-      if (body?.mosque === true && typeof body?.place === "string") best.name = body.place.replace(/[^\p{L}\p{M}\p{N} .,&’\-_'()]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || undefined;
+      const plain = (v: unknown) => (typeof v === "string" ? v.replace(/[^\p{L}\p{M}\p{N} .,&’\-_'()]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || undefined : undefined);
+      if (body?.mosque === true) { best.name = plain(body.place); if (best.name) best.city = plain(body.city); }
       await this.ctx.storage.put(`s:${best.id}`, best);
       const next = await this.ctx.storage.getAlarm();
       if (!next || next > now + STALE_MS) await this.ctx.storage.setAlarm(now + STALE_MS);

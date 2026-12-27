@@ -59,7 +59,7 @@ struct SavedView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             VStack(alignment: .leading, spacing: 2) {
-                if let p = m.place { Text(verbatim: p) }
+                if let p = m.whereabouts { Text(verbatim: p) }
                 Text(m.date, format: .dateTime.weekday(.wide).day().month(.wide))
             }
             .font(.subheadline).foregroundStyle(Theme.secondary)

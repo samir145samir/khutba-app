@@ -115,6 +115,8 @@ final class LiveSession: ObservableObject {
     /// Name of the mosque (Apple Maps) or street of the running khutbah.
     @Published private(set) var placeName: String?
     private var placeIsMosque = false
+    /// The town of that mosque, for the archive.
+    private var placeCity: String?
     /// This recording knows which place it belongs to.
     private var placed = false
     /// The server knows that this phone records or keeps a backup.
@@ -223,12 +225,12 @@ final class LiveSession: ObservableObject {
             if create, placeName == nil || startedWhere == nil || here.distance(from: startedWhere!) > 150 {
                 // The microphone already listens, so nothing is lost here.
                 let p = await Self.namePlace(here)
-                placeName = p?.name; placeIsMosque = p?.isMosque ?? false
+                placeName = p?.name; placeIsMosque = p?.isMosque ?? false; placeCity = p?.city
             }
             let lat = here.coordinate.latitude, lon = here.coordinate.longitude
             let res: LocateResult
             if create {
-                res = try await Directory.locate(config, lat: lat, lon: lon, create: true, place: placeName, isMosque: placeIsMosque)
+                res = try await Directory.locate(config, lat: lat, lon: lon, create: true, place: placeName, city: placeCity, isMosque: placeIsMosque)
             } else {
                 // Whoever only reads keeps the exact position on the phone.
                 res = try await Directory.find(config, lat: lat, lon: lon)
@@ -238,7 +240,7 @@ final class LiveSession: ObservableObject {
             stoppedByOwner = res.stopped == true
             if closed, wantsToHost { stopRecording(); problem = nil; status = .noSession; return false }
             // The name belongs to the khutbah recorded before, not to this one.
-            if !create, let found = res.session, found != sessionID || placeName == nil { placeName = res.name; placeIsMosque = false }
+            if !create, let found = res.session, found != sessionID || placeName == nil { placeName = res.name; placeIsMosque = false; placeCity = res.city }
             if problem == .offline || problem == .noPosition || problem == .imprecise || problem == .server { problem = nil }
             guard let sid = res.session else {
                 // A vague position must not take the running text away.
@@ -287,6 +289,7 @@ final class LiveSession: ObservableObject {
             guard let self, mine == self.search, self.placeName == nil else { return }
             self.placeName = p?.name
             self.placeIsMosque = p?.isMosque ?? false
+            self.placeCity = p?.city
         }
     }
 
@@ -523,6 +526,7 @@ final class LiveSession: ObservableObject {
         search += 1
         micPaused = false
         placeName = nil
+        placeCity = nil
         demoTask?.cancel(); demoTask = nil
         lookTask?.cancel(); lookTask = nil
         watchTask?.cancel(); watchTask = nil
@@ -667,6 +671,7 @@ final class LiveSession: ObservableObject {
         following = false
         joinedByCode = false
         placeName = nil
+        placeCity = nil
         disconnect()
         status = .noSession
         if LocationGate.shared.allowed { keepLooking() }
@@ -720,14 +725,14 @@ final class LiveSession: ObservableObject {
         guard !isDemo, following || Date() < archiveUntil, let sessionID, let id = archiveID else { return }
         // Before the server has said which khutbah this is, it would get an entry of its own.
         guard khutbahID != nil || ServerConfig.current().fixedSessionID != nil, !assembler.segments.isEmpty else { return }
-        ManuscriptStore.shared.record(id: id, session: sessionID, khutbah: khutbahID, place: placeName, segments: earlier + assembler.segments)
+        ManuscriptStore.shared.record(id: id, session: sessionID, khutbah: khutbahID, place: placeName, city: placeCity, segments: earlier + assembler.segments)
         if awaitsManuscript, !wantsToHost, hasManuscript {
             awaitsManuscript = false
             finish(reason: finished?.reason)
         }
     }
 
-    struct Place: Sendable { let name: String; let isMosque: Bool }
+    struct Place: Sendable { let name: String; let isMosque: Bool; var city: String? }
 
     /// Name of the mosque at this position (Apple Maps), else the street.
     /// The street is only shown on this phone, never sent.
@@ -742,7 +747,7 @@ final class LiveSession: ObservableObject {
                                                           longitude: $0.placemark.coordinate.longitude))) }
                 .filter { $0.1 < 250 }
                 .min { $0.1 < $1.1 }
-            if let name = near?.0.name { return Place(name: name, isMosque: true) }
+            if let near, let name = near.0.name { return Place(name: name, isMosque: true, city: near.0.placemark.locality) }
         }
         if let pm = try? await CLGeocoder().reverseGeocodeLocation(loc).first {
             return Place(name: [pm.thoroughfare, pm.locality].compactMap { $0 }.joined(separator: ", "), isMosque: false)
@@ -1090,6 +1095,16 @@ final class LiveSession: ObservableObject {
                                                    summary: state == "saved" ? summary : nil,
                                                    summarizedCount: segments.count, lang: Languages.currentTarget), state: state)
             finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38)
+        case "archive":
+            text()
+            let titles = [("Diese Welt ist nur ein Durchgang", 0), ("Geduld in schweren Zeiten", 7), ("Die Rechte der Nachbarn", 14)]
+            for (title, days) in titles {
+                let day = Date().addingTimeInterval(-Double(days) * 86_400)
+                ManuscriptStore.shared.save(Manuscript(id: "picture-\(days)", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
+                                                       segments: assembler.segments, summary: KhutbaSummary(title: title, summary: "", keyPoints: []),
+                                                       summarizedCount: assembler.segments.count, lang: "de"))
+            }
+            following = false; status = .noSession
         case "running": following = false; status = .live; isRunning = true
         case "blocks":   // one after the other, to see where the page stops
             text(); following = true; wantsToHost = true; isRunning = true; listeners = 38

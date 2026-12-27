@@ -40,6 +40,7 @@ struct LocateResult: Decodable {
     let session: String?
     let live: Bool?
     var name: String?
+    var city: String?
     /// The service runs today (every day, or Fridays and days the owner opened).
     var open: Bool?
     /// The owner has stopped everything for now.
@@ -63,6 +64,7 @@ enum Directory {
         let lat: Double
         let lon: Double
         let name: String?
+        let city: String?
     }
     private struct NearbyAnswer: Decodable { let near: [Nearby]; let open: Bool?; let stopped: Bool? }
 
@@ -97,7 +99,7 @@ enum Directory {
             if let b = best, b.live != k.live { better = k.live } else { better = d < bestDistance }
             if better { best = k; bestDistance = d }
         }
-        return LocateResult(session: best?.session, live: best?.live, name: best?.name)
+        return LocateResult(session: best?.session, live: best?.live, name: best?.name, city: best?.city)
     }
 
     /// The same formula as distanceMeters() on the server.
@@ -125,12 +127,12 @@ enum Directory {
     /// Finds the live session within reach of this position; with `create`
     /// a new one is opened when there is none (used when starting to record).
     /// Sends the exact position, so only for the phone that records.
-    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil, isMosque: Bool = false) async throws -> LocateResult {
+    static func locate(_ config: ServerConfig, lat: Double, lon: Double, create: Bool, place: String? = nil, city: String? = nil, isMosque: Bool = false) async throws -> LocateResult {
         var body: [String: Any] = ["lat": lat, "lon": lon, "create": create, "stats": Analytics.enabled]
         // Mosque name for the statistics (only sent by the phone that records,
         // and never a street).
         // Readers see it above the text; statistics only with "stats" (never a street).
-        if create, isMosque, let place { body["place"] = place; body["mosque"] = true }
+        if create, isMosque, let place { body["place"] = place; body["mosque"] = true; body["city"] = city ?? "" }
         let (data, status) = try await ask(config, body: body)
         guard status == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(LocateResult.self, from: data)
