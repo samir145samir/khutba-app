@@ -123,7 +123,7 @@ final class Notices: ObservableObject {
     func show(_ kind: Kind) {
         // A name of its own: planning the real one would take this one's place.
         center.add(UNNotificationRequest(identifier: "test-\(kind.rawValue)", content: Self.content(kind),
-                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 6, repeats: false)))
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)))
     }
     #endif
 }
