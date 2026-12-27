@@ -41,6 +41,7 @@ final class NoticeTests: XCTestCase {
             let banner = springboard.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
             XCTAssertTrue(banner.waitForExistence(timeout: 20), "\(kind): no notification")
+            sleep(2)   // it slides in
             picture("notice-\(kind)")
             sleep(6)
         }

@@ -215,7 +215,7 @@ struct RugCard<Picture: View, Answers: View>: View {
         ViewThatFits(in: .vertical) {
             VStack(spacing: 0) { question; buttons }
             VStack(spacing: 0) {
-                ScrollView { question }
+                ScrollView { question }.scrollIndicatorsFlash(onAppear: true)   // there is more below
                 buttons
             }
         }
