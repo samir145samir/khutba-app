@@ -186,7 +186,6 @@
 "Everyone in the mosque can read the text." = "Metni camideki herkes okuyabilir.";
 "Shows the translation in large text. Set it up once in the mosque." = "Çeviriyi büyük yazıyla gösterir. Camideyken bir kez ayarla.";
 "Counts phones, languages, cities and the mosques where a khutbah starts. No name, nothing of what you read. If off, we count neither your phone nor your mosque when you start a khutbah." = "Telefonları, dilleri, şehirleri ve hutbenin başladığı camileri sayar. Ad yok, okuduklarından hiçbir şey yok. Kapalıyken ne telefonun ne de hutbe başlattığın cami sayılır.";
-"Quran text and verified translations: QuranEnc (Russian: Elmir Kuliev via Tanzil). An AI translates the khutbah and can make mistakes." = "Kur’an metni ve doğrulanmış mealler: QuranEnc (Rusça: Tanzil üzerinden Elmir Kuliev). Hutbeyi yapay zekâ çevirir, hata yapabilir.";
 "None" = "Yok";
 "No server is set up yet. Play the sample khutbah in Settings to try the app." = "Henüz sunucu ayarlanmadı. Uygulamayı denemek için Ayarlar’da örnek hutbeyi oynat.";
 "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "Ses net değil, metinde hatalar olabilir. Lütfen telefonu bir hoparlöre yaklaştır.";
@@ -217,7 +216,6 @@
 "This is for Arabic. For a khutbah in another language, choose it in Settings." = "Bu Arapça içindir. Hutbe başka bir dildeyse onu Ayarlar’dan seç.";
 "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "Arapça hutbeleri kendisi yazmak için iPhone 13 veya daha yenisi gerekir. Camide başka biri çevirdiğinde metin burada kendiliğinden görünür.";
 "The khutbah language only matters when your phone listens." = "Hutbe dili yalnızca telefonun dinlerken önemlidir.";
-"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA." = "Bu dilde telefonun metni kendisi yazamaz. Ses, sunucumuz üzerinden ABD'deki OpenAI'ye gider.";
 "This needs an iPhone 13 or later. Reading along works as always." = "Bunun için iPhone 13 veya daha yenisi gerekir. Takip etmek her zamanki gibi mümkün.";
 "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Arapça hutbeleri bu telefonla çevirmek için gerekli: bir kez 473 MB indirme. Takip etmek için gerekmez.";
 "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Arapça hutbelerin sesi telefonundan hiç çıkmaz. Çok ısınır veya yavaşlarsa metin duraklar veya geç gelir.";
@@ -229,3 +227,38 @@
 "Delete" = "Sil";
 "To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "Arapça hutbeleri bu telefonla çevirmek için 473 MB'ı yeniden indirmen gerekir.";
 "Copied" = "Kopyalandı";
+
+/* Reports, consent, sources */
+"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare." = "Bu dilde telefonun metni kendisi yazamaz. Ses, sunucumuz üzerinden ABD'deki OpenAI'ye ve Cloudflare'e gider.";
+"What is wrong?" = "Sorun nedir?";
+"The translation is wrong" = "Çeviri yanlış";
+"Not a khutbah, or offensive" = "Hutbe değil ya da hakaret içeriyor";
+"The mosque does not agree" = "Cami buna izin vermiyor";
+"Something else" = "Başka bir şey";
+"Message (optional)" = "Mesaj (isteğe bağlı)";
+"The last sentences are sent with it. Please write no names. We delete the report after 30 days." = "Son cümleler de gönderilir. Lütfen isim yazma. Bildirimi 30 gün sonra sileriz.";
+"Thank you." = "Teşekkürler.";
+"We will look at it and can take the khutbah down." = "İnceleyeceğiz ve gerekirse hutbeyi kaldıracağız.";
+"You can also hide it on your phone. Then the app no longer opens it by itself." = "Onu telefonunda da gizleyebilirsin. O zaman uygulama onu kendiliğinden açmaz.";
+"Hide this khutbah" = "Bu hutbeyi gizle";
+"Send report" = "Bildirimi gönder";
+"Cancel" = "Vazgeç";
+"Report khutbah" = "Hutbeyi bildir";
+"The translation is paused right now" = "Çeviri şu anda durduruldu";
+"This khutbah was removed because it was reported or misused." = "Bu hutbe, bildirildiği ya da kötüye kullanıldığı için kaldırıldı.";
+"Withdraw consent" = "Onayı geri çek";
+"Withdraw consent?" = "Onay geri çekilsin mi?";
+"Withdraw" = "Geri çek";
+"Then this phone sends no text and no sound any more. Before your next translation we ask you again. Reading along still works." = "Bundan sonra bu telefon ne metin ne de ses gönderir. Bir sonraki çevirinden önce sana yeniden sorarız. Okuyarak takip etmeye devam edebilirsin.";
+"Sources and licences" = "Kaynaklar ve lisanslar";
+"Quran verses: %@. An AI translates the khutbah and can make mistakes." = "Kur’an ayetleri: %@. Hutbeyi yapay zekâ çevirir, hata yapabilir.";
+"Arabic text" = "Arapça metin";
+"Other languages" = "Diğer diller";
+"Quran" = "Kur’an";
+"We do not change the wording. The translators' footnotes are not shown; you find them at QuranEnc.com. The Arabic text and some translations reached us through quran-json (CC BY-SA 4.0)." = "Metni değiştirmiyoruz. Çevirmenlerin dipnotlarını göstermiyoruz, bunlar QuranEnc.com’da yer alır. Arapça metni ve bazı mealleri quran-json (CC BY-SA 4.0) üzerinden aldık.";
+"An AI from OpenAI translates the khutbah. It can make mistakes." = "Hutbeyi OpenAI’nin yapay zekâsı çevirir. Hata yapabilir.";
+"Speech recognition" = "Konuşma tanıma";
+"Speech model" = "Konuşma modeli";
+"Quran font" = "Kur’an yazı tipi";
+"Software and font" = "Yazılım ve yazı tipi";
+"Version %@" = "Sürüm %@";

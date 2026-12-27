@@ -232,6 +232,11 @@ form input{width:100%;height:48px;font:inherit;padding:0 14px;border-radius:12px
 form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,system-ui,sans-serif;border-radius:12px;border:0;background:#30d158;color:#000}
 .days{display:flex;gap:10px}.days input{flex:1;height:44px;font:inherit;padding:0 12px;border-radius:10px;border:1px solid #38383a;background:#000;color:#f2f2f7;color-scheme:dark}
 .days button,.kv button{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}#ol .kv{align-items:center}
+.halt{display:flex;align-items:center;justify-content:space-between;gap:14px}.halt b{display:block;font-size:17px}.halt span{color:#8e8e93;font-size:14px}
+button.red{background:#ff453a!important;color:#000!important}button.sure{background:#ffd60a!important;color:#000!important}
+.act{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}
+.rp{padding:14px 0;border-top:1px solid #2c2c2e}.rp:first-of-type{border-top:0}.rp b{font-size:16px}.rp small{display:block;color:#8e8e93;font-size:13px;margin:2px 0 8px}
+.rp blockquote{margin:8px 0;padding:0 0 0 12px;border-left:3px solid #3a3a3c;color:#d1d1d6;font-size:15px;overflow-wrap:anywhere}.rp .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 #err{color:#ff453a;font-size:14px;margin-top:10px;min-height:20px}
 @media (max-width:640px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.cols{height:120px}.axis span:nth-child(even){visibility:hidden}}
 </style></head><body><main>
@@ -240,6 +245,8 @@ form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,s
  <div class="top"><b>Open Khutbah</b><span id="upd"></span></div>
  <h1 id="head"></h1>
  <div class="strip" id="strip"></div>
+ <h2>Stopp und Meldungen</h2><p class="q">Der Stopp hält die Übersetzung überall an, bis du sie wieder einschaltest. Einzelne Khutbas kannst du entfernen: Ihr Text wird gelöscht und das Handy, das sie übersetzt hat, für 30 Tage gesperrt.</p>
+ <div class="card" id="gs"></div><div class="card" id="gr" style="margin-top:12px"></div><div class="card" id="gm" style="margin-top:12px"></div>
  <h2>Wächst es?</h2><p class="q">Leser und Moscheen an den letzten Freitagen</p>
  <div class="card"><div class="cols" id="fr"></div><div class="axis" id="fra"></div><div class="sub2" id="frs"></div></div>
  <h2>Kommen die Leute wieder?</h2><p class="q">Leser am letzten Freitag, nach ihrem letzten Mitlesen</p>
@@ -290,11 +297,29 @@ async function openDay(day,on){
  const r=await fetch("/v1/admin/open",{method:"POST",headers:{"x-admin-key":key,"content-type":"application/json"},body:JSON.stringify({day,on})});
  if(r.ok)days((await r.json()).openDays);else $("ol").textContent="Hat nicht geklappt ("+r.status+").";
 }
+const WHY={wrong:"Übersetzung falsch",abuse:"Keine Khutba oder beleidigend",consent:"Moschee nicht einverstanden",other:"Etwas anderes"};
+function guard(G){
+ if(!G)return;
+ const when=t=>new Date(t).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+ $("gs").innerHTML='<div class="halt"><div><b class="'+(G.stopped?"bad":"ok")+'">'+(G.stopped?"Übersetzung ist gestoppt":"Übersetzung läuft normal")+'</b><span>'+(G.stopped?"Niemand kann gerade übersetzen.":"Freitags und an geöffneten Tagen.")+'</span></div><button type="button" class="act '+(G.stopped?"":"red")+'" data-act="stop" data-on="'+(G.stopped?"":"1")+'">'+(G.stopped?"Wieder einschalten":"Alles stoppen")+'</button></div>';
+ $("gr").innerHTML='<b>Khutbas gerade</b>'+(G.running.length?G.running.map(e=>'<div class="rp"><b>'+esc(e.mosque||"Ohne Namen")+'</b><small>'+(e.live?"läuft":"Pause oder vorbei")+' · '+nf.format(e.listeners||0)+' dabei · seit '+when(e.since)+'</small><button type="button" class="act" data-act="remove" data-id="'+esc(e.session)+'">Entfernen</button></div>').join(""):'<div class="empty">Gerade läuft keine.</div>');
+ $("gm").innerHTML='<b>Meldungen</b>'+(G.reports.length?G.reports.map(r=>'<div class="rp"><b>'+esc(WHY[r.reason]||r.reason)+'</b><small>'+when(r.at)+' · '+esc(r.mosque||"Moschee unbekannt")+(r.lang?' · gelesen auf '+esc(DE[LN[r.lang]]||LN[r.lang]||r.lang):"")+'</small>'+(r.note?'<div>„'+esc(r.note)+'“</div>':"")+(r.text.length?'<blockquote>'+r.text.map(esc).join("<br>")+'</blockquote>':"")+(r.from==="phone"&&r.text.length?'<small>Diese Sätze hat das Handy geschickt, wir können sie nicht prüfen.</small>':"")+'<div class="bt">'+(r.running?'<button type="button" class="act" data-act="remove" data-id="'+esc(r.session)+'">Khutba entfernen</button>':"")+'<button type="button" class="act" data-act="report-done" data-id="'+esc(r.id)+'">Erledigt</button></div></div>').join(""):'<div class="empty">Keine offenen Meldungen.</div>');
+}
+// Stopping and removing ask once more: the same button, yellow.
+$("dash").onclick=async e=>{
+ const b=e.target.closest?.("[data-act]");if(!b)return;
+ const a=b.dataset.act,on=b.dataset.on==="1";
+ if((a==="remove"||(a==="stop"&&on))&&!b.classList.contains("sure")){const t=b.textContent;b.classList.add("sure");b.textContent=a==="stop"?"Wirklich alles stoppen?":"Wirklich entfernen?";setTimeout(()=>{if(b.isConnected){b.classList.remove("sure");b.textContent=t}},5000);return}
+ b.disabled=true;
+ const body=a==="stop"?{on}:a==="remove"?{session:b.dataset.id}:{id:b.dataset.id};
+ const r=await fetch("/v1/admin/"+a,{method:"POST",headers:{"x-admin-key":key,"content-type":"application/json"},body:JSON.stringify(body)}).catch(()=>null);
+ if(r?.ok)guard(await r.json());else{b.disabled=false;b.textContent="Hat nicht geklappt, noch einmal"}
+};
 $("oa").onclick=()=>{if($("od").value)openDay($("od").value,true)};
 $("ol").onclick=e=>{const d=e.target.dataset?.d;if(d)openDay(d,false)};
 $("od").value=new Date().toLocaleDateString("en-CA");
 function render(D){
- days(D.openDays);
+ days(D.openDays);guard(D.guard);
  const S=D.stats,F=S.fridays||[],last=F[F.length-1]||{readers:0,mosques:0,day:""},prev=F[F.length-2]||{readers:0},T=S.today||{};
  const costOf=day=>(D.costs||[]).find(c=>c.day===day)?.usd||0;
  $("upd").textContent="Stand "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});

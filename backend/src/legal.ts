@@ -3,13 +3,14 @@
  *  this code is public and keeps every old version forever. */
 
 import type { Env } from "./providers";
+import { LANGS, QURAN_SOURCES } from "./web";
 
 type Lang = "de" | "en";
 
 function pick(request: Request): Lang {
   const q = new URL(request.url).searchParams.get("lang");
   if (q === "de" || q === "en") return q;
-  if (/\/(datenschutz|hilfe|impressum)/.test(new URL(request.url).pathname)) return "de";
+  if (/\/(datenschutz|hilfe|impressum|quellen)/.test(new URL(request.url).pathname)) return "de";
   return /^de\b/i.test(request.headers.get("accept-language") ?? "") ? "de" : "en";
 }
 
@@ -56,7 +57,7 @@ export function privacyPage(request: Request, env: Env): Response {
   if (lang === "de") return page(lang, "Datenschutz", `
 <h1>Was mit deinen Daten passiert</h1>
 <p>Open Khutbah braucht kein Konto, keinen Namen und keine Mailadresse. Es gibt keine Werbung und kein Tracking, und wir verkaufen keine Daten. Damit die Übersetzung funktioniert, müssen aber einige Daten dein Handy verlassen. Hier steht, welche.</p>
-<p class="s">Stand: 25. Dezember 2026. Open Khutbah ist noch im Test.</p>${name ? `
+<p class="s">Stand: 27. Dezember 2026. Open Khutbah ist noch im Test.</p>${name ? `
 <h2>Wer verantwortlich ist</h2>
 <p>${name}, ${MAIL}. Die Anschrift steht im <a href="/impressum">Impressum</a>.</p>` : ""}
 <h2>Der Ton</h2>
@@ -66,15 +67,18 @@ export function privacyPage(request: Request, env: Env): Response {
 <p>Tippen mehrere in der Moschee auf „Übersetzen“, arbeitet nur ein Handy. Die anderen halten die letzten Sekunden bereit, falls es ausfällt.</p>
 <h2>Der Text</h2>
 <p>Der Text geht an unseren Server und von dort an <b>OpenAI</b> (USA). OpenAI übersetzt ihn und schreibt die Zusammenfassung, wenn eine Khutba auf deinem Handy endet oder du sie im Archiv öffnest. Dafür wird ihr Text noch einmal gesendet, wenn er nicht mehr auf unserem Server liegt. Der Text kann dort bis zu 30 Tage in Protokollen gegen Missbrauch liegen. Zum Trainieren von KI werden diese Daten nach Angaben von OpenAI nicht benutzt.</p>
-<p>Auf unserem Server bleibt der Text einer Khutba, bis 90 Minuten lang niemand mehr gesprochen hat. Alle, die am selben Ort mitlesen oder den Link haben, können ihn sehen. Nur bei Testläufen, die jemand in den Einstellungen der App einschaltet, speichern wir den Text und technische Messwerte (zum Beispiel Akku und Netz) bis zu 7 Tage. Dein Archiv ist auf deinem Handy gespeichert, nicht bei uns. Löschst du dort eine Khutba, ist sie weg.</p>
+<p>Auf unserem Server bleibt der Text einer Khutba, bis 90 Minuten lang niemand mehr gesprochen hat. Eine Khutba ist öffentlich: Sehen kann den Text, wer am selben Ort mitliest, den Link oder den Code hat oder mit der App in dieser Gegend danach sucht. Nur bei Testläufen, die jemand in den Einstellungen der App einschaltet, speichern wir den Text und technische Messwerte (zum Beispiel Akku und Netz) bis zu 7 Tage. Dein Archiv ist auf deinem Handy gespeichert, nicht bei uns. Löschst du dort eine Khutba, ist sie in der App weg. In einer Sicherung deines iPhones kann sie noch stehen.</p>
+<h2>Eine Khutba melden</h2>
+<p>Meldest du eine Khutba, speichern wir den Grund, deine Nachricht, die Zeit, die Kennung der Khutba, den Namen der Moschee und die letzten übersetzten Sätze, damit wir die Meldung prüfen können. Liegt der Text nicht mehr auf unserem Server, schickt dein Handy diese Sätze mit. Deine Geräte-Kennung und deine Internetadresse speichern wir nicht dazu. Bitte schreib keine Namen und nichts über deine Gesundheit in die Nachricht. Nach 30 Tagen löschen wir die Meldung.</p>
+<p>Wird eine Khutba missbraucht, löschen wir ihren Text und sperren das Handy, das sie übersetzt hat. Dafür speichern wir seine Geräte-Kennung 30 Tage.</p>
 <h2>Der Standort</h2>
 <p>Dein Standort dient dazu, die Khutba in deiner Moschee zu finden. Liest du nur mit, schickt dein Handy unserem Server nicht den genauen Ort, sondern nur ein Feld von etwa einem Kilometer. Der Server nennt ihm die Khutbas in dieser Gegend, und dein Handy sucht selbst die richtige heraus. (Ältere Testversionen der App schicken noch den genauen Ort und fragen auch beim Mitlesen Apple Karten.) Findet dein Handy eine Khutba, verbindet es sich von selbst mit ihr. Dann weiß der Server, zu welcher du gehörst.</p>
 <p>Tippst du auf „Übersetzen“, geht dein genauer Standort an unseren Server und an Apple Karten, das den Namen der Moschee kennt. Wir speichern den Ort, an dem eine Khutba beginnt, auf etwa zehn Meter gerundet, und den Namen der Moschee, bis einige Stunden nach der letzten Aktivität. Handys in der Umgebung bekommen beides, um die Khutba zu finden. Die App zeigt nur den Namen an. Ohne Standort kannst du den Code eingeben, den der Fernseher in der Moschee zeigt.</p>
 <p>Öffnet jemand die Ansicht für den Fernseher in der Moschee, schickt das Handy seinen genauen Standort. Wir speichern diesen Ort, ebenfalls auf etwa zehn Meter gerundet und ohne Angaben zu dir. Wir löschen ihn, wenn die Adresse 400 Tage lang niemand geöffnet hat.</p>
 <h2>Die Statistik</h2>
-<p>Die Statistik ist aus, bis du in der App zustimmst. Stimmst du zu, zählen wir, wie viele Handys mitlesen, in welchen Sprachen, Ländern und Städten, und wie oft Funktionen benutzt werden. Städte schätzen wir aus der Internetadresse. Damit wir ein Handy nicht doppelt zählen, speichern wir eine verschlüsselte Form seiner Kennung, höchstens bis kurz nach dem Ende des Monats. In welcher Moschee ein Handy war, speichert die Statistik nicht. Zur Moschee speichern wir Name, Stadt und Ort, auf etwa 100 Meter gerundet. Ab fünf gezählten Lesern zeigt eine Seite mit eigenem Link, wie viele dort mitlesen. Wir löschen diese Angaben 400 Tage nach der letzten Khutba dort. Tagessummen bleiben ohne feste Frist, enthalten aber keine Person und kein Handy. In den Einstellungen kannst du deine Zustimmung jederzeit zurücknehmen. Ohne sie zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest. Der Ort der Khutba wird dann nur so lange gespeichert, wie andere sie finden sollen (siehe Standort).</p>
+<p>Die Statistik ist aus, bis du in der App zustimmst. Stimmst du zu, zählen wir, wie viele Handys mitlesen, in welchen Sprachen, Ländern und Städten, und wie oft Funktionen benutzt werden. Dazu kommen die Version der App, ihre Sprache, die Uhrzeit und ob du zuletzt vor einer Woche oder länger dabei warst. Städte schätzen wir aus der Internetadresse. Damit wir ein Handy nicht doppelt zählen, speichern wir eine unkenntlich gemachte Form seiner Kennung, höchstens bis kurz nach dem Ende des Monats. In welcher Moschee ein Handy war, speichert die Statistik nicht. Zur Moschee speichern wir Name, Stadt und Ort, auf etwa 100 Meter gerundet. Ab fünf gezählten Lesern zeigt eine Seite mit eigenem Link, wie viele dort mitlesen. Wir löschen diese Angaben 400 Tage nach der letzten Khutba dort. Tagessummen bleiben ohne feste Frist, enthalten aber keine Person und kein Handy. In den Einstellungen kannst du deine Zustimmung jederzeit zurücknehmen. Ohne sie zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest. Wie viele Bildschirme gleichzeitig offen sind, zählen wir ohne Kennung immer. Der Ort der Khutba wird dann nur so lange gespeichert, wie andere sie finden sollen (siehe Standort).</p>
 <h2>Schutz vor Missbrauch</h2>
-<p>Damit niemand die Übersetzung für alle anderen aufbraucht, zählt unser Server, wie viel ein Internetanschluss am Tag benutzt und in wie vielen Gegenden er nach Khutbas sucht. Die Internetadresse steht dafür nur im Arbeitsspeicher und verschwindet spätestens, wenn der Server am nächsten Tag wieder zählt. Wir schreiben sie nicht in unsere Datenbank.</p>
+<p>Damit niemand die Übersetzung für alle anderen aufbraucht, zählt unser Server, wie viel ein Internetanschluss am Tag benutzt und in wie vielen Gegenden er nach Khutbas sucht. Die Internetadresse steht dafür nur im Arbeitsspeicher und verschwindet spätestens, wenn der Server am nächsten Tag wieder zählt. Wir schreiben sie nicht in unsere Datenbank. Aus ihr schätzen wir auch die Zeitzone, um zu wissen, ob bei dir Freitag ist.</p>
 <h2>Die Geräte-Kennung</h2>
 <p>Dein Handy erzeugt eine zufällige Kennung, damit der Server weiß, welches Handy gerade zuhört. Sie enthält weder Namen noch Telefonnummer. Solange eine Khutba läuft und kurz danach, kennt der Server deshalb auch die Kennungen der Handys, die dabei sind. Löschst du die App, ist sie auf dem Handy weg, auf unserem Server spätestens einige Stunden nach der Khutba.</p>
 <h2>Wer die Daten verarbeitet</h2>
@@ -82,13 +86,13 @@ export function privacyPage(request: Request, env: Env): Response {
 <p>Gelöschte Daten können bei Cloudflare noch bis zu 30 Tage in Sicherungen liegen.</p>
 <p>Die Website setzt keine Cookies. Sie zählt Aufrufe, ohne dich wiederzuerkennen. Die Leseseite im Browser merkt sich deine Sprache und eine zufällige Kennung.</p>
 <h2>Deine Rechte</h2>
-<p>Grundlage für Ton, Standort und Statistik ist deine Zustimmung. Du kannst sie jederzeit in den iPhone-Einstellungen unter Open Khutbah zurücknehmen. Du kannst Auskunft, Berichtigung und Löschung verlangen und dich bei einer Datenschutzbehörde beschweren. Weil wir dich nicht kennen, brauchen wir dafür Ort und Uhrzeit der Khutba. Schreib uns an ${MAIL}.</p>
+<p>Grundlage für Ton, Text, Standort und Statistik ist deine Zustimmung. Du kannst sie jederzeit zurücknehmen: für Ton, Text und Statistik in den Einstellungen der App, für Mikrofon und Standort in den iPhone-Einstellungen unter Open Khutbah. Du kannst Auskunft, Berichtigung und Löschung verlangen und dich bei einer Datenschutzbehörde beschweren. Weil wir dich nicht kennen, brauchen wir dafür Ort und Uhrzeit der Khutba. Schreib uns an ${MAIL}.</p>
 <h2>Für Moscheen</h2>
 <p>Bitte fragt den Imam und die Moschee, ob sie einverstanden sind, bevor ihr eine Khutba übersetzen lasst. Der Text der Khutba verlässt das Handy immer, bei nicht arabischen Khutbas auch der Ton.</p>`);
   return page(lang, "Privacy", `
 <h1>What happens to your data</h1>
 <p>Open Khutbah needs no account, no name and no email address. There are no ads and no tracking, and we do not sell data. For the translation to work, some data has to leave your phone. This page says which.</p>
-<p class="s">As of 25 December 2026. Open Khutbah is still being tested.</p>${name ? `
+<p class="s">As of 27 December 2026. Open Khutbah is still being tested.</p>${name ? `
 <h2>Who is responsible</h2>
 <p>${name}, ${MAIL}. The postal address is in the <a href="/imprint">imprint</a>.</p>` : ""}
 <h2>The sound</h2>
@@ -98,15 +102,18 @@ export function privacyPage(request: Request, env: Env): Response {
 <p>If several people in the mosque tap “Translate”, only one phone works. The others keep the last seconds ready in case it stops.</p>
 <h2>The text</h2>
 <p>The text goes to our server and from there to <b>OpenAI</b> (USA). OpenAI translates it and writes the summary when a khutbah ends on your phone or when you open it in your archive. For that its text is sent again if it is no longer on our server. The text can stay there for up to 30 days in logs against abuse. OpenAI says this data is not used to train AI.</p>
-<p>On our server the text of a khutbah stays until nobody has spoken for 90 minutes. Everyone who reads along at the same place or has the link can see it. Only for test runs that somebody turns on in the app's settings do we store the text and technical readings (such as battery and network) for up to 7 days. Your archive is stored on your phone, not with us. If you delete a khutbah there, it is gone.</p>
+<p>On our server the text of a khutbah stays until nobody has spoken for 90 minutes. A khutbah is public: the text can be seen by everyone who reads along at the same place, has the link or the code, or searches this area with the app. Only for test runs that somebody turns on in the app's settings do we store the text and technical readings (such as battery and network) for up to 7 days. Your archive is stored on your phone, not with us. If you delete a khutbah there, it is gone from the app. A backup of your iPhone may still contain it.</p>
+<h2>Reporting a khutbah</h2>
+<p>If you report a khutbah, we store the reason, your message, the time, the number of the khutbah, the name of the mosque and the last translated sentences, so that we can check the report. If the text is no longer on our server, your phone sends these sentences along. We do not store your device number or internet address with it. Please write no names and nothing about your health in the message. We delete the report after 30 days.</p>
+<p>If a khutbah is misused, we delete its text and block the phone that translated it. For this we store its device number for 30 days.</p>
 <h2>Your location</h2>
 <p>Your location is used to find the khutbah in your mosque. If you only read along, your phone does not send our server the exact place, only a square of about one kilometre. The server names the khutbahs in that area, and your phone picks the right one itself. (Older test versions of the app still send the exact place and ask Apple Maps also when you only read.) When your phone finds a khutbah, it connects to it by itself. The server then knows which one you belong to.</p>
 <p>When you tap “Translate”, your exact location goes to our server and to Apple Maps, which knows the name of the mosque. We store the place where a khutbah starts, rounded to about ten metres, and the name of the mosque, until a few hours after the last activity. Phones in the area receive both to find the khutbah. The app displays only the name. Without location you can enter the code shown on the mosque's TV.</p>
 <p>When someone opens the TV view for a mosque, the phone sends its exact location. We store that place, also rounded to about ten metres and without anything about you. We delete it when nobody has opened the address for 400 days.</p>
 <h2>Statistics</h2>
-<p>Statistics are off until you agree in the app. If you agree, we count how many phones read along, in which languages, countries and cities, and how often features are used. Cities are estimated from the internet address. So that no phone is counted twice, we store an encrypted form of its number until shortly after the end of the month at most. The statistics do not store which mosque a phone was in. For the mosque we store its name, city and place, rounded to about 100 metres. From five counted readers on, a page with its own link shows how many read along there. We delete these details 400 days after the last khutbah there. Daily totals are kept without a fixed limit but contain no person and no phone. You can withdraw your consent in Settings at any time. Without it we count neither your phone nor the mosque where you start a khutbah. The place of the khutbah is then only stored as long as others need to find it (see Your location).</p>
+<p>Statistics are off until you agree in the app. If you agree, we count how many phones read along, in which languages, countries and cities, and how often features are used. We also count the version of the app, its language, the hour and whether you last took part a week ago or longer. Cities are estimated from the internet address. So that no phone is counted twice, we store a scrambled form of its number until shortly after the end of the month at most. The statistics do not store which mosque a phone was in. For the mosque we store its name, city and place, rounded to about 100 metres. From five counted readers on, a page with its own link shows how many read along there. We delete these details 400 days after the last khutbah there. Daily totals are kept without a fixed limit but contain no person and no phone. You can withdraw your consent in Settings at any time. Without it we count neither your phone nor the mosque where you start a khutbah. How many screens are open at the same time is always counted, without any number of a phone. The place of the khutbah is then only stored as long as others need to find it (see Your location).</p>
 <h2>Protection against abuse</h2>
-<p>So that nobody can use up the translation for everyone else, our server counts how much one internet connection uses per day and in how many areas it looks for khutbahs. For this the internet address is only held in working memory and is gone at the latest when the server counts again the next day. We do not write it to our database.</p>
+<p>So that nobody can use up the translation for everyone else, our server counts how much one internet connection uses per day and in how many areas it looks for khutbahs. For this the internet address is only held in working memory and is gone at the latest when the server counts again the next day. We do not write it to our database. We also estimate the time zone from it, to know whether it is Friday where you are.</p>
 <h2>Device number</h2>
 <p>Your phone creates a random number so the server knows which phone is listening. It contains no name and no phone number. While a khutbah is running and shortly after, the server therefore also knows the numbers of the phones taking part. If you delete the app, it is gone from the phone, and from our server a few hours after the khutbah at the latest.</p>
 <h2>Who processes the data</h2>
@@ -114,7 +121,7 @@ export function privacyPage(request: Request, env: Env): Response {
 <p>Deleted data can remain in backups at Cloudflare for up to 30 days.</p>
 <p>The website sets no cookies. It counts visits without recognising you. The reading page in the browser remembers your language and a random number.</p>
 <h2>Your rights</h2>
-<p>Sound, location and statistics are processed because you agreed. You can withdraw that at any time in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
+<p>Sound, text, location and statistics are processed because you agreed. You can withdraw that at any time: for sound, text and statistics in the settings of the app, for the microphone and location in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
 <h2>For mosques</h2>
 <p>Please ask the imam and the mosque whether they agree before you have a khutbah translated. The text of the khutbah always leaves the phone; if the khutbah is not in Arabic, the sound does too.</p>`);
 }
@@ -129,9 +136,10 @@ export function supportPage(request: Request): Response {
 <h2>Warum nur freitags?</h2><p>Open Khutbah ist kostenlos, aber jede Übersetzung kostet uns Geld. Damit es reicht, wird nur freitags übersetzt, höchstens 90 Minuten je Khutba. Eine Beispiel-Khutba kannst du dir jeden Tag ansehen.</p>
 <h2>Welche Khutbas gehen?</h2><p>Arabische schreibt dein Handy selbst mit. Dafür brauchst du ein iPhone 13 oder neuer und einmal einen Download von 473 MB, am besten zu Hause im WLAN. Für andere Sprachen wähle vorher in den Einstellungen die Sprache der Khutba. Mitlesen geht immer, in 26 Sprachen.</p>
 <h2>Geht der Ton ins Internet?</h2><p>Bei arabischen Khutbas nicht: Dein Handy schreibt selbst mit, und nur der Text geht zum Übersetzen über unseren Server an OpenAI in den USA. Bei anderen Sprachen geht auch der Ton dorthin und an Cloudflare. Die App fragt dich vorher.</p>
-<h2>Ein Satz ist falsch übersetzt</h2><p>Die Übersetzung macht eine KI, und sie macht Fehler, vor allem bei viel Hall. Koranverse erkennt die App und zeigt dafür in den meisten Sprachen eine geprüfte Übersetzung. Frag im Zweifel den Imam.</p>
+<h2>Ein Satz ist falsch übersetzt</h2><p>Die Übersetzung macht eine KI, und sie macht Fehler, vor allem bei viel Hall. Koranverse erkennt die App und zeigt dafür in den meisten Sprachen eine geprüfte Übersetzung. Frag im Zweifel den Imam. Du kannst den Fehler auch melden.</p>
+<h2>Eine Khutba melden</h2><p>Während der Khutba: oben rechts auf „AA“, dann „Khutba melden“. Später: im Archiv ganz unten. Im Browser steht der Knopf unter dem Text. Wir sehen uns jede Meldung an und können eine Khutba sofort stoppen und löschen.</p>
 <h2>Android</h2><p>Eine App gibt es noch nicht. Mitlesen geht im Browser, über den Link oder den QR-Code auf dem Fernseher.</p>
-<h2>Kontakt</h2><p>${MAIL}</p><p><a href="/datenschutz">Datenschutz</a></p>`);
+<h2>Kontakt</h2><p>${MAIL}</p><p><a href="/datenschutz">Datenschutz</a> · <a href="/quellen">Quellen und Lizenzen</a></p>`);
   return page(lang, "Help", `
 <h1>Help</h1>
 <h2>No text appears</h2><p>The top of the app says what is happening. “Listening…” means your phone is listening. The first text takes about 15 to 30 seconds. Put the phone down in the open, as close to a loudspeaker as you can.</p>
@@ -140,7 +148,46 @@ export function supportPage(request: Request): Response {
 <h2>Why only on Fridays?</h2><p>Open Khutbah is free, but every translation costs us money. To make it last, khutbahs are translated on Fridays only, for 90 minutes at most. You can see a sample khutbah on any day.</p>
 <h2>Which khutbahs work?</h2><p>Arabic ones are written by your phone itself. That needs an iPhone 13 or later and one download of 473 MB, best at home over Wi-Fi. For other languages choose the khutbah language in Settings first. Reading along always works, in 26 languages.</p>
 <h2>Does the sound go to the internet?</h2><p>Not for Arabic khutbahs: your phone writes the text itself, and only the text goes through our server to OpenAI in the USA to be translated. For other languages the sound goes there too, and to Cloudflare. The app asks you first.</p>
-<h2>A sentence is translated wrongly</h2><p>An AI translates, and it makes mistakes, especially in rooms with a lot of echo. The app recognises Quran verses and shows a verified translation for them in most languages. If in doubt, ask the imam.</p>
+<h2>A sentence is translated wrongly</h2><p>An AI translates, and it makes mistakes, especially in rooms with a lot of echo. The app recognises Quran verses and shows a verified translation for them in most languages. If in doubt, ask the imam. You can also report the mistake.</p>
+<h2>Reporting a khutbah</h2><p>During the khutbah: “AA” at the top right, then “Report khutbah”. Later: at the very bottom in the archive. In the browser the button is below the text. We look at every report and can stop and delete a khutbah at once.</p>
 <h2>Android</h2><p>There is no app yet. You can read along in the browser, with the link or the QR code on the TV.</p>
-<h2>Contact</h2><p>${MAIL}</p><p><a href="/privacy">Privacy</a></p>`);
+<h2>Contact</h2><p>${MAIL}</p><p><a href="/privacy">Privacy</a> · <a href="/sources">Sources and licences</a></p>`);
+}
+
+const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:<br><br>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.<br><br>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+
+/** Where the verses, the fonts and the software come from (as in the app, SourcesView.swift). */
+export function sourcesPage(request: Request): Response {
+  const lang = pick(request), de = lang === "de";
+  const rows = LANGS.filter(([l]) => QURAN_SOURCES[l]).map(([l, name]) => {
+    const [who, version, key] = QURAN_SOURCES[l];
+    return `<tr><td><bdi lang="${l}">${name}</bdi></td><td>${escape(who)}<br><a href="https://quranenc.com/en/browse/${key}">QuranEnc.com</a>, Version ${version}</td></tr>`;
+  }).join("");
+  const quran = `<a href="https://quranenc.com">QuranEnc.com</a>`, json = `<a href="https://github.com/risan/quran-json">quran-json</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)`;
+  const works = `<table>
+<tr><td>llama.cpp</td><td>Copyright (c) 2023-2026 The ggml authors, MIT</td></tr>
+<tr><td>Cohere Transcribe 2.0 Nano</td><td>Cohere Labs, <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>${de ? ", umgewandelt von ggml-org" : ", converted by ggml-org"}</td></tr>
+<tr><td>QR Code Generator</td><td>Copyright (c) 2009 Kazuhiko Arase, MIT</td></tr>
+<tr><td>Amiri Quran</td><td>Copyright 2010-2022 The Amiri Project Authors, <a href="/assets/OFL.txt">OFL 1.1</a></td></tr>
+<tr><td>Noto Naskh Arabic</td><td>Copyright 2022 The Noto Project Authors, <a href="/assets/OFL.txt">OFL 1.1</a></td></tr>
+<tr><td>Atkinson Hyperlegible</td><td>Copyright 2020 Braille Institute of America, Inc., <a href="/assets/OFL.txt">OFL 1.1</a></td></tr>
+<tr><td>Reem Kufi</td><td>Copyright 2015-2022 The Reem Kufi Project Authors, <a href="/assets/OFL.txt">OFL 1.1</a></td></tr></table>
+<h2>MIT</h2><p class="s" lang="en">${MIT}</p>`;
+  return de ? page(lang, "Quellen und Lizenzen", `
+<h1>Quellen und Lizenzen</h1>
+<h2>Koran</h2>
+<p>Der arabische Text und alle Übersetzungen der Koranverse stammen von ${quran}. Den arabischen Text und einen Teil der Übersetzungen haben wir über ${json} bezogen.</p>
+<p class="s">Den Wortlaut ändern wir nicht. Versnummern zeigen wir auf unsere Art, einige arabische Zeichen so, dass jedes Gerät sie darstellen kann. Die Fußnoten der Übersetzer zeigen wir nicht, sie stehen bei QuranEnc.com.</p>
+<table>${rows}</table>
+<h2>Die Khutba</h2>
+<p>Die Predigt selbst übersetzt eine KI von OpenAI. Sie kann Fehler machen. Erkennt die App einen Koranvers nicht, übersetzt ihn auch die KI. Dann steht das dabei.</p>
+<h2>Software und Schriften</h2>${works}`) : page(lang, "Sources and licences", `
+<h1>Sources and licences</h1>
+<h2>Quran</h2>
+<p>The Arabic text and all translations of Quran verses come from ${quran}. We obtained the Arabic text and some of the translations through ${json}.</p>
+<p class="s">We do not change the wording. We show verse numbers in our own way, and some Arabic signs so that every device can draw them. The translators' footnotes are not shown; you find them at QuranEnc.com.</p>
+<table>${rows}</table>
+<h2>The khutbah</h2>
+<p>The sermon itself is translated by an AI from OpenAI. It can make mistakes. If the app does not recognise a verse, the AI translates it too, and the text says so.</p>
+<h2>Software and fonts</h2>${works}`);
 }

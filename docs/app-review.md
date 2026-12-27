@@ -2,7 +2,7 @@
 
 Open Khutbah translates the Friday sermon in a mosque. One phone listens and writes the text, everyone in the mosque reads along. No account is needed.
 
-**The service runs on Fridays only** (every translation costs us money). On other days the start screen says so. Everything can be seen on any day with the sample khutbah.
+**The service runs on Fridays only** (every translation costs us money). On other days the start screen says so. While the app is in review we open the service on every day. Everything can be seen on any day with the sample khutbah.
 
 **How to test without a mosque**
 1. Continue on the first screen and allow or refuse location.
@@ -14,5 +14,11 @@ Open Khutbah translates the Friday sermon in a mosque. One phone listens and wri
 **Sound and third-party AI:** Arabic speech is recognized on the phone; its sound never leaves it, only the text goes to OpenAI (USA) to be translated. For khutbahs in other languages the sound goes to OpenAI (USA) and Cloudflare. The app says which of the two applies and asks for consent before the first use; a consent for text only does not cover sound, it asks again. Without consent people can still read along.
 
 **Location:** used while the app is open to find the khutbah in the same mosque. If refused, the code on the mosque's TV works instead.
+
+**Reports and misuse (guideline 1.2):** the text comes from whoever speaks into the recording phone, so
+- anyone can report a khutbah: while it runs with "AA" at the top right › Report khutbah, later at the end of the saved text, in the browser below the text. The report reaches us with a notification, with the last sentences.
+- after reporting, the khutbah can be hidden on the own phone.
+- we can take a khutbah down for everyone at once, block the recording phone for 30 days, and stop the whole service with one switch.
+- contact: https://openkhutbah.com/support
 
 Privacy: https://openkhutbah.com/privacy · Support: https://openkhutbah.com/support

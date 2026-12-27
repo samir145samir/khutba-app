@@ -12,13 +12,39 @@ export const LANGS: [string, string][] = [
   ["so", "Soomaali"], ["sw", "Kiswahili"], ["ha", "Hausa"], ["zh", "中文"],
 ];
 
-/** Who translated the verses (as in the app, QuranIndex.swift). */
+/** Where the verses come from, all from QuranEnc.com: translator, version, name
+ *  of the edition there (as in the app, QuranIndex.swift). */
+export const QURAN_SOURCES: Record<string, [string, string, string]> = {
+  en: ["Noor International Center (Saheeh International)", "1.1.2", "english_saheeh"],
+  de: ["Frank Bubenheim, Nadeem Elyas", "1.1.6", "german_bubenheim"],
+  tr: ["Rowwad Translation Center", "1.0.4", "turkish_rwwad"],
+  fa: ["Rowwad Translation Center", "1.1.3", "persian_ih"],
+  ps: ["Rowwad Translation Center", "1.0.1", "pashto_rwwad"],
+  ur: ["Muhammad Junagarhi", "1.1.3", "urdu_junagarhi"],
+  bs: ["Muhammad Mahanovic", "1.1.1", "bosnian_mihanovich"],
+  sq: ["Hassan Nahi", "1.1.0", "albanian_nahi"],
+  ku: ["Muhammad Salih Bamoki", "1.1.1", "kurdish_bamoki"],
+  nl: ["Rowwad Translation Center", "2.0.10", "dutch_center"],
+  fr: ["Noor International Center", "1.0.0", "french_montada"],
+  es: ["Noor International Center", "1.0.1", "spanish_montada_eu"],
+  it: ["Rowwad Translation Center", "1.0.2", "italian_rwwad"],
+  ru: ["Rowwad Translation Center", "1.0.1", "russian_rwwad"],
+  uz: ["Rowwad Translation Center", "1.0.4", "uzbek_rwwad"],
+  az: ["Ali Khan Musayev", "1.0.4", "azeri_musayev"],
+  id: ["Ministry of Religious Affairs", "1.0.1", "indonesian_affairs"],
+  ms: ["Abdullah Basumayyah", "1.0.0", "malay_basumayyah"],
+  bn: ["Rowwad Translation Center", "1.1.4", "bengali_rwwad"],
+  hi: ["Azizul Haq Al-Omari", "1.1.5", "hindi_omari"],
+  ta: ["Omar Sharif", "1.0.3", "tamil_omar"],
+  so: ["Abdullah Hasan Yaqoub", "1.0.28", "somali_yacob"],
+  sw: ["Ali Mohsin Al-Barwani", "1.0.1", "swahili_barawani"],
+  ha: ["Abu Bakr Jumi", "1.2.3", "hausa_gummi"],
+  zh: ["Muhammad Makeen", "1.0.2", "chinese_makin"],
+};
+
+/** Who translated the verses, for the line above them. */
 export const TRANSLATORS: Record<string, string> = {
-  en: "Saheeh International", de: "Frank Bubenheim", tr: "Rowwad Translation Center", fa: "Rowwad Translation Center",
-  ps: "Rowwad Translation Center", ur: "Muhammad Junagarhi", bs: "Muhammad Mahanovic", sq: "Hassan Nahi",
-  nl: "Rowwad Translation Center", so: "Abdullah Hasan Yaqoub", id: "Ministry of Religious Affairs", bn: "Rowwad Translation Center",
-  fr: "Noor International Center", es: "Noor International Center", sw: "Ali Mohsin Al-Barwani", ha: "Abu Bakr Jumi",
-  ku: "Muhammad Salih Bamoki", zh: "Muhammad Makeen", ru: "Elmir Kuliev",
+  ...Object.fromEntries(Object.entries(QURAN_SOURCES).map(([l, s]) => [l, s[0]])), en: "Saheeh International",
 };
 
 export function shortCode(sessionId: string): string {
@@ -70,7 +96,9 @@ ${at.tv ? `<section class="wait"><div class="qr"></div><div><h1 data-w="tv1"></h
     : `<section class="empty"><h1 data-w="wait1"></h1><p data-w="wait2"></p></section>`}
 <main id="list" aria-live="off"></main>
 <button id="jump" data-w="jump" hidden></button>
-<footer><span id="ai"></span>${at.tv ? "" : `<nav><a href="/privacy?lang=en" data-w="privacy">Privacy</a><a href="/imprint?lang=en" data-w="imprint">Imprint</a></nav>`}</footer>
+<footer><span id="ai"></span>${at.tv ? "" : `<nav><button type="button" id="rep" data-w="report" hidden></button><a href="/sources?lang=en" data-w="sources">Sources</a><a href="/privacy?lang=en" data-w="privacy">Privacy</a><a href="/imprint?lang=en" data-w="imprint">Imprint</a></nav>`}</footer>
+${at.tv ? "" : `<div id="report" role="dialog" aria-modal="true" aria-labelledby="rt" hidden><form><h2 id="rt" data-w="rTitle"></h2><div id="ropts"></div>
+<label for="rnote" data-w="rNote"></label><textarea id="rnote" rows="3" maxlength="500"></textarea><p data-w="rWhat"></p><div id="rsay" role="status"></div><button id="rsend" data-w="rSend"></button><button type="button" id="rclose" data-w="rCancel"></button></form></div>`}
 <noscript><p style="padding:18px">Please turn on JavaScript to read along.</p></noscript>
 <script>window.KHUTBA=${JSON.stringify(config).replace(/</g, "\\u003c")}</script>
 <script src="/assets/quran.js"></script>${at.tv ? `<script src="/assets/qrcode.js"></script>` : ""}

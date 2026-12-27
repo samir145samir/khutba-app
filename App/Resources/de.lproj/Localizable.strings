@@ -186,7 +186,6 @@
 "Everyone in the mosque can read the text." = "Den Text können alle in der Moschee lesen.";
 "Shows the translation in large text. Set it up once in the mosque." = "Zeigt die Übersetzung in großer Schrift. Einmal in der Moschee einrichten.";
 "Counts phones, languages, cities and the mosques where a khutbah starts. No name, nothing of what you read. If off, we count neither your phone nor your mosque when you start a khutbah." = "Zählt Handys, Sprachen, Städte und die Moscheen, in denen eine Khutba beginnt. Kein Name, nichts von dem, was du liest. Ausgeschaltet zählen wir weder dein Handy noch die Moschee, in der du eine Khutba startest.";
-"Quran text and verified translations: QuranEnc (Russian: Elmir Kuliev via Tanzil). An AI translates the khutbah and can make mistakes." = "Korantext und geprüfte Übersetzungen: QuranEnc (Russisch: Elmir Kuliev über Tanzil). Die Khutba übersetzt eine KI, sie kann Fehler machen.";
 "None" = "Nichts";
 "No server is set up yet. Play the sample khutbah in Settings to try the app." = "Noch kein Server eingerichtet. Spiele in den Einstellungen die Beispiel-Khutba ab, um die App auszuprobieren.";
 "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "Der Ton ist undeutlich, der Text kann Fehler haben. Bitte das Handy näher an einen Lautsprecher legen.";
@@ -217,7 +216,6 @@
 "This is for Arabic. For a khutbah in another language, choose it in Settings." = "Das gilt für Arabisch. Ist die Khutba in einer anderen Sprache, wähle sie in den Einstellungen.";
 "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "Arabisch selbst mitschreiben geht erst ab iPhone 13. Wenn jemand anderes in der Moschee übersetzt, erscheint der Text hier von selbst.";
 "The khutbah language only matters when your phone listens." = "Die Sprache der Khutba zählt nur, wenn dein Handy zuhört.";
-"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA." = "In dieser Sprache kann dein Handy nicht selbst mitschreiben. Der Ton geht über unseren Server an OpenAI in den USA.";
 "This needs an iPhone 13 or later. Reading along works as always." = "Das geht erst ab iPhone 13. Mitlesen geht wie immer.";
 "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Nötig, um arabische Khutbas mit diesem Handy zu übersetzen: einmal 473 MB laden. Mitlesen geht ohne.";
 "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Der Ton arabischer Khutbas verlässt dein Handy nie. Wird es zu heiß oder zu langsam, pausiert der Text oder kommt später.";
@@ -229,3 +227,38 @@
 "Delete" = "Löschen";
 "To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "Um arabische Khutbas mit diesem Handy zu übersetzen, müsstest du die 473 MB noch einmal laden.";
 "Copied" = "Kopiert";
+
+/* Reports, consent, sources */
+"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare." = "In dieser Sprache kann dein Handy nicht selbst mitschreiben. Der Ton geht über unseren Server an OpenAI in den USA und an Cloudflare.";
+"What is wrong?" = "Was stimmt nicht?";
+"The translation is wrong" = "Die Übersetzung ist falsch";
+"Not a khutbah, or offensive" = "Keine Khutba oder beleidigend";
+"The mosque does not agree" = "Die Moschee ist nicht einverstanden";
+"Something else" = "Etwas anderes";
+"Message (optional)" = "Nachricht (freiwillig)";
+"The last sentences are sent with it. Please write no names. We delete the report after 30 days." = "Die letzten Sätze werden mitgeschickt. Bitte schreib keine Namen. Nach 30 Tagen löschen wir die Meldung.";
+"Thank you." = "Danke.";
+"We will look at it and can take the khutbah down." = "Wir sehen es uns an und können die Khutba entfernen.";
+"You can also hide it on your phone. Then the app no longer opens it by itself." = "Du kannst sie auch auf deinem Handy ausblenden. Dann öffnet die App sie nicht mehr von selbst.";
+"Hide this khutbah" = "Diese Khutba ausblenden";
+"Send report" = "Meldung senden";
+"Cancel" = "Abbrechen";
+"Report khutbah" = "Khutba melden";
+"The translation is paused right now" = "Die Übersetzung ist gerade angehalten";
+"This khutbah was removed because it was reported or misused." = "Diese Khutba wurde entfernt, weil sie gemeldet oder missbraucht wurde.";
+"Withdraw consent" = "Zustimmung zurücknehmen";
+"Withdraw consent?" = "Zustimmung zurücknehmen?";
+"Withdraw" = "Zurücknehmen";
+"Then this phone sends no text and no sound any more. Before your next translation we ask you again. Reading along still works." = "Dann schickt dieses Handy keinen Text und keinen Ton mehr. Vor deiner nächsten Übersetzung fragen wir dich wieder. Mitlesen geht weiter.";
+"Sources and licences" = "Quellen und Lizenzen";
+"Quran verses: %@. An AI translates the khutbah and can make mistakes." = "Koranverse: %@. Die Khutba übersetzt eine KI, sie kann Fehler machen.";
+"Arabic text" = "Arabischer Text";
+"Other languages" = "Andere Sprachen";
+"Quran" = "Koran";
+"We do not change the wording. The translators' footnotes are not shown; you find them at QuranEnc.com. The Arabic text and some translations reached us through quran-json (CC BY-SA 4.0)." = "Den Wortlaut ändern wir nicht. Die Fußnoten der Übersetzer zeigen wir nicht, sie stehen bei QuranEnc.com. Den arabischen Text und einige Übersetzungen haben wir über quran-json (CC BY-SA 4.0) bezogen.";
+"An AI from OpenAI translates the khutbah. It can make mistakes." = "Die Khutba übersetzt eine KI von OpenAI. Sie kann Fehler machen.";
+"Speech recognition" = "Spracherkennung";
+"Speech model" = "Sprachmodell zum Mitschreiben";
+"Quran font" = "Koranschrift";
+"Software and font" = "Software und Schrift";
+"Version %@" = "Version %@";

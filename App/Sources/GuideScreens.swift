@@ -621,3 +621,12 @@ enum WebPages {
     static var support: URL { base.appendingPathComponent("support") }
     static let mail = URL(string: "mailto:hallo@openkhutbah.com")!
 }
+
+#if DEBUG
+extension View {
+    /// For the screenshots of the build: a long page opens at its end.
+    @ViewBuilder func picturedFromTheEnd() -> some View {
+        if UserDefaults.standard.bool(forKey: "showEndOfPage") { defaultScrollAnchor(.bottom) } else { self }
+    }
+}
+#endif

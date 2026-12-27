@@ -85,11 +85,11 @@ npx wrangler deploy
 
 ## Sources
 
-The Arabic Quran text (Uthmani) and the English translation (Saheeh International) come from [QuranEnc](https://quranenc.com), packaged by [quran-json](https://github.com/risan/quran-json) (CC BY 4.0). The other verified Quran translations come from [QuranEnc](https://quranenc.com), unchanged: German (Frank Bubenheim), Turkish, Persian, Pashto, Dutch and Bengali (Rowwad Translation Center), Urdu (Muhammad Junagarhi), Bosnian (Muhammad Mahanovic), Albanian (Hassan Nahi), Somali (Abdullah Hasan Yaqoub), Indonesian (Ministry of Religious Affairs), French and Spanish (Noor International Center), Swahili (Ali Mohsin Al-Barwani), Hausa (Abu Bakr Jumi), Kurdish (Muhammad Salih Bamoki), Chinese (Muhammad Makeen). Russian: Elmir Kuliev (via Tanzil / quran-json).
+The Arabic Quran text (Uthmani) and all Quran translations come from [QuranEnc](https://quranenc.com), wording unchanged, without the translators' footnotes. The Arabic text, English and part of the others were taken from [quran-json](https://github.com/risan/quran-json) (CC BY-SA 4.0). Translator and version of each language are listed in `QuranIndex.sources` (app) and `QURAN_SOURCES` (`backend/src/web.ts`), and shown in the app under Settings › Sources and licences and on `/sources`. `scripts/quran_data.py` prepares the files.
 
 ## Statistics (off until the person agrees)
 
-- `/admin` – owner dashboard (password: GitHub secret `ADMIN_KEY`, set on deploy)
+- `/admin` – owner dashboard (password: GitHub secret `ADMIN_KEY`, set on deploy). Also: stop everything, take one khutbah down (its phone is blocked for 30 days), read reports (kept 30 days).
 - `/stats` – public live numbers; `/m/<id>` – report for one mosque (from the app: “Mosque report”)
 - What is counted: unique phones per day/week/month (device IDs hashed with salts that are deleted when the
   period ends), readers per mosque (a phone counts once a day, in the first mosque where it reads), languages, channel (app/browser/TV), hour, city and country (from the

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import "../public/assets/quran.js";
-import { TRANSLATORS, LANGS } from "../src/web.ts";
+import { TRANSLATORS, QURAN_SOURCES, LANGS } from "../src/web.ts";
 import { execFileSync } from "node:child_process";
 
 execFileSync("node", ["site/build.mjs"]);
@@ -17,6 +17,15 @@ test("quran: complete, and every named translator has all verses", () => {
   assert.equal(index.verses.length, 6236);
   assert.equal(index.verses.find((v: any) => v.surah === 112 && v.ayah === 1).name, "Al-Ikhlas");
   for (const l of Object.keys(TRANSLATORS)) { assert.equal(file(l).length, 6236, l); assert.ok(LANGS.some((x) => x[0] === l), l); }
+});
+test("quran: every language has verified verses; app and website name the same sources", () => {
+  assert.deepEqual(LANGS.map((l) => l[0]).filter((l) => l !== "ar" && !TRANSLATORS[l]), []);
+  const swift = fs.readFileSync(new URL("../../Packages/KhutbaCore/Sources/KhutbaCore/QuranIndex.swift", import.meta.url), "utf8");
+  const app = Object.fromEntries([...swift.matchAll(/"([a-z]{2})": Source\(translator: "([^"]+)", version: "([^"]+)", key: "([^"]+)"\)/g)].map((m) => [m[1], [m[2], m[3], m[4]]]));
+  assert.deepEqual(app, QURAN_SOURCES);
+});
+test("quran: no numbers and footnote marks of the book in the verses", () => {
+  for (const l of Object.keys(TRANSLATORS)) assert.deepEqual(file(l).filter((t: string) => /\[[0-9০-৯]+\]|^\(?\d/.test(t)), [], l);
 });
 test("quran: only signs that the font on the page can draw", () => {
   assert.ok(!/[\u0656\u0657\u065E]/.test(JSON.stringify(file("ar"))));

@@ -1,3 +1,3 @@
 "NSMicrophoneUsageDescription" = "Wenn du auf „Übersetzen“ tippst, hört Open Khutbah der Khutba zu. Bei arabischen Khutbas bleibt der Ton auf deinem Handy. Bei anderen Sprachen geht er zum Übersetzen über unseren Server an OpenAI und Cloudflare, aber nur mit deiner Zustimmung.";
-"NSLocationWhenInUseUsageDescription" = "Open Khutbah nutzt deinen Standort, um die Live-Khutba in deiner Moschee zu finden.";
+"NSLocationWhenInUseUsageDescription" = "Open Khutbah nutzt deinen Standort, um die Live-Khutba in deiner Moschee zu finden. Der genaue Ort geht nur an unseren Server, wenn du auf „Übersetzen“ tippst oder den Fernseher der Moschee einrichtest, damit andere dort mitlesen können.";
 "FindMosque" = "Dein genauer Standort unterscheidet Moscheen, die nah beieinander liegen.";
