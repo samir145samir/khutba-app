@@ -22,7 +22,10 @@ final class QuranMatchTests: XCTestCase {
         XCTAssertTrue(de.isRequestedLanguage)
         XCTAssertTrue(de.text.contains("Allah"))
         XCTAssertTrue(q.translation(of: v, in: "tr").isRequestedLanguage)
-        let fallback = q.translation(of: v, in: "it")
+        for lang in QuranIndex.sources.keys {
+            XCTAssertTrue(q.translation(of: v, in: lang).isRequestedLanguage, lang)
+        }
+        let fallback = q.translation(of: v, in: "xx")
         XCTAssertFalse(fallback.isRequestedLanguage)
         XCTAssertEqual(fallback.text, v.english)
     }

@@ -17,6 +17,12 @@ struct SettingsView: View {
     @State private var versionTaps = 0
     @State private var showTV = false
     @State private var askToDelete = false
+    /// How much may be sent (SendConsent); asked before the first khutbah.
+    @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
+    @State private var askToWithdraw = false
+    #if DEBUG
+    @State private var showSources = UserDefaults.standard.bool(forKey: "showSources")
+    #endif
     /// The preview has the size the khutbah has (see ItemCard).
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
@@ -39,6 +45,10 @@ struct SettingsView: View {
             .environment(\.defaultMinListRowHeight, 50)
             .listSectionSpacing(24)
             .scrollContentBackground(.hidden)
+            #if DEBUG
+            .picturedFromTheEnd()
+            .navigationDestination(isPresented: $showSources) { SourcesView() }
+            #endif
             .sheet(isPresented: $showTV) { TVLinkSheet() }
             .background(Theme.background)
             .tint(Theme.accent)
@@ -62,7 +72,7 @@ struct SettingsView: View {
             }
         } footer: {
             footer(isArabic ? "The khutbah language only matters when your phone listens."
-                   : "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA.")
+                   : "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare.")
         }
     }
 
@@ -146,6 +156,14 @@ struct SettingsView: View {
             Toggle("Usage statistics", isOn: $statsEnabled)
                 .foregroundStyle(Theme.text)
                 .onChange(of: statsEnabled) { statsAsked = true }
+            if agreedLevel > SendConsent.none {
+                action("Withdraw consent") { askToWithdraw = true }
+                    .confirmationDialog("Withdraw consent?", isPresented: $askToWithdraw, titleVisibility: .visible) {
+                        Button("Withdraw", role: .destructive) { agreedLevel = SendConsent.none }
+                    } message: {
+                        Text("Then this phone sends no text and no sound any more. Before your next translation we ask you again. Reading along still works.")
+                    }
+            }
             Link(destination: WebPages.privacy) { row("Privacy policy", "arrow.up.forward") }
         } header: {
             Text("Privacy")
@@ -179,9 +197,15 @@ struct SettingsView: View {
                     if versionTaps >= 5 { versionTaps = 0; showTests.toggle() }
                     #endif
                 }
+            NavigationLink { SourcesView() } label: { Text("Sources and licences").foregroundStyle(Theme.text) }
         } footer: {
-            footer("Quran text and verified translations: QuranEnc (Russian: Elmir Kuliev via Tanzil). An AI translates the khutbah and can make mistakes.")
+            footer("Quran verses: \(quranSource). An AI translates the khutbah and can make mistakes.")
         }
+    }
+
+    /// For the reading language; Arabic has no translator.
+    private var quranSource: String {
+        QuranIndex.sources[targetLang].map { "\($0.translator), QuranEnc.com" } ?? "QuranEnc.com"
     }
 
     private var tests: some View {

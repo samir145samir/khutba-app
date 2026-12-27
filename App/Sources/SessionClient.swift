@@ -43,6 +43,17 @@ struct LocateResult: Decodable {
     var city: String?
     /// The service runs today (Fridays and days the owner opened).
     var open: Bool?
+    /// The owner has stopped everything for now.
+    var stopped: Bool?
+}
+
+/// Khutbahs the person has hidden after reporting them.
+enum HiddenKhutbahs {
+    private static let key = "hiddenKhutbahs"
+    static func contains(_ id: String) -> Bool { (UserDefaults.standard.stringArray(forKey: key) ?? []).contains(id) }
+    static func add(_ id: String) {
+        UserDefaults.standard.set(Array(((UserDefaults.standard.stringArray(forKey: key) ?? []) + [id]).suffix(20)), forKey: key)
+    }
 }
 
 enum Directory {
@@ -55,7 +66,7 @@ enum Directory {
         let name: String?
         let city: String?
     }
-    private struct NearbyAnswer: Decodable { let near: [Nearby]; let open: Bool? }
+    private struct NearbyAnswer: Decodable { let near: [Nearby]; let open: Bool?; let stopped: Bool? }
 
     /// The server's JOIN_RADIUS_M (backend/src/directory.ts).
     private static let joinRadius: Double = 150
@@ -67,8 +78,9 @@ enum Directory {
         let cell: [Double] = [(lat * 100).rounded() / 100, (lon * 100).rounded() / 100]
         let (data, status) = try await ask(config, body: ["cell": cell])
         if status == 200, let answer = try? JSONDecoder().decode(NearbyAnswer.self, from: data) {
-            var found = pick(answer.near, lat: lat, lon: lon)
+            var found = pick(answer.near.filter { !HiddenKhutbahs.contains($0.session) }, lat: lat, lon: lon)
             found.open = answer.open
+            found.stopped = answer.stopped
             return found
         }
         // 400 (or no list) is a server from before 25 Dec 2026: it needs the position.
@@ -143,6 +155,21 @@ enum Directory {
         return try JSONDecoder().decode(Answer.self, from: data).code
     }
 
+    /// Reports a khutbah. True when the server has it.
+    static func report(_ config: ServerConfig, session: String, reason: String, note: String, lang: String, text: [String]) async -> Bool {
+        guard let url = config.baseURL?.appendingPathComponent("v1/report") else { return false }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")   // only against floods, not kept with the report
+        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "session": session, "reason": reason, "note": note, "lang": lang, "text": text.suffix(6).map { String($0.prefix(600)) }])
+        guard let (_, resp) = try? await URLSession.shared.data(for: req) else { return false }
+        return (resp as? HTTPURLResponse)?.statusCode == 200
+    }
+
     /// The code a mosque shows on its TV -> the khutbah it belongs to.
     static func find(code: String, _ config: ServerConfig) async throws -> String? {
         guard let base = config.baseURL?.appendingPathComponent("v1/code"),
@@ -168,8 +195,10 @@ enum ServerMessage {
     case reset(khutbah: String?)
     /// Today's budget of the free service is used up.
     case limit
-    /// No Friday any more.
-    case closed
+    /// No Friday any more, or the owner has stopped everything for now.
+    case closed(stopped: Bool)
+    /// The owner took this khutbah down.
+    case removed
     /// This khutbah has had its 90 minutes.
     case timeUp
     /// The server forgot this place (hours later): look for the khutbah again.
@@ -200,7 +229,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     init(config: ServerConfig) {
         self.config = config
         super.init()
-        session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        // Everything here happens on the main thread.
+        session = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
     }
 
     func connect() {
@@ -242,6 +272,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         heartbeat?.invalidate()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
+        session.finishTasksAndInvalidate()   // it holds on to this object otherwise
     }
 
     private func receive(on t: URLSessionWebSocketTask) {
@@ -275,7 +306,9 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         case "pending": msg = .pending(obj["arabic"] as? String ?? "")
         case "stats": msg = .listeners(obj["listeners"] as? Int ?? 0, live: obj["live"] as? Bool ?? false)
         case "reset": msg = .reset(khutbah: obj["khutbah"] as? String)
-        case "notice": msg = obj["code"] as? String == "closed" ? .closed : obj["code"] as? String == "time" ? .timeUp : .limit
+        case "removed": msg = .removed
+        case "notice" where obj["removed"] as? Bool == true: msg = nil   // for older apps
+        case "notice": msg = obj["code"] as? String == "closed" ? .closed(stopped: obj["stopped"] as? Bool ?? false) : obj["code"] as? String == "time" ? .timeUp : .limit
         case "gone": msg = .gone
         case "sound": msg = .sound(ok: obj["ok"] as? Bool ?? true, unclear: obj["unclear"] as? Bool ?? false)
         default: msg = nil

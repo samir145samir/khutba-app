@@ -116,6 +116,7 @@ struct ManuscriptView: View {
     @State private var summarizing = false
     @State private var summaryError: String?
     @State private var pdfURL: URL?
+    @State private var showReport = false
 
     var body: some View {
         ZStack {
@@ -137,9 +138,18 @@ struct ManuscriptView: View {
                         }
                         Text("Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc.")
                             .font(.caption2).foregroundStyle(Theme.secondary).padding(.top, 8)
+                        if m.session != nil {
+                            Button { showReport = true } label: {
+                                Text("Report khutbah").underline().font(.subheadline).foregroundStyle(Theme.text)
+                                    .frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                        }
                     }
                     .padding(16)
                 }
+                #if DEBUG
+                .picturedFromTheEnd()
+                #endif
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
@@ -156,6 +166,9 @@ struct ManuscriptView: View {
                             Image(systemName: "square.and.arrow.up")
                         }
                     }
+                }
+                .sheet(isPresented: $showReport) {
+                    ReportView(session: m.session ?? "", lang: m.lang ?? "en", sentences: m.segments.suffix(6).map(\.english))
                 }
                 .task(id: m.summary) {
                     pdfURL = ManuscriptExport.pdf(m)

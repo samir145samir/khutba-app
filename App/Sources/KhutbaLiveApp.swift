@@ -17,6 +17,7 @@ struct KhutbaLiveApp: App {
         // The sample khutbah never stays on: on Friday it would run instead of the imam.
         d.removeObject(forKey: "demoMode")
         d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
+        d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
         _ = SpeechModel.shared   // a download goes on by itself
     }
 

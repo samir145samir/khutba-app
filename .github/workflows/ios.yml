@@ -207,6 +207,16 @@ jobs:
           shoot 34-archive-dark-de dark "${L[@]}" -initialTab library -showState archive "${DE[@]}"
           shoot 33-saved-ar dark "${L[@]}" -showState saved -AppleLanguages "(ar)" -targetLang ar
 
+          # Reports, sources, stopped or removed by the owner.
+          shoot 50-report-de light "${L[@]}" -showState running -showReport YES "${DE[@]}"
+          shoot 50-report-dark-tr dark "${L[@]}" -showState running -showReport YES -AppleLanguages "(tr)" -AppleLocale tr_TR
+          shoot 50-report-ar light "${L[@]}" -showState running -showReport YES -AppleLanguages "(ar)" -targetLang ar
+          shoot 51-sources-de light "${L[@]}" -showSettings YES -showSources YES "${DE[@]}"
+          shoot 51-sources-dark dark "${L[@]}" -showSettings YES -showSources YES
+          shoot 52-settings-end-de light "${L[@]}" -showSettings YES -showEndOfPage YES -agreedLevel 2 "${DE[@]}"
+          shoot 53-archive-end-de light "${L[@]}" -initialTab library -openFirstManuscript YES -showEndOfPage YES "${DE[@]}"
+          for S in paused removed; do shoot "54-$S-de" light "${L[@]}" -showState $S "${DE[@]}"; done
+
           # The phone writes the text itself: settings, status, consent, saved.
           AR=(-AppleLanguages "(ar)" -targetLang ar); TR=(-AppleLanguages "(tr)" -AppleLocale tr_TR)
           P=("${L[@]}" -phoneWrites YES)

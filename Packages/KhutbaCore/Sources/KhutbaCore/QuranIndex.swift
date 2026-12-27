@@ -103,14 +103,42 @@ public final class QuranIndex: @unchecked Sendable {
         public let isRequestedLanguage: Bool
     }
 
-    /// Who translated each bundled language (QuranEnc unless noted).
-    public static let translators: [String: String] = [
-        "en": "Saheeh International", "de": "Frank Bubenheim", "tr": "Rowwad Translation Center",
-        "fa": "Rowwad Translation Center", "ps": "Rowwad Translation Center", "ur": "Muhammad Junagarhi",
-        "bs": "Muhammad Mahanovic", "sq": "Hassan Nahi", "nl": "Rowwad Translation Center", "so": "Abdullah Hasan Yaqoub",
-        "id": "Ministry of Religious Affairs", "bn": "Rowwad Translation Center", "fr": "Noor International Center",
-        "es": "Noor International Center", "sw": "Ali Mohsin Al-Barwani", "ha": "Abu Bakr Jumi", "ku": "Muhammad Salih Bamoki",
-        "zh": "Muhammad Makeen", "ru": "Elmir Kuliev",
+    /// Where a bundled translation comes from. QuranEnc.com asks for the
+    /// translator, the source and the version (scripts/quran_data.py).
+    public struct Source: Hashable, Sendable {
+        public let translator: String
+        public let version: String
+        let key: String
+        public var page: URL { URL(string: "https://quranenc.com/en/browse/\(key)")! }
+    }
+
+    /// The same list as in backend/src/web.ts (tested there).
+    public static let sources: [String: Source] = [
+        "en": Source(translator: "Noor International Center (Saheeh International)", version: "1.1.2", key: "english_saheeh"),
+        "de": Source(translator: "Frank Bubenheim, Nadeem Elyas", version: "1.1.6", key: "german_bubenheim"),
+        "tr": Source(translator: "Rowwad Translation Center", version: "1.0.4", key: "turkish_rwwad"),
+        "fa": Source(translator: "Rowwad Translation Center", version: "1.1.3", key: "persian_ih"),
+        "ps": Source(translator: "Rowwad Translation Center", version: "1.0.1", key: "pashto_rwwad"),
+        "ur": Source(translator: "Muhammad Junagarhi", version: "1.1.3", key: "urdu_junagarhi"),
+        "bs": Source(translator: "Muhammad Mahanovic", version: "1.1.1", key: "bosnian_mihanovich"),
+        "sq": Source(translator: "Hassan Nahi", version: "1.1.0", key: "albanian_nahi"),
+        "ku": Source(translator: "Muhammad Salih Bamoki", version: "1.1.1", key: "kurdish_bamoki"),
+        "nl": Source(translator: "Rowwad Translation Center", version: "2.0.10", key: "dutch_center"),
+        "fr": Source(translator: "Noor International Center", version: "1.0.0", key: "french_montada"),
+        "es": Source(translator: "Noor International Center", version: "1.0.1", key: "spanish_montada_eu"),
+        "it": Source(translator: "Rowwad Translation Center", version: "1.0.2", key: "italian_rwwad"),
+        "ru": Source(translator: "Rowwad Translation Center", version: "1.0.1", key: "russian_rwwad"),
+        "uz": Source(translator: "Rowwad Translation Center", version: "1.0.4", key: "uzbek_rwwad"),
+        "az": Source(translator: "Ali Khan Musayev", version: "1.0.4", key: "azeri_musayev"),
+        "id": Source(translator: "Ministry of Religious Affairs", version: "1.0.1", key: "indonesian_affairs"),
+        "ms": Source(translator: "Abdullah Basumayyah", version: "1.0.0", key: "malay_basumayyah"),
+        "bn": Source(translator: "Rowwad Translation Center", version: "1.1.4", key: "bengali_rwwad"),
+        "hi": Source(translator: "Azizul Haq Al-Omari", version: "1.1.5", key: "hindi_omari"),
+        "ta": Source(translator: "Omar Sharif", version: "1.0.3", key: "tamil_omar"),
+        "so": Source(translator: "Abdullah Hasan Yaqoub", version: "1.0.28", key: "somali_yacob"),
+        "sw": Source(translator: "Ali Mohsin Al-Barwani", version: "1.0.1", key: "swahili_barawani"),
+        "ha": Source(translator: "Abu Bakr Jumi", version: "1.2.3", key: "hausa_gummi"),
+        "zh": Source(translator: "Muhammad Makeen", version: "1.0.2", key: "chinese_makin"),
     ]
 
     private var translationCache: [String: [String]] = [:]
@@ -130,7 +158,7 @@ public final class QuranIndex: @unchecked Sendable {
 
     public func translation(of verse: QuranVerse, in lang: String) -> VerseTranslation {
         if lang != "en", let arr = load(lang) {
-            return VerseTranslation(text: arr[verse.number], translator: Self.translators[lang] ?? "", isRequestedLanguage: true)
+            return VerseTranslation(text: arr[verse.number], translator: Self.sources[lang]?.translator ?? "", isRequestedLanguage: true)
         }
         return VerseTranslation(text: verse.english, translator: "Saheeh International", isRequestedLanguage: lang == "en")
     }

@@ -186,7 +186,6 @@
 "Everyone in the mosque can read the text." = "يمكن لكل من في المسجد قراءة النص.";
 "Shows the translation in large text. Set it up once in the mosque." = "تعرض الترجمة بخط كبير. اضبطها مرة واحدة وأنت في المسجد.";
 "Counts phones, languages, cities and the mosques where a khutbah starts. No name, nothing of what you read. If off, we count neither your phone nor your mosque when you start a khutbah." = "تُحصي الهواتف واللغات والمدن والمساجد التي تبدأ فيها الخطب. لا اسم ولا شيء مما تقرؤه. عند إيقافها لا يُحصى هاتفك ولا المسجد الذي تبدأ فيه خطبة.";
-"Quran text and verified translations: QuranEnc (Russian: Elmir Kuliev via Tanzil). An AI translates the khutbah and can make mistakes." = "نص القرآن والترجمات الموثّقة: QuranEnc (الروسية: إلمير كولييف عبر تنزيل). يترجم الخطبةَ ذكاء اصطناعي وقد يخطئ.";
 "None" = "لا شيء";
 "No server is set up yet. Play the sample khutbah in Settings to try the app." = "لم يُضبط أي خادم بعد. شغّل الخطبة التجريبية من الإعدادات لتجربة التطبيق.";
 "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "الصوت غير واضح، وقد يحتوي النص على أخطاء. يرجى تقريب الهاتف من مكبر الصوت.";
@@ -217,7 +216,6 @@
 "This is for Arabic. For a khutbah in another language, choose it in Settings." = "هذا للعربية. إذا كانت الخطبة بلغة أخرى فاخترها في الإعدادات.";
 "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "كتابة الخطب العربية تلقائيًا تتطلب iPhone 13 أو أحدث. وعندما يترجم شخص آخر في المسجد يظهر النص هنا تلقائيًا.";
 "The khutbah language only matters when your phone listens." = "لغة الخطبة مهمة فقط عندما يستمع هاتفك.";
-"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA." = "بهذه اللغة لا يستطيع هاتفك كتابة النص بنفسه. ينتقل الصوت عبر خادمنا إلى OpenAI في الولايات المتحدة.";
 "This needs an iPhone 13 or later. Reading along works as always." = "هذا يتطلب iPhone 13 أو أحدث. المتابعة ممكنة كالعادة.";
 "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "ضروري لترجمة الخطب العربية بهذا الهاتف: تنزيل واحد بحجم 473 ميغابايت. المتابعة ممكنة بدونه.";
 "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "صوت الخطب العربية لا يغادر هاتفك أبدًا. وإذا سخن كثيرًا أو أصبح بطيئًا يتوقف النص أو يتأخر.";
@@ -229,3 +227,38 @@
 "Delete" = "حذف";
 "To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "لترجمة الخطب العربية بهذا الهاتف ستحتاج إلى تنزيل 473 ميغابايت مرة أخرى.";
 "Copied" = "تم النسخ";
+
+/* Reports, consent, sources */
+"In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare." = "بهذه اللغة لا يستطيع هاتفك كتابة النص بنفسه. ينتقل الصوت عبر خادمنا إلى OpenAI في الولايات المتحدة وإلى Cloudflare.";
+"What is wrong?" = "ما المشكلة؟";
+"The translation is wrong" = "الترجمة خاطئة";
+"Not a khutbah, or offensive" = "ليست خطبة أو فيها إساءة";
+"The mosque does not agree" = "المسجد غير موافق";
+"Something else" = "شيء آخر";
+"Message (optional)" = "رسالة (اختيارية)";
+"The last sentences are sent with it. Please write no names. We delete the report after 30 days." = "تُرسل معها آخر الجمل. يُرجى عدم كتابة أسماء. نحذف البلاغ بعد 30 يومًا.";
+"Thank you." = "شكرًا لك.";
+"We will look at it and can take the khutbah down." = "سننظر في الأمر ويمكننا إزالة الخطبة.";
+"You can also hide it on your phone. Then the app no longer opens it by itself." = "يمكنك أيضًا إخفاؤها على هاتفك، فلا يفتحها التطبيق تلقائيًا بعد ذلك.";
+"Hide this khutbah" = "إخفاء هذه الخطبة";
+"Send report" = "إرسال البلاغ";
+"Cancel" = "إلغاء";
+"Report khutbah" = "الإبلاغ عن الخطبة";
+"The translation is paused right now" = "الترجمة متوقفة حاليًا";
+"This khutbah was removed because it was reported or misused." = "أُزيلت هذه الخطبة بسبب بلاغ أو إساءة استخدام.";
+"Withdraw consent" = "سحب الموافقة";
+"Withdraw consent?" = "هل تريد سحب الموافقة؟";
+"Withdraw" = "سحب";
+"Then this phone sends no text and no sound any more. Before your next translation we ask you again. Reading along still works." = "لن يرسل هذا الهاتف بعد ذلك أي نص أو صوت. سنسألك مجددًا قبل ترجمتك القادمة، وتبقى المتابعة بالقراءة متاحة.";
+"Sources and licences" = "المصادر والتراخيص";
+"Quran verses: %@. An AI translates the khutbah and can make mistakes." = "آيات القرآن: %@. يترجم الخطبةَ ذكاء اصطناعي وقد يخطئ.";
+"Arabic text" = "النص العربي";
+"Other languages" = "لغات أخرى";
+"Quran" = "القرآن";
+"We do not change the wording. The translators' footnotes are not shown; you find them at QuranEnc.com. The Arabic text and some translations reached us through quran-json (CC BY-SA 4.0)." = "لا نغيّر النص. لا نعرض حواشي المترجمين، وتجدها في QuranEnc.com. حصلنا على النص العربي وبعض الترجمات عبر quran-json (CC BY-SA 4.0).";
+"An AI from OpenAI translates the khutbah. It can make mistakes." = "يترجم الخطبةَ ذكاء اصطناعي من OpenAI، وقد يخطئ.";
+"Speech recognition" = "التعرّف على الكلام";
+"Speech model" = "نموذج التعرّف على الكلام";
+"Quran font" = "خط القرآن";
+"Software and font" = "البرمجيات والخط";
+"Version %@" = "الإصدار %@";

@@ -80,6 +80,9 @@ const END_FLUSH_MS = 3_000;
 /** A recording phone that is silent this long is replaced by a backup phone
  *  (its connection can look open for minutes after the network is gone). */
 const HOST_SILENT_MS = 20_000;
+/** A khutbah that was taken down stays down this long. */
+const REMOVED_MS = 30 * 86_400_000;
+const STOPPED = "The translation is paused right now.";
 /** The last recorder may still hand in its final audio this long. */
 const LAST_AUDIO_GRACE_MS = 10 * 60_000;
 
@@ -92,9 +95,13 @@ export class Session extends DurableObject<Env> {
   /** Somebody records right now (told to everyone: "the khutbah is running"). */
   private recording = false;
 
+  /** The owner took this khutbah down: no text comes in or goes out any more. */
+  private gone = false;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     // Answered by Cloudflare itself: a page notices a dead connection.
+    void ctx.blockConcurrencyWhile(async () => { this.gone = !!(await ctx.storage.get("removed")); });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
   }
 
@@ -116,6 +123,17 @@ export class Session extends DurableObject<Env> {
     const url = new URL(request.url);
     const sid = request.headers.get("x-session-id");
     const action = url.pathname.split("/").pop();
+    // Only from the directory: requests from outside always carry the id.
+    if (!sid && action === "halt") { this.broadcast({ type: "notice", code: "closed", stopped: true, text: STOPPED }); return json({ ok: true }); }
+    if (!sid && action === "remove") return this.remove();
+    if (!sid && action === "excerpt") return json({ text: this.segmentsIn(await this.state(), readingLang(url.searchParams.get("lang"))).slice(-6).map((s) => s.english.slice(0, 600)) });
+    if (this.gone && action === "ws") {
+      const pair = new WebSocketPair();
+      this.ctx.acceptWebSocket(pair[1]);
+      this.sayRemoved(pair[1]);
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+    if (this.gone) return json({ error: "This khutbah was removed.", code: "closed" }, action === "text" || action === "audio" ? 503 : 404);
     if (sid && (action === "ws" || action === "audio" || action === "text") && !(await this.ctx.storage.get("id"))) {
       await this.ctx.storage.put({ id: sid, openedAt: Date.now() });
       // Also a khutbah in which nobody ever speaks is forgotten.
@@ -142,6 +160,30 @@ export class Session extends DurableObject<Env> {
     return json({ error: "not found" }, 404);
   }
 
+  // MARK: Taken down by the owner
+
+  private async remove(): Promise<Response> {
+    const host = (await this.hostDevice()) ?? (await this.ctx.storage.get<string>("lastUploader")) ?? null;
+    this.gone = true;           // from here on nothing is saved or sent (save, step)
+    this.recording = false;
+    this.mem = freshState();
+    await this.ctx.storage.deleteAll();
+    await this.ctx.storage.put("removed", true);
+    await this.ctx.storage.setAlarm(Date.now() + REMOVED_MS);
+    for (const w of this.openSockets()) this.sayRemoved(w);
+    return json({ host });
+  }
+
+  /** New apps and pages know "removed". For the others: an empty page, the
+   *  recording ends, and they look for a khutbah here again. */
+  private sayRemoved(ws: WebSocket) {
+    this.safeSend(ws, { type: "removed" });
+    this.safeSend(ws, { type: "backlog", idleMs: 0, segments: [], pending: "" });
+    this.safeSend(ws, { type: "notice", code: "closed", removed: true, text: "This khutbah was removed." });
+    this.safeSend(ws, { type: "stats", listeners: 0, live: false });
+    this.safeSend(ws, { type: "gone" });
+  }
+
   // MARK: Connections
 
   private async join(url: URL, request: Request): Promise<Response> {
@@ -153,7 +195,7 @@ export class Session extends DurableObject<Env> {
       canHost: url.searchParams.get("canHost") === "1",
       level: 0,
       joined: Date.now(),
-      stats: url.searchParams.get("stats") !== "0",
+      stats: url.searchParams.get("stats") === "1",
       seen: Date.now(),
     };
     // A phone that reconnects replaces its old connection.
@@ -187,12 +229,17 @@ export class Session extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (typeof message !== "string") return;
+    if (typeof message !== "string" || this.gone) return;
     let msg: any;
     try { msg = JSON.parse(message); } catch { return; }
     const att = this.att(ws);
     if (!att) return;
     if (msg.type === "canHost") {
+      if (msg.value === true) {
+        const times = (this.volunteers.get(ws) ?? []).filter((t) => Date.now() - t < 60_000);
+        if (times.length >= 20) return;
+        this.volunteers.set(ws, [...times, Date.now()]);
+      }
       // The person tapped "Start recording" (true) or "Stop" (false).
       att.canHost = msg.value === true;
       if (att.canHost) att.joined = Date.now(); // newest volunteer
@@ -222,7 +269,7 @@ export class Session extends DurableObject<Env> {
       return;
     }
     if (msg.type === "heartbeat") {
-      att.level = typeof msg.level === "number" ? msg.level : att.level;
+      att.level = typeof msg.level === "number" ? Math.min(1, Math.max(0, msg.level)) : att.level;
       att.seen = Date.now();
       ws.serializeAttachment(att);
       const host = await this.hostDevice();
@@ -234,6 +281,7 @@ export class Session extends DurableObject<Env> {
   async webSocketError(ws: WebSocket): Promise<void> { await this.dropped(ws); }
 
   private async dropped(ws: WebSocket) {
+    if (this.gone) return;
     const device = this.att(ws)?.device;
     if (device && device === (await this.hostDevice()) && !this.openSockets(ws).some((w) => this.att(w)?.device === device)) {
       // A short network drop: the phone goes on recording and comes back. Only
@@ -275,14 +323,14 @@ export class Session extends DurableObject<Env> {
 
   /** Emergency stop: no more AI requests once this khutbah or today's budget
    *  for everyone is used up. Asked before every request that costs money. */
-  private async overBudget(sound = false): Promise<"" | "limit" | "closed"> {
+  private async overBudget(sound = false, device = ""): Promise<"" | "limit" | "closed" | "stopped" | "banned"> {
     const spent = (await this.ctx.storage.get<number>("spent")) ?? 0;
     if (spent >= this.ms("SESSION_BUDGET_USD", SESSION_BUDGET_USD)) return "limit";
     try {
-      const q = new URLSearchParams({ session: (await this.ctx.storage.get<string>("id")) ?? "", ip: this.ip, running: spent > 0 ? "1" : "0", ...(sound ? { sound: "1" } : {}),
+      const q = new URLSearchParams({ session: (await this.ctx.storage.get<string>("id")) ?? "", ip: this.ip, running: spent > 0 ? "1" : "0", ...(sound ? { sound: "1" } : {}), ...(device ? { device } : {}),
                                       zone: (await this.ctx.storage.get<string>("zone")) ?? "" });
       const r = (await (await this.directory()!.fetch(`https://directory/budget?${q}`)).json()) as { ok: boolean; why?: string };
-      return r.ok ? "" : r.why === "closed" ? "closed" : "limit";
+      return r.ok ? "" : r.why === "closed" || r.why === "stopped" || r.why === "banned" ? r.why : "limit";
     } catch { return ""; }
   }
 
@@ -359,11 +407,12 @@ export class Session extends DurableObject<Env> {
     const others = sockets.map((w) => this.att(w)).filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== host);
     if (!host || (lost && (!here || others.length))) {
       const gone = lost ? host : null;
+      const previous = await this.ctx.storage.get<string>("lastUploader");
       const candidates = sockets
         .map((w) => this.att(w))
         .filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== gone)
-        .sort((a, b) => b.level - a.level || a.joined - b.joined);
-      const previous = await this.ctx.storage.get<string>("lastUploader");
+        // The phone that recorded before comes first when it is back.
+        .sort((a, b) => Number(b.device === previous) - Number(a.device === previous) || b.level - a.level || a.joined - b.joined);
       host = candidates[0]?.device ?? null;
       if (host) {
         await this.ctx.storage.put("host", host);
@@ -459,12 +508,20 @@ export class Session extends DurableObject<Env> {
     const clientTrace = parseTrace(request.headers.get("x-test-trace"));
     const trace: Record<string, unknown> = { at: Date.now(), audioSec: round(audioSec, 1), client: clientTrace };
     const before = (await this.ctx.storage.get<number>("coveredAt")) ?? 0;
-    const why = (await this.overTime(spoken - audioSec * 1000, before)) ? "time" : await this.overBudget("wav" in piece);
+    const why = (await this.overTime(spoken - audioSec * 1000, before)) ? "time" : await this.overBudget("wav" in piece, request.headers.get("x-device-id") ?? "");
+    // The khutbah goes on with another phone.
+    if (why === "banned") {
+      for (const w of this.openSockets()) { const a = this.att(w); if (a?.device === request.headers.get("x-device-id")) { a.canHost = false; w.serializeAttachment(a); } }
+      await this.ctx.storage.delete("host");
+      await this.electHost();
+      return json({ error: "This phone cannot translate.", code: "closed" }, 503);
+    }
     if (why) {
-      const text = why === "limit" ? "Translation is paused: today's limit for the free service is reached." : why === "time" ? "A khutbah is translated for 90 minutes at most." : "Khutbahs are translated on Fridays.";
-      this.broadcast({ type: "notice", code: why, text });
+      const text = why === "limit" ? "Translation is paused: today's limit for the free service is reached." : why === "time" ? "A khutbah is translated for 90 minutes at most." : why === "stopped" ? STOPPED : "Khutbahs are translated on Fridays.";
+      const code = why === "stopped" ? "closed" : why;   // the word all apps know
+      this.broadcast({ type: "notice", code, ...(why === "stopped" ? { stopped: true } : {}), text });
       if (clientTrace) await this.trace({ ...trace, error: why });
-      return json({ error: text, code: why }, 503);
+      return json({ error: text, code }, 503);
     }
     const meter = newMeter();
     const started = Date.now();
@@ -699,6 +756,7 @@ export class Session extends DurableObject<Env> {
         : translateBatch(this.env, res.segments, lang, meter).catch(() => res.segments.map(() => ""))));
     for (const s of res.segments) delete s.other;
 
+    if (this.gone) return false;   // taken down while the AI was writing
     // No waiting from here to the broadcast: everyone sees the same text.
     const start = st.history.length;
     st.history.push(...res.segments);
@@ -774,6 +832,7 @@ export class Session extends DurableObject<Env> {
 
   private filling = new Map<string, Promise<void>>();
   private switches = new WeakMap<WebSocket, number[]>();
+  private volunteers = new WeakMap<WebSocket, number[]>();
 
   /** Translates what is missing in one language. */
   private async fill(lang: string) {
@@ -822,6 +881,7 @@ export class Session extends DurableObject<Env> {
     const m = newMeter();
     const data = await summarize(this.env, st.history, lang, m);
     await this.report(m);
+    if (this.gone) return json({ error: "removed" }, 404);
     if (this.mem === st) await this.ctx.storage.put(key, { count: st.history.length, data });
     return json(data);
   }
@@ -836,11 +896,13 @@ export class Session extends DurableObject<Env> {
   }
 
   private async save(st: State) {
+    if (this.gone) return;
     await this.ctx.storage.put("state", st);
   }
 
   /** Audio stopped: finish the last sentence; much later, start fresh. */
   async alarm(): Promise<void> {
+    if (this.gone) { this.gone = false; this.mem = undefined; await this.ctx.storage.deleteAll(); return; }
     const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
     const idle = Date.now() - last;
     if (!last && !this.openSockets().length && Date.now() - ((await this.ctx.storage.get<number>("openedAt")) ?? 0) >= EXPIRE_MS) {

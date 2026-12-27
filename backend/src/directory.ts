@@ -24,7 +24,19 @@ interface Entry {
 }
 
 /** What one internet address did (only in memory, never stored). */
-interface Visitor { opened: number[]; usd: number; screens: number; cells: Map<string, number> }
+interface Visitor { opened: number[]; usd: number; screens: number; cells: Map<string, number>; reports: number[] }
+
+/** Somebody reported a khutbah (app or browser). Nothing about who it was. */
+interface Report {
+  at: number; reason: string; note: string; lang: string; session: string; mosque: string;
+  /** The last sentences. "phone": the server had forgotten them, so they are
+   *  what the phone of the person sent and may be invented. */
+  text: string[]; from: "server" | "phone";
+}
+export const REASONS = ["wrong", "abuse", "consent", "other"];
+/** Reports and the numbers of blocked phones are forgotten after 30 days. */
+const KEEP_MS = 30 * 86_400_000;
+const MAX_REPORTS = 300;
 
 /** Home networks get a whole block of IPv6 addresses: count the block. */
 export function network(ip: string | null): string {
@@ -79,6 +91,11 @@ export class Directory extends DurableObject<Env> {
     if (action === "usage" && request.method === "POST") return this.usage(await request.json());
     if (action === "budget") return this.budget(url.searchParams);
     if (action === "open" && request.method === "POST") return this.setOpen(await request.json().catch(() => null));
+    if (action === "stop" && request.method === "POST") return this.setStop(await request.json().catch(() => null));
+    if (action === "remove" && request.method === "POST") return this.remove(await request.json().catch(() => null));
+    if (action === "report" && request.method === "POST") return this.report(await request.json().catch(() => null), request.headers);
+    if (action === "report-done" && request.method === "POST") return this.reportDone(await request.json().catch(() => null));
+    if (action === "guard") return json(await this.guard());
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") return this.code(url.searchParams);
     if (action === "screen" && request.method === "POST") {
@@ -104,7 +121,7 @@ export class Directory extends DurableObject<Env> {
     if (this.visitorDay !== this.day()) { this.visitorDay = this.day(); this.visitors.clear(); }
     const key = network(ip);
     let v = this.visitors.get(key);
-    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, screens: 0, cells: new Map() }));
+    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, screens: 0, cells: new Map(), reports: [] }));
     return v;
   }
 
@@ -116,9 +133,95 @@ export class Directory extends DurableObject<Env> {
   // MARK: Fridays
 
   private async isOpen(zone: string | null): Promise<boolean> {
+    if (await this.stopped()) return false;
     if ((this.env as any).OPEN_ALWAYS) return true;
     const d = localDay(Date.now(), zone);
     return d.friday || !!(await this.ctx.storage.get(`o:${d.date}`));
+  }
+
+  // MARK: The owner's stop switch, reports, taking a khutbah down
+
+  private async stopped(): Promise<boolean> { return !!(await this.ctx.storage.get("stop")); }
+  private async banned(device: string | null): Promise<boolean> {
+    const at = device ? await this.ctx.storage.get<number>(`ban:${device}`) : undefined;
+    return !!at && Date.now() - at < KEEP_MS;
+  }
+
+  private session(id: string, path: string): Promise<Response> {
+    return this.env.SESSIONS!.get(this.env.SESSIONS!.idFromName(id)).fetch(`https://session/${path}`, { method: "POST" });
+  }
+
+  /** On: nothing is translated any more, anywhere, until it is switched off.
+   *  What is already on the phones stays. */
+  private async setStop(b: any): Promise<Response> {
+    if (typeof b?.on !== "boolean") return json({ error: "bad switch" }, 400);
+    if (b.on) await this.ctx.storage.put("stop", Date.now()); else await this.ctx.storage.delete("stop");
+    // Told at once; whoever misses it is refused with the next sentence.
+    if (b.on) await Promise.all((await this.entries()).map((e) => this.session(e.id, "halt").catch(() => undefined)));
+    return json(await this.guard());
+  }
+
+  /** Takes one khutbah down: its text is deleted everywhere but in the
+   *  archives on the phones, and the phone that recorded it can send nothing
+   *  for 30 days. The mosque can start a new one at once. */
+  private async remove(b: any): Promise<Response> {
+    const id = b?.session;
+    if (typeof id !== "string" || !/^[A-Za-z0-9-]{6,64}$/.test(id)) return json({ error: "bad id" }, 400);
+    await this.ctx.storage.delete(`s:${id}`);
+    const { host } = (await (await this.session(id, "remove")).json()) as { host: string | null };
+    if (host) { await this.ctx.storage.put(`ban:${host}`, Date.now()); await this.wakeIn(86_400_000); }
+    return json(await this.guard());
+  }
+
+  private async report(b: any, headers: Headers): Promise<Response> {
+    const id = b?.session;
+    if (typeof id !== "string" || !/^[A-Za-z0-9-]{6,64}$/.test(id) || !REASONS.includes(b?.reason)) return json({ error: "bad report" }, 400);
+    const who = this.visitor(headers.get("cf-connecting-ip")), now = Date.now();
+    who.reports = who.reports.filter((t) => now - t < 3_600_000);
+    if (who.reports.length >= this.setting("IP_REPORTS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
+    who.reports.push(now);
+    const short = (x: unknown, n: number) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, n) : "");
+    const lang = short(b.lang, 2), e = await this.ctx.storage.get<Entry>(`s:${id}`);
+    let text: string[] = [], from: Report["from"] = "server";
+    if (e) { try { text = ((await (await this.session(id, `excerpt?lang=${encodeURIComponent(lang)}`)).json()) as { text: string[] }).text; } catch { /* then without */ } }
+    if (!text.length && Array.isArray(b.text)) { from = "phone"; text = b.text.slice(-6).map((t: unknown) => short(t, 600)).filter(Boolean); }
+    const r: Report = { at: now, reason: b.reason, note: short(b.note, 500), lang, session: id, mosque: e?.name ?? "", text, from };
+    const old = [...(await this.ctx.storage.list({ prefix: "rep:" })).keys()];
+    if (old.length >= MAX_REPORTS) await this.ctx.storage.delete(old.slice(0, old.length - MAX_REPORTS + 1).slice(0, 128));
+    await this.ctx.storage.put(`rep:${now}-${crypto.randomUUID().slice(0, 8)}`, r);
+    await this.wakeIn(86_400_000);
+    // Only that there is one: what it says stays on the server.
+    this.tell({ key: "report", cooldownMin: 15, priority: b.reason === "abuse" ? 5 : 4, tags: ["triangular_flag_on_post"], title: "Eine Khutba wurde gemeldet", message: "Bitte im Dashboard ansehen.", click: dashboardURL(this.env) });
+    return json({ ok: true });
+  }
+
+  private async reportDone(b: any): Promise<Response> {
+    if (typeof b?.id !== "string" || !b.id.startsWith("rep:")) return json({ error: "bad id" }, 400);
+    await this.ctx.storage.delete(b.id);
+    return json(await this.guard());
+  }
+
+  /** For the dashboard. */
+  private async guard() {
+    await this.forgetOld();
+    const running = await this.entries();
+    return {
+      stopped: await this.stopped(),
+      running: running.map((e) => ({ session: e.id, mosque: e.name ?? "", live: e.live, listeners: e.listeners, since: e.created })),
+      reports: [...(await this.ctx.storage.list<Report>({ prefix: "rep:" }))].reverse().map(([id, r]) => ({ id, ...r, running: running.some((e) => e.id === r.session) })),
+    };
+  }
+
+  /** True while there is something that has to be forgotten one day. */
+  private async forgetOld(): Promise<boolean> {
+    const reports = await this.ctx.storage.list<Report>({ prefix: "rep:" }), bans = await this.ctx.storage.list<number>({ prefix: "ban:" });
+    const old = [...[...reports].filter(([, r]) => Date.now() - r.at > KEEP_MS), ...[...bans].filter(([, t]) => Date.now() - t > KEEP_MS)].map(([k]) => k);
+    for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+    return reports.size + bans.size > old.length;
+  }
+
+  private async wakeIn(ms: number) {
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + ms);
   }
 
   private async setOpen(b: any): Promise<Response> {
@@ -171,7 +274,8 @@ export class Directory extends DurableObject<Env> {
         return json({ session: e?.id ?? null, live: !!e?.live, code: code.toUpperCase() });
       }
     }
-    const hit = list.find((e) => (code ? e.id.replace(/-/g, "").startsWith(code) : e.id === id));
+    // Only the whole code: with less of it, all running khutbahs could be listed.
+    const hit = list.find((e) => (code ? code.length === 6 && e.id.replace(/-/g, "").startsWith(code) : e.id === id));
     if (!hit) return json({ session: null, live: false, code: null });
     return json({ session: hit.id, live: hit.live, code: q.get("screen") ? await this.screenAt(hit.lat, hit.lon) : null });
   }
@@ -206,14 +310,17 @@ export class Directory extends DurableObject<Env> {
   private async near(cell: any, headers: Headers): Promise<Response> {
     if (!Array.isArray(cell) || !validCoord(cell[0], cell[1])) return json({ error: "bad cell" }, 422); // 400 means "unknown format" to the app
     const [lat, lon] = [cell[0], cell[1] as number].map((x) => Math.round(x / CELL_DEG) * CELL_DEG);
+    if (!this.mayLook(lat, lon, headers)) return json({ error: "too many" }, 429);
+    const list = (await this.entries()).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
+    return json({ open: await this.isOpen(headers.get("x-cf-zone")), stopped: await this.stopped(), near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name, city: e.city })) });
+  }
+
+  private mayLook(lat: number, lon: number, headers: Headers): boolean {
     const now = Date.now(), key = `${lat.toFixed(2)},${lon.toFixed(2)}`, cells = this.visitor(headers.get("cf-connecting-ip")).cells;
     for (const [k, t] of cells) if (now - t > 3_600_000) cells.delete(k);
-    if (!cells.has(key)) {
-      if (cells.size >= this.setting("IP_CELLS_PER_HOUR", 100)) return json({ error: "too many" }, 429);
-      cells.set(key, now);
-    }
-    const list = (await this.entries()).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
-    return json({ open: await this.isOpen(headers.get("x-cf-zone")), near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name, city: e.city })) });
+    if (!cells.has(key) && cells.size >= this.setting("IP_CELLS_PER_HOUR", 100)) return false;
+    if (!cells.has(key)) cells.set(key, now);
+    return true;
   }
 
   /** Nearest active session within reach; with create=true a new one is
@@ -222,9 +329,10 @@ export class Directory extends DurableObject<Env> {
     if (body?.cell !== undefined) return this.near(body.cell, headers);
     const { lat, lon, create } = body ?? {};
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
+    if (create !== true && !this.mayLook(lat, lon, headers)) return json({ error: "too many" }, 429);
     let best = this.nearest(await this.entries(), lat, lon);
-    const open = await this.isOpen(headers.get("x-cf-zone"));
-    if (!open && create === true) return json({ session: null, open });
+    const stopped = await this.stopped(), open = await this.isOpen(headers.get("x-cf-zone")) && !(create === true && await this.banned(headers.get("x-device-id")));
+    if (!open && create === true) return json({ session: null, open, stopped });
     if (!best && create === true) {
       const now = Date.now(), who = this.visitor(headers.get("cf-connecting-ip"));
       who.opened = who.opened.filter((t) => now - t < 3_600_000);
@@ -239,7 +347,7 @@ export class Directory extends DurableObject<Env> {
       // Statistics: which mosque this khutbah belongs to (city level, no person).
       // Nothing at all when the person turned statistics off; a name only if
       // Apple Maps knows a mosque there, never a street.
-      if (this.env.STATS && body?.stats !== false) {
+      if (this.env.STATS && body?.stats === true) {
         try {
           await this.env.STATS.get(this.env.STATS.idFromName("global")).fetch("https://stats/session", {
             method: "POST",
@@ -249,8 +357,8 @@ export class Directory extends DurableObject<Env> {
         } catch { /* not critical */ }
       }
     }
-    return json(best ? { session: best.id, live: best.live, listeners: best.listeners, open }
-                     : { session: null, open });
+    return json(best ? { session: best.id, live: best.live, listeners: best.listeners, open, stopped }
+                     : { session: null, open, stopped });
   }
 
   /** Sessions report activity so they stay findable. */
@@ -320,6 +428,8 @@ export class Directory extends DurableObject<Env> {
    *  at a place have their own small limits (one khutbah: session.ts). */
   private async budget(q: URLSearchParams): Promise<Response> {
     const session = q.get("session"), ip = q.get("ip"), pot = q.get("pot");
+    if (await this.stopped()) return json({ ok: false, why: "stopped" });
+    if (await this.banned(q.get("device"))) return json({ ok: false, why: "banned" });
     // Summaries of old khutbahs are allowed on every day, from their small pot.
     if (pot === null && q.has("zone") && !(await this.isOpen(q.get("zone")))) return json({ ok: false, why: "closed" });
     const u = await this.ctx.storage.get<any>(`u:${this.day()}`);
@@ -365,7 +475,8 @@ export class Directory extends DurableObject<Env> {
     const screens = await this.ctx.storage.list<Screen>({ prefix: "p:" });
     const old = [...screens].filter(([, p]) => Date.now() - p.last > SCREEN_KEEP_MS).map(([k]) => k);
     for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+    const later = await this.forgetOld();
     if (live) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
-    else if (screens.size > old.length) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+    else if (later || screens.size > old.length) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
   }
 }

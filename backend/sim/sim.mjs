@@ -343,9 +343,10 @@ async function khutbah(seed, run) {
 
 async function strangers() {
   const errors = [], post = (path, body, id) => fetch(BASE + path, { method: "POST", headers: id ? { "x-device-id": id } : {}, body: typeof body === "string" ? body : body instanceof Buffer ? body : JSON.stringify(body) });
+  // The phone agreed to be counted: otherwise there is no mosque report to look into.
   const at = { lat: 52.51234567, lon: 13.41234567 }, secret = `phone-${randomUUID()}`;
-  const { session } = await (await post("/v1/locate", { ...at, create: true, place: "Musterstraße, Berlin", city: "Musterstadt" }, secret)).json();
-  const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${session}/ws?device=${secret}&canHost=1`);
+  const { session } = await (await post("/v1/locate", { ...at, create: true, place: "Musterstraße, Berlin", city: "Musterstadt", stats: true }, secret)).json();
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${session}/ws?device=${secret}&canHost=1&stats=1`);
   await new Promise((ok) => (ws.onopen = ok)); await sleep(200);
   const seen = [];
   for (const path of [`/v1/session/${session}/state`, `/v1/nearby?lat=${at.lat}&lon=${at.lon}&km=500`, "/v1/stats", "/v1/public", "/stats", `/s/${session}`]) seen.push([path, await (await fetch(BASE + path)).text()]);

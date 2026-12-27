@@ -13,10 +13,12 @@ final class LiveSession: ObservableObject {
     enum Status: Equatable { case idle, locating, noSession, connecting, waiting, live }
 
     /// Something the person should know, shown at the top (never in the text).
-    enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer }
+    enum Problem: Equatable { case offline, server, limit, call, noPosition, imprecise, micFailed, noServer, removed }
 
     /// Today is no Friday: nothing can be translated.
     @Published private(set) var closed = false
+    /// The owner has stopped the translation for everyone, for now.
+    @Published private(set) var stoppedByOwner = false
     /// What the server said about which day.
     private var openDay: (day: DateComponents, open: Bool)?
 
@@ -235,6 +237,7 @@ final class LiveSession: ObservableObject {
             }
             if overtaken() { return true }
             checkDay(res.open)
+            stoppedByOwner = res.stopped == true
             if closed, wantsToHost { stopRecording(); problem = nil; status = .noSession; return false }
             // The name belongs to the khutbah recorded before, not to this one.
             if !create, let found = res.session, found != sessionID || placeName == nil { placeName = res.name; placeIsMosque = false; placeCity = res.city }
@@ -628,9 +631,13 @@ final class LiveSession: ObservableObject {
             soundUnclear = ok && unclear
         case .limit:
             problem = .limit
-        case .closed:
+        case .closed(let stopped):
             checkDay(false)
+            stoppedByOwner = stopped
             stopRecording()
+        case .removed:
+            letGo()
+            problem = .removed
         case .timeUp:
             stopRecording(reason: .tooLong)
         case .reset(let khutbah):
@@ -648,6 +655,25 @@ final class LiveSession: ObservableObject {
             status = .idle
             Task { await start() }
         }
+    }
+
+    /// Reported and hidden: the app no longer opens it by itself.
+    func hide() {
+        guard let sessionID else { return }
+        HiddenKhutbahs.add(sessionID)
+        letGo()
+    }
+
+    /// Away from this khutbah; what was read stays in the archive.
+    private func letGo() {
+        if wantsToHost { stopRecording() }
+        search += 1   // a search still running must not lead back
+        following = false
+        joinedByCode = false
+        placeName = nil
+        disconnect()
+        status = .noSession
+        if LocationGate.shared.allowed { keepLooking() }
     }
 
     enum ScreenError: Error { case noPosition, noServer }
@@ -687,6 +713,9 @@ final class LiveSession: ObservableObject {
         guard let sessionID else { return nil }
         return khutbahID.map { "\(sessionID)-\($0)" } ?? sessionID
     }
+
+    /// For a report.
+    var lastSentences: [String] { assembler.segments.suffix(6).map(\.english) }
 
     private var hasManuscript: Bool { archiveID.flatMap { ManuscriptStore.shared.manuscript($0) } != nil }
 
@@ -988,7 +1017,7 @@ final class LiveSession: ObservableObject {
         status = .waiting
         demoTask = Task { [weak self] in
             for (arabic, response) in DemoScript.responses {
-                try? await Task.sleep(nanoseconds: 1_400_000_000)
+                try? await Task.sleep(nanoseconds: 2_600_000_000)
                 guard let self, !Task.isCancelled else { return }
                 self.assembler.setPending(arabic)
                 self.pendingArabic = arabic
@@ -1035,6 +1064,8 @@ final class LiveSession: ObservableObject {
         case "unclear": text(); following = true; wantsToHost = true; soundUnclear = true
         case "call": text(); following = true; wantsToHost = true; problem = .call
         case "mic": following = false; micDenied = true
+        case "paused": following = false; status = .noSession; closed = true; stoppedByOwner = true
+        case "removed": following = false; status = .noSession; problem = .removed
         case "finished": following = false; status = .noSession; finished = Finished(manuscript: nil, reason: .silence)
         case "interrupted": following = false; status = .noSession; interrupted = true
         case "reading": text(); following = true; wantsToHost = true; isRunning = true; listeners = 38
@@ -1246,19 +1277,54 @@ enum DemoScript {
     ]
     #endif
 
-    static let responses: [(String, TranslateResponse)] = [
-        ("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
-         TranslateResponse(segments: [
-            .init(arabic: "إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا",
-                  english: "All praise is due to Allah. We praise Him, seek His help and His forgiveness, and we seek refuge in Allah from the evils of our own selves.",
-                  isQuran: false),
-            .init(arabic: "يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون",
-                  english: "", isQuran: true)], remainder: "")),
-        ("أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
-         TranslateResponse(segments: [
-            .init(arabic: "أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم",
-                  english: "O people, this world (dunya) is a place of passing, and the Hereafter (akhirah) is the place of staying, so take from your passage provision for your stay.",
-                  isQuran: false),
-            .init(arabic: "قل هو الله أحد الله الصمد", english: "", isQuran: true)], remainder: ""))
+    /// In the reading language where we have it, else English.
+    static var responses: [(String, TranslateResponse)] {
+        let lang = Languages.currentTarget
+        return script.map { heard, lines in
+            (heard, TranslateResponse(segments: lines.map { line in
+                switch line {
+                case .verse(let ar): return TranslatedSegment(arabic: ar, english: "", isQuran: true)
+                case .said(let ar, let words): return TranslatedSegment(arabic: ar, english: lang == "ar" ? ar : words[lang] ?? words["en"]!, isQuran: false)
+                }
+            }, remainder: ""))
+        }
+    }
+
+    private enum Line { case said(String, [String: String]), verse(String) }
+
+    /// A short khutbah about patience, written for the app.
+    private static let script: [(String, [Line])] = [
+        ("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا", [
+            .said("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا", [
+                "en": "All praise is due to Allah. We praise Him, seek His help and His forgiveness, and we seek refuge in Allah from the evils of our own selves.",
+                "de": "Alles Lob gebührt Allah. Wir preisen Ihn, bitten Ihn um Hilfe und Vergebung und suchen Zuflucht bei Allah vor dem Übel in uns selbst.",
+                "tr": "Hamd Allah'a mahsustur. O'na hamd eder, O'ndan yardım ve bağışlanma dileriz. Nefislerimizin şerrinden Allah'a sığınırız."]),
+            .verse("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون")]),
+        ("أيها الناس إن الدنيا دار ممر والآخرة دار مقر", [
+            .said("أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم", [
+                "en": "O people, this world is a place of passing, and the Hereafter is the place of staying. So take from your passage provision for your stay.",
+                "de": "Ihr Menschen, diese Welt ist ein Durchgang, und das Jenseits ist die Bleibe. Nehmt also von eurem Durchgang etwas für eure Bleibe mit.",
+                "tr": "Ey insanlar, bu dünya bir geçit yeridir, ahiret ise kalınacak yerdir. Geçtiğiniz yerden kalacağınız yer için azık alın."])]),
+        ("الصبر ليس ضعفا بل هو قوة", [
+            .said("الصبر ليس ضعفا بل هو قوة", [
+                "en": "Patience is not weakness, it is strength.",
+                "de": "Geduld ist keine Schwäche, sondern Stärke.",
+                "tr": "Sabır zayıflık değil, güçtür."]),
+            .verse("يا أيها الذين آمنوا استعينوا بالصبر والصلاة إن الله مع الصابرين")]),
+        ("بروا والديكم وصلوا أرحامكم", [
+            .said("بروا والديكم وصلوا أرحامكم", [
+                "en": "Be good to your parents and keep the ties with your relatives.",
+                "de": "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.",
+                "tr": "Anne babanıza iyi davranın ve akrabalarınızla bağınızı koparmayın."]),
+            .said("وأحسنوا إلى جيرانكم", [
+                "en": "And be good to your neighbours.",
+                "de": "Und seid gut zu euren Nachbarn.",
+                "tr": "Komşularınıza da iyilik edin."])]),
+        ("فلنبدأ من اليوم بعمل صالح ولو كان صغيرا", [
+            .said("فلنبدأ من اليوم بعمل صالح ولو كان صغيرا", [
+                "en": "So let us begin today with a good deed, even if it is small.",
+                "de": "Beginnen wir also heute mit einer guten Tat, auch wenn sie klein ist.",
+                "tr": "Öyleyse bugün, küçük de olsa, iyi bir işle başlayalım."]),
+            .verse("إن الله يأمر بالعدل والإحسان وإيتاء ذي القربى وينهى عن الفحشاء والمنكر والبغي يعظكم لعلكم تذكرون")])
     ]
 }

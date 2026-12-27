@@ -1,0 +1,97 @@
+// What the owner can do when something goes wrong, against the real server
+// code: stop everything, take one khutbah down, see and close reports.
+//   node sim/guard.mjs
+import http from "node:http";
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PORT = 8879, AI = 8880, BASE = `http://127.0.0.1:${PORT}`, OWNER = { "x-admin-key": "test-key" }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const errors = [], check = (ok, what) => { if (!ok) errors.push(what); };
+let calls = 0, slow = 0;
+http.createServer(async (q, s) => {
+  const parts = []; for await (const c of q) parts.push(c);
+  const user = JSON.parse(JSON.parse(Buffer.concat(parts)).messages[1].content); calls++;
+  if (slow) await sleep(slow);
+  s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ segments: [{ arabic: user.pending, english: "Secret sentence.", isQuran: false }], remainder: "" }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
+}).listen(AI, "127.0.0.1");
+
+const dir = mkdtempSync(join(tmpdir(), "khutba-guard-")), file = join(dir, "vars");
+writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+const server = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--inspector-port", "9338", "--ip", "127.0.0.1", "--env-file", file, "--persist-to", dir, "--log-level", "error"],
+  { cwd: join(fileURLToPath(import.meta.url), "../.."), stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
+for (let i = 0; i < 90; i++) { try { if ((await fetch(`${BASE}/health`)).ok) break; } catch { /* not yet */ } await sleep(700); }
+
+const post = async (path, body, headers = {}) => { const r = await fetch(BASE + path, { method: "POST", headers, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+const code = async (c) => (await (await fetch(`${BASE}/v1/code?c=${c}`)).json()).session;
+const locate = (id, lat) => post("/v1/locate", { lat, lon: 10, create: true, place: "Testmoschee", mosque: true, stats: false }, { "x-device-id": id });
+async function join_(session, id, canHost) {
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${session}/ws?device=${id}&canHost=${canHost ? 1 : 0}&lang=en&src=ar`), got = [];
+  ws.onmessage = (e) => got.push(JSON.parse(e.data));
+  await new Promise((ok) => (ws.onopen = ok)); await sleep(300);
+  return { got, ws, has: (type) => got.some((m) => m.type === type), last: (type) => got.filter((m) => m.type === type).at(-1),
+           say: (text = "اتقوا الله عباد الله") => post(`/v1/session/${session}/text`, { text, sec: 10, poor: false }, { "x-device-id": id }) };
+}
+try {
+  for (const [path, body] of [["stop", { on: true }], ["remove", { session: "abcdef" }], ["report-done", { id: "rep:1" }]]) check((await post(`/v1/admin/${path}`, body)).status === 401, `a stranger can use ${path}`);
+
+  // A khutbah with a reader.
+  const { session } = await locate("imam", 50), imam = await join_(session, "imam", true), reader = await join_(session, "reader", false);
+  check((await imam.say()).status === 200 && reader.last("segments")?.segments[0].english === "Secret sentence.", "the khutbah does not run");
+
+  // Codes: the whole one or nothing.
+  const short = session.replace(/-/g, "").slice(0, 6);
+  check(await code(short) === session, "the code of a khutbah does not work");
+  for (const c of ["", short.slice(0, 1), short.slice(0, 5), short + session.replace(/-/g, "")[6]]) check(await code(c) === null, `the code "${c}" finds a khutbah`);
+
+  // Reports.
+  check((await post("/v1/report", { session, reason: "nonsense" })).status === 400, "a report without a real reason is taken");
+  check((await post("/v1/report", { session, reason: "wrong", note: "<b>x</b> " + "a".repeat(900), lang: "en", text: ["invented"] })).ok === true, "a report is refused");
+  check((await post("/v1/report", { session: "0000000000", reason: "other", text: ["from the phone", 5] })).ok === true, "a report from the archive is refused");
+  const admin = async () => (await (await fetch(`${BASE}/v1/admin`, { headers: OWNER })).json()).guard;
+  let g = await admin();
+  check(g.reports.length === 2 && g.running.length === 1 && g.running[0].mosque === "Testmoschee" && !g.stopped, `dashboard: ${JSON.stringify(g)}`);
+  const [archive, live] = g.reports;
+  check(live.from === "server" && live.text[0] === "Secret sentence." && live.note.length === 500 && live.running && live.mosque === "Testmoschee", `report: ${JSON.stringify(live)}`);
+  check(archive.from === "phone" && archive.text.length === 1 && !archive.running, `report from the archive: ${JSON.stringify(archive)}`);
+  check(!/imam|reader|127\.0/.test(JSON.stringify(g.reports)), "a report says who sent it");
+  check((await post("/v1/admin/report-done", { id: archive.id }, OWNER)).reports.length === 1, "a report cannot be closed");
+  let refused = 0; for (let i = 0; i < 8; i++) if ((await post("/v1/report", { session, reason: "other" }, { "x-device-id": `r${i}` })).status === 429) refused++;
+  check(refused > 0, "one connection can send any number of reports");
+
+  // Stop: at once for who is there, and nobody new.
+  const before = calls;
+  check((await post("/v1/admin/stop", { on: true }, OWNER)).stopped === true, "stop does not stop"); await sleep(300);
+  check(imam.last("notice")?.code === "closed" && imam.last("notice")?.stopped === true, "the recording phone is not told");
+  const no = await imam.say(); check(no.status === 503 && no.code === "closed", `text is taken while stopped: ${JSON.stringify(no)}`);
+  const other = await locate("other", 51); check(other.session === null && other.open === false && other.stopped === true, `a khutbah opens while stopped: ${JSON.stringify(other)}`);
+  const late = await join_(session, "late", false); late.ws.send(JSON.stringify({ type: "lang", value: "fr" })); await sleep(500);
+  const sum = await post("/v1/summarize", { segments: Array(4).fill({ arabic: "a", english: "b" }), lang: "en" }); check(sum.status === 503, "summaries go on while stopped");
+  check(calls === before, `${calls - before} paid requests while stopped`);
+  check((await post("/v1/admin/stop", { on: false }, OWNER)).stopped === false && (await imam.say()).status === 200, "it does not go on after the stop");
+
+  // Taken down in the middle of a sentence.
+  slow = 1500; const said = imam.say("أيها الناس اتقوا ربكم"); await sleep(400);
+  g = await post("/v1/admin/remove", { session }, OWNER); check(g.running?.length === 0, "a removed khutbah is still listed");
+  const seen = reader.got.length; await said; slow = 0; await sleep(400);
+  check(reader.has("removed") && reader.last("backlog").segments.length === 0, "the readers keep the text");
+  check(!reader.got.slice(seen).some((m) => m.type === "segments"), "text goes out after the removal");
+  check(await code(short) === null, "the code of a removed khutbah works");
+  const again = await join_(session, "nosy", true); check(again.has("removed") && !JSON.stringify(again.got).includes("Secret") && again.last("role") === undefined, `a removed khutbah can be opened: ${JSON.stringify(again.got)}`);
+  again.ws.send('{"type":"canHost","value":true}'); await sleep(200);
+  const back = await again.say(); check(back.status === 503 && back.code === "closed", `a removed khutbah goes on: ${JSON.stringify(back)}`);
+  check((await post(`/v1/session/${session}/summary?lang=en`, {})).status === 404, "a removed khutbah has a summary");
+  check((await locate("imam", 50)).session === null, "the blocked phone opens a new khutbah");
+  // The mosque itself goes on, the blocked phone cannot join in as recorder.
+  const next = await locate("muezzin", 50); check(!!next.session && next.session !== session, "the mosque cannot start again");
+  const bad = await join_(next.session, "imam", true), kick = await bad.say(); check(kick.status === 503, "the blocked phone writes into another khutbah");
+  const good = await join_(next.session, "muezzin", true); await sleep(200);
+  check((await good.say()).status === 200, "the khutbah does not go on with another phone");
+  for (const p of ["/sources", "/quellen"]) check((await (await fetch(BASE + p)).text()).includes("The ggml authors"), `${p} is missing`);
+} catch (e) { errors.push(String(e.stack ?? e)); }
+try { process.kill(-server.pid); } catch { /* gone */ }
+for (const e of errors) console.log(`✗ ${e}`);
+console.log(errors.length ? "FAILED" : "OK: stop, take down, reports");
+process.exit(errors.length ? 1 : 0);

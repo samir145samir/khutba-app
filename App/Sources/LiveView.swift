@@ -20,6 +20,7 @@ struct LiveView: View {
     @State private var showCode = false
     @State private var showTextSize = false
     @State private var showLanguage = false
+    @State private var showReport = false
     @State private var askToEnd = false
     /// "Do Not Disturb", once after every start.
     @State private var showQuiet = false
@@ -50,7 +51,7 @@ struct LiveView: View {
             } else if noLocation {
                 if gate.undecided { LocationPrimerView { gate.ask() } }
                 else {
-                    LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true },
+                    LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true }, sample: playSample,
                                     settings: { showSettings = true })
                 }
             } else if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
@@ -92,6 +93,7 @@ struct LiveView: View {
             if UserDefaults.standard.bool(forKey: "showTV") { showTV = true }
             if UserDefaults.standard.bool(forKey: "showStatsQuestion") { askStats = true }
             if UserDefaults.standard.bool(forKey: "showLanguage") { showLanguage = true }
+            if UserDefaults.standard.bool(forKey: "showReport") { showReport = true }
             if UserDefaults.standard.bool(forKey: "showEnd") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { askToEnd = true }
             }
@@ -110,6 +112,10 @@ struct LiveView: View {
         .sheet(isPresented: $showLanguage) {
             LanguageSheet(language: Binding(get: { targetLang }, set: { targetLang = $0; session.changeLanguage() }))
         }
+        .sheet(isPresented: $showReport) {
+            ReportView(session: session.sessionID ?? "", lang: targetLang, sentences: session.lastSentences,
+                       hide: session.wantsToHost ? nil : { session.hide() })
+        }
         .fullScreenCover(isPresented: $showDownload) { DownloadView { showDownload = false } }
         .fullScreenCover(isPresented: $showConsent) {
             ConsentView(sendsSound: !isArabic, agree: {
@@ -122,6 +128,11 @@ struct LiveView: View {
                 if session.isRunning { session.readAlong() }
             })
         }
+    }
+
+    private func playSample() {
+        UserDefaults.standard.set(true, forKey: "demoMode")
+        Task { await session.restart() }
     }
 
     private func leaveSaved() {
@@ -194,7 +205,7 @@ struct LiveView: View {
     private var readyContent: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            Text(session.interrupted ? "The app was closed. Tap to go on." : session.isRunning ? "The khutbah is running" : session.closed ? "Khutbahs are translated on Fridays" : "Tap when the khutbah begins")
+            Text(session.interrupted ? "The app was closed. Tap to go on." : session.isRunning ? "The khutbah is running" : session.stoppedByOwner ? "The translation is paused right now" : session.closed ? "Khutbahs are translated on Fridays" : "Tap when the khutbah begins")
                 .font(.title.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.text)
@@ -213,10 +224,7 @@ struct LiveView: View {
             .padding(.top, 14)
 
             if session.closed && !session.isRunning {
-                quietButton("See a sample khutbah") {
-                    UserDefaults.standard.set(true, forKey: "demoMode")
-                    Task { await session.restart() }
-                }
+                quietButton("See a sample khutbah", playSample)
             }
             // Before Friday, at home: that is when it should be loaded.
             if !session.isRunning {
@@ -392,7 +400,12 @@ struct LiveView: View {
                 .accessibilityLabel(Text("Text size and language"))
                 .popover(isPresented: $showTextSize) {
                     TextSizeSlider(scale: $textScale, language: session.isDemo ? nil : $targetLang,
-                                   link: session.isDemo ? nil : session.shareLinks?.reader)
+                                   link: session.isDemo ? nil : session.shareLinks?.reader,
+                                   report: session.isDemo || session.sessionID == nil || session.items.isEmpty ? nil : {
+                                       showTextSize = false
+                                       // The menu has to be gone before the next card comes.
+                                       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showReport = true }
+                                   })
                         .presentationCompactAdaptation(.popover)
                         .presentationBackground(Theme.sheet)
                 }
@@ -810,6 +823,7 @@ struct TextSizeSlider: View {
     var language: Binding<String>?
     /// For people without the app: the khutbah in the browser.
     var link: URL?
+    var report: (() -> Void)?
     var body: some View {
         VStack(spacing: 0) {
             slider
@@ -843,6 +857,20 @@ struct TextSizeSlider: View {
                 }
                 .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
             }
+            if let report {
+                Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                Button(action: report) {
+                    HStack {
+                        Text("Report khutbah")
+                        Spacer()
+                        Image(systemName: "flag")
+                    }
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+            }
         }
         .frame(width: 290)
     }
@@ -873,6 +901,7 @@ extension LiveSession.Problem {
         case .noPosition: return "Your position is not found yet. The app keeps trying."
         case .imprecise: return "Your location is too imprecise to find the mosque. Turn on “Precise Location” for Open Khutbah in Settings."
         case .micFailed: return "The microphone could not be started. Please try again."
+        case .removed: return "This khutbah was removed because it was reported or misused."
         case .noServer: return "No server is set up yet. Play the sample khutbah in Settings to try the app."
         }
     }

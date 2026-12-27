@@ -13,6 +13,8 @@
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
  *   GET  /v1/code?c=ABC123       code on the TV -> session (running now?)
  *   POST /v1/screen              { lat, lon } -> fixed code for the TV of this mosque
+ *   POST /v1/report              { session, reason, note, lang } report a khutbah
+ *   POST /v1/admin/...           the owner: open a day, stop, remove a khutbah
  *   POST /v1/event               anonymous app event (opened, saved, feedback)
  *   GET  /v1/public, /stats      public numbers; /m/:id mosque report; /admin dashboard
  *
@@ -27,7 +29,7 @@ import { livePage, messagePage, siteLang, LANGS } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { lab, labKeyOk } from "./lab";
 import { notify, dashboardURL } from "./notify";
-import { imprintPage, privacyPage, supportPage } from "./legal";
+import { imprintPage, privacyPage, sourcesPage, supportPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
 function withPlace(request: Request, zone?: string): Request {
@@ -136,6 +138,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (/^\/(privacy|datenschutz)\/?$/.test(url.pathname)) return privacyPage(request, env);
       if (/^\/(impressum|imprint)\/?$/.test(url.pathname)) return imprintPage(request, env);
       if (/^\/(support|hilfe)\/?$/.test(url.pathname)) return supportPage(request);
+      if (/^\/(sources|quellen)\/?$/.test(url.pathname)) return sourcesPage(request);
       // The code on the mosque's TV -> its khutbah (for people without location).
       if (url.pathname === "/v1/code" && directory) {
         const ip = request.headers.get("cf-connecting-ip") ?? "x";
@@ -176,18 +179,21 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (url.pathname === "/v1/admin") {
         if (!env.ADMIN_KEY) return json({ error: "dashboard off" }, 503);
         if (!sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
-        const [s, d] = await Promise.all([
+        const [s, g, d] = await Promise.all([
           stats.fetch("https://stats/admin").then((r: Response) => r.json()),
+          directory.fetch("https://directory/guard").then((r: Response) => r.json()),
           directory.fetch("https://directory/stats?days=91").then((r: Response) => r.json()),
         ]);
-        return json({ stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays });
+        return json({ stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g });
       }
     }
 
-    // The owner opens a day that is no Friday (Eid, a test).
-    if (url.pathname === "/v1/admin/open" && request.method === "POST" && directory) {
+    // The owner opens a day that is no Friday (Eid, a test), stops everything,
+    // takes one khutbah down or has dealt with a report.
+    const order = url.pathname.match(/^\/v1\/admin\/(open|stop|remove|report-done)$/);
+    if (order && request.method === "POST" && directory) {
       if (!env.ADMIN_KEY || !sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
-      return directory.fetch("https://directory/open", { method: "POST", body: await request.text() });
+      return directory.fetch(`https://directory/${order[1]}`, { method: "POST", body: await request.text() });
     }
 
     // Web pages: read along in a browser (/s/<id>), mosque TV screen
@@ -251,6 +257,12 @@ async function route(request: Request, env: Env): Promise<Response> {
       return directory.fetch(withPlace(request, (env as any).TEST_ZONE));
     }
 
+    // Somebody reports a khutbah: the owner looks at it in the dashboard.
+    if (url.pathname === "/v1/report" && request.method === "POST" && directory) {
+      if (Number(request.headers.get("content-length") ?? 0) > 20_000) return json({ error: "too long" }, 413);
+      return directory.fetch("https://directory/report", { method: "POST", headers: { "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "" }, body: await request.text() });
+    }
+
     // Anonymous app events (opened today, manuscript saved, feedback ...).
     if (url.pathname === "/v1/event" && request.method === "POST" && stats) {
       if (env.EVENT_LIMITER) { const { success } = await env.EVENT_LIMITER.limit({ key: "event:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
@@ -281,6 +293,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (m[2] === "ws" && request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
       return json({ error: "expected websocket" }, 426);
     }
+    // Generous: a full mosque shares one address.
+    if (m[2] === "ws" && env.CODE_LIMITER) { const { success } = await env.CODE_LIMITER.limit({ key: "ws:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
     // Arabic is written by the phone itself; sound is only for the other
     // languages (which one it is, the session checks).
     if (m[2] === "audio" && !(env as any).SOUND_ON) return json({ error: "Please update the app.", code: "update" }, 410);
