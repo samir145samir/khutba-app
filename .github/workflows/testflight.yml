@@ -58,6 +58,7 @@ jobs:
           # them out. This signature without a certificate only holds them.
           APP=$(ls -d build/app.xcarchive/Products/Applications/*.app)
           find "$APP/Frameworks" -maxdepth 1 -mindepth 1 -exec codesign -f -s - {} \; 2>/dev/null || true
+          codesign -f -s - "$APP"/PlugIns/*.appex   # the lock screen card, without entitlements
           codesign -f -s - --entitlements App/KhutbaLive.entitlements "$APP"
           codesign -d --entitlements - "$APP" 2>&1 | grep time-sensitive
 
