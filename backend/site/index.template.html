@@ -236,6 +236,17 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 .aqb .h .tr{opacity:1;transform:none;min-height:0;margin-top:0;font-size:inherit;line-height:inherit}
 .tvi.cur{border-left:0;box-shadow:inset 4px 0 0 #30d158}.tvi.cur .t{font-size:clamp(20px,3.2vw,38px);line-height:1.15}.tvi{border-bottom:0}
 .note{color:#98989f}.glassbar nav a{padding:6px 0}.glassbar nav{flex-wrap:wrap}.fbar .c{color:#8e8e93}
+/* Why we need your location: the map (site/map.mjs), full width on phones. */
+.map{position:relative;margin-top:34px;border-radius:22px;overflow:hidden}.map svg{display:block;width:100%;height:auto;font:500 12.5px -apple-system,system-ui,Atkinson,sans-serif}
+.map .mapn{display:none}
+.ms{stroke-dasharray:0 200;animation:ms 3.2s linear infinite}@keyframes ms{0%{stroke-dasharray:0 0 9 200}45%{stroke-dasharray:0 91 9 200}46%,100%{stroke-dasharray:0 200}}
+.mv{transform-box:fill-box;transform-origin:center;animation:mv 1s ease-in-out infinite alternate}@keyframes mv{from{transform:scaleY(.6)}}
+.mp{transform-box:fill-box;transform-origin:center;opacity:.35;animation:mp 3.2s ease-out infinite}@keyframes mp{from{transform:scale(.45);opacity:.6}70%,100%{transform:scale(1.15);opacity:0}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:26px 40px;margin-top:30px}.two p{color:#98989f;font-size:16px;line-height:1.5}.two b{display:block;color:#f2f2f7;font-size:18px;margin-bottom:4px}
+.note a{color:#30d158;text-decoration:none}.two+.note{margin-top:26px}
+@media (max-width:760px){.map{margin:30px -22px 0;border-radius:0}.map .mapn{display:block}.map .mapw{display:none}.map::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#000,rgba(0,0,0,0) 9%,rgba(0,0,0,0) 88%,#000);pointer-events:none}.two{grid-template-columns:1fr}}
+/* What runs on the phone and what on the server. */
+.cell em{display:block;font-style:normal;font-size:14px;font-weight:600;color:#30d158;margin-top:2px}.cell em.srv{color:#aeaeb2}.ico.srv{background:#5a5a5f}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -345,10 +356,17 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 <section class="ap screens">
  <h2>{{s1}}</h2>
  <div class="row3">
-  <figure><img src="/assets/app-one-phone-{{pics}}.jpg" alt="{{p1alt}}" loading="lazy"><figcaption><b>{{p1}}</b>{{p1t}}</figcaption></figure>
   <figure><img src="/assets/app-start-{{pics}}.jpg" alt="{{p2alt}}" loading="lazy"><figcaption><b>{{p2}}</b>{{p2t}}</figcaption></figure>
+  <figure><img src="/assets/app-live-{{pics}}.jpg" alt="{{p1alt}}" loading="lazy"><figcaption><b>{{p1}}</b>{{p1t}}</figcaption></figure>
   <figure><img src="/assets/app-archive-{{pics}}.jpg" alt="{{p3alt}}" loading="lazy"><figcaption><b>{{p3}}</b>{{p3t}}</figcaption></figure>
  </div>
+</section>
+<section class="ap" id="standort">
+ <h2>{{locH}}</h2>
+ <p class="sub">{{loc1}}</p>
+ <div class="map" role="img" aria-label="{{mapLabel}}">{{map}}</div>
+ <div class="two"><p><b>{{locRead}}</b>{{locReadT}}</p><p><b>{{locHost}}</b>{{locHostT}}</p></div>
+ <p class="note">{{locNote}}</p>
 </section>
 <section class="ap">
  <h2>{{langsH}}</h2>
@@ -358,6 +376,16 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
  <h2>{{aiH}}</h2>
  <p class="sub">{{ai1}}</p>
  <p class="sub">{{ai2}}</p>
+</section>
+<section class="ap" id="lokal">
+ <h2>{{goalH}}</h2>
+ <p class="sub">{{goal1}}</p>
+ <div class="grp">
+  <div class="cell"><i class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg></i><div><b>{{w1}}</b><em>{{onPhone}}</em><span>{{w1t}}</span></div></div>
+  <div class="cell"><i class="ico srv"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.6a4 4 0 0 1-.5 7.9z"/></svg></i><div><b>{{w2}}</b><em class="srv">{{onServer}}</em><span>{{w2t}}</span></div></div>
+  <div class="cell"><i class="ico srv"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.6a4 4 0 0 1-.5 7.9z"/></svg></i><div><b>{{w3}}</b><em class="srv">{{onServer}}</em><span>{{w3t}}</span></div></div>
+ </div>
+ <p class="sub">{{goal2}}</p>
 </section>
 <section class="ap">
  <h2>{{promise}}</h2>
