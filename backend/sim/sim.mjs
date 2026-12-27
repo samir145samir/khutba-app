@@ -344,7 +344,7 @@ async function khutbah(seed, run) {
 async function strangers() {
   const errors = [], post = (path, body, id) => fetch(BASE + path, { method: "POST", headers: id ? { "x-device-id": id } : {}, body: typeof body === "string" ? body : body instanceof Buffer ? body : JSON.stringify(body) });
   const at = { lat: 52.51234567, lon: 13.41234567 }, secret = `phone-${randomUUID()}`;
-  const { session } = await (await post("/v1/locate", { ...at, create: true, place: "Musterstraße, Berlin" }, secret)).json();
+  const { session } = await (await post("/v1/locate", { ...at, create: true, place: "Musterstraße, Berlin", city: "Musterstadt" }, secret)).json();
   const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${session}/ws?device=${secret}&canHost=1`);
   await new Promise((ok) => (ws.onopen = ok)); await sleep(200);
   const seen = [];
@@ -367,7 +367,11 @@ async function strangers() {
   if ((await fetch(`${BASE}/v1/session/${session}/text`, { headers: { "x-device-id": secret } })).status !== 404) errors.push("text can be asked for");
   if ((await post(`/v1/session/${session}/end`, "", "stranger")).status !== 409) errors.push("a stranger can end the khutbah");
   if ((await post(`/v1/session/${session}/testmark`, "{}", "stranger")).status !== 403) errors.push("a stranger can start test runs");
-  const off = await (await post("/v1/locate", { lat: 10, lon: 10, create: true, place: "X", mosque: true, stats: false }, secret)).json();
+  const off = await (await post("/v1/locate", { lat: 10, lon: 10, create: true, place: "X", city: "Berlin <b>", mosque: true, stats: false }, secret)).json();
+  const [there] = (await (await post("/v1/locate", { cell: [10, 10] }, "reader")).json()).near;
+  if (there?.name !== "X" || there?.city !== "Berlin b") errors.push("readers do not get name and town of the mosque");
+  const [street] = (await (await post("/v1/locate", { cell: [52.51, 13.41] }, "reader")).json()).near;
+  if (!street || street.name || street.city) errors.push("readers get the name of a place that is no mosque");
   if ((await fetch(`${BASE}/r/${off.session}`, { redirect: "manual" })).status !== 404) errors.push("statistics turned off, but the place was stored");
   // The TV of the mosque keeps one address; it leads to whatever runs there.
   const page = async (path) => { const r = await fetch(BASE + path, { redirect: "manual" }); return [r.status, r.headers.get("location") ?? "", await r.text()]; };

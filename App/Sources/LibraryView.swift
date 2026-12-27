@@ -7,6 +7,7 @@ struct LibraryView: View {
     @ObservedObject private var router = Router.shared
     @State private var path: [String] = []
     @State private var query = ""
+    @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
 
     private var shown: [Manuscript] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -14,7 +15,7 @@ struct LibraryView: View {
         return store.all.filter {
             $0.title.localizedCaseInsensitiveContains(q)
                 || ($0.summary?.summary.localizedCaseInsensitiveContains(q) ?? false)
-                || ($0.place?.localizedCaseInsensitiveContains(q) ?? false)
+                || ($0.whereabouts?.localizedCaseInsensitiveContains(q) ?? false)
         }
     }
 
@@ -55,6 +56,8 @@ struct LibraryView: View {
                 if let id = router.manuscript { path = [id]; router.manuscript = nil }
             }
             .onAppear {
+                // Only after the consent does text go out by itself.
+                if agreedLevel >= SendConsent.textOnly { store.nameNewest() }
                 if UserDefaults.standard.bool(forKey: "openFirstManuscript"), let first = store.all.first {
                     path = [first.id]
                 }
@@ -87,13 +90,14 @@ struct LibraryView: View {
     private func row(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
+                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(2)
                 Spacer(minLength: 8)
                 Text(m.date.formatted(.dateTime.day().month(.twoDigits)))
                     .font(.footnote).foregroundStyle(Theme.secondary)
             }
-            Text(m.summary?.summary ?? (m.place ?? ""))
-                .font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
+            if let p = m.whereabouts {
+                Text(verbatim: p).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
+            }
         }
         .padding(.vertical, 6)
     }
@@ -178,7 +182,7 @@ struct ManuscriptView: View {
             Text(m.title)
                 .font(.title.weight(.bold))
                 .foregroundStyle(Theme.text)
-            Text([m.date.formatted(date: .long, time: .shortened), m.place].compactMap { $0 }.joined(separator: " · "))
+            Text([m.date.formatted(date: .long, time: .shortened), m.whereabouts].compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(Theme.secondary)
         }
     }

@@ -203,6 +203,8 @@ jobs:
             shoot "33-$S-dark-de" dark "${L[@]}" -showState $S "${DE[@]}"
           done
           shoot 33-saved light "${L[@]}" -showState saved
+          shoot 34-archive-de light "${L[@]}" -initialTab library -showState archive "${DE[@]}"
+          shoot 34-archive-dark-de dark "${L[@]}" -initialTab library -showState archive "${DE[@]}"
           shoot 33-saved-ar dark "${L[@]}" -showState saved -AppleLanguages "(ar)" -targetLang ar
 
           # The phone writes the text itself: settings, status, consent, saved.

@@ -17,7 +17,10 @@ struct Manuscript: Codable, Identifiable, Hashable {
     var khutbah: String?
     var date: Date
     var updated: Date
+    /// The mosque (Apple Maps), else street and town.
     var place: String?
+    /// The town of the mosque.
+    var city: String?
     var segments: [TranslatedSegment]
     var summary: KhutbaSummary?
     /// Number of segments the summary was made from.
@@ -30,6 +33,13 @@ struct Manuscript: Codable, Identifiable, Hashable {
     var title: String {
         if let t = summary?.title, !t.isEmpty { return t }
         return String(localized: "Khutbah of \(date.formatted(date: .abbreviated, time: .omitted))")
+    }
+
+    /// "Masjid Al-Iman, Berlin". Some names already contain the town.
+    var whereabouts: String? {
+        guard let place, !place.isEmpty else { return city }
+        guard let city, !city.isEmpty, !place.localizedCaseInsensitiveContains(city) else { return place }
+        return "\(place), \(city)"
     }
 
     var summaryIsOutdated: Bool {
@@ -74,16 +84,16 @@ final class ManuscriptStore: ObservableObject {
     func manuscript(_ id: String) -> Manuscript? { all.first { $0.id == id } }
 
     /// Saves the live text of a session (called as it grows).
-    func record(id: String, session: String, khutbah: String?, place: String?, segments: [TranslatedSegment]) {
+    func record(id: String, session: String, khutbah: String?, place: String?, city: String?, segments: [TranslatedSegment]) {
         guard segments.count >= 2, !deleted.contains(id) else { return }
         let existing = manuscript(id)
         if existing == nil { Analytics.track(.manuscriptSaved) }
         var m = existing
-            ?? Manuscript(id: id, session: session, khutbah: khutbah, date: Date(), updated: Date(), place: place, segments: [], summary: nil)
+            ?? Manuscript(id: id, session: session, khutbah: khutbah, date: Date(), updated: Date(), place: place, city: city, segments: [], summary: nil)
         m.segments = segments
         m.lang = Languages.currentTarget
         m.updated = Date()
-        if m.place == nil { m.place = place }
+        if m.place == nil { m.place = place; m.city = city }
         save(m)
     }
 
@@ -143,6 +153,15 @@ final class ManuscriptStore: ObservableObject {
             }
             summarizing.remove(id)
         }
+    }
+
+    /// The archive names every khutbah after its topic, which comes with the
+    /// summary. Writes the newest missing ones, a few at a time.
+    func nameNewest() {
+        all.filter { $0.summary == nil && !failed.contains($0.id) && !summarizing.contains($0.id)
+                && $0.segments.count >= Self.enoughForSummary && Date().timeIntervalSince($0.updated) > 180 }
+            .prefix(3)
+            .forEach { startSummary($0.id, wait: false) }
     }
 
     #if DEBUG
@@ -205,7 +224,7 @@ enum ManuscriptExport {
 
     static func text(_ m: Manuscript) -> String {
         var out = "\(m.title)\n\(m.date.formatted(date: .long, time: .shortened))"
-        if let p = m.place { out += " · \(p)" }
+        if let p = m.whereabouts { out += " · \(p)" }
         out += "\n\n"
         if let s = m.summary {
             out += "\(String(localized: "Summary").uppercased())\n\(s.summary)\n\n"
@@ -237,7 +256,7 @@ enum ManuscriptExport {
         let tdir = Languages.target(m.lang ?? "en").isRTL ? "rtl" : "ltr"
         func odir(_ t: String) -> String { isArabicScript(t) ? "rtl" : "ltr" }
         var body = "<h1>\(esc(m.title))</h1><p class='meta'>\(esc(m.date.formatted(date: .long, time: .shortened)))"
-        if let p = m.place { body += " · \(esc(p))" }
+        if let p = m.whereabouts { body += " · \(esc(p))" }
         body += "</p>"
         if let s = m.summary {
             body += "<div class='summary' dir='\(tdir)'><h2>\(esc(String(localized: "Summary")))</h2><p>\(esc(s.summary))</p>"
