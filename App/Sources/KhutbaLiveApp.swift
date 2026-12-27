@@ -67,20 +67,28 @@ struct RootTabs: View {
         .tint(Theme.accent)
         .accessibilityHidden(router.askDownload)
         .overlay {
-            if router.askDownload {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.6).ignoresSafeArea().accessibilityHidden(true)
-                    DownloadCard(load: { answer(true) }, notNow: { answer(false) })
-                        .transition(.move(edge: .bottom))
+            Group {
+                if router.askDownload {
+                    ZStack(alignment: .bottom) {
+                        Color.black.opacity(0.6).ignoresSafeArea().accessibilityHidden(true)
+                        DownloadCard(load: { answer(true) }, notNow: { answer(false) })
+                            .transition(.move(edge: .bottom))
+                    }
+                    .transition(.opacity)
                 }
-                .transition(.opacity)
             }
+            // While the card slides away, the tabs below it can be tapped already.
+            .allowsHitTesting(router.askDownload)
         }
     }
 
     private func answer(_ yes: Bool) {
-        SpeechModel.shared.answer(yes)
         withAnimation(.spring(duration: 0.35)) { router.askDownload = false }
+        // Asking iOS for the free space can take a moment: the card goes first.
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            SpeechModel.shared.answer(yes)
+        }
     }
 }
 
