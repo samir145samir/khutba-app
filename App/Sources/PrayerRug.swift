@@ -161,39 +161,50 @@ struct DownloadCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // Very large text scrolls.
+        // Very large text scrolls; both answers always stay in view below it.
         ViewThatFits(in: .vertical) {
-            card
-            ScrollView { card }
-        }
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            PrayerRug().frame(height: typeSize.isAccessibilitySize ? 150 : 226)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Load once to translate")
-                    .font(.title.weight(.bold))
-                    .tracking(-0.3)
-                    .accessibilityAddTraits(.isHeader)
-                Text("You need this to translate khutbahs. 473 MB, once.").font(.body).padding(.top, 8)
-                Button(action: load) { Text("Download") }
-                    .buttonStyle(MainButton())
-                    .padding(.top, 20)
-                Button(action: notNow) { Text("Not now") }
-                    .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
-                    .padding(.top, 10)
+            VStack(spacing: 0) { question; answers }
+            VStack(spacing: 0) {
+                ScrollView { question }
+                answers
             }
-            .foregroundStyle(Theme.text)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
         }
+        .foregroundStyle(Theme.text)
         .background(Theme.sheet)
         .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private var question: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PrayerRug().frame(height: typeSize.isAccessibilitySize ? 150 : 226)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Load once to translate")
+                    .font(.title.weight(.bold))
+                    .tracking(-0.3)
+                    .accessibilityAddTraits(.isHeader)
+                Text("You need this to translate khutbahs. 473 MB, once.").font(.body)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+        }
+    }
+
+    private var answers: some View {
+        VStack(spacing: 10) {
+            Button(action: load) { Text("Download").lineLimit(1).minimumScaleFactor(0.6) }
+                .buttonStyle(MainButton())
+            Button(action: notNow) { Text("Not now").lineLimit(1).minimumScaleFactor(0.6) }
+                .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
+        }
+        // One line each, so that they leave room for the question.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20)
     }
 }
