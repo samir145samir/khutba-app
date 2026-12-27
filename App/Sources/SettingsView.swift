@@ -74,12 +74,9 @@ struct SettingsView: View {
 
     private var languages: some View {
         Section {
-            Picker("Translate into", selection: $targetLang) {
-                ForEach(Languages.targets) { Text(verbatim: $0.name).tag($0.code) }
-            }
-            Picker("Khutbah language", selection: Binding(get: { Languages.source(sourceLang).code }, set: { sourceLang = $0 })) {
-                ForEach(Languages.sources) { Text(verbatim: $0.name).tag($0.code) }
-            }
+            LanguagePicker("Translate into", languages: Languages.targets, selection: $targetLang).equatable()
+            LanguagePicker("Khutbah language", languages: Languages.sources,
+                           selection: Binding(get: { Languages.source(sourceLang).code }, set: { sourceLang = $0 })).equatable()
         } footer: {
             footer(isArabic ? "The khutbah language only matters when your phone listens."
                    : "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare.")

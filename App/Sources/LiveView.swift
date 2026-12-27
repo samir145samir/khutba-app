@@ -801,11 +801,9 @@ struct TextSizeSlider: View {
                 HStack {
                     Text("Language").foregroundStyle(Theme.text)
                     Spacer()
-                    Picker("Language", selection: language) {
-                        ForEach(Languages.targets) { Text(verbatim: $0.name).tag($0.code) }
-                    }
-                    .labelsHidden()
-                    .tint(Theme.text)
+                    LanguagePicker("Language", languages: Languages.targets, selection: language).equatable()
+                        .labelsHidden()
+                        .tint(Theme.text)
                 }
                 .padding(.leading, 20)
                 .padding(.trailing, 8)
