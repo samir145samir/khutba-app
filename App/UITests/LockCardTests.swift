@@ -21,10 +21,19 @@ final class LockCardTests: XCTestCase {
         return app
     }
 
-    /// The page with the notifications, which shows the card like the lock screen does.
-    private func pullDown() {
-        XCUIDevice.shared.press(.home)
+    /// A slow simulator loses the first press while the app still opens.
+    private func leave(_ app: XCUIApplication) {
+        for _ in 1...5 where app.state == .runningForeground {
+            XCUIDevice.shared.press(.home)
+            for _ in 1...50 where app.state == .runningForeground { usleep(100_000) }
+        }
+        XCTAssertNotEqual(app.state, .runningForeground, "the app did not go away")
         sleep(3)
+    }
+
+    /// The page with the notifications, which shows the card like the lock screen does.
+    private func pullDown(from app: XCUIApplication) {
+        leave(app)
         let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.005))
         top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
         sleep(3)
@@ -37,10 +46,9 @@ final class LockCardTests: XCTestCase {
     func testCardShowsTheTranslationAndLeadsToIt() {
         continueAfterFailure = false
         let app = launch("reading")
-        XCUIDevice.shared.press(.home)
-        sleep(3)
+        leave(app)
         picture("lock-island")
-        pullDown()
+        pullDown(from: app)
         allowIfAsked()
         picture("lock-running")
         let running = card("Übersetzung läuft")
@@ -50,20 +58,17 @@ final class LockCardTests: XCTestCase {
         XCTAssertTrue(end.waitForExistence(timeout: 15), "the card does not lead to the khutbah")
 
         // Another start of the app: the old card goes, the new one says what is wrong.
-        _ = launch("call")
-        pullDown()
+        pullDown(from: launch("call"))
         picture("lock-stopped")
         XCTAssertTrue(card("Deine Übersetzung steht").waitForExistence(timeout: 10))
         XCTAssertFalse(card("Übersetzung läuft").exists, "the old card is still there")
 
-        _ = launch("finished")
-        pullDown()
+        pullDown(from: launch("finished"))
         XCTAssertFalse(card("Übersetzung steht").exists, "a card without a translation")
     }
 
     func testArabicCard() {
-        _ = launch("reading", "ar")
-        pullDown()
+        pullDown(from: launch("reading", "ar"))
         allowIfAsked()
         picture("lock-running-ar")
         XCTAssertTrue(card("الترجمة جارية").waitForExistence(timeout: 10))
