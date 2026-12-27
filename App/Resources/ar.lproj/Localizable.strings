@@ -140,8 +140,8 @@
 "%lld phones" = "%lld هاتفًا";
 "We need your location." = "نحتاج إلى موقعك.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "ليشترك كل من في مسجدك في ترجمة واحدة. هكذا يبقى التطبيق مجانيًا.";
-"Load the speech recognition?" = "هل تريد تنزيل ميزة التعرّف على الكلام؟";
-"Then your phone can translate khutbahs itself. 473 MB, once, only over Wi-Fi." = "عندها يستطيع هاتفك ترجمة الخطب بنفسه. 473 ميغابايت مرة واحدة، عبر الواي فاي فقط.";
+"Load once to translate" = "نزّل مرة واحدة للترجمة";
+"You need this to translate khutbahs. 473 MB, once." = "تحتاج إلى هذا لترجمة الخطب. 473 ميغابايت مرة واحدة.";
 "Only while you use the app." = "فقط أثناء استخدامك للتطبيق.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[الخصوصية](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[سياسة الخصوصية](https://openkhutbah.com/privacy)";
@@ -192,8 +192,6 @@
 "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "الصوت غير واضح، وقد يحتوي النص على أخطاء. يرجى تقريب الهاتف من مكبر الصوت.";
 "The sound is unclear, so the text may contain mistakes." = "الصوت غير واضح، وقد يحتوي النص على أخطاء.";
 "Khutbahs are translated on Fridays" = "تُترجَم الخطب يوم الجمعة";
-"Load the speech recognition once." = "نزّل التعرّف على الكلام مرة واحدة.";
-"Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi." = "عندها يكتب هاتفك الخطبة بنفسه ولا يغادره الصوت أبدًا. 473 ميغابايت، ويُفضَّل في البيت عبر Wi-Fi.";
 "Reading along works without it." = "المتابعة ممكنة بدونه.";
 "The download is running." = "التنزيل جارٍ.";
 "You can close the app. Open it once more before the khutbah." = "يمكنك إغلاق التطبيق. افتحه مرة أخرى قبل الخطبة.";

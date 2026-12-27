@@ -47,11 +47,11 @@ struct LiveView: View {
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-                .alert("Load the speech recognition?", isPresented: $askDownload) {
+                .alert("Load once to translate", isPresented: $askDownload) {
                     Button("Download") { speech.answer(true) }
                     Button("Not now", role: .cancel) { speech.answer(false) }
                 } message: {
-                    Text("Then your phone can translate khutbahs itself. 473 MB, once, only over Wi-Fi.")
+                    Text("You need this to translate khutbahs. 473 MB, once.")
                 }
             if !noLocation && !session.micDenied { GlowLight(raised: showTranscript) }
             if session.micDenied {

@@ -140,8 +140,8 @@
 "%lld phones" = "%lld Handys";
 "We need your location." = "Wir brauchen deinen Standort.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "Damit alle in deiner Moschee eine Übersetzung teilen. So bleibt die App kostenlos.";
-"Load the speech recognition?" = "Spracherkennung laden?";
-"Then your phone can translate khutbahs itself. 473 MB, once, only over Wi-Fi." = "Dann kann dein Handy Khutbas selbst übersetzen. Einmal 473 MB, nur im WLAN.";
+"Load once to translate" = "Zum Übersetzen einmal laden";
+"You need this to translate khutbahs. 473 MB, once." = "Das brauchst du, um Khutbas zu übersetzen. Einmal 473 MB.";
 "Only while you use the app." = "Nur, solange du die App nutzt.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[Datenschutz](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[Datenschutzerklärung](https://openkhutbah.com/privacy)";
@@ -192,8 +192,6 @@
 "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "Der Ton ist undeutlich, der Text kann Fehler haben. Bitte das Handy näher an einen Lautsprecher legen.";
 "The sound is unclear, so the text may contain mistakes." = "Der Ton ist undeutlich, der Text kann Fehler haben.";
 "Khutbahs are translated on Fridays" = "Khutbas werden freitags übersetzt";
-"Load the speech recognition once." = "Lade einmal die Spracherkennung.";
-"Then your phone writes the khutbah itself, and the sound never leaves it. 473 MB, best at home over Wi-Fi." = "Dann schreibt dein Handy die Khutba selbst mit, und der Ton verlässt es nie. 473 MB, am besten zu Hause im WLAN.";
 "Reading along works without it." = "Mitlesen geht auch ohne.";
 "The download is running." = "Der Download läuft.";
 "You can close the app. Open it once more before the khutbah." = "Du kannst die App schließen. Öffne sie vor der Khutba noch einmal.";

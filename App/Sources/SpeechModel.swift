@@ -114,6 +114,9 @@ final class SpeechModel: ObservableObject {
         if on { d.removeObject(forKey: Key.slow); d.set(0, forKey: Key.tries) }
         set(wanted: on)
         if on {
+            // Whoever agrees now may load over mobile data too. Only downloads
+            // from an older version still wait for the Wi-Fi they were promised.
+            d.set(true, forKey: Key.mobile)
             broken = [:]
             if let missing = missingSpace() { giveUp(.noSpace(missing)); return }
             step()
