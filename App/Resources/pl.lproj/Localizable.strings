@@ -141,7 +141,7 @@
 "We need your location." = "Potrzebujemy Twojej lokalizacji.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "Dzięki temu wszyscy w Twoim meczecie korzystają z jednego tłumaczenia, a aplikacja może być bezpłatna.";
 "Load once to translate" = "Pobierz raz, żeby tłumaczyć";
-"You need this to translate khutbahs. 473 MB, once." = "Bez tego nie przetłumaczysz chutby. 473 MB, tylko raz.";
+"You need this to translate khutbahs. 473 MB, once." = "Potrzebne do tłumaczenia chutb. 473 MB, raz.";
 "Only while you use the app." = "Tylko gdy używasz aplikacji.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[Prywatność](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[Polityka prywatności](https://openkhutbah.com/privacy)";
@@ -166,15 +166,15 @@
 /* The phone writes the text itself; shorter settings */
 "Arabic khutbahs" = "Chutby po arabsku";
 "Your phone writes the text" = "Telefon sam zapisuje tekst";
-"%lld of 473 MB" = "%lld z 473 MB";
+"%lld of 473 MB" = "%lld z 473 MB";
 "Your phone was too slow in the test. You can try again." = "Telefon był w teście zbyt wolny. Możesz spróbować ponownie.";
 "Waiting for internet" = "Oczekiwanie na internet";
 "Checking…" = "Sprawdzanie…";
 "Ready" = "Gotowe";
 "Not enough space. Please free up %@." = "Za mało miejsca. Zwolnij %@.";
 "The download did not work." = "Pobieranie się nie udało.";
-"Delete download (473 MB)" = "Usuń pobrane dane (473 MB)";
-"Waiting for Wi-Fi (473 MB)" = "Oczekiwanie na Wi-Fi (473 MB)";
+"Delete download (473 MB)" = "Usuń pobrane dane (473 MB)";
+"Waiting for Wi-Fi (473 MB)" = "Oczekiwanie na Wi-Fi (473 MB)";
 "Use mobile data" = "Użyj danych komórkowych";
 "Play a sample khutbah" = "Odtwórz przykładową chutbę";
 "Listening · sound is being sent" = "Słucham · dźwięk jest wysyłany";
@@ -210,7 +210,7 @@
 "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "Samodzielne zapisywanie chutby po arabsku działa od iPhone’a 13. Gdy tłumaczy ktoś inny w meczecie, tekst sam pojawi się tutaj.";
 "The khutbah language only matters when your phone listens." = "Język chutby ma znaczenie tylko wtedy, gdy słucha Twój telefon.";
 "This needs an iPhone 13 or later. Reading along works as always." = "To działa od iPhone’a 13. Czytać możesz jak zawsze.";
-"Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Potrzebne do tłumaczenia chutb po arabsku na tym telefonie: jednorazowe pobranie 473 MB. Czytać możesz także bez tego.";
+"Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Potrzebne do tłumaczenia chutb po arabsku na tym telefonie: jednorazowe pobranie 473 MB. Czytać możesz także bez tego.";
 "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Dźwięk chutb po arabsku nigdy nie opuszcza Twojego telefonu. Gdy telefon jest zbyt gorący albo zbyt wolny, tekst się zatrzymuje lub pojawia się później.";
 "The download is waiting for Wi-Fi." = "Pobieranie czeka na Wi-Fi.";
 "The download is waiting for internet." = "Pobieranie czeka na internet.";
@@ -218,7 +218,7 @@
 "Please keep the app open for a moment." = "Nie zamykaj jeszcze aplikacji.";
 "Delete the download?" = "Usunąć pobrane dane?";
 "Delete" = "Usuń";
-"To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "Żeby znów tłumaczyć chutby po arabsku na tym telefonie, trzeba będzie jeszcze raz pobrać 473 MB.";
+"To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "Żeby znów tłumaczyć chutby po arabsku na tym telefonie, trzeba będzie jeszcze raz pobrać 473 MB.";
 "Copied" = "Skopiowano";
 
 /* Reports, consent, sources */

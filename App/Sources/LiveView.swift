@@ -732,7 +732,7 @@ struct ItemCard: View {
                 Image(systemName: "book.closed")
                 Text("Quran · \(title)").font(.caption.weight(.semibold))
                 Spacer()
-                Text(label).lineLimit(1).font(.caption2).foregroundStyle(Theme.tertiary)
+                Text(label).lineLimit(1).minimumScaleFactor(0.7).font(.caption2).foregroundStyle(Theme.tertiary)
             }
             .foregroundStyle(Theme.accent)
             content()
