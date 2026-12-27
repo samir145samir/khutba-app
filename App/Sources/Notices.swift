@@ -121,7 +121,9 @@ final class Notices: ObservableObject {
     #if DEBUG
     /// For the tests: the real notification, a few seconds from now.
     func show(_ kind: Kind) {
-        add(kind, UNTimeIntervalNotificationTrigger(timeInterval: 6, repeats: false))
+        // A name of its own: planning the real one would take this one's place.
+        center.add(UNNotificationRequest(identifier: "test-\(kind.rawValue)", content: Self.content(kind),
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 6, repeats: false)))
     }
     #endif
 }
