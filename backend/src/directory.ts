@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
-import { notify, dashboardURL, type Note } from "./notify";
+import { notify, sendHeld, dashboardURL, type Note } from "./notify";
 import { localDay, NEW_UNTIL } from "./days";
 
 /**
@@ -95,6 +95,7 @@ export class Directory extends DurableObject<Env> {
     if (action === "remove" && request.method === "POST") return this.remove(await request.json().catch(() => null));
     if (action === "report" && request.method === "POST") return this.report(await request.json().catch(() => null), request.headers);
     if (action === "report-done" && request.method === "POST") return this.reportDone(await request.json().catch(() => null));
+    if (action === "held") { await sendHeld(this.env, this.ctx.storage); return json({ ok: true }); }
     if (action === "guard") return json(await this.guard());
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") return this.code(url.searchParams);

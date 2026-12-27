@@ -20,6 +20,7 @@ concurrency: testflight-public
 jobs:
   apple:
     if: github.ref == 'refs/heads/main'
+    environment: ${{ inputs.mode != 'status' && 'production' || '' }}   # looking needs no yes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

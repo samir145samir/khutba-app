@@ -5,7 +5,7 @@
  *
  * Each kind of message has a cooldown, so a problem that keeps happening
  * sends one message, not hundreds. At night (23:00-07:00 Berlin) only
- * urgent ones (priority 5) go out.
+ * urgent ones (priority 5) go out, the others wait for the morning.
  */
 import type { Env } from "./providers";
 
@@ -24,7 +24,7 @@ interface Storage {
   put(key: string, value: unknown): Promise<void>;
 }
 
-function berlinHour(t = Date.now()): number {
+export function berlinHour(t = Date.now()): number {
   return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/Berlin" }).format(t)) % 24;
 }
 
@@ -40,28 +40,52 @@ export async function notify(env: Env, storage: Storage, n: Note): Promise<boole
   const e = env as any;
   if (!e.TELEGRAM_BOT_TOKEN && !e.NTFY_TOPIC) return false;
   const priority = n.priority ?? 3;
-  const h = berlinHour();
-  if (priority < 5 && (h >= 23 || h < 7)) return false;
   const cooldown = (n.cooldownMin ?? 60) * 60_000;
   const key = `nt:${n.key}`;
-  const last = await storage.get<number>(key);
-  if (cooldown > 0 && last !== undefined && Date.now() - last < cooldown) return false;
+  const last = (await storage.get<number | null>(key)) ?? null;
+  if (cooldown > 0 && last !== null && Date.now() - last < cooldown) return false;
   const tried = await storage.get<number>(`${key}:tried`);
   if (tried !== undefined && Date.now() - tried < RETRY_MS) return false;
   await storage.put(key, Date.now());
-  let sent = false;
-  try { sent = e.TELEGRAM_BOT_TOKEN ? await telegram(e, storage, n, priority) : await ntfy(e, n, priority); } catch { /* below */ }
+  if (priority < 5 && isNight()) {
+    const held = (await storage.get<Note[]>(HELD)) ?? [];
+    if (held.length < MAX_HELD) await storage.put(HELD, [...held, { title: n.title, message: n.message, click: n.click }]);
+    return false;
+  }
+  const sent = await send(env, storage, n);
   // Not delivered: the cooldown must not swallow it, the next occasion tries again.
   if (!sent) {
-    await storage.put(key, last);
+    await storage.put(key, last);   // null, never undefined: the real storage refuses that
     await storage.put(`${key}:tried`, Date.now());
   }
   return sent;
 }
 
+const HELD = "nt-held";
+const MAX_HELD = 20;
+const isNight = (h = berlinHour()) => h >= 23 || h < 7;
+
+/** In the morning: what was kept back at night, as one message. */
+export async function sendHeld(env: Env, storage: Storage): Promise<void> {
+  if (isNight()) return;
+  const held = (await storage.get<Pick<Note, "title" | "message" | "click">[]>(HELD)) ?? [];
+  if (!held.length) return;
+  const one = held.length === 1;
+  const sent = await send(env, storage, {
+    key: "held", title: one ? held[0].title : "Heute Nacht", click: held[0].click,
+    message: one ? `Heute Nacht: ${held[0].message}` : held.map((n) => `• ${n.title}: ${n.message}`).join("\n").slice(0, 3500),
+  });
+  if (sent) await storage.put(HELD, ((await storage.get<Note[]>(HELD)) ?? []).slice(held.length));
+}
+
+async function send(env: Env, storage: Storage, n: Note): Promise<boolean> {
+  const e = env as any, priority = n.priority ?? 3;
+  try { return e.TELEGRAM_BOT_TOKEN ? await telegram(e, storage, n, priority) : await ntfy(e, n, priority); } catch { return false; }
+}
+
 const ICON: Record<string, string> = {
   rotating_light: "🚨", warning: "⚠️", tada: "🎉", money_with_wings: "💸", hourglass: "⏳",
-  arrows_counterclockwise: "🔄", test_tube: "🧪", bar_chart: "📊",
+  arrows_counterclockwise: "🔄", test_tube: "🧪", bar_chart: "📊", white_check_mark: "✅", triangular_flag_on_post: "🚩",
 };
 
 /** Telegram bot (secret TELEGRAM_BOT_TOKEN). The chat is the first one that

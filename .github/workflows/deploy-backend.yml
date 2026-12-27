@@ -16,8 +16,54 @@ defaults:
     shell: bash   # with pipefail: a failed "wrangler deploy | tee" stops the job
 
 jobs:
-  deploy:
+  test:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+
+      - name: Tests
+        working-directory: backend
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npx tsc --noEmit
+
+      - name: Fridays, 90 minutes, sound, money
+        working-directory: backend
+        run: npm run -s limits
+      # Real server code, simulated phones, faults on purpose. One lost or
+      # doubled word stops the deploy (backend/sim/sim.mjs).
+      - name: 300 simulated khutbahs
+        working-directory: backend
+        run: npm run -s sim -- --runs 300 --seed ${{ github.run_number }} --parallel 10
+
+      - name: Tell the owner if the tests failed
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: bash .github/scripts/push.sh "Tests fehlgeschlagen" "Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter." "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Tell the owner that it waits
+        continue-on-error: true
+        env:
+          ICON: "🟡"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: |
+          bash .github/scripts/push.sh "Neue Server-Version ist geprüft" "Alle Tests sind grün. Zum Veröffentlichen: Link öffnen, Review deployments, dann Approve and deploy. Ohne eingeschaltete Freigabe geht sie jetzt von selbst live." "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  # The environment "production" can hold this job until the owner says yes
+  # (Settings > Environments > production > Required reviewers).
+  deploy:
+    needs: test
+    environment: production
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,24 +89,10 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Tests
+      - name: Packages
         if: steps.check.outputs.ok == 'true'
         working-directory: backend
-        run: |
-          npm ci --no-audit --no-fund
-          npm test
-          npx tsc --noEmit
-
-      - name: Fridays, 90 minutes, sound, money
-        if: steps.check.outputs.ok == 'true'
-        working-directory: backend
-        run: npm run -s limits
-      # Real server code, simulated phones, faults on purpose. One lost or
-      # doubled word stops the deploy (backend/sim/sim.mjs).
-      - name: 300 simulated khutbahs
-        if: steps.check.outputs.ok == 'true'
-        working-directory: backend
-        run: npm run -s sim -- --runs 300 --seed ${{ github.run_number }} --parallel 10
+        run: npm ci --no-audit --no-fund
 
       # Only this step sees the keys: a bad package in the tests could not take them.
       - name: Deploy and store keys on Cloudflare
@@ -72,6 +104,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          CARE_KEY: ${{ secrets.CARE_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -82,6 +115,8 @@ jobs:
           printf '%s' "$AI_API_KEY" | npx wrangler secret put TRANSLATE_API_KEY
           # Dashboard password (optional: without it /admin stays off).
           if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx wrangler secret put ADMIN_KEY; fi
+          # Numbers and reports, only to read (optional: without it /v1/care stays off).
+          if [ -n "$CARE_KEY" ]; then printf '%s' "$CARE_KEY" | npx wrangler secret put CARE_KEY; fi
           # Push messages to the owner (optional).
           if [ -n "$NTFY_TOPIC" ]; then printf '%s' "$NTFY_TOPIC" | npx wrangler secret put NTFY_TOPIC; fi
           if [ -n "$NTFY_TOKEN" ]; then printf '%s' "$NTFY_TOKEN" | npx wrangler secret put NTFY_TOKEN; fi
@@ -95,6 +130,23 @@ jobs:
           done
           echo "the live server still answers: $live"
           exit 1
+
+      # The bot answers /heute, /woche ... (backend/src/telegram.ts). Telegram
+      # sends the owner's messages to the server, with a secret both can make.
+      - name: Telegram commands
+        if: steps.publish.outputs.live == 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          [ -n "$TELEGRAM_BOT_TOKEN" ] || exit 0
+          api="https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN"
+          secret=$(printf 'telegram-webhook:%s' "$TELEGRAM_BOT_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$secret"
+          curl -fsS "$api/setWebhook" -H 'content-type: application/json' \
+            -d "{\"url\":\"https://openkhutbah.com/telegram\",\"secret_token\":\"$secret\",\"allowed_updates\":[\"message\"]}" > /dev/null
+          curl -fsS "$api/setMyCommands" -H 'content-type: application/json' \
+            -d '{"commands":[{"command":"heute","description":"Leser, Khutbas, Fehler, Kosten"},{"command":"woche","description":"Die letzten 7 Tage"},{"command":"kosten","description":"Heute, 7 und 30 Tage"},{"command":"stand","description":"Läuft alles?"}]}' > /dev/null
 
       - name: Tell the owner if the deploy failed
         if: failure()

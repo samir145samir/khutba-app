@@ -19,7 +19,7 @@ http.createServer(async (q, s) => {
 }).listen(AI, "127.0.0.1");
 
 const dir = mkdtempSync(join(tmpdir(), "khutba-guard-")), file = join(dir, "vars");
-writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", CARE_KEY: "care-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
 const server = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--inspector-port", "9338", "--ip", "127.0.0.1", "--env-file", file, "--persist-to", dir, "--log-level", "error"],
   { cwd: join(fileURLToPath(import.meta.url), "../.."), stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 for (let i = 0; i < 90; i++) { try { if ((await fetch(`${BASE}/health`)).ok) break; } catch { /* not yet */ } await sleep(700); }
@@ -58,6 +58,13 @@ try {
   check(archive.from === "phone" && archive.text.length === 1 && !archive.running, `report from the archive: ${JSON.stringify(archive)}`);
   check(!/imam|reader|127\.0/.test(JSON.stringify(g.reports)), "a report says who sent it");
   check((await post("/v1/admin/report-done", { id: archive.id }, OWNER)).reports.length === 1, "a report cannot be closed");
+  // Whoever looks after the app: reads, and nothing else.
+  const care = (key) => fetch(`${BASE}/v1/care`, { headers: { "x-care-key": key } });
+  check((await care("wrong")).status === 401 && (await care("test-key")).status === 401, "a stranger can read the care page");
+  const cared = await (await care("care-key")).json();
+  check(cared.reports?.length === 1 && cared.liveNow === 1 && !JSON.stringify(cared).includes(session), `care: ${JSON.stringify(cared).slice(0, 400)}`);
+  for (const h of [{ "x-admin-key": "care-key" }, { "x-care-key": "care-key" }]) check((await post("/v1/admin/stop", { on: true }, h)).status === 401, "the care key can stop everything");
+  check((await post("/telegram", { message: { text: "/stand", chat: { id: 1407461590, type: "private" } } })).status === 401, "a stranger can speak as Telegram");
   let refused = 0; for (let i = 0; i < 8; i++) if ((await post("/v1/report", { session, reason: "other" }, { "x-device-id": `r${i}` })).status === 429) refused++;
   check(refused > 0, "one connection can send any number of reports");
 

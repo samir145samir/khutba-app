@@ -20,6 +20,7 @@ concurrency: testflight
 jobs:
   upload:
     if: github.ref == 'refs/heads/main'
+    environment: production   # waits for the owner's yes, once that is switched on
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 45
     env:
