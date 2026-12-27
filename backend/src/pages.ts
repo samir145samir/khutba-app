@@ -367,7 +367,7 @@ function render(D){
  // website
  const W=S.web||[],w7=W.slice(-7),ev=k=>w7.reduce((a,d)=>a+((d.ev||{})[k]||0),0),mg=f=>{const o={};w7.forEach(d=>Object.entries(d[f]||{}).forEach(([k,v])=>o[k]=(o[k]||0)+v));return o};
  const views=ev("view"),eng=ev("engaged"),ctaN=ev("cta");
- const cm=mg("cta"),ctaLbl=cm.live?"haben auf „Im App Store laden“ getippt":cm.preorder?"haben auf „Jetzt vorbestellen“ getippt":"haben auf den App-Store-Knopf getippt";
+ const cm=mg("cta"),ctaLbl=cm.beta?"haben auf „Beta laden“ getippt":cm.live?"haben auf „Im App Store laden“ getippt":cm.preorder?"haben auf „Jetzt vorbestellen“ getippt":"haben auf den App-Store-Knopf getippt";
  $("wh").innerHTML=views?("<em>"+nf.format(views)+" Besuche</em>, davon "+pct(eng,views)+" % länger als 10 Sekunden. "+nf.format(ctaN)+" "+ctaLbl+"."):"Noch keine Besuche gezählt.";
  const weeks=[];for(let i=0;i<8;i++){const sl=W.slice(W.length-7*(8-i),W.length-7*(7-i));weeks.push({d:sl[0]?.day,v:sl.reduce((a,d)=>a+((d.ev||{}).view||0),0)})}
  const wmx=Math.max(1,...weeks.map(x=>x.v));
