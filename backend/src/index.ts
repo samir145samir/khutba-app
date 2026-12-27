@@ -259,7 +259,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       const bot = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord/i.test(ua);
       const cf = (request as any).cf ?? {};
       if (stats && !bot) await stats.fetch("https://stats/web", { method: "POST", body: JSON.stringify({ ...body, dev, os, country: cf.country ?? "" }) });
-      const state = ["soon", "preorder", "live"].includes((env as any).APP_STORE_STATE) ? (env as any).APP_STORE_STATE : "soon";
+      const state = ["soon", "beta", "preorder", "live"].includes((env as any).APP_STORE_STATE) ? (env as any).APP_STORE_STATE : "soon";
       return json({ cta: { state, url: state === "soon" ? "" : ((env as any).APP_STORE_URL ?? "") } });
     }
 
