@@ -16,7 +16,7 @@ const LANGS = ["de", "en", "tr"], NAMES = { de: "Deutsch", en: "English", tr: "T
 const template = fs.readFileSync(path.join(here, "index.template.html"), "utf8");
 const strings = JSON.parse(fs.readFileSync(path.join(here, "strings.json"), "utf8"));
 const reading = [...web.slice(web.indexOf("export const LANGS"), web.indexOf("];")).matchAll(/\["([a-z]{2})", "([^"]+)"\]/g)].map((m) => [m[1], m[2]]);
-if (reading.length !== 26) throw new Error(`26 languages expected on the start page, found ${reading.length}`);
+if (reading.length !== 27) throw new Error(`27 languages expected on the start page, found ${reading.length}`);
 const demo = JSON.parse(template.match(/const SUBS=(\[.*?\]), ENV=/)[1]);
 
 function head(lang, title, text) {

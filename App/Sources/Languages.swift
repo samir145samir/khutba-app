@@ -29,6 +29,7 @@ enum Languages {
         .init(code: "es", name: "Español", english: "Spanish"),
         .init(code: "it", name: "Italiano", english: "Italian"),
         .init(code: "ru", name: "Русский", english: "Russian"),
+        .init(code: "pl", name: "Polski", english: "Polish"),
         .init(code: "uz", name: "Oʻzbekcha", english: "Uzbek"),
         .init(code: "az", name: "Azərbaycanca", english: "Azerbaijani"),
         .init(code: "id", name: "Bahasa Indonesia", english: "Indonesian"),

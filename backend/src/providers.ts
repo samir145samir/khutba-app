@@ -52,7 +52,7 @@ export const WHISPER_PROMPT =
 
 export const LANGUAGE_NAMES: Record<string, string> = {
   en: "English", de: "German", tr: "Turkish", ar: "Arabic", fa: "Persian (Dari)", ps: "Pashto", ur: "Urdu",
-  bs: "Bosnian", sq: "Albanian", nl: "Dutch", fr: "French", es: "Spanish", it: "Italian", ru: "Russian",
+  bs: "Bosnian", sq: "Albanian", nl: "Dutch", fr: "French", es: "Spanish", it: "Italian", ru: "Russian", pl: "Polish",
   id: "Indonesian", ms: "Malay", bn: "Bengali", so: "Somali", sw: "Swahili", ha: "Hausa", ku: "Kurdish",
   zh: "Chinese (Simplified)", uz: "Uzbek", az: "Azerbaijani", ta: "Tamil", hi: "Hindi",
 };

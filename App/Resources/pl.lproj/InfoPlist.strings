@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "Gdy dotkniesz „Tłumacz”, Open Khutbah zacznie słuchać chutby. Przy chutbach po arabsku dźwięk zostaje na Twoim telefonie. Przy innych językach trafia przez nasz serwer do OpenAI i Cloudflare, gdzie jest tłumaczony, ale tylko za Twoją zgodą.";
+"NSLocationWhenInUseUsageDescription" = "Open Khutbah używa Twojej lokalizacji, żeby znaleźć chutbę na żywo w meczecie, w którym jesteś. Dokładne miejsce trafia na nasz serwer tylko wtedy, gdy dotkniesz „Tłumacz” albo ustawisz telewizor w meczecie, żeby inni mogli tam czytać.";
+"FindMosque" = "Dokładna lokalizacja pozwala odróżnić meczety, które są blisko siebie.";

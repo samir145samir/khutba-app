@@ -18,8 +18,10 @@ test("quran: complete, and every named translator has all verses", () => {
   assert.equal(index.verses.find((v: any) => v.surah === 112 && v.ayah === 1).name, "Al-Ikhlas");
   for (const l of Object.keys(TRANSLATORS)) { assert.equal(file(l).length, 6236, l); assert.ok(LANGS.some((x) => x[0] === l), l); }
 });
+// Polish waits for a translation we may use: until then its readers see the English one.
+const WITHOUT_VERSES = ["pl"];
 test("quran: every language has verified verses; app and website name the same sources", () => {
-  assert.deepEqual(LANGS.map((l) => l[0]).filter((l) => l !== "ar" && !TRANSLATORS[l]), []);
+  assert.deepEqual(LANGS.map((l) => l[0]).filter((l) => l !== "ar" && !TRANSLATORS[l]), WITHOUT_VERSES);
   const swift = fs.readFileSync(new URL("../../Packages/KhutbaCore/Sources/KhutbaCore/QuranIndex.swift", import.meta.url), "utf8");
   const app = Object.fromEntries([...swift.matchAll(/"([a-z]{2})": Source\(translator: "([^"]+)", version: "([^"]+)", key: "([^"]+)"\)/g)].map((m) => [m[1], [m[2], m[3], m[4]]]));
   assert.deepEqual(app, QURAN_SOURCES);

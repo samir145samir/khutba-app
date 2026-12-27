@@ -7,13 +7,14 @@
 export const LANGS: [string, string][] = [
   ["en", "English"], ["de", "Deutsch"], ["tr", "Türkçe"], ["fa", "دری / فارسی"], ["ps", "پښتو"], ["ur", "اردو"],
   ["ar", "العربية"], ["bs", "Bosanski"], ["sq", "Shqip"], ["ku", "Kurdî"], ["nl", "Nederlands"], ["fr", "Français"],
-  ["es", "Español"], ["it", "Italiano"], ["ru", "Русский"], ["uz", "Oʻzbekcha"], ["az", "Azərbaycanca"],
+  ["es", "Español"], ["it", "Italiano"], ["ru", "Русский"], ["pl", "Polski"], ["uz", "Oʻzbekcha"], ["az", "Azərbaycanca"],
   ["id", "Bahasa Indonesia"], ["ms", "Bahasa Melayu"], ["bn", "বাংলা"], ["hi", "हिन्दी"], ["ta", "தமிழ்"],
   ["so", "Soomaali"], ["sw", "Kiswahili"], ["ha", "Hausa"], ["zh", "中文"],
 ];
 
 /** Where the verses come from, all from QuranEnc.com: translator, version, name
- *  of the edition there (as in the app, QuranIndex.swift). */
+ *  of the edition there (as in the app, QuranIndex.swift). Polish is missing:
+ *  QuranEnc has none, so its readers see the verses in English. */
 export const QURAN_SOURCES: Record<string, [string, string, string]> = {
   en: ["Noor International Center (Saheeh International)", "1.1.2", "english_saheeh"],
   de: ["Frank Bubenheim, Nadeem Elyas", "1.1.6", "german_bubenheim"],
@@ -51,10 +52,10 @@ export function shortCode(sessionId: string): string {
   return sessionId.replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
-export type SiteLang = "de" | "en" | "tr" | "ar";
+export type SiteLang = "de" | "en" | "tr" | "ar" | "pl";
 
 /** Language of the visitor among the ones we have texts for. */
-export function siteLang(request: Request, among: SiteLang[] = ["de", "en", "tr", "ar"]): SiteLang {
+export function siteLang(request: Request, among: SiteLang[] = ["de", "en", "tr", "ar", "pl"]): SiteLang {
   for (const part of (request.headers.get("accept-language") ?? "").toLowerCase().split(",")) {
     const l = part.trim().slice(0, 2) as SiteLang;
     if (among.includes(l)) return l;
@@ -64,7 +65,7 @@ export function siteLang(request: Request, among: SiteLang[] = ["de", "en", "tr"
 
 /** Icons and the picture messengers show for a shared link. */
 export function headTags(title: string, description: string, lang: string): string {
-  const pic = `https://openkhutbah.com/assets/share-${["de", "tr"].includes(lang) ? lang : "en"}.jpg`;
+  const pic = `https://openkhutbah.com/assets/share-${["de", "tr", "pl"].includes(lang) ? lang : "en"}.jpg`;
   return `<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/assets/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="description" content="${description}"><meta property="og:type" content="website"><meta property="og:site_name" content="Open Khutbah">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="${pic}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
@@ -74,6 +75,7 @@ const SHARE: Record<SiteLang, [string, string]> = {
   de: ["Khutba live mitlesen", "Die Freitagspredigt Satz für Satz in deiner Sprache. Kostenlos, ohne App."],
   en: ["Read the khutbah live", "The Friday sermon sentence by sentence in your language. Free, no app needed."],
   tr: ["Hutbeyi canlı oku", "Cuma hutbesi cümle cümle kendi dilinde. Ücretsiz, uygulama gerekmez."],
+  pl: ["Czytaj chutbę na żywo", "Piątkowe kazanie zdanie po zdaniu w Twoim języku. Bezpłatnie, bez aplikacji."],
   ar: ["اقرأ الخطبة مباشرةً", "خطبة الجمعة جملةً جملة بلغتك. مجانًا ومن دون تطبيق."],
 };
 
@@ -112,12 +114,14 @@ const MESSAGES: Record<"over" | "missing", Record<SiteLang, [string, string, str
     de: ["Diese Khutba ist vorbei.", "Der Link galt nur für diese eine Khutba. Beim nächsten Mal bekommst du in der Moschee einen neuen.", "Was ist Open Khutbah?"],
     en: ["This khutbah is over.", "The link was only for that one khutbah. Next time you will get a new one in the mosque.", "What is Open Khutbah?"],
     tr: ["Bu hutbe sona erdi.", "Bağlantı yalnızca o hutbe içindi. Bir dahaki sefere camide yenisini alırsın.", "Open Khutbah nedir?"],
+    pl: ["Ta chutba już się skończyła.", "Link był tylko do tej jednej chutby. Następnym razem dostaniesz w meczecie nowy.", "Czym jest Open Khutbah?"],
     ar: ["انتهت هذه الخطبة.", "كان الرابط خاصًا بتلك الخطبة فقط، وستحصل في المرة القادمة على رابط جديد في المسجد.", "ما هو Open Khutbah؟"],
   },
   missing: {
     de: ["Diese Adresse gibt es nicht.", "Vielleicht ist ein Buchstabe oder eine Zahl falsch. Bitte prüfe sie noch einmal.", "Zur Startseite"],
     en: ["This address does not exist.", "Maybe one letter or number is wrong. Please check it again.", "Go to the start page"],
     tr: ["Böyle bir adres yok.", "Bir harf ya da rakam yanlış olabilir. Lütfen yeniden kontrol et.", "Ana sayfaya git"],
+    pl: ["Taki adres nie istnieje.", "Może jedna litera lub cyfra jest błędna. Sprawdź adres jeszcze raz.", "Przejdź do strony głównej"],
     ar: ["هذا العنوان غير موجود.", "ربما يوجد حرف أو رقم خاطئ. يُرجى التحقق منه مرة أخرى.", "إلى الصفحة الرئيسية"],
   },
 };
