@@ -173,9 +173,9 @@ a.cta{text-decoration:none}a.cta[href]{cursor:pointer}
 .hcta,.get,.bar .cta{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 22px;border-radius:24px;background:#fff;color:#000;font:600 17px/1 -apple-system,"SF Pro Text",system-ui,Atkinson,sans-serif;letter-spacing:-.02em;white-space:nowrap;transition:opacity .15s,transform .15s}
 .hcta:active,.get:active,.bar .cta:active{opacity:.75;transform:scale(.97)}
 .hcta:not([href]){display:none}
-.snd{display:grid}
-.snd button{grid-area:1/1;visibility:hidden;display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border:0;border-radius:24px;background:none;color:#eef0ea;font:600 16px/1 -apple-system,"SF Pro Text",system-ui,Atkinson,sans-serif;letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
-.row[data-s=play] #play,.row[data-s=mute] #mute,.row[data-s=again] #again{visibility:visible}
+.snd{position:relative}
+.snd button{position:absolute;left:0;top:0;visibility:hidden;display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border:0;border-radius:24px;background:none;color:#eef0ea;font:600 16px/1 -apple-system,"SF Pro Text",system-ui,Atkinson,sans-serif;letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
+.row[data-s=play] #play,.row[data-s=mute] #mute,.row[data-s=again] #again{visibility:visible;position:relative}
 .snd button:active{opacity:.6}
 .copy :focus-visible,.bar :focus-visible,.get:focus-visible{outline:2px solid #30d158;outline-offset:3px}
 @media (max-width:389px){.hcta{padding:0 18px}.snd button{padding:0 8px;gap:7px}.row{column-gap:4px}}
