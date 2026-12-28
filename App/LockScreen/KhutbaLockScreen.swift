@@ -14,15 +14,14 @@ struct KhutbaCard: Widget {
             CardRow(about: context.attributes, state: context.state, unsure: context.isStale)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 18)
-                .activityBackgroundTint(Theme.dynamic(light: 0xF4F7F5, dark: 0x000000).opacity(0.85))
-                .activitySystemActionForegroundColor(Theme.text)
+                .activityBackgroundTint(.black.opacity(0.85))
+                .activitySystemActionForegroundColor(Ink.text)
         } dynamicIsland: { context in
             let running = context.state.running && !context.isStale
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
                     CardRow(about: context.attributes, state: context.state, unsure: context.isStale)
                         .padding(.horizontal, 6)
-                        .environment(\.colorScheme, .dark)   // black in every appearance
                 }
             } compactLeading: {
                 Mark()
@@ -30,18 +29,26 @@ struct KhutbaCard: Widget {
                 if running {
                     Clock(started: context.attributes.started)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.green)
+                        .foregroundStyle(Ink.green)
                         .frame(width: 46)
                 } else {
                     Image(systemName: "pause.fill").foregroundStyle(.white)
                 }
             } minimal: {
                 Image(systemName: running ? "waveform" : "pause.fill")
-                    .foregroundStyle(running ? Color.green : .white)
+                    .foregroundStyle(running ? Ink.green : .white)
             }
-            .keylineTint(.green)
+            .keylineTint(Ink.green)
         }
     }
+}
+
+/// The dark colours of the app (Theme.swift), by day too: the lock screen can
+/// change between light and dark by itself, and the card must stay readable.
+private enum Ink {
+    static let text = Color(red: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF7 / 255)
+    static let quiet = Color(red: 0xA6 / 255, green: 0xA6 / 255, blue: 0xAD / 255)
+    static let green = Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255)
 }
 
 private struct CardRow: View {
@@ -54,16 +61,16 @@ private struct CardRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Circle()
-                .fill(running ? Theme.accent : Theme.tertiary)
+                .fill(running ? Ink.green : Ink.quiet)
                 .frame(width: 10, height: 10)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: unsure ? about.unsureTitle : state.title)
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Theme.text)
+                    .foregroundStyle(Ink.text)
                 Text(verbatim: unsure ? about.unsureDetail : state.detail)
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
+                    .foregroundStyle(Ink.quiet)
             }
             .lineLimit(2)
             .minimumScaleFactor(0.8)
@@ -71,7 +78,7 @@ private struct CardRow: View {
             if running {
                 Clock(started: about.started)
                     .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(Theme.text)
+                    .foregroundStyle(Ink.text)
                     .frame(width: 104)
             }
         }

@@ -76,7 +76,6 @@ targets:
     sources:
       - App/LockScreen
       - App/Sources/KhutbaActivity.swift
-      - App/Sources/Theme.swift
     info:
       path: App/LockScreen-Info.plist
       properties:
