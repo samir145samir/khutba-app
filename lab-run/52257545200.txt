@@ -1,9 +1,0 @@
-klar | A 10-22/0,6 (heute): sentences 136, bad 1.7 (torn 0.3, misheard 0.0, translated 1.3), missing 1,1,1, wait between texts 12.4 / 90 % 23.0 / max 31.8 s, spent 0.044 $
-klar | E 10-15/0,3: sentences 136, bad 2.0 (torn 1.0, misheard 0.0, translated 1.0), missing 1,1,1, wait between texts 11.5 / 90 % 15.1 / max 50.6 s, spent 0.044 $
-klar | G fest 10: sentences 143, bad 4.7 (torn 2.3, misheard 1.3, translated 1.0), missing 0,0,0, wait between texts 9.2 / 90 % 11.1 / max 27.1 s, spent 0.044 $
-halle | A 10-22/0,6 (heute): sentences 139, bad 9.3 (torn 2.7, misheard 2.3, translated 4.3), missing 2,2,1, wait between texts 11.1 / 90 % 17.4 / max 25.2 s, spent 0.094 $
-halle | E 10-15/0,3: sentences 141, bad 10.0 (torn 3.7, misheard 2.0, translated 4.3), missing 1,1,0, wait between texts 10.6 / 90 % 14.9 / max 25.8 s, spent 0.094 $
-halle | G fest 10: sentences 154, bad 6.3 (torn 2.0, misheard 0.0, translated 4.3), missing 2,0,2, wait between texts 9.3 / 90 % 11.5 / max 28.4 s, spent 0.094 $
-schnell | A 10-22/0,6 (heute): sentences 114, bad 0.0 (torn 0.0, misheard 0.0, translated 0.0), missing 0,1,2, wait between texts 17.6 / 90 % 26.1 / max 30.3 s, spent 0.132 $
-schnell | E 10-15/0,3: sentences 121, bad 2.0 (torn 1.7, misheard 0.0, translated 0.3), missing 1,1,1, wait between texts 11.8 / 90 % 15.2 / max 21.6 s, spent 0.132 $
-schnell | G fest 10: sentences 135, bad 2.7 (torn 1.0, misheard 1.7, translated 0.0), missing 1,0,1, wait between texts 9.0 / 90 % 10.4 / max 20.0 s, spent 0.132 $
