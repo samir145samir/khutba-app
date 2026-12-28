@@ -14,9 +14,24 @@ struct MainButton: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(color, in: Capsule())
+            .background { MainButtonShape(color: color) }
             .brightness(configuration.isPressed ? 0.06 : 0)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// Very large text needs several lines; the round ends of a capsule would
+/// then cut into the words.
+private struct MainButtonShape: View {
+    let color: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            RoundedRectangle(cornerRadius: 36, style: .continuous).fill(color)
+        } else {
+            Capsule().fill(color)
+        }
     }
 }
 

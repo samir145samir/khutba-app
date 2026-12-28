@@ -33,6 +33,7 @@ struct LiveView: View {
     @State private var atEnd = true
     @State private var scrolledBack = false
     @State private var heights = RowHeights()
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The text is shown once someone chose to read or record.
     private var showTranscript: Bool { session.following || session.wantsToHost || session.isDemo }
@@ -304,8 +305,11 @@ struct LiveView: View {
             withAnimation(.spring(duration: 0.4)) { askToEnd = true }
         } label: { Text("End khutbah").padding(.horizontal, 16) }
             .buttonStyle(MainButton(color: Theme.end))
-            .fixedSize(horizontal: true, vertical: false)
+            // Very large text wraps: on one line the button would be wider than
+            // a small phone and push the whole screen out at the sides.
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: typeSize.isAccessibilitySize)
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 12)
             .background {
