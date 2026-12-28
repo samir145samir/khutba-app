@@ -114,13 +114,23 @@
     return d;
   }
 
-  /** Everything new from the sentences: simple, and never out of step. */
+  /** What each sentence becomes on the screen. Only new sentences are worked
+   *  out: looking up verses for the whole khutbah takes a TV too long. */
+  var made = { of: [], asm: null, by: null, out: [] };
+  function assembled() {
+    var by = verified() ? index : null, n = made.of.length;
+    if (!made.asm || made.by !== by || n > segs.length || (n && (made.of[0] !== segs[0] || made.of[n - 1] !== segs[n - 1]))) made = { of: [], asm: new KhutbaQuran.Assembler(by), by: by, out: [] };
+    for (var i = made.of.length; i < segs.length; i++) made.out.push(made.asm.add(segs[i]));
+    made.of = segs;
+    return made.out;
+  }
+
   function render() {
-    var asm = new KhutbaQuran.Assembler(verified() ? index : null), items = [];
-    segs.forEach(function (s, i) {
-      asm.add(s).forEach(function (it) { it.fresh = i >= segs.length - batch; items.push(it); });
+    var items = [], end = TV ? shown : segs.length;
+    assembled().slice(0, end).forEach(function (part, i) {
+      part.forEach(function (it) { it.fresh = i >= end - batch; items.push(it); });
     });
-    if (TV) items = items.slice(-8);
+    if (TV) items = items.slice(-Math.max(8, items.filter(function (it) { return it.fresh; }).length));
     else if (items.length) items.forEach(function (it, i) { it.fresh = i === items.length - 1; });
     if (items.length && !items.some(function (it) { return it.fresh; })) items[items.length - 1].fresh = true;
     if (!TV) list.style.minHeight = list.offsetHeight + "px";   // the page keeps its place meanwhile
@@ -136,14 +146,48 @@
    *  is room. 8 % of the height can be read from about ten metres. */
   function fit() {
     var all = [].slice.call(list.children), old = all.filter(function (e) { return !/\bcur\b/.test(e.className); }), room = list.clientHeight;
-    function height() { return all.reduce(function (h, e) { return h + (e.style.display === "none" ? 0 : e.offsetHeight); }, 0); }
+    function height() { return all.reduce(function (h, e) { return h + (e.style.display === "none" ? 0 : e.offsetHeight + 2 * parseFloat(getComputedStyle(e).marginTop)); }, 0); }
     function show(n) { old.forEach(function (e, i) { e.style.display = i >= old.length - n ? "" : "none"; }); }
     var sizes = [8, 7, 6, 5.2, 4.5, 3.8];
     for (var i = 0; i < sizes.length; i++) {
-      list.style.fontSize = sizes[i] + "vh";
+      list.style.fontSize = sizes[i] + "vh"; small = i;
       for (var n = 2; n >= 0; n--) { show(n); if (height() <= room) return; }
     }
+    small = sizes.length;   // does not fit at all
   }
+
+  // MARK: TV: a lot of text at once comes page by page
+  // A fast imam fills the screen several times with one answer. Nobody can
+  // scroll on a TV, so what does not fit in large letters waits for its turn.
+
+  var shown = 0, small = 0, turn = null;   // sentences shown so far, how small the letters are, time until the next page
+  var SMALLEST = 3;                        // 5.2 % of the height
+
+  /** Words to read (Chinese has no spaces: about 0.6 words per sign). */
+  function length(list) {
+    return list.reduce(function (n, s) {
+      var t = s.english || s.arabic || "", signs = (t.match(/[\u4E00-\u9FFF]/g) || []).length;
+      return n + (signs ? signs * 0.6 : t.split(/\s+/).length);
+    }, 0);
+  }
+  function page() {
+    turn = null;
+    while (shown < segs.length && !assembled()[shown].length) shown++;   // a verse already on the screen
+    if (shown >= segs.length) return;
+    shown++; batch = 1; render();
+    while (shown < segs.length && small <= SMALLEST) {
+      shown++; batch++; render();
+      if (small > SMALLEST) { shown--; batch--; render(); break; }
+    }
+    // Verses count with the text on the screen, not with the AI's.
+    // 200 words a minute; faster while more is waiting, so that the TV never
+    // falls far behind the imam.
+    var read = [].map.call(list.querySelectorAll(lang === "ar" ? ".cur .tr, .cur .ayah" : ".cur .tr"), function (e) { return { english: e.textContent }; });
+    var here = Math.max(length(segs.slice(shown - batch, shown)), length(read)), all = here + length(segs.slice(shown));
+    turn = setTimeout(page, Math.max(3, here * Math.max(0.15, Math.min(0.3, 24 / all))) * 1000);
+  }
+  /** Everything counts as shown (just opened, another language, a new khutbah). */
+  function pageEnd() { clearTimeout(turn); turn = null; shown = segs.length; }
 
   function atEnd() { return window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 80; }
   function toEnd(smooth) {
@@ -191,7 +235,7 @@
     if (TV && segs.length) fit();   // a warning takes room
   }
 
-  function clear() { over = false; segs = []; pending = ""; batch = 0; limit = false; badSound = false; stopped = false; removed = false; }
+  function clear() { over = false; segs = []; pageEnd(); pending = ""; batch = 0; limit = false; badSound = false; stopped = false; removed = false; }
 
   // MARK: Connection
 
@@ -202,6 +246,7 @@
     sock.onopen = function () {
       if (ws !== sock) return;
       retry = 1000; opened = true; lost = false;
+      if (document.hidden) away();
       badSound = false;   // if it still is, the server says so right after
       if (first !== lang) sock.send(JSON.stringify({ type: "lang", value: lang }));
       status();
@@ -215,15 +260,21 @@
       else if (m.type === "backlog") {
         // The server forgets a khutbah after a while; here its text stays.
         if (!TV && segs.length && !(m.segments || []).length) { over = true; status(); return; }
-        over = false; segs = m.segments || []; pending = m.pending || ""; batch = 1;
+        var next = m.segments || [], goes = TV && shown && next.length >= shown && next[0].arabic === segs[0].arabic && next[shown - 1].arabic === segs[shown - 1].arabic;
+        over = false; segs = next; pending = m.pending || "";
+        // The same khutbah again (reconnected, another language): the TV goes on
+        // where it was. After a long gap only the last minute of it is left.
+        if (goes) {
+          if (turn) { clearTimeout(turn); turn = null; shown -= batch; }
+          while (length(segs.slice(shown)) > 250) shown++;
+        } else { batch = 1; pageEnd(); }
         since = Date.now() - (m.idleMs || 0);
-        render();
+        if (goes && shown < segs.length) page(); else render();
       } else if (m.type === "segments") {
         if (!m.segments.length) return;
-        // Pieces of one answer arrive together; the TV shows them all large.
         if (over) clear();
-        batch = m.segments.length; segs = segs.concat(m.segments); limit = false; stopped = false;
-        render();
+        segs = segs.concat(m.segments); limit = false; stopped = false;
+        if (!TV) { batch = m.segments.length; render(); } else if (turn) status(); else page();
       } else if (m.type === "pending") {
         pending = m.arabic || "";
         if (!TV) {
@@ -254,6 +305,9 @@
       retry = Math.min(retry * 2, 15000);
     };
   }
+
+  /** Only who looks at the page counts as reading along. */
+  function away() { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "away", value: document.hidden })); }
 
   /** A dead line looks open for minutes. Every 15 s the page asks; if the
    *  question before got no answer, it connects anew. */
@@ -357,7 +411,7 @@
     window.addEventListener("resize", fit);
     if (navigator.wakeLock) { var keep = function () { navigator.wakeLock.request("screen").catch(function () {}); }; keep(); document.addEventListener("visibilitychange", function () { if (!document.hidden) keep(); }); }
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { find(); if (sid && !ws) connect(); else pulse(); } });
+  document.addEventListener("visibilitychange", function () { away(); if (!document.hidden) { find(); if (sid && !ws) connect(); else pulse(); } });
   loadVerses(); render(); connect();
   if (CFG.code) { find(); wait(); }
 })();

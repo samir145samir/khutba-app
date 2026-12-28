@@ -49,8 +49,8 @@ const shownName = (m: Mosque) => (m.sure ? m.name : "");
 
 interface TraceMeta { session: string; code: string; started: number; last: number; n: number }
 
-/** readers: phones whose first khutbah of the day was here. peak: all open
- *  screens at the same time, also browsers and TVs. */
+/** readers: phones whose first khutbah of the day was here. peak: most
+ *  readers at the same time, also in browsers (no TVs, not the recording phone). */
 interface MosqueDay { readers: number; peak: number; audioSec: number; sessions?: number; lang: Counts; ch: Counts; }
 
 const emptyDay = (): DayAgg => ({

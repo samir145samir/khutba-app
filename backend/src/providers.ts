@@ -291,10 +291,15 @@ export async function translate(env: Env, req: TranslateRequest, meter?: Meter):
   const parsed = parseTranslation(content, req);
   // It kept a sentence from the middle and went on after it: that one would
   // come too late, behind the others. Then everything now, in order.
-  if (!req.flush && !isEnd(req.pending, parsed.remainder)) return translate(env, { ...req, flush: true }, meter);
+  // And it may not hold back a whole long piece: a fast imam hardly pauses, and
+  // the next piece only comes after 20 seconds.
+  if (!req.flush && (!isEnd(req.pending, parsed.remainder) || (!parsed.segments.length && req.pending.split(/\s+/).length >= HOLD_WORDS))) return translate(env, { ...req, flush: true }, meter);
   await removeArabicScript(env, model, parsed.segments, meter);
   return parsed;
 }
+
+/** So many words without a finished sentence are translated as they are. */
+const HOLD_WORDS = 40;
 
 /** Is `rest` the end of `text`? A corrected word here and there is fine. */
 export function isEnd(text: string, rest: string): boolean {

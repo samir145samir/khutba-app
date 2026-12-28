@@ -2,8 +2,9 @@ import XCTest
 
 /// The app as somebody gets it from the App Store: freshly installed, nothing
 /// allowed yet. Runs on the Release build, without any launch argument that
-/// changes what the app does.
+/// changes what the app does; only the language of the khutbah is set for the second half.
 final class FirstStartTests: XCTestCase {
+    private let noticesTitle = "Wir melden uns nur, wenn es wichtig ist"
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     private func picture(_ name: String) {
@@ -42,7 +43,40 @@ final class FirstStartTests: XCTestCase {
         picture("4-ready")
         XCTAssertFalse(app.buttons["Nur mitlesen"].exists)
 
+        // One question after the other: the download, then the notifications.
+        let load = app.buttons["Herunterladen"].firstMatch
+        XCTAssertTrue(load.waitForExistence(timeout: 10), "the card about the download did not come first")
+        XCTAssertFalse(app.staticTexts[noticesTitle].exists, "two questions at once")
+        sleep(1)
+        picture("4a-download-card")
+        press(app.buttons["Nicht jetzt"].firstMatch)
+        XCTAssertTrue(app.staticTexts[noticesTitle].waitForExistence(timeout: 10), "the card about notifications did not come")
+        XCTAssertFalse(load.exists, "two questions at once")
+        XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked before our card was read")
+        sleep(1)
+        picture("4b-notices")
+        press(app.buttons["Weiter"].firstMatch)
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Apple's question about notifications did not come")
+        picture("4c-apple-asks-notices")
+        question.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts[noticesTitle].waitForNonExistence(timeout: 5))
+
         // The first khutbah: consent, Apple's question, Do Not Disturb.
+        press(translate)
+        // Arabic needs the speech recognition on the phone: without it the size comes first.
+        XCTAssertTrue(app.staticTexts["Zum Übersetzen einmal laden"].firstMatch.waitForExistence(timeout: 10), "the question about the download did not come")
+        XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked for the microphone before anything was explained")
+        sleep(1)
+        picture("4d-download")
+        press(app.buttons["Nicht jetzt"].firstMatch)
+
+        // A Turkish khutbah needs no download (a test cannot load 473 MB), so the way goes on.
+        app.terminate()
+        app.launchArguments += ["-sourceLang", "tr"]
+        app.launch()
+        XCTAssertTrue(translate.waitForExistence(timeout: 10), "the start screen did not come back")
+        // The card, if it was not answered before.
+        if app.buttons["Herunterladen"].firstMatch.waitForExistence(timeout: 5) { press(app.buttons["Nicht jetzt"].firstMatch); sleep(2) }
         press(translate)
         let agree = app.buttons["Zustimmen und übersetzen"].firstMatch
         XCTAssertTrue(agree.waitForExistence(timeout: 10), "the consent did not come")

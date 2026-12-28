@@ -43,8 +43,12 @@ final class AudioCapture {
         }
     }
 
+    /// Sound really arrives (a restart that brings nothing does not count).
+    var hears: Bool { heard.soundSecondsAgo < 20 }
+
     func start() throws {
         try startInput()
+        heard.sound()
         running = true
         observe()
         watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
@@ -164,7 +168,7 @@ final class AudioCapture {
         let deliver = onSamples
         let heard = heard
         return { buffer in
-            heard.now()
+            heard.sound()
             guard let converter else { return }
             let ratio = out.sampleRate / buffer.format.sampleRate
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
@@ -192,6 +196,9 @@ final class AudioCapture {
 private final class LastHeard: @unchecked Sendable {
     private let lock = NSLock()
     private var at = ProcessInfo.processInfo.systemUptime
+    private var soundAt = ProcessInfo.processInfo.systemUptime
     func now() { lock.lock(); at = ProcessInfo.processInfo.systemUptime; lock.unlock() }
+    func sound() { lock.lock(); at = ProcessInfo.processInfo.systemUptime; soundAt = at; lock.unlock() }
+    var soundSecondsAgo: TimeInterval { lock.lock(); defer { lock.unlock() }; return ProcessInfo.processInfo.systemUptime - soundAt }
     var secondsAgo: TimeInterval { lock.lock(); defer { lock.unlock() }; return ProcessInfo.processInfo.systemUptime - at }
 }
