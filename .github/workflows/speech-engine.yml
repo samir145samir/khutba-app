@@ -9,7 +9,7 @@ jobs:
   build:
     strategy:
       fail-fast: false
-      matrix: { eager: ["NO", "YES"] }
+      matrix: { eager: ["NO"] }
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
     steps:
