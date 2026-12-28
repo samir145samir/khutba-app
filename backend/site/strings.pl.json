@@ -6,14 +6,14 @@
  "h1sub": "Open Khutbah to bezpłatna aplikacja na iPhone’a.",
  "play": "Z dźwiękiem",
  "mute": "Wyłącz dźwięk",
- "end": "Jeden telefon słucha. Cały meczet czyta.",
+ "end": "Jeden telefon słucha.<br>Cały meczet czyta.",
  "endsub": "Bezpłatnie, na zawsze. Bez reklam, bez zakupów.",
  "again": "Obejrzyj ponownie",
  "phoneLabel": "Aplikacja Open Khutbah tłumaczy chutbę na żywo",
  "listening": "Słucham…",
  "tabLive": "Na żywo",
  "tabArchive": "Archiwum",
- "scroll": "Przewiń dalej",
+ "scroll": "Przewiń",
  "s1": "Nic więcej nie trzeba.",
  "p1alt": "Aplikacja pokazuje przykładową chutbę: u góry zdanie po arabsku, pod nim tłumaczenie",
  "p1": "Tłumaczenie na żywo.",
@@ -90,5 +90,6 @@
  "mail": "Pytania? Napisz do nas: ",
  "n3": "Lokalizacji podczas używania aplikacji",
  "foot": "<a href=\"/support?lang=en\">Pomoc (po angielsku)</a><a href=\"/privacy?lang=en\">Prywatność (po angielsku)</a><a href=\"/imprint?lang=en\">Dane wydawcy (po angielsku)</a>",
- "contact": "Kontakt"
+ "contact": "Kontakt",
+ "unmute": "Włącz dźwięk"
 }
