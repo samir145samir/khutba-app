@@ -19,6 +19,7 @@ struct LiveView: View {
     @AppStorage("sourceLang") private var sourceLang = "ar"
     private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
     @ObservedObject private var speech = SpeechModel.shared
+    @ObservedObject private var updates = Updates.shared
     @State private var showCode = false
     @State private var showTextSize = false
     @State private var showReport = false
@@ -219,7 +220,9 @@ struct LiveView: View {
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
             }
+            if updates.banner && !session.isRunning { UpdateBanner().transition(.opacity) }
         }
+        .animation(.easeOut(duration: 0.25), value: updates.banner)
     }
 
     private var readyContent: some View {

@@ -1,6 +1,7 @@
 // App Store Connect for the workflow "TestFlight public": looks, submits the
 // build for Apple's beta review, switches the public link on. No packages.
 //   node asc.mjs status|submit|link|withdraw <build number>
+//   node asc.mjs public   the newest build everyone with the link can load, only its number
 import crypto from "node:crypto";
 import fs from "node:fs";
 const E = process.env, [mode, version] = process.argv.slice(2), BUNDLE = "com.openkhutbah.app", GROUP = "Public test";
@@ -18,6 +19,12 @@ async function api(method, path, data, soft = false) {
 const rel = (type, id) => ({ data: { type, id } });
 
 const app = (await api("GET", `apps?filter[bundleId]=${BUNDLE}`))[0]; if (!app) throw new Error("app not found");
+if (mode === "public") {
+  const open = (await api("GET", `apps/${app.id}/betaGroups?limit=50`)).find((g) => g.attributes.name === GROUP && !g.attributes.isInternalGroup);
+  const list = open ? await api("GET", `builds?filter[app]=${app.id}&filter[betaGroups]=${open.id}&filter[expired]=false&limit=5&sort=-uploadedDate`) : [];
+  for (const b of list) if ((await api("GET", `builds/${b.id}/buildBetaDetail`))?.attributes?.externalBuildState === "IN_BETA_TESTING") { console.log(b.attributes.version); break; }
+  process.exit(0);
+}
 const builds = await api("GET", `builds?filter[app]=${app.id}&limit=10&sort=-uploadedDate`);
 const build = builds.find((b) => b.attributes.version === version);
 for (const b of builds) console.log(`build ${b.attributes.version}: ${b.attributes.processingState}, expired ${b.attributes.expired}`);

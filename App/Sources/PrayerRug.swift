@@ -9,6 +9,8 @@ struct PrayerRug: View {
     var fades = false
     /// The phone rings instead of loading: no beads (NoticesCard).
     var bell = false
+    /// A new version of the app: an arrow up, no beads (UpdateScreen).
+    var update = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
 
@@ -25,7 +27,7 @@ struct PrayerRug: View {
                 Self.place(&g, in: size)
                 drawRugs(g)
             }
-            if bell {
+            if bell || update {
                 Canvas { g, size in
                     var g = g
                     Self.place(&g, in: size)
@@ -149,7 +151,10 @@ struct PrayerRug: View {
         g.stroke(body, with: .color(Color(white: 0.56)), lineWidth: 1.8)
         if bell { drawBell(g); return }
         let sign = Path {
-            if loaded == 1 {
+            if update {
+                $0.move(to: CGPoint(x: 0, y: 14)); $0.addLine(to: CGPoint(x: 0, y: -14))
+                $0.addLines([CGPoint(x: -9, y: -5), CGPoint(x: 0, y: -14), CGPoint(x: 9, y: -5)])
+            } else if loaded == 1 {
                 $0.addLines([CGPoint(x: -9, y: 0), CGPoint(x: -3, y: 7), CGPoint(x: 9, y: -7)])
             } else {
                 $0.move(to: CGPoint(x: 0, y: -17)); $0.addLine(to: CGPoint(x: 0, y: 5))

@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
 import { notify, sendHeld, dashboardURL, type Note } from "./notify";
 import { localDay, NEW_UNTIL } from "./days";
+import { HINTS, hintFor, validBuild, type Release } from "./updates";
 
 /**
  * Knows where live khutbahs are happening. A phone that reads sends only a
@@ -96,6 +97,9 @@ export class Directory extends DurableObject<Env> {
     if (action === "report" && request.method === "POST") return this.report(await request.json().catch(() => null), request.headers);
     if (action === "report-done" && request.method === "POST") return this.reportDone(await request.json().catch(() => null));
     if (action === "held") { await sendHeld(this.env, this.ctx.storage); return json({ ok: true }); }
+    if (action === "release" && request.method === "POST") return this.addRelease(await request.json().catch(() => null));
+    if (action === "update" && request.method === "POST") return this.setHint(await request.json().catch(() => null));
+    if (action === "app") return json(hintFor(Number(url.searchParams.get("build")), await this.releases()));
     if (action === "guard") return json(await this.guard());
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") return this.code(url.searchParams);
@@ -213,6 +217,7 @@ export class Directory extends DurableObject<Env> {
     return {
       stopped: await this.stopped(),
       everyDay: !(await this.fridaysOnly()),
+      releases: (await this.releases()).slice(0, 5),
       running: running.map((e) => ({ session: e.id, mosque: e.name ?? "", live: e.live, listeners: e.listeners, since: e.created })),
       reports: [...(await this.ctx.storage.list<Report>({ prefix: "rep:" }))].reverse().map(([id, r]) => ({ id, ...r, running: running.some((e) => e.id === r.session) })),
     };
@@ -224,6 +229,29 @@ export class Directory extends DurableObject<Env> {
     const old = [...[...reports].filter(([, r]) => Date.now() - r.at > KEEP_MS), ...[...bans].filter(([, t]) => Date.now() - t > KEEP_MS)].map(([k]) => k);
     for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
     return reports.size + bans.size > old.length;
+  }
+
+  // MARK: Versions of the app (updates.ts)
+
+  /** Newest first. */
+  private async releases(): Promise<Release[]> {
+    return [...(await this.ctx.storage.list<Release>({ prefix: "rel:" })).values()].sort((a, b) => b.build - a.build);
+  }
+
+  /** A version everyone can load now (.github/workflows/app-versions.yml). Known ones keep the owner's choice. */
+  private async addRelease(b: any): Promise<Response> {
+    if (!validBuild(b?.build)) return json({ error: "bad build" }, 400);
+    const key = `rel:${b.build}`;
+    if (!(await this.ctx.storage.get(key))) await this.ctx.storage.put(key, { build: b.build, since: Date.now(), hint: "none" } satisfies Release);
+    return json({ ok: true });
+  }
+
+  private async setHint(b: any): Promise<Response> {
+    if (!validBuild(b?.build) || !HINTS.includes(b?.hint)) return json({ error: "bad choice" }, 400);
+    const key = `rel:${b.build}`, r = await this.ctx.storage.get<Release>(key);
+    if (!r) return json({ error: "unknown version" }, 404);
+    await this.ctx.storage.put(key, { ...r, hint: b.hint });
+    return json(await this.guard());
   }
 
   private async wakeIn(ms: number) {
