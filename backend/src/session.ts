@@ -608,6 +608,8 @@ export class Session extends DurableObject<Env> {
   }
 
   private pieces = 0;
+  /** The last request to the AI failed and is being tried once more. */
+  private again = false;
   private noControl = 0;
 
   /** Compares with a second recognizer, after the answer went out. On hopeless
@@ -719,13 +721,20 @@ export class Session extends DurableObject<Env> {
     let res;
     try {
       res = call ? { segments: call as Segment[], remainder: "" } : await translate(this.env, { pending: piece, context, target: "en", flush, source: src, also }, meter);
-      st.refused = 0;
+      st.refused = 0; this.again = false;
     } catch (e) {
       // Outages are tried again without end. But when the AI answers and
       // cannot handle this very text, it must not hold up the rest forever.
-      if (!/^Error: (chat 4(00|13|22):|translation was not valid JSON)/.test(String(e))) throw e;
+      if (!/^Error: (chat 4(00|13|22):|translation was not valid JSON)/.test(String(e))) {
+        // Once more right away: the next piece, which would try again, only
+        // comes after 20 seconds. Not after a timeout, that took long enough.
+        if (this.again || /Timeout/.test(String(e))) { this.again = false; throw e; }
+        this.again = true;
+        await new Promise((r) => setTimeout(r, this.ms("AI_RETRY_MS", 1_000)));
+        return true;
+      }
       st.refused = (st.refused ?? 0) + 1;
-      if (st.refused < 3) { await this.save(st); throw e; }
+      if (st.refused < 3) { await this.save(st); return true; }
       st.refused = 0;
       await this.count("error", { what: "empty" });
       res = { segments: [{ arabic: piece, english: "…", isQuran: false }], remainder: "" };

@@ -130,7 +130,7 @@
     assembled().slice(0, end).forEach(function (part, i) {
       part.forEach(function (it) { it.fresh = i >= end - batch; items.push(it); });
     });
-    if (TV) items = items.slice(-8);
+    if (TV) items = items.slice(-Math.max(8, items.filter(function (it) { return it.fresh; }).length));
     else if (items.length) items.forEach(function (it, i) { it.fresh = i === items.length - 1; });
     if (items.length && !items.some(function (it) { return it.fresh; })) items[items.length - 1].fresh = true;
     if (!TV) list.style.minHeight = list.offsetHeight + "px";   // the page keeps its place meanwhile
@@ -146,7 +146,7 @@
    *  is room. 8 % of the height can be read from about ten metres. */
   function fit() {
     var all = [].slice.call(list.children), old = all.filter(function (e) { return !/\bcur\b/.test(e.className); }), room = list.clientHeight;
-    function height() { return all.reduce(function (h, e) { return h + (e.style.display === "none" ? 0 : e.offsetHeight); }, 0); }
+    function height() { return all.reduce(function (h, e) { return h + (e.style.display === "none" ? 0 : e.offsetHeight + 2 * parseFloat(getComputedStyle(e).marginTop)); }, 0); }
     function show(n) { old.forEach(function (e, i) { e.style.display = i >= old.length - n ? "" : "none"; }); }
     var sizes = [8, 7, 6, 5.2, 4.5, 3.8];
     for (var i = 0; i < sizes.length; i++) {
@@ -172,16 +172,19 @@
   }
   function page() {
     turn = null;
+    while (shown < segs.length && !assembled()[shown].length) shown++;   // a verse already on the screen
     if (shown >= segs.length) return;
     shown++; batch = 1; render();
     while (shown < segs.length && small <= SMALLEST) {
       shown++; batch++; render();
       if (small > SMALLEST) { shown--; batch--; render(); break; }
     }
+    // Verses count with the text on the screen, not with the AI's.
     // 200 words a minute; faster while more is waiting, so that the TV never
     // falls far behind the imam.
-    var here = length(segs.slice(shown - batch, shown)), all = here + length(segs.slice(shown));
-    turn = setTimeout(page, Math.max(3, here * Math.max(0.15, Math.min(0.3, 20 / all))) * 1000);
+    var read = [].map.call(list.querySelectorAll(lang === "ar" ? ".cur .tr, .cur .ayah" : ".cur .tr"), function (e) { return { english: e.textContent }; });
+    var here = Math.max(length(segs.slice(shown - batch, shown)), length(read)), all = here + length(segs.slice(shown));
+    turn = setTimeout(page, Math.max(3, here * Math.max(0.15, Math.min(0.3, 24 / all))) * 1000);
   }
   /** Everything counts as shown (just opened, another language, a new khutbah). */
   function pageEnd() { clearTimeout(turn); turn = null; shown = segs.length; }
@@ -256,9 +259,16 @@
       else if (m.type === "backlog") {
         // The server forgets a khutbah after a while; here its text stays.
         if (!TV && segs.length && !(m.segments || []).length) { over = true; status(); return; }
-        over = false; segs = m.segments || []; pending = m.pending || ""; batch = 1; pageEnd();
+        var next = m.segments || [], goes = TV && shown && next.length >= shown && next[0].arabic === segs[0].arabic && next[shown - 1].arabic === segs[shown - 1].arabic;
+        over = false; segs = next; pending = m.pending || "";
+        // The same khutbah again (reconnected, another language): the TV goes on
+        // where it was. After a long gap only the last minute of it is left.
+        if (goes) {
+          if (turn) { clearTimeout(turn); turn = null; shown -= batch; }
+          while (length(segs.slice(shown)) > 250) shown++;
+        } else { batch = 1; pageEnd(); }
         since = Date.now() - (m.idleMs || 0);
-        render();
+        if (goes && shown < segs.length) page(); else render();
       } else if (m.type === "segments") {
         if (!m.segments.length) return;
         if (over) clear();
