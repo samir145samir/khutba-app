@@ -40,8 +40,8 @@ async function live(target, also) {
   return segs;
 }
 try {
-  const pl = await live("pl"); await live("de", "pl");
-  console.log("\n=== afterwards, eight at a time"); for (const t of await metered((m) => translateBatch(env, pl.slice(0, 8), "pl", m))) console.log(" ", t);
-  console.log("\n=== summary\n", JSON.stringify(await metered((m) => summarize(env, pl, "pl", m)), null, 1));
+  const said = await live("en", "pl");
+  console.log("\n=== afterwards, eight at a time"); for (let i = 0; i < said.length; i += 8) for (const t of await metered((m) => translateBatch(env, said.slice(i, i + 8), "pl", m))) console.log(" ", t);
+  for (let i = 0; i < 3; i++) console.log("\n=== summary\n", JSON.stringify(await metered((m) => summarize(env, said, "pl", m)), null, 1));
 } catch (e) { console.log("STOPPED:", String(e.message).slice(0, 200)); process.exitCode = 1; }
 finally { console.log(`spent ${spent.toFixed(4)} $ of ${LIMIT} $`); }

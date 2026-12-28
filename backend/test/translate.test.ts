@@ -35,6 +35,7 @@ test("the second language only when asked for", async () => {
   assert.equal((await withAI(ai, () => translate(env, { ...req, also: "de" })))[0].segments[0].other, "der");
   assert.equal((await withAI(ai, () => translate(env, req)))[0].segments[0].other, undefined);
   assert.ok(!systemPrompt("en").includes('"other"')); assert.ok(systemPrompt("en", "ar", "de").includes("natural German"));
+  assert.ok(systemPrompt("en", "ar", "pl").includes("bogobojność")); assert.ok(!systemPrompt("en", "ar", "de").includes("bogobojność"));
 });
 test("what is left over must be the end, otherwise everything comes in order", async () => {
   assert.ok(isEnd("ا ب ج د ه", "د ه")); assert.ok(isEnd("ا ب", "")); assert.ok(isEnd("وأما النفس اللوامة، فهي", "وأما النفس اللوامة فهي"));
