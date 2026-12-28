@@ -13,6 +13,8 @@ final class LocalSpeech: @unchecked Sendable {
         let text: String
         let sure: Float
         let tokens: Int
+        /// Seconds of work, without loading the model or waiting for it.
+        let took: TimeInterval
     }
 
     private let queue = DispatchQueue(label: "khutba.speech", qos: .userInitiated)
@@ -72,10 +74,11 @@ final class LocalSpeech: @unchecked Sendable {
         var out = [CChar](repeating: 0, count: 8192)
         var sure: Float = 0
         var tokens: Int32 = 0
+        let start = ProcessInfo.processInfo.systemUptime
         let result = ks_transcribe(engine, samples, Int32(samples.count), "ar", &out, Int32(out.count), &sure, &tokens)
         guard result == 0 else { return nil }
         let text = out.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-        return Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens))
+        return Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens), took: ProcessInfo.processInfo.systemUptime - start)
     }
 }
 
@@ -120,6 +123,8 @@ final class PhoneWriter {
     }
     /// The words of an unfinished piece so far, and of a finished one.
     var onEarly: ((String) -> Void)?
+    /// For the test run: seconds of sound and of work.
+    var onEarlyTook: ((Double, Double) -> Void)?
     var onWritten: ((String) -> Void)?
     /// Pieces that are done with; tells which piece early words belong to.
     private var finished = 0
@@ -199,12 +204,14 @@ final class PhoneWriter {
               UIApplication.shared.applicationState == .active else { return }
         hearsEarly = true
         Task {
-            let begun = now, seconds = Double(sound.count) / 16_000
+            let seconds = Double(sound.count) / 16_000
             let heard = await LocalSpeech.shared.transcribe(sound)
             hearsEarly = false
+            guard let heard else { return }
             // The finished piece waits for this: a slow phone does without.
-            if now - begun > max(3, seconds * 0.4) { noEarly = true }
-            guard let heard, piece == finished, endedAt == nil, heard.text.split(separator: " ").count > 1,
+            if heard.took > max(3, seconds * 0.4) { noEarly = true }
+            onEarlyTook?(seconds, heard.took)
+            guard piece == finished, endedAt == nil, heard.text.split(separator: " ").count > 1,
                   SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: seconds) == .good else { return }
             onEarly?(heard.text)
         }

@@ -106,6 +106,7 @@ function checkTestRun() {
   const count = {}; for (const [, step] of steps) count[step] = (count[step] ?? 0) + 1;
   console.log(`test run: ${seconds} s of sound, steps ${JSON.stringify(count)}`);
   check(seconds > 55 && seconds < 75, `test run: ${seconds} s of sound instead of 60`);
+  check(count.early >= 2, "test run: hardly any early words");
   for (const step of ["start", "level", "cut", "written", "sent", "shown"]) check(count[step], `test run: no "${step}" in the log`);
   check(steps.every(([t, , d]) => t >= 0 && d !== "{}" && JSON.parse(d)), "test run: a line of the log is broken");
 }
