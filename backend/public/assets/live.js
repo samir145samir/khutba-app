@@ -114,11 +114,21 @@
     return d;
   }
 
-  /** Everything new from the sentences: simple, and never out of step. */
+  /** What each sentence becomes on the screen. Only new sentences are worked
+   *  out: looking up verses for the whole khutbah takes a TV too long. */
+  var made = { of: [], asm: null, by: null, out: [] };
+  function assembled() {
+    var by = verified() ? index : null, n = made.of.length;
+    if (!made.asm || made.by !== by || n > segs.length || (n && (made.of[0] !== segs[0] || made.of[n - 1] !== segs[n - 1]))) made = { of: [], asm: new KhutbaQuran.Assembler(by), by: by, out: [] };
+    for (var i = made.of.length; i < segs.length; i++) made.out.push(made.asm.add(segs[i]));
+    made.of = segs;
+    return made.out;
+  }
+
   function render() {
-    var asm = new KhutbaQuran.Assembler(verified() ? index : null), items = [];
-    segs.forEach(function (s, i) {
-      asm.add(s).forEach(function (it) { it.fresh = i >= segs.length - batch; items.push(it); });
+    var items = [], end = TV ? shown : segs.length;
+    assembled().slice(0, end).forEach(function (part, i) {
+      part.forEach(function (it) { it.fresh = i >= end - batch; items.push(it); });
     });
     if (TV) items = items.slice(-8);
     else if (items.length) items.forEach(function (it, i) { it.fresh = i === items.length - 1; });
@@ -140,10 +150,41 @@
     function show(n) { old.forEach(function (e, i) { e.style.display = i >= old.length - n ? "" : "none"; }); }
     var sizes = [8, 7, 6, 5.2, 4.5, 3.8];
     for (var i = 0; i < sizes.length; i++) {
-      list.style.fontSize = sizes[i] + "vh";
+      list.style.fontSize = sizes[i] + "vh"; small = i;
       for (var n = 2; n >= 0; n--) { show(n); if (height() <= room) return; }
     }
+    small = sizes.length;   // does not fit at all
   }
+
+  // MARK: TV: a lot of text at once comes page by page
+  // A fast imam fills the screen several times with one answer. Nobody can
+  // scroll on a TV, so what does not fit in large letters waits for its turn.
+
+  var shown = 0, small = 0, turn = null;   // sentences shown so far, how small the letters are, time until the next page
+  var SMALLEST = 3;                        // 5.2 % of the height
+
+  /** Words to read (Chinese has no spaces: about 0.6 words per sign). */
+  function length(list) {
+    return list.reduce(function (n, s) {
+      var t = s.english || s.arabic || "", signs = (t.match(/[\u4E00-\u9FFF]/g) || []).length;
+      return n + (signs ? signs * 0.6 : t.split(/\s+/).length);
+    }, 0);
+  }
+  function page() {
+    turn = null;
+    if (shown >= segs.length) return;
+    shown++; batch = 1; render();
+    while (shown < segs.length && small <= SMALLEST) {
+      shown++; batch++; render();
+      if (small > SMALLEST) { shown--; batch--; render(); break; }
+    }
+    // 200 words a minute; faster while more is waiting, so that the TV never
+    // falls far behind the imam.
+    var here = length(segs.slice(shown - batch, shown)), all = here + length(segs.slice(shown));
+    turn = setTimeout(page, Math.max(3, here * Math.max(0.15, Math.min(0.3, 20 / all))) * 1000);
+  }
+  /** Everything counts as shown (just opened, another language, a new khutbah). */
+  function pageEnd() { clearTimeout(turn); turn = null; shown = segs.length; }
 
   function atEnd() { return window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 80; }
   function toEnd(smooth) {
@@ -191,7 +232,7 @@
     if (TV && segs.length) fit();   // a warning takes room
   }
 
-  function clear() { over = false; segs = []; pending = ""; batch = 0; limit = false; badSound = false; stopped = false; removed = false; }
+  function clear() { over = false; segs = []; pageEnd(); pending = ""; batch = 0; limit = false; badSound = false; stopped = false; removed = false; }
 
   // MARK: Connection
 
@@ -215,15 +256,14 @@
       else if (m.type === "backlog") {
         // The server forgets a khutbah after a while; here its text stays.
         if (!TV && segs.length && !(m.segments || []).length) { over = true; status(); return; }
-        over = false; segs = m.segments || []; pending = m.pending || ""; batch = 1;
+        over = false; segs = m.segments || []; pending = m.pending || ""; batch = 1; pageEnd();
         since = Date.now() - (m.idleMs || 0);
         render();
       } else if (m.type === "segments") {
         if (!m.segments.length) return;
-        // Pieces of one answer arrive together; the TV shows them all large.
         if (over) clear();
-        batch = m.segments.length; segs = segs.concat(m.segments); limit = false; stopped = false;
-        render();
+        segs = segs.concat(m.segments); limit = false; stopped = false;
+        if (!TV) { batch = m.segments.length; render(); } else if (turn) status(); else page();
       } else if (m.type === "pending") {
         pending = m.arabic || "";
         if (!TV) {
