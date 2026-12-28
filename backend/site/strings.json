@@ -19,15 +19,10 @@
   "The Friday sermon, live in your language.",
   "Cuma hutbesi, canlı olarak kendi dilinde."
  ],
- "descr": [
+ "h1sub": [
   "Open Khutbah ist eine kostenlose App für dein iPhone.",
   "Open Khutbah is a free app for your iPhone.",
   "Open Khutbah, iPhone için ücretsiz bir uygulama."
- ],
- "h1sub": [
-  "Open Khutbah. Kostenlos für dein iPhone.",
-  "Open Khutbah. Free for your iPhone.",
-  "Open Khutbah. iPhone için ücretsiz."
  ],
  "play": [
   "Mit Ton",
@@ -39,20 +34,10 @@
   "Sound off",
   "Sesi kapat"
  ],
- "unmute": [
-  "Ton an",
-  "Sound on",
-  "Sesi aç"
- ],
- "end1": [
-  "Ein Handy hört zu.",
-  "One phone listens.",
-  "Bir telefon dinler."
- ],
- "end2": [
-  "Alle lesen mit.",
-  "Everyone reads along.",
-  "Herkes okur."
+ "end": [
+  "Ein Handy hört zu.<br>Alle in der Moschee lesen mit.",
+  "One phone listens.<br>Everyone in the mosque reads along.",
+  "Bir telefon dinler.<br>Camideki herkes okur."
  ],
  "endsub": [
   "Kostenlos, für immer. Keine Werbung, keine Käufe.",
@@ -60,8 +45,8 @@
   "Sonsuza dek ücretsiz. Reklam yok, satın alma yok."
  ],
  "again": [
-  "Nochmal",
-  "Replay",
+  "Nochmal ansehen",
+  "Watch again",
   "Tekrar izle"
  ],
  "phoneLabel": [
@@ -83,6 +68,11 @@
   "Archiv",
   "Archive",
   "Arşiv"
+ ],
+ "scroll": [
+  "Weiter scrollen",
+  "Scroll on",
+  "Aşağı kaydır"
  ],
  "s1": [
   "Mehr braucht es nicht.",
@@ -154,10 +144,15 @@
   "A beta can still have bugs. On Android you read along in the browser, with the QR code on the mosque’s TV.",
   "Beta sürümünde hâlâ hatalar olabilir. Android’de camideki televizyonda görünen QR kodla tarayıcıdan okuyabilirsin."
  ],
+ "beta3": [
+  "Beta laden für",
+  "Get the beta for",
+  "Beta sürümü"
+ ],
  "beta4": [
-  "Beta für iPhone laden",
-  "Get the iPhone beta",
-  "iPhone betasını indir"
+  "iPhone",
+  "iPhone",
+  "iPhone için"
  ],
  "locH": [
   "Warum wir deinen Standort brauchen.",
@@ -463,5 +458,10 @@
   "Kontakt",
   "Contact",
   "İletişim"
+ ],
+ "unmute": [
+  "Ton an",
+  "Sound on",
+  "Sesi aç"
  ]
 }
