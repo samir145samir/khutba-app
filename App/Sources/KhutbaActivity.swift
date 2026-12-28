@@ -1,4 +1,5 @@
 import ActivityKit
+import Foundation
 
 /// What the card on the lock screen shows. The app writes it, the extension in
 /// App/LockScreen draws it. The texts come from the app, in the app's language.

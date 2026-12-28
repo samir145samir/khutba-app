@@ -66,7 +66,8 @@ final class LockCard {
         guard let card, state != shown || Date().timeIntervalSince(renewed) > Self.renewal else { return }
         shown = state
         renewed = Date()
-        inOrder { await card.update(Self.content(state)) }
+        let content = Self.content(state)
+        inOrder { await card.update(content) }
     }
 
     func end() {
