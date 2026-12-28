@@ -67,8 +67,19 @@ final class NoticeTests: XCTestCase {
             place = friday.frame
         }
         friday.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: friday)
-        let result = XCTWaiter().wait(for: [off], timeout: 8)
+        func goesOff(_ seconds: TimeInterval) -> XCTWaiter.Result {
+            let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: friday)
+            return XCTWaiter().wait(for: [off], timeout: seconds)
+        }
+        var result = goesOff(4)
+        if result != .completed {
+            // The simulator sometimes loses a tap (by hand 8 of 8 worked). One more, no third,
+            // and the picture and the log show that it was needed.
+            picture("settings-first-tap-lost")
+            print("NoticeTests: the first tap on the switch was lost, tapping once more")
+            friday.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            result = goesOff(8)
+        }
         picture("settings-friday-off")
         XCTAssertEqual(result, .completed, "the switch for Fridays did not go off")
         XCTAssertEqual(stopped.value as? String, "1", "one switch must not move the other")
