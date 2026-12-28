@@ -155,10 +155,13 @@ struct LiveView: View {
                     .onTapGesture { close() }
                     .accessibilityHidden(true)
                 Group {
+                    // Very large text scrolls.
                     if askToEnd {
-                        EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
+                        ViewThatFits(in: .vertical) {
+                            endCard
+                            ScrollView { endCard }
+                        }
                     } else {
-                        // Very large text scrolls.
                         ViewThatFits(in: .vertical) {
                             QuietCard(close: close)
                             ScrollView { QuietCard(close: close) }
@@ -169,6 +172,10 @@ struct LiveView: View {
             }
             .transition(.opacity)
         }
+    }
+
+    private var endCard: some View {
+        EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
     }
 
     private func close() { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false } }
