@@ -38,7 +38,9 @@ struct SettingsView: View {
                         privacy
                         support
                         about
+                        #if !STORE   // also when it was switched on in a build of our own
                         if showTests { tests }
+                        #endif
                     }
                     .listRowBackground(Theme.card)
                     .listRowSeparatorTint(Theme.hairline)
