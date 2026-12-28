@@ -61,8 +61,6 @@ struct LiveView: View {
         .animation(.spring(duration: 0.6), value: showTranscript)
         .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
         .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
-        // VoiceOver stays on the card, also when the card scrolls.
-        .accessibilityHidden(cardOpen)
         .overlay { cards }
         .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
         .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
@@ -174,6 +172,10 @@ struct LiveView: View {
                 }
                 .transition(.move(edge: .bottom))
             }
+            // VoiceOver stays on the card. Said here too, because a card's own
+            // trait does not reach out of a scroll view.
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
             .transition(.opacity)
         }
     }

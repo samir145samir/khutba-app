@@ -329,13 +329,22 @@ struct QuietCard: View {
     }
 
     private func step(_ n: Int, _ text: LocalizedStringKey, active: Bool) -> some View {
+        // The bold line may need more room. It is always kept free, so the
+        // button below does not move while someone wants to tap it.
+        ZStack(alignment: .topLeading) {
+            stepLine(n, text).fontWeight(.bold).hidden()
+            stepLine(n, text).fontWeight(active ? .bold : .regular)
+        }
+        .font(.body)
+        .foregroundStyle(Theme.text)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func stepLine(_ n: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(verbatim: "\(n)").monospacedDigit()
             Text(text)
         }
-        .font(.body.weight(active ? .bold : .regular))
-        .foregroundStyle(Theme.text)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
