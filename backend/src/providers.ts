@@ -60,7 +60,7 @@ export const languageName = (code: string) => LANGUAGE_NAMES[code] ?? "English";
 
 /** What the model gets wrong in one language, as a sentence for the prompts. */
 const HINTS: Record<string, string> = {
-  pl: ` Decline Islamic words as in Polish grammar (Allah, Allaha, Allahowi, "O Allahu"; zakat, zakatu; never "do Allah"), and write "bogobojność" for taqwa.`,
+  pl: ` Decline Islamic words as in Polish grammar (Allah, Allaha, Allahowi; zakat, zakatu; never "do Allah"), begin a prayer that says "اللهم" with "O Allahu,", and write "bogobojność" for taqwa.`,
 };
 const hint = (code?: string) => HINTS[code ?? ""] ?? "";
 
