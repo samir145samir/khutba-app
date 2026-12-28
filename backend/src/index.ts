@@ -29,11 +29,11 @@ export { Directory } from "./directory";
 export { Stats } from "./stats";
 import { livePage, messagePage, siteLang, LANGS } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
-import { lab, labKeyOk } from "./lab";
+import { reason } from "./faults";
 import { notify, berlinHour, dashboardURL } from "./notify";
 import { onTelegram } from "./telegram";
 import { careData } from "./care";
-import { imprintPage, privacyPage, sourcesPage, supportPage } from "./legal";
+import { imprintPage, privacyPage, sourcesPage, supportPage, termsPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
 function withPlace(request: Request, zone?: string): Request {
@@ -91,6 +91,11 @@ const SAFE = {
   "referrer-policy": "strict-origin-when-cross-origin",
 };
 
+/** Notes a fault for the owner (faults.ts); never in the way of an answer. */
+async function logFault(env: Env, what: string, e: unknown): Promise<void> {
+  try { await env.STATS?.get(env.STATS.idFromName("global")).fetch("https://stats/fault", { method: "POST", body: JSON.stringify({ what, why: reason(e) }) }); } catch { /* storage itself is what is broken */ }
+}
+
 /** Every 15 minutes: do storage and the AI key really work? Costs
  *  nothing (asks only for the names of the models). */
 async function selfCheck(env: Env): Promise<void> {
@@ -131,8 +136,6 @@ async function ownerData(stats: any, directory: any): Promise<any> {
 async function route(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, version: (env as any).VERSION ?? "" });
-    const labPath = url.pathname.match(/^\/v1\/lab\/(stt|translate|notify|ping|chat)$/);
-    if (labPath) return lab(request, env as any, labPath[1]);
     const stats = env.STATS?.get(env.STATS.idFromName("global"));
     const directory = env.DIRECTORY?.get(env.DIRECTORY.idFromName("global"));
 
@@ -145,7 +148,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
 
     // Guessing passwords is slow.
-    if (/^\/v1\/(admin|care|trace|lab)\b/.test(url.pathname) && env.RATE_LIMITER) {
+    if (/^\/v1\/(admin|care|trace)\b/.test(url.pathname) && env.RATE_LIMITER) {
       const { success } = await env.RATE_LIMITER.limit({ key: "key:" + (request.headers.get("cf-connecting-ip") ?? "x") });
       if (!success) return json({ error: "rate limited" }, 429);
     }
@@ -162,6 +165,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (url.pathname === "/stats") return publicPage();
       if (/^\/(privacy|datenschutz)\/?$/.test(url.pathname)) return privacyPage(request, env);
       if (/^\/(impressum|imprint)\/?$/.test(url.pathname)) return imprintPage(request, env);
+      if (/^\/(terms|nutzungsbedingungen)\/?$/.test(url.pathname)) return termsPage(request);
       if (/^\/(support|hilfe)\/?$/.test(url.pathname)) return supportPage(request);
       if (/^\/(sources|quellen)\/?$/.test(url.pathname)) return sourcesPage(request);
       // The code on the mosque's TV -> its khutbah (for people without location).
@@ -177,9 +181,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (tp) return testPage(tp[1]);
       const tj = url.pathname.match(/^\/v1\/trace\/([A-Za-z0-9-]{6,64})$/);
       if (tj && stats) {
-        const adminOk = !!env.ADMIN_KEY && sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY);
-        const labOk = await labKeyOk(request);
-        if (!adminOk && !labOk) return json({ error: "unauthorized" }, env.ADMIN_KEY ? 401 : 503);
+        if (!env.ADMIN_KEY || !sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, env.ADMIN_KEY ? 401 : 503);
         return stats.fetch(`https://stats/trace-get?code=${tj[1]}`);
       }
       const mp = url.pathname.match(/^\/m\/([a-f0-9]{10})$/);
@@ -312,7 +314,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         const out = await summarize(env, segs, LANGS.some((l) => l[0] === body?.lang) ? body!.lang! : "en", m);
         if (dir) await dir.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, ip, pot: "summary" }) });
         return json(out);
-      } catch { return json({ error: "summary failed" }, 502); }
+      } catch (e) { await logFault(env, "summary", e); return json({ error: "summary failed" }, 502); }
     }
 
     const m = url.pathname.match(SESSION_PATH);
@@ -331,7 +333,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       const fwd = withPlace(request, (env as any).TEST_ZONE);
       fwd.headers.set("x-session-id", m[1]);
       return await stub.fetch(fwd);
-    } catch {
+    } catch (e) {
+      await logFault(env, "server", e);
       return json({ error: "server error" }, 502);
     }
 }

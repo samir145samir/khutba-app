@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
 import { distanceMeters, JOIN_RADIUS_M } from "./directory";
 import { notify, sendHeld, dashboardURL } from "./notify";
+import { addFault, keepFaults, type Fault } from "./faults";
 
 /** Counted under errors, but nothing is broken. */
 const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok", "unclear_sound"]);
@@ -97,6 +98,7 @@ export class Stats extends DurableObject<Env> {
       case "host": return this.host(body);
       case "audio": return this.audio(body);
       case "error": return this.error(body);
+      case "fault": await this.fault(clean((body as any)?.what, 20) || "other", (body as any)?.why); return json({ ok: true });
       case "public": return json(await this.publicStats());
       case "admin": return json(await this.admin());
       case "mosque": return json(await this.mosqueReport(url.searchParams.get("id") ?? ""));
@@ -343,6 +345,7 @@ export class Stats extends DurableObject<Env> {
   private async error(b: any): Promise<Response> {
     const what = clean(b?.what, 20) || "other";
     await this.day((a) => bump(a.err, what));
+    if (what === "stt_fallback" || !NO_FAULT.has(what)) await this.fault(what, b?.why);
     if (what === "control_off") {
       await notify(this.env, this.ctx.storage, {
         key: `control_off:${dayKey()}`, cooldownMin: Infinity, priority: 4, tags: ["warning"],
@@ -376,6 +379,12 @@ export class Stats extends DurableObject<Env> {
       });
     }
     return json({ ok: true });
+  }
+
+  /** The error log: time, what, a short code for why (faults.ts). */
+  private async fault(what: string, why: unknown) {
+    await this.ctx.storage.put("faults", addFault((await this.ctx.storage.get<Fault[]>("faults")) ?? [], what, why));
+    await this.scheduleCleanup();
   }
 
   /** Readers this week passing 10, 50, 100 ... : one message per milestone. */
@@ -418,6 +427,8 @@ export class Stats extends DurableObject<Env> {
         if (batch.size < 500) break;
       }
     }
+    const faults = await this.ctx.storage.get<Fault[]>("faults");
+    if (faults?.length) await this.ctx.storage.put("faults", keepFaults(faults, now));
     // Session -> mosque links are only needed for a few weeks.
     const links = await this.ctx.storage.list<{ t: number }>({ prefix: "sm:" });
     const oldLinks = [...links].filter(([, v]) => now - v.t > 60 * 86_400_000).map(([k]) => k);
@@ -629,6 +640,7 @@ export class Stats extends DurableObject<Env> {
       weeks, months,
       mosques: shown.map(({ created, ...m }) => m),
       fridays, mosqueFridays, web,
+      faults: keepFaults((await this.ctx.storage.get<Fault[]>("faults")) ?? []).reverse(),
       today: (() => { const t = days[days.length - 1]; return { day: t.day, readers: t.a.readers, sessions: t.a.sessions,
         latAvgMs: t.a.latN ? Math.round(t.a.latSum / t.a.latN) : 0, lat: t.a.lat,
         errors: Object.entries(t.a.err).filter(([k]) => !NO_FAULT.has(k)).reduce((n, [, v]) => n + v, 0), fallback: t.a.err.stt_fallback ?? 0 }; })(),

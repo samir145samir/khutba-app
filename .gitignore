@@ -18,5 +18,6 @@ __pycache__/
 backend/public/index.html
 backend/public/en/
 backend/public/tr/
+backend/public/sitemap.xml
 backend/public/pl/
 backend/public/assets/quran/

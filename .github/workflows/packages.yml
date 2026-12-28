@@ -1,0 +1,30 @@
+name: Package check
+
+# Once a week: is a known security hole in the server's packages? Then a
+# message goes to the owner (Telegram bot or ntfy). Changes nothing.
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Known security holes
+        env:
+          ICON: "⚠️"
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          (cd backend && npm audit --package-lock-only --json > /tmp/audit.json) || true
+          n=$(node -p 'const v = JSON.parse(fs.readFileSync("/tmp/audit.json", "utf8")).metadata.vulnerabilities; v.high + v.critical')
+          echo "high or critical: $n"
+          [ "$n" = 0 ] && exit 0
+          bash .github/scripts/push.sh "Unsichere Bausteine im Server" "$n bekannte Lücken. Sag Claude Bescheid: Bitte die Pakete des Servers aktualisieren." "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
