@@ -38,7 +38,9 @@ struct SettingsView: View {
                         privacy
                         support
                         about
+                        #if !STORE   // also when it was switched on in a build of our own
                         if showTests { tests }
+                        #endif
                     }
                     .listRowBackground(Theme.card)
                     .listRowSeparatorTint(Theme.hairline)
@@ -201,6 +203,9 @@ struct SettingsView: View {
             Toggle("Test run (detailed log)", isOn: $testRun)
             if !TestRun.lastFiles.isEmpty {
                 ShareLink(items: TestRun.lastFiles) { Label("Share last test recording", systemImage: "waveform") }
+            }
+            if TestRun.recentFiles.count > TestRun.lastFiles.count {
+                ShareLink(items: TestRun.recentFiles) { Label("Share test recordings of the last 3 days", systemImage: "square.stack") }
             }
         } header: {
             Text("Advanced")

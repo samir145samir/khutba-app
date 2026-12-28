@@ -43,6 +43,7 @@
 "Privacy" = "Gizlilik";
 "Test run (detailed log)" = "Test çalıştırması (ayrıntılı kayıt)";
 "Share last test recording" = "Son test kaydını paylaş";
+"Share test recordings of the last 3 days" = "Son 3 günün test kayıtlarını paylaş";
 "For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone." = "Test için: Kayıt sırasında her adım süreleriyle kaydedilir ve bir dizüstü bilgisayarda canlı izlenebilir. Kayıt bu telefonda kalır.";
 "Test run %@" = "Test %@";
 

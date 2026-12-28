@@ -43,6 +43,7 @@
 "Privacy" = "Datenschutz";
 "Test run (detailed log)" = "Testlauf (ausführliches Protokoll)";
 "Share last test recording" = "Letzte Testaufnahme teilen";
+"Share test recordings of the last 3 days" = "Testaufnahmen der letzten 3 Tage teilen";
 "For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone." = "Zum Testen: Während du aufnimmst, wird jeder Schritt mit Zeiten protokolliert und kann live auf einem Laptop verfolgt werden. Die Aufnahme bleibt auf diesem Handy.";
 "Test run %@" = "Testlauf %@";
 
