@@ -150,8 +150,8 @@ const SCENARIOS = {
   callLost: { seconds: 180, speed: 4, stop: 150, args: ["-testCallAt", "50", "-testCallFor", "25", "-testCallLost", "YES"], gaps: [[50, 97]] },
   /** During a call a second phone takes over; when it leaves, the app goes on. */
   callBackup: { seconds: 260, speed: 4, stop: 230, args: ["-testCallAt", "50", "-testCallFor", "25"], backup: true, gaps: [[50, 170]] },
-  /** A whole khutbah. */
-  long: { seconds: 45 * 60, speed: 10, rate: 24000, stop: 45 * 60 - 20 },
+  /** A whole khutbah. Faster than this, a slow Mac falls behind and the end is missing. */
+  long: { seconds: 45 * 60, speed: 6, rate: 24000, stop: 45 * 60 - 20 },
 };
 
 async function scenario(udid, name) {
@@ -171,6 +171,11 @@ async function scenario(udid, name) {
   if (!t0) { reader.close(); return ["the app never started recording"]; }
   const at = (s) => sleep(Math.max(0, t0 + (s / sc.speed) * 1000 - Date.now()));
   const memory = () => { try { return Math.round(Number(execFileSync("ps", ["-o", "rss=", "-p", pid], { encoding: "utf8" })) / 1024); } catch { return 0; } };
+
+  // How far the text is behind the speech: a slow machine falls behind step by
+  // step, a stall stops at one word.
+  const lags = [], heard = () => startOf(Math.max(0, ...reader.words)) + WORD;
+  const watch = setInterval(() => { const now = Math.min(sc.stop, ((Date.now() - t0) / 1000) * sc.speed); lags.push(`${Math.round(now)}:${Math.round(now - heard())}`); }, 20_000);
 
   let backup = null;
   const jobs = [sc.during?.(at)];
@@ -194,6 +199,7 @@ async function scenario(udid, name) {
   if (new Set(got).size !== got.length) errors.push(`words twice: ${got.filter((x, i) => got.indexOf(x) !== i).join(" ")}`);
   if (got.some((x, i) => i && x < got[i - 1])) errors.push("wrong order");
   if (reader.pending) errors.push("last sentence never translated");
+  clearInterval(watch);
   // The app may take up to 8 s to hand in the last audio before it lets go.
   let released = !(await state()).recording;
   const since = Date.now();
@@ -211,6 +217,7 @@ async function scenario(udid, name) {
     })();
     if (saved.segments.map((s) => s.arabic).join("|") !== reader.segs.map((s) => s.arabic).join("|")) errors.push(`archive differs: ${saved.segments.length} sentences instead of ${reader.segs.length}`);
   } catch (e) { errors.push(`nothing in the archive (${e.code ?? e.message})`); }
+  if (errors.length && lags.length) errors.push(`behind the speech, in seconds of audio (at:behind): ${lags.join(" ")}`);
   if (errors.length) { try { simctl("io", udid, "screenshot", `screenshots/failed-${name}.png`); } catch { /* optional */ } }
   console.log(`${errors.length ? "✗" : "✓"} ${name}: let go ${((Date.now() - t0) / 1000 - sc.stop / sc.speed).toFixed(1)} s after Stop, ${got.length} words, ${reader.segs.length} sentences, memory ${memStart} → ${memEnd} MB${errors.map((e) => `\n    ${e}`).join("")}`);
   reader.close();
