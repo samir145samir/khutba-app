@@ -70,10 +70,13 @@ translation model cost money and stop at the given budget. Run it before changin
 cd backend
 npm install
 npx wrangler secret put APP_TOKEN
-npx wrangler secret put STT_API_KEY        # Groq
-npx wrangler secret put TRANSLATE_API_KEY  # Groq (or another OpenAI-compatible API)
+npx wrangler secret put STT_API_KEY        # OpenAI
+npx wrangler secret put TRANSLATE_API_KEY  # OpenAI
 npx wrangler deploy
 ```
+
+Another OpenAI-compatible provider needs its own keys, plus its addresses and models in `backend/wrangler.toml`
+(`STT_BASE_URL`, `STT_MODEL`, `TRANSLATE_BASE_URL`, `TRANSLATE_MODEL`).
 
 ## Website, reading page and TV
 
