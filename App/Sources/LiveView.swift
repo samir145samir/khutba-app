@@ -798,9 +798,8 @@ struct TextSizeSlider: View {
             slider
             if let language {
                 Rectangle().fill(Theme.hairline).frame(height: 0.5)
-                LanguageRow(title: String(localized: "Language"), languages: Languages.targets, selection: language, color: Theme.text)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 56)
+                LanguageRow(title: String(localized: "Language"), languages: Languages.targets, selection: language,
+                            color: Theme.text, minHeight: 56)
             }
             if let link {
                 Rectangle().fill(Theme.hairline).frame(height: 0.5)

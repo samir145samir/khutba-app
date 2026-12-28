@@ -77,7 +77,7 @@ struct SettingsView: View {
                 LanguageRow(title: String(localized: "Khutbah language"), languages: Languages.sources,
                             selection: Binding(get: { Languages.source(sourceLang).code }, set: { sourceLang = $0 }))
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))   // all of it can be tapped
+            .listRowInsets(EdgeInsets())   // the row has its own margins, so all of it can be tapped
         } footer: {
             footer(isArabic ? "The khutbah language only matters when your phone listens."
                    : "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare.")

@@ -24,7 +24,8 @@ final class LanguageMenuTests: XCTestCase {
         picture("\(name)-0-closed")
         let atEnd = "\(row.label) \(row.value ?? "")".contains("中文")
         let goal = atEnd ? "English" : "中文"
-        row.tap()
+        // At the very edge: all of the row opens the menu.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
         let chosen = app.buttons[atEnd ? "中文" : "Deutsch"].firstMatch, there = app.buttons[goal].firstMatch
         let open = chosen.waitForExistence(timeout: 5) || there.exists
         picture("\(name)-1-open")
