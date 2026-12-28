@@ -1,5 +1,6 @@
 // Makes what public/ needs before a deploy or a local start (wrangler.toml runs it):
 //   index.html, en/index.html, tr/index.html  from index.template.html + strings.json
+//   sitemap.xml                               the pages for search engines
 //   assets/quran/*.json                       the app's Quran data for browsers
 import fs from "node:fs";
 import path from "node:path";
@@ -41,6 +42,17 @@ LANGS.forEach((lang, i) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, html);
 });
+
+// MARK: For search engines (public/robots.txt names it)
+
+const site = "https://openkhutbah.com", start = (l) => `${site}${l === "de" ? "/" : `/${l}/`}`;
+const both = LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${start(l)}"/>`).join("");
+fs.writeFileSync(path.join(pub, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${LANGS.map((l) => `<url><loc>${start(l)}</loc>${both}</url>`).join("\n")}
+${["hilfe", "support?lang=en", "datenschutz", "privacy?lang=en", "nutzungsbedingungen", "terms?lang=en", "quellen", "sources?lang=en"].map((p) => `<url><loc>${site}/${p}</loc></url>`).join("\n")}
+</urlset>
+`);
 
 // MARK: Quran (Arabic text and the verified translations, one file each)
 

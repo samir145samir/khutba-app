@@ -10,9 +10,10 @@ import { fileURLToPath } from "node:url";
 
 const PORT = 8879, AI = 8880, BASE = `http://127.0.0.1:${PORT}`, OWNER = { "x-admin-key": "test-key" }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [], check = (ok, what) => { if (!ok) errors.push(what); };
-let calls = 0, slow = 0;
+let calls = 0, slow = 0, broken = false;
 http.createServer(async (q, s) => {
   const parts = []; for await (const c of q) parts.push(c);
+  if (broken) { s.statusCode = 429; return s.end(JSON.stringify({ error: { message: "Secret sentence.", code: "insufficient_quota" } })); }
   const user = JSON.parse(JSON.parse(Buffer.concat(parts)).messages[1].content); calls++;
   if (slow) await sleep(slow);
   s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ segments: [{ arabic: user.pending, english: "Secret sentence.", isQuran: false }], remainder: "" }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
@@ -63,6 +64,15 @@ try {
   check((await care("wrong")).status === 401 && (await care("test-key")).status === 401, "a stranger can read the care page");
   const cared = await (await care("care-key")).json();
   check(cared.reports?.length === 1 && cared.liveNow === 1 && !JSON.stringify(cared).includes(session), `care: ${JSON.stringify(cared).slice(0, 400)}`);
+  // The error log names the reason, never what was said.
+  broken = true;
+  check((await post("/v1/summarize", { lang: "en", segments: Array(4).fill({ arabic: "ا", english: "Secret sentence." }) }, { "x-device-id": "old" })).status === 502, "a failed summary is no error");
+  broken = false;
+  const { faults } = await (await care("care-key")).json();
+  check(faults.length === 1 && faults[0].what === "summary" && faults[0].why === "429 insufficient_quota" && !JSON.stringify(faults).includes("Secret"), `error log: ${JSON.stringify(faults)}`);
+  // The old test bench is gone.
+  check((await post("/v1/lab/translate", { engine: "openai", ar: "x" }, { "x-lab-key": "x" })).status === 404, "the test bench answers");
+
   for (const h of [{ "x-admin-key": "care-key" }, { "x-care-key": "care-key" }]) check((await post("/v1/admin/stop", { on: true }, h)).status === 401, "the care key can stop everything");
   check((await post("/telegram", { message: { text: "/stand", chat: { id: 1407461590, type: "private" } } })).status === 401, "a stranger can speak as Telegram");
   let refused = 0; for (let i = 0; i < 8; i++) if ((await post("/v1/report", { session, reason: "other" }, { "x-device-id": `r${i}` })).status === 429) refused++;

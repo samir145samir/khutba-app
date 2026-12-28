@@ -3,6 +3,7 @@
  * (Groq by default), so providers can be swapped with settings only.
  */
 import { adhanLine } from "./adhan.ts";
+import { reason } from "./faults.ts";
 
 export interface Env {
   APP_TOKEN?: string;
@@ -102,7 +103,7 @@ export function json(data: unknown, status = 200): Response {
 
 /** Usage of one request, so the server can count costs and stop at the
  *  daily budget. Prices are per the provider's price list (env overrides). */
-export interface Meter { usd: number; inTok: number; cachedTok: number; outTok: number; audioSec: number; sttFallback?: boolean }
+export interface Meter { usd: number; inTok: number; cachedTok: number; outTok: number; audioSec: number; sttFallback?: boolean; /** why (faults.ts) */ sttWhy?: string }
 export const newMeter = (): Meter => ({ usd: 0, inTok: 0, cachedTok: 0, outTok: 0, audioSec: 0 });
 
 function price(env: Env, key: string, fallback: number): number {
@@ -198,7 +199,7 @@ export async function transcribe(env: Env, wav: ArrayBuffer, source = "ar", mete
   try { return await transcribeProvider(env, wav, source, meter); }
   catch (e) {
     if (!cf) throw e;
-    if (meter) meter.sttFallback = true;
+    if (meter) { meter.sttFallback = true; meter.sttWhy = reason(e); }
     return whisper(env, wav, source, false, meter);
   }
 }

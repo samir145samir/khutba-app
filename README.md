@@ -91,6 +91,8 @@ The Arabic Quran text (Uthmani) and all Quran translations come from [QuranEnc](
 
 - `/admin` – owner dashboard (password: GitHub secret `ADMIN_KEY`, set on deploy). Also: stop everything, take one khutbah down (its phone is blocked for 30 days), read reports (kept 30 days).
 - `/v1/care` – the same numbers and reports as JSON, only to read (header `x-care-key`, GitHub secret `CARE_KEY`).
+- Error log (dashboard, `/v1/care`): time, kind and a short code of the last faults, 14 days (`src/faults.ts`). Never a message text: it could repeat the khutbah.
+- `packages.yml` looks once a week for known security holes in the packages and tells the owner.
 - Telegram bot of the owner: `/heute`, `/woche`, `/kosten`, `/stand` (`src/telegram.ts`), an evening report, warnings. The server checks itself every 15 minutes; UptimeRobot looks from outside.
 - Releases wait for the owner's yes when the GitHub environment `production` has a required reviewer (server, TestFlight).
 - `/stats` – public live numbers; `/m/<id>` – report for one mosque (from the app: “Mosque report”)
