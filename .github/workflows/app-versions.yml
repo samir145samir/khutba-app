@@ -36,4 +36,6 @@ jobs:
         env:
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           BUILD: ${{ steps.apple.outputs.build }}
-        run: curl -fsS -m 20 https://openkhutbah.com/v1/admin/release -H "x-admin-key: $ADMIN_KEY" -H "content-type: application/json" -d "{\"build\":$BUILD}"
+        run: |
+          curl -fsS -m 20 https://openkhutbah.com/v1/admin/release -H "x-admin-key: $ADMIN_KEY" \
+            -H "content-type: application/json" -d "{\"build\":$BUILD}"
