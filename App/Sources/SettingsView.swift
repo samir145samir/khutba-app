@@ -3,7 +3,6 @@ import KhutbaCore
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var speech = SpeechModel.shared
     @ObservedObject private var notices = Notices.shared
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
@@ -17,7 +16,6 @@ struct SettingsView: View {
     @AppStorage("showTestSettings") private var showTests = false
     @State private var versionTaps = 0
     @State private var showTV = false
-    @State private var askToDelete = false
     /// How much may be sent (SendConsent); asked before the first khutbah.
     @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
     @State private var askToWithdraw = false
@@ -33,7 +31,7 @@ struct SettingsView: View {
                 Form {
                     Group {
                         languages
-                        if isArabic || speech.wanted { phoneWrites }
+                        PhoneWritesSection(isArabic: isArabic)
                         reading
                         notifications
                         tv
@@ -74,12 +72,12 @@ struct SettingsView: View {
 
     private var languages: some View {
         Section {
-            Picker("Translate into", selection: $targetLang) {
-                ForEach(Languages.targets) { Text(verbatim: $0.name).tag($0.code) }
+            Group {
+                LanguageRow(title: String(localized: "Translate into"), languages: Languages.targets, selection: $targetLang)
+                LanguageRow(title: String(localized: "Khutbah language"), languages: Languages.sources,
+                            selection: Binding(get: { Languages.source(sourceLang).code }, set: { sourceLang = $0 }))
             }
-            Picker("Khutbah language", selection: Binding(get: { Languages.source(sourceLang).code }, set: { sourceLang = $0 })) {
-                ForEach(Languages.sources) { Text(verbatim: $0.name).tag($0.code) }
-            }
+            .listRowInsets(EdgeInsets())   // the row has its own margins, so all of it can be tapped
         } footer: {
             footer(isArabic ? "The khutbah language only matters when your phone listens."
                    : "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare.")
@@ -87,50 +85,6 @@ struct SettingsView: View {
     }
 
     private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
-
-    // MARK: The phone writes the text itself
-
-    private var phoneWrites: some View {
-        Section {
-            Toggle(isOn: Binding(get: { speech.wanted }, set: { speech.turn($0) })) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Your phone writes the text")
-                        .foregroundStyle(speech.state == .tooOld && speech.tooWeak ? Theme.tertiary : Theme.text)
-                    if let line = speech.state == .ready ? Text("Ready") : speech.stateLine {
-                        line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
-                    }
-                    if case .loading(let mb) = speech.state {
-                        ProgressView(value: Double(min(mb, SpeechModel.megabytes)), total: Double(SpeechModel.megabytes))
-                            .padding(.top, 4)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-            .disabled(speech.state == .tooOld && speech.tooWeak)
-            if speech.state == .waitingForWiFi { action("Use mobile data") { speech.useMobileData() } }
-            if speech.state == .failed { action("Try again") { speech.tryAgain() } }
-            if !speech.wanted && speech.hasFiles {
-                Button("Delete download (473 MB)", role: .destructive) { askToDelete = true }
-                    .confirmationDialog("Delete the download?", isPresented: $askToDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { speech.deleteFiles() }
-                    } message: {
-                        Text("To translate Arabic khutbahs with this phone, you would have to load 473 MB again.")
-                    }
-            }
-        } header: {
-            Text("Arabic khutbahs")
-        } footer: {
-            footer(phoneFooter)
-        }
-    }
-
-    private var phoneFooter: LocalizedStringKey {
-        if speech.state == .tooOld && !speech.tooWeak { return "Your phone was too slow in the test. You can try again." }
-        if speech.state == .tooOld { return "This needs an iPhone 13 or later. Reading along works as always." }
-        guard speech.wanted else { return "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." }
-        guard speech.state == .ready else { return "Open the app once more after the download." }
-        return "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later."
-    }
 
     // MARK: Text, TV
 
@@ -255,13 +209,6 @@ struct SettingsView: View {
 
     // MARK: Rows
 
-    /// The system grey is too weak on sage.
-    private func footer(_ text: LocalizedStringKey) -> some View { Text(text).foregroundStyle(Theme.secondary) }
-
-    private func action(_ title: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Text(title).foregroundStyle(Theme.accent) }
-    }
-
     private func row(_ title: LocalizedStringKey, _ symbol: String) -> some View {
         HStack {
             Text(title).foregroundStyle(Theme.text)
@@ -271,4 +218,65 @@ struct SettingsView: View {
         }
         .contentShape(Rectangle())
     }
+}
+
+/// The phone writes the text itself. A view of its own: every megabyte of the
+/// download draws only this section anew, not all settings.
+private struct PhoneWritesSection: View {
+    let isArabic: Bool
+    @ObservedObject private var speech = SpeechModel.shared
+    @State private var askToDelete = false
+
+    var body: some View {
+        if isArabic || speech.wanted { section }
+    }
+
+    private var section: some View {
+        Section {
+            Toggle(isOn: Binding(get: { speech.wanted }, set: { speech.turn($0) })) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Your phone writes the text")
+                        .foregroundStyle(speech.state == .tooOld && speech.tooWeak ? Theme.tertiary : Theme.text)
+                    if let line = speech.state == .ready ? Text("Ready") : speech.stateLine {
+                        line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
+                    }
+                    if case .loading(let mb) = speech.state {
+                        ProgressView(value: Double(min(mb, SpeechModel.megabytes)), total: Double(SpeechModel.megabytes))
+                            .padding(.top, 4)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .disabled(speech.state == .tooOld && speech.tooWeak)
+            if speech.state == .waitingForWiFi { action("Use mobile data") { speech.useMobileData() } }
+            if speech.state == .failed { action("Try again") { speech.tryAgain() } }
+            if !speech.wanted && speech.hasFiles {
+                Button("Delete download (473 MB)", role: .destructive) { askToDelete = true }
+                    .confirmationDialog("Delete the download?", isPresented: $askToDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { speech.deleteFiles() }
+                    } message: {
+                        Text("To translate Arabic khutbahs with this phone, you would have to load 473 MB again.")
+                    }
+            }
+        } header: {
+            Text("Arabic khutbahs")
+        } footer: {
+            footer(phoneFooter)
+        }
+    }
+
+    private var phoneFooter: LocalizedStringKey {
+        if speech.state == .tooOld && !speech.tooWeak { return "Your phone was too slow in the test. You can try again." }
+        if speech.state == .tooOld { return "This needs an iPhone 13 or later. Reading along works as always." }
+        guard speech.wanted else { return "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." }
+        guard speech.state == .ready else { return "Open the app once more after the download." }
+        return "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later."
+    }
+}
+
+/// The system grey is too weak on sage.
+private func footer(_ text: LocalizedStringKey) -> some View { Text(text).foregroundStyle(Theme.secondary) }
+
+private func action(_ title: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
+    Button(action: act) { Text(title).foregroundStyle(Theme.accent) }
 }
