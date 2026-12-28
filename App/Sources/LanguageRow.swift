@@ -15,22 +15,32 @@ struct LanguageRow: View {
     var minHeight: CGFloat = 50
     /// Left and right of the text; part of the row, so it can be tapped too.
     static let margin: CGFloat = 20
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        LabeledContent {
-            HStack(spacing: 5) {
-                Text(verbatim: name).lineLimit(1).minimumScaleFactor(0.6)   // no word is split at the largest text
-                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium))
+        Group {
+            // Side by side there is no room for both at the largest text.
+            if textSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) { label; value }.frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                LabeledContent { value } label: { label }
             }
-            .foregroundStyle(color)
-        } label: {
-            Text(verbatim: title).foregroundStyle(Theme.text)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, Self.margin)
         .frame(minHeight: minHeight)
         .accessibilityHidden(true)   // the button speaks for the row
         .overlay { LanguageMenu(title: title, name: name, languages: languages, selection: $selection) }
+    }
+
+    private var label: some View { Text(verbatim: title).foregroundStyle(Theme.text) }
+
+    private var value: some View {
+        HStack(spacing: 5) {
+            Text(verbatim: name).lineLimit(1).minimumScaleFactor(0.6)   // no word is split
+            Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium))
+        }
+        .foregroundStyle(color)
     }
 
     private var name: String { languages.first { $0.code == selection }?.name ?? "" }
