@@ -10,8 +10,14 @@ public enum SpeechTrust {
     // pieces are above -0.16, invented text on noise was below -0.43.
     /// Mean log-probability of the tokens below which the text is a guess.
     public static let minSure: Float = -0.30
-    /// Nobody speaks faster than this (real sermons: below 5); more is invented.
-    public static let maxTokensPerSecond = 8.0
+    /// Nobody speaks faster than this; more is invented. A calm sermon has 5 to
+    /// 7, a fast imam 9 to 12: with a limit of 8 his words were thrown away for
+    /// minutes although nearly all were right (Dec 2026, 7 to 10 % wrong).
+    public static let maxTokensPerSecond = 16.0
+    /// From here on it is fast speech. With echo its words run into each other
+    /// and are wrong sooner, so the recogniser has to be surer.
+    public static let fastTokensPerSecond = 8.0
+    public static let minSureFast: Float = -0.20
     /// The same words more often than this in a row: the recogniser is stuck.
     /// (speech.c stops long loops itself and then reports a `sure` of -99.)
     public static let maxRepeats = 5
@@ -25,7 +31,8 @@ public enum SpeechTrust {
         // Nothing heard is an answer too: a pause, a cough, the prayer.
         guard tokens > 0, !words.isEmpty else { return .good }
         if !(sure >= minSure) { return .poor }   // also when it is no number
-        if Double(tokens) > max(seconds, 1) * maxTokensPerSecond { return .poor }
+        let pace = Double(tokens) / max(seconds, 1)
+        if pace > maxTokensPerSecond || (pace > fastTokensPerSecond && sure < minSureFast) { return .poor }
         return repeats(ArabicNormalizer.words(text)) > maxRepeats ? .poor : .good
     }
 

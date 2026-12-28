@@ -89,7 +89,7 @@ function startAI() {
 async function startServer() {
   const dir = mkdtempSync(join(tmpdir(), "khutba-sim-"));
   const env = join(dir, "vars");
-  writeFileSync(env, `STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:${AI_PORT}\nTRANSLATE_BASE_URL=http://127.0.0.1:${AI_PORT}\nHOST_SILENT_MS=${HOST_SILENT_MS}\nEND_FLUSH_MS=${END_FLUSH_MS}\nHOST_GRACE_MS=${HOST_GRACE_MS}\nNEW_KHUTBAH_MS=${NEW_KHUTBAH_MS}\nPIECE_CHARS=${PIECE_CHARS}\nDAILY_BUDGET_USD=100000\nSESSION_BUDGET_USD=0.02\n`);
+  writeFileSync(env, `STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:${AI_PORT}\nTRANSLATE_BASE_URL=http://127.0.0.1:${AI_PORT}\nHOST_SILENT_MS=${HOST_SILENT_MS}\nEND_FLUSH_MS=${END_FLUSH_MS}\nHOST_GRACE_MS=${HOST_GRACE_MS}\nNEW_KHUTBAH_MS=${NEW_KHUTBAH_MS}\nPIECE_CHARS=${PIECE_CHARS}\nAI_RETRY_MS=50\nDAILY_BUDGET_USD=100000\nSESSION_BUDGET_USD=0.02\n`);
   const p = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--ip", "127.0.0.1", "--env-file", env, "--persist-to", dir, "--log-level", "error"],
     { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
