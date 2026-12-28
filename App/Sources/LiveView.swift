@@ -481,7 +481,10 @@ struct LiveView: View {
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                // Not lazy: scrolling to a line that was never drawn sometimes
+                // left the page empty until the next sentence. A whole khutbah
+                // has a few hundred lines, that is quick enough.
+                VStack(alignment: .leading, spacing: 0) {
                     if session.items.isEmpty {
                         if session.wantsToHost {
                             if session.pendingArabic.isEmpty { WaitingText() }
@@ -510,8 +513,10 @@ struct LiveView: View {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                        .onAppear { atEnd = true; scrolledBack = false }
-                        .onDisappear { atEnd = false }
+                        .onGeometryChange(for: Bool.self) { ($0.bounds(of: .scrollView)?.maxY ?? 1) > 0 } action: { visible in
+                            atEnd = visible
+                            if visible { scrolledBack = false }
+                        }
                 }
             }
             .simultaneousGesture(DragGesture().onChanged { g in
