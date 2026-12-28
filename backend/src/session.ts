@@ -27,6 +27,8 @@ interface Attachment {
   joined: number;
   stats: boolean;    // false: the person turned off anonymous statistics
   seen?: number;     // last heartbeat
+  tv?: boolean;      // the screen of a mosque, not a person
+  away?: boolean;    // a browser page nobody looks at (other tab, phone locked)
 }
 
 interface State {
@@ -80,6 +82,9 @@ const END_FLUSH_MS = 3_000;
 /** A recording phone that is silent this long is replaced by a backup phone
  *  (its connection can look open for minutes after the network is gone). */
 const HOST_SILENT_MS = 20_000;
+/** Who sent no sign of life this long does not read any more. Apps send one
+ *  every 5 s, pages every 15 s; a dead line can look open for minutes. */
+const READER_GONE_MS = 40_000;
 /** A khutbah that was taken down stays down this long. */
 const REMOVED_MS = 30 * 86_400_000;
 const STOPPED = "The translation is paused right now.";
@@ -156,7 +161,7 @@ export class Session extends DurableObject<Env> {
     }
     if (action === "summary" && request.method === "POST") return this.summary(readingLang(url.searchParams.get("lang")), url.searchParams.get("khutbah"));
     // Never who records: a phone's id is what lets it send audio.
-    if (action === "state") return json({ recording: !!(await this.hostDevice()), listeners: this.ctx.getWebSockets().length });
+    if (action === "state") return json({ recording: !!(await this.hostDevice()), listeners: await this.readers() });
     return json({ error: "not found" }, 404);
   }
 
@@ -197,6 +202,7 @@ export class Session extends DurableObject<Env> {
       joined: Date.now(),
       stats: url.searchParams.get("stats") === "1",
       seen: Date.now(),
+      tv: url.searchParams.get("ch") === "tv",
     };
     // A phone that reconnects replaces its old connection.
     for (const ws of this.ctx.getWebSockets()) {
@@ -212,7 +218,7 @@ export class Session extends DurableObject<Env> {
     const sound = await this.state();
     if (sound.badSound || sound.unclear) this.safeSend(server, soundNotice(!!sound.badSound, sound.unclear));
     await this.electHost();
-    this.broadcastStats();
+    await this.broadcastStats();
     // Forgotten in the directory (hours later): nobody else can find this
     // session any more, so the app looks for the khutbah here again.
     if (!(await this.touchDirectory(true))) this.safeSend(server, { type: "gone" });
@@ -221,7 +227,7 @@ export class Session extends DurableObject<Env> {
       await this.count("join", {
         device, ch: ch === "web" || ch === "tv" ? ch : "app", lang: att.lang, src: att.src,
         rw: url.searchParams.get("rw") ?? "",
-        listeners: this.openSockets().length,
+        listeners: await this.readers(),
         country: request.headers.get("x-cf-country") ?? "", city: request.headers.get("x-cf-city") ?? "",
       });
     }
@@ -268,12 +274,20 @@ export class Session extends DurableObject<Env> {
       if (att.device === (await this.hostDevice())) await this.ctx.storage.put("src", att.src);
       return;
     }
+    if (msg.type === "away") {
+      att.away = msg.value === true;
+      att.seen = Date.now();
+      ws.serializeAttachment(att);
+      await this.recount();
+      return;
+    }
     if (msg.type === "heartbeat") {
       att.level = typeof msg.level === "number" ? Math.min(1, Math.max(0, msg.level)) : att.level;
       att.seen = Date.now();
       ws.serializeAttachment(att);
       const host = await this.hostDevice();
       if (!host || (host !== att.device && att.canHost && (await this.hostLost(host)))) await this.electHost();
+      await this.recount();
     }
   }
 
@@ -293,7 +307,7 @@ export class Session extends DurableObject<Env> {
     }
     await this.electHost(ws);
     await this.finishSoon();
-    this.broadcastStats(ws);
+    await this.broadcastStats(ws);
     await this.touchDirectory(true, ws);
   }
 
@@ -357,7 +371,7 @@ export class Session extends DurableObject<Env> {
     try {
       const r = await dir.fetch("https://directory/touch", {
         method: "POST",
-        body: JSON.stringify({ id, listeners: this.openSockets(except).length, live }),
+        body: JSON.stringify({ id, listeners: await this.readers(except), live }),
       });
       return ((await r.json()) as { ok?: boolean }).ok !== false;
     } catch { return true; /* not critical */ }
@@ -425,7 +439,7 @@ export class Session extends DurableObject<Env> {
     }
     const changed = this.recording !== !!host || wasHost !== host;
     this.recording = !!host;
-    if (changed) this.broadcastStats(except);
+    if (changed) await this.broadcastStats(except);
     for (const w of sockets) {
       const role = this.att(w)?.device === host ? "host" : "reader";
       // "gapMs": how long ago the last sound that arrived was spoken. A phone
@@ -435,9 +449,35 @@ export class Session extends DurableObject<Env> {
     }
   }
 
-  private broadcastStats(except?: WebSocket) {
-    const sockets = this.openSockets(except);
-    for (const w of sockets) this.safeSend(w, { type: "stats", listeners: sockets.length, live: this.recording });
+  /** How many people read along: not the phone that records (or did until just
+   *  now), no TV, and nobody who left without saying so. */
+  private async readers(except?: WebSocket): Promise<number> {
+    const recorder = (await this.hostDevice()) ?? (await this.ctx.storage.get<string>("lastHost"));
+    const devices = new Set<string>();
+    for (const w of this.openSockets(except)) {
+      const a = this.att(w);
+      if (!a || a.tv || a.away || a.device === recorder) continue;
+      // Pings of pages are answered by Cloudflare; only their time is known here.
+      const ping = this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime() ?? 0;
+      if (Date.now() - Math.max(a.seen ?? a.joined, ping) <= this.ms("READER_GONE_MS", READER_GONE_MS)) devices.add(a.device);
+    }
+    return devices.size;
+  }
+
+  /** The number everyone was told last, and when it was last checked. */
+  private told = -1;
+  private counted = 0;
+
+  /** Somebody may have left without a word: tells everyone if the number changed. */
+  private async recount() {
+    if (Date.now() - this.counted < 1000) return;
+    this.counted = Date.now();
+    if ((await this.readers()) !== this.told) await this.broadcastStats();
+  }
+
+  private async broadcastStats(except?: WebSocket) {
+    const listeners = (this.told = await this.readers(except));
+    for (const w of this.openSockets(except)) this.safeSend(w, { type: "stats", listeners, live: this.recording });
   }
 
   private broadcast(data: unknown) {
@@ -593,7 +633,7 @@ export class Session extends DurableObject<Env> {
       if (clientTrace) {
         const st = await this.state();
         await this.trace({ ...trace, translateMs: Date.now() - t1, totalMs: total, out: added, pending: st.pending,
-                           readers: this.openSockets().length, usd: round(meter.usd, 5) });
+                           readers: await this.readers(), usd: round(meter.usd, 5) });
       }
       return json({ text, segments: added });
     } catch (e) {
@@ -608,6 +648,8 @@ export class Session extends DurableObject<Env> {
   }
 
   private pieces = 0;
+  /** The last request to the AI failed and is being tried once more. */
+  private again = false;
   private noControl = 0;
 
   /** Compares with a second recognizer, after the answer went out. On hopeless
@@ -719,13 +761,20 @@ export class Session extends DurableObject<Env> {
     let res;
     try {
       res = call ? { segments: call as Segment[], remainder: "" } : await translate(this.env, { pending: piece, context, target: "en", flush, source: src, also }, meter);
-      st.refused = 0;
+      st.refused = 0; this.again = false;
     } catch (e) {
       // Outages are tried again without end. But when the AI answers and
       // cannot handle this very text, it must not hold up the rest forever.
-      if (!/^Error: (chat 4(00|13|22):|translation was not valid JSON)/.test(String(e))) throw e;
+      if (!/^Error: (chat 4(00|13|22):|translation was not valid JSON)/.test(String(e))) {
+        // Once more right away: the next piece, which would try again, only
+        // comes after 20 seconds. Not after a timeout, that took long enough.
+        if (this.again || /Timeout/.test(String(e))) { this.again = false; throw e; }
+        this.again = true;
+        await new Promise((r) => setTimeout(r, this.ms("AI_RETRY_MS", 1_000)));
+        return true;
+      }
       st.refused = (st.refused ?? 0) + 1;
-      if (st.refused < 3) { await this.save(st); throw e; }
+      if (st.refused < 3) { await this.save(st); return true; }
       st.refused = 0;
       await this.count("error", { what: "empty" });
       res = { segments: [{ arabic: piece, english: "…", isQuran: false }], remainder: "" };

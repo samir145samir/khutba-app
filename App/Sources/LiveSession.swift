@@ -556,6 +556,7 @@ final class LiveSession: ObservableObject {
         motion.start()
         watchTask = Task { [weak self] in
             while !Task.isCancelled {
+                self?.stillListening()
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
                 guard let self, !Task.isCancelled, self.wantsToHost else { return }
                 // Silence only counts while text could arrive.
@@ -565,6 +566,17 @@ final class LiveSession: ObservableObject {
                 if self.soundTooPoor { self.lastWords = max(self.lastWords, self.lastUpload) }
                 self.endIfOver(moved: nil)
             }
+        }
+    }
+
+    /// As long as sound comes in, the notification that the translation has
+    /// stopped is put off. A backup phone may fall silent: another one records.
+    private func stillListening() {
+        guard wantsToHost, !micPaused, let audio else { return }
+        if isHost || !reachedServer {
+            if audio.hears { Notices.shared.warnOfStop(in: 90) }
+        } else {
+            Notices.shared.withdraw(.stopped)
         }
     }
 
@@ -960,6 +972,8 @@ final class LiveSession: ObservableObject {
     private func microphoneTaken() {
         guard wantsToHost, let pipe else { return }
         micPaused = true
+        // Siri or an alarm is over sooner.
+        if isHost || !reachedServer { Notices.shared.warnOfStop(in: 8) }
         levelBox.value = 0
         problem = .call
         pipe.pause()
@@ -973,6 +987,8 @@ final class LiveSession: ObservableObject {
         micPaused = false
         if problem == .call { problem = nil }
         endPausedTask()
+        Notices.shared.withdraw(.stopped)
+        stillListening()
         client?.setCanHost(true)
     }
 
@@ -995,6 +1011,7 @@ final class LiveSession: ObservableObject {
     private func endCapture() {
         guard let audio else { return }
         audio.stop()
+        Notices.shared.withdraw(.stopped)
         self.audio = nil
         writer = nil   // goes on by itself until its last piece is written
         onPhone = .off

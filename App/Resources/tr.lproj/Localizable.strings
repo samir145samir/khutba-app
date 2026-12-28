@@ -255,3 +255,14 @@
 "Quran font" = "Kur’an yazı tipi";
 "Software and font" = "Yazılım ve yazı tipi";
 "Version %@" = "Sürüm %@";
+"Notifications" = "Bildirimler";
+"When the translation stops" = "Çeviri durduğunda";
+"Fridays at %@" = "Cuma günleri saat %@";
+"Notifications are off for Open Khutbah in the iPhone settings." = "iPhone ayarlarında Open Khutbah için bildirimler kapalı.";
+"Both are on as soon as you allow notifications. They come from your phone, not from our server." = "Bildirimlere izin verdiğinde ikisi de açılır. Bildirimler bizim sunucumuzdan değil, kendi telefonundan gelir.";
+"Your translation has stopped" = "Çevirin durdu";
+"Open the app and it goes on." = "Open Khutbah'ı aç, çeviri devam eder.";
+"Jumu'a mubarak" = "Hayırlı cumalar";
+"Open Khutbah is ready. Tap “Translate” when the imam begins." = "Open Khutbah hazır. İmam başlayınca “Çevir”e dokun.";
+"We only write when it matters" = "Yalnızca önemli olduğunda yazarız";
+"When your translation stops, and on Fridays before the prayer." = "Çevirin durduğunda ve cuma günleri namazdan önce.";

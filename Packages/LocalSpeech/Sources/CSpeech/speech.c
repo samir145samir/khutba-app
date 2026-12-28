@@ -16,9 +16,9 @@
 #include "mtmd-helper.h"
 #endif
 
-#define CTX 1024      // a piece and its text need less than half
+#define CTX 1024      // sound 376, text 480 and the prompt fit
 #define BATCH 512     // must hold the sound of a whole piece at once: 12.5 per second, 30 s = 376
-#define MAX_TOKENS 320
+#define MAX_TOKENS 480   // 22 s of the fastest speech (SpeechTrust) and some room
 
 struct ks_engine {
     struct llama_model *model;

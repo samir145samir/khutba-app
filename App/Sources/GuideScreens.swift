@@ -28,13 +28,23 @@ struct GuideScreen<Picture: View, Details: View>: View {
     var action: () -> Void
     var second: LocalizedStringKey?
     var secondAction: () -> Void = {}
+    /// For a question that must be read first: with very large text there is
+    /// no empty picture, and the buttons come after the last sentence.
+    var readFirst = false
     @ViewBuilder var picture: () -> Picture
     @ViewBuilder var details: () -> Details
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // Very large text scrolls, with a smaller picture above it.
-        if typeSize.isAccessibilitySize {
+        if typeSize.isAccessibilitySize, readFirst {
+            ScrollView {
+                VStack(spacing: 0) {
+                    words
+                    buttons
+                }
+            }
+        } else if typeSize.isAccessibilitySize {
             ScrollView {
                 VStack(spacing: 0) {
                     picture().frame(maxWidth: .infinity).frame(height: 220)
@@ -100,7 +110,7 @@ struct ConsentView: View {
             Theme.background.ignoresSafeArea()
             GlowLight(raised: true)
             GuideScreen(title: "Your phone is about to listen.", button: "Agree and translate", action: agree,
-                        second: "Not now", secondAction: notNow) {
+                        second: "Not now", secondAction: notNow, readFirst: true) {
                 Color.clear
             } details: {
                 Text(sendsSound ? "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text."
@@ -130,7 +140,7 @@ struct DownloadView: View {
             Theme.background.ignoresSafeArea()
             GlowLight(raised: true)
             GuideScreen(title: title, button: button, action: act, second: second, secondAction: secondAct) {
-                Color.clear
+                if speech.state == .tooOld { Color.clear } else { PrayerRug(loaded: loaded, fades: true) }
             } details: {
                 Text(words).font(.title3).foregroundStyle(Theme.text)
                 if case .loading(let mb) = speech.state {
@@ -145,6 +155,16 @@ struct DownloadView: View {
                     Text("This is for Arabic. For a khutbah in another language, choose it in Settings.").foregroundStyle(Theme.secondary)
                 }
             }
+        }
+    }
+
+    /// For the prayer beads. Nil before the download has begun.
+    private var loaded: Double? {
+        switch speech.state {
+        case .loading(let mb): return min(0.99, Double(mb) / Double(SpeechModel.megabytes))
+        case .checking, .ready: return 1
+        case .off: return nil
+        default: return 0
         }
     }
 
@@ -574,6 +594,13 @@ final class Router: ObservableObject {
     static let shared = Router()
     @Published var tab: AppTab = UserDefaults.standard.string(forKey: "initialTab") == "library" ? .library : .live
     @Published var manuscript: String?
+    /// Questions after the first start, one after the other. They lie over the tab bar too.
+    enum Question { case download, notices }
+    @Published var question: Question?
+
+    @MainActor static var nextQuestion: Question? {
+        SpeechModel.shared.shouldAsk ? .download : Notices.shared.shouldAsk ? .notices : nil
+    }
 
     func open(manuscript id: String) { manuscript = id; tab = .library }
 }

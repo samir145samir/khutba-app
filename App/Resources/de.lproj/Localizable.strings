@@ -255,3 +255,14 @@
 "Quran font" = "Koranschrift";
 "Software and font" = "Software und Schrift";
 "Version %@" = "Version %@";
+"Notifications" = "Mitteilungen";
+"When the translation stops" = "Wenn die Übersetzung stehen bleibt";
+"Fridays at %@" = "Freitags um %@ Uhr";
+"Notifications are off for Open Khutbah in the iPhone settings." = "Mitteilungen sind für Open Khutbah in den iPhone-Einstellungen aus.";
+"Both are on as soon as you allow notifications. They come from your phone, not from our server." = "Beides ist an, sobald du Mitteilungen erlaubst. Die Mitteilungen kommen von deinem Handy, nicht von unserem Server.";
+"Your translation has stopped" = "Deine Übersetzung steht";
+"Open the app and it goes on." = "Öffne Open Khutbah, dann geht es weiter.";
+"Jumu'a mubarak" = "Jumu'a mubarak";
+"Open Khutbah is ready. Tap “Translate” when the imam begins." = "Open Khutbah ist bereit. Tippe auf „Übersetzen“, wenn der Imam beginnt.";
+"We only write when it matters" = "Wir melden uns nur, wenn es wichtig ist";
+"When your translation stops, and on Fridays before the prayer." = "Wenn deine Übersetzung stehen bleibt, und freitags vor dem Gebet.";

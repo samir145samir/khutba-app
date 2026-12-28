@@ -118,7 +118,7 @@ final class SpeechModel: ObservableObject {
             // from an older version still wait for the Wi-Fi they were promised.
             d.set(true, forKey: Key.mobile)
             broken = [:]
-            if let missing = missingSpace() { giveUp(.noSpace(missing)); return }
+            if let missing = missingSpace(free: Self.freeSpace()) { giveUp(.noSpace(missing)); return }
             step()
         } else {
             stopLoading()
@@ -261,7 +261,10 @@ final class SpeechModel: ObservableObject {
         let running = await loader.running()
         guard wanted else { return }
         for (name, bytes) in running { progress[name] = max(progress[name] ?? 0, bytes) }
-        if let missing = missingSpace() { giveUp(.noSpace(missing)); return }
+        // iOS can take a while to answer; the screen must not wait for it.
+        let free = await Task.detached { Self.freeSpace() }.value
+        guard wanted else { return }
+        if let missing = missingSpace(free: free) { giveUp(.noSpace(missing)); return }
         for f in SpeechFiles.all where !Self.isThere(f) && running[f.name] == nil {
             loader.start(f, mobile: d.bool(forKey: Key.mobile))
         }
@@ -329,16 +332,19 @@ final class SpeechModel: ObservableObject {
     }
 
     /// Bytes to free before both files fit, with some room for the phone itself.
-    private func missingSpace() -> Int64? {
+    private func missingSpace(free: Int64?) -> Int64? {
         let need = SpeechFiles.all.reduce(Int64(0)) { sum, f in
             sum + (Self.isThere(f) ? 0 : f.bytes - min(progress[f.name] ?? 0, f.bytes))
         }
-        guard need > 0 else { return nil }
-        let home = URL(fileURLWithPath: NSHomeDirectory())
-        guard let free = (try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
-            .volumeAvailableCapacityForImportantUsage else { return nil }
+        guard need > 0, let free else { return nil }
         let missing = need + 150_000_000 - free
         return missing > 0 ? max(missing, 10_000_000) : nil
+    }
+
+    nonisolated private static func freeSpace() -> Int64? {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        return (try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage
     }
 
     // MARK: Is this phone fast enough?
@@ -443,12 +449,16 @@ final class SpeechModel: ObservableObject {
     }
 
     #if DEBUG
-    /// -speechState off|loading|wifi|checking|ready|nospace|failed|old|files
+    /// -speechState off|loading|counting|wifi|checking|ready|nospace|failed|old|files
     private func freeze(_ picture: String) {
         frozen = true
         wanted = !["off", "old", "nospace", "files"].contains(picture)
         switch picture {
         case "loading": state = .loading(210)
+        case "counting":   // a download that runs, for LanguageMenuTests
+            state = .loading(0)
+            // Slow enough for the test, which waits until the screen rests.
+            Task { while true { for mb in 1..<Self.megabytes { try? await Task.sleep(for: .milliseconds(1500)); state = .loading(mb) } } }
         case "wifi": state = .waitingForWiFi
         case "offline": state = .waitingForInternet
         case "checking": state = .checking

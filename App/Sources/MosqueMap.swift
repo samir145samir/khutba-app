@@ -178,7 +178,7 @@ struct MosqueMap: View {
 
     // MARK: Colours and shapes
 
-    private enum Palette {
+    enum Palette {
         static let ground = Theme.dynamic(light: 0xDFE7E2, dark: 0x1D1E20)
         static let road = Theme.dynamic(light: 0xFBFDFC, dark: 0x36373A)
         static let roof = Theme.dynamic(light: 0xCFD9D3, dark: 0x2C2D30)
