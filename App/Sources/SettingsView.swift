@@ -202,6 +202,9 @@ struct SettingsView: View {
             if !TestRun.lastFiles.isEmpty {
                 ShareLink(items: TestRun.lastFiles) { Label("Share last test recording", systemImage: "waveform") }
             }
+            if TestRun.recentFiles.count > TestRun.lastFiles.count {
+                ShareLink(items: TestRun.recentFiles) { Label("Share test recordings of the last 3 days", systemImage: "square.stack") }
+            }
         } header: {
             Text("Advanced")
         } footer: {

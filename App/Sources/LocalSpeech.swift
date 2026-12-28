@@ -125,6 +125,8 @@ final class PhoneWriter {
     var onEarly: ((String) -> Void)?
     /// For the test run: seconds of sound and of work.
     var onEarlyTook: ((Double, Double) -> Void)?
+    /// For the test run: why it did not listen early.
+    var onNoEarly: ((String) -> Void)?
     var onWritten: ((String) -> Void)?
     /// Pieces that are done with; tells which piece early words belong to.
     private var finished = 0
@@ -200,9 +202,11 @@ final class PhoneWriter {
     /// Never when that could delay anything, or nobody looks at the screen.
     func early(_ sound: [Float], piece: Int) {
         let info = ProcessInfo.processInfo
-        guard active, !noEarly, !hearsEarly, !isBusy, endedAt == nil, piece == finished, policy.trouble == nil,
-              !info.isLowPowerModeEnabled, info.thermalState == .nominal || info.thermalState == .fair,
-              UIApplication.shared.applicationState == .active else { return }
+        let no: String? = !active ? "notRecording" : noEarly ? "slowOrMemory" : hearsEarly ? "stillListening" : isBusy ? "writing"
+            : endedAt != nil ? "ended" : piece != finished ? "piece" : policy.trouble != nil ? "trouble"
+            : info.isLowPowerModeEnabled ? "lowPower" : ![.nominal, .fair].contains(info.thermalState) ? "hot"
+            : UIApplication.shared.applicationState != .active ? "notOnScreen" : nil
+        if let no { onNoEarly?(no); return }
         hearsEarly = true
         Task {
             let seconds = Double(sound.count) / 16_000

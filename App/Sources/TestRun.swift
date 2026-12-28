@@ -33,6 +33,15 @@ final class TestRun: @unchecked Sendable {
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    /// All test runs of the last days, for a problem that was noticed later.
+    static var recentFiles: [URL] {
+        let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return all.filter {
+            let changed = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            return changed.map { -$0.timeIntervalSinceNow < 3 * 86_400 } ?? false
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
     static let folder: URL = {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         var dir = docs.appendingPathComponent("testruns", isDirectory: true)
