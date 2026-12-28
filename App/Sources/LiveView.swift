@@ -767,6 +767,11 @@ struct ItemCard: View {
 }
 
 struct PendingRow: View {
+    #if STORE
+    private static let lines: Int? = 3
+    #else
+    private static let lines: Int? = nil   // early words come in at the end (EarlyText)
+    #endif
     let arabic: String
     let scale: Double
     @Environment(\.layoutDirection) private var direction
@@ -779,6 +784,7 @@ struct PendingRow: View {
             (arabic.isEmpty ? Text("Listening…") : Text(arabic))
                 .font(.system(size: 16 * scale * unit))
                 .foregroundStyle(Theme.tertiary)
+                .lineLimit(Self.lines)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)

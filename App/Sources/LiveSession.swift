@@ -959,6 +959,7 @@ final class LiveSession: ObservableObject {
         // this. The server helps out, so it does not happen again and again.
         if interrupted && w.maySendSound { w.giveUp() }
         early.stopped()
+        #if !STORE   // first on our own phones: does it make them too warm?
         w.onEarly = { [weak self, weak w] text in
             guard let self, let w, w === self.writer else { return }
             if !text.isEmpty { self.testRun?.note("early", ["text": text]) }
@@ -971,6 +972,7 @@ final class LiveSession: ObservableObject {
             self.showWaiting()
         }
         pipe?.listenEarly { [weak w] sound, piece in Task { @MainActor in w?.early(sound, piece: piece) } }
+        #endif
         w.run(sound)
         w.active = uploading
         return w
