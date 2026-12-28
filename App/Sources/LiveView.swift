@@ -61,7 +61,8 @@ struct LiveView: View {
         .animation(.spring(duration: 0.6), value: showTranscript)
         .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
         .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
-        .overlay { cards }
+        // A card that is on its way out no longer catches a tap.
+        .overlay { cards.allowsHitTesting(cardOpen) }
         .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
         .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
                                        set: { if $0 == nil { session.dismissFinished() } })) { f in
