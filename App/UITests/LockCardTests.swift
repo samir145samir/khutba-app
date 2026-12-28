@@ -17,7 +17,10 @@ final class LockCardTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-skipOnboarding", "-statsAsked", "YES",
                                "-backendURL", "http://127.0.0.1:9", "-showState", state, "-lockCard", "YES"]
         app.launch()
-        sleep(4)
+        // Only the open app may bring the card up, and a slow simulator takes long to open it.
+        let page = ["de": state == "finished" ? "Übersetzen" : "Khutba beenden", "ar": "إنهاء الخطبة"][language]!
+        XCTAssertTrue(app.buttons[page].firstMatch.waitForExistence(timeout: 40), "\(state) did not come")
+        sleep(3)
         return app
     }
 
@@ -69,14 +72,15 @@ final class LockCardTests: XCTestCase {
 
     func testArabicCard() {
         pullDown(from: launch("reading", "ar"))
-        allowIfAsked()
         picture("lock-running-ar")
         XCTAssertTrue(card("الترجمة جارية").waitForExistence(timeout: 10))
+        allowIfAsked()
     }
 
     /// iOS may ask below the first card whether the app may show more of them.
     private func allowIfAsked() {
-        let yes = springboard.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Always Allow', 'Erlauben'}")).firstMatch
-        if yes.waitForExistence(timeout: 2) { yes.tap(); sleep(1) }
+        let yes = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN {'Allow', 'Always Allow', 'Erlauben'}")).firstMatch
+        if yes.waitForExistence(timeout: 5) { yes.tap(); sleep(2) }
     }
 }
