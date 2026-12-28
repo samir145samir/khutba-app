@@ -18,31 +18,36 @@ final class LanguageMenuTests: XCTestCase {
         return app
     }
 
-    /// Scrolls to the last language, stays there for a while and chooses it.
-    private func chooseLast(_ app: XCUIApplication, _ name: String) {
-        let first = app.buttons["English"].firstMatch, last = app.buttons["中文"].firstMatch
-        let open = first.waitForExistence(timeout: 5)
+    /// Opens the menu, scrolls to its other end, stays there for a while and
+    /// chooses the language there. A test before may have left the last one.
+    private func chooseOtherEnd(_ app: XCUIApplication, _ row: XCUIElement, _ name: String) {
+        picture("\(name)-0-closed")
+        let atEnd = "\(row.label) \(row.value ?? "")".contains("中文")
+        let goal = atEnd ? "English" : "中文"
+        row.tap()
+        let chosen = app.buttons[atEnd ? "中文" : "Deutsch"].firstMatch, there = app.buttons[goal].firstMatch
+        let open = chosen.waitForExistence(timeout: 5) || there.exists
         picture("\(name)-1-open")
         XCTAssertTrue(open, "\(name): the menu did not open")
-        for _ in 0..<6 where !(last.exists && last.isHittable) {
-            let from = app.buttons["Bosanski"].firstMatch.exists ? app.buttons["Bosanski"].firstMatch : app.buttons["Italiano"].firstMatch
-            guard from.exists else { break }
-            let start = from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)))
+        // Always inside the menu: a drag that begins beside it would close it.
+        let x = chosen.frame.midX, height = app.frame.height
+        let low = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: height * 0.6))
+        let high = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: height * 0.3))
+        for _ in 0..<4 where !(there.exists && there.isHittable) {
+            if atEnd { high.press(forDuration: 0.02, thenDragTo: low) } else { low.press(forDuration: 0.02, thenDragTo: high) }
         }
-        XCTAssertTrue(last.exists && last.isHittable, "\(name): the last language cannot be reached")
-        let before = last.frame
-        sleep(5)   // the download goes on; the menu must stay where it is
         picture("\(name)-2-scrolled")
-        XCTAssertTrue(last.exists && last.isHittable, "\(name): the menu jumped back")
-        XCTAssertEqual(last.frame.midY, before.midY, accuracy: 2, "\(name): the menu moved")
-        last.tap()
+        XCTAssertTrue(there.exists && there.isHittable, "\(name): the other end cannot be reached")
+        let before = there.frame
+        sleep(5)   // the download goes on; the menu must stay where it is
+        picture("\(name)-3-later")
+        XCTAssertTrue(there.exists && there.isHittable, "\(name): the menu jumped back")
+        XCTAssertEqual(there.frame.midY, before.midY, accuracy: 2, "\(name): the menu moved")
+        there.tap()
         sleep(1)
-        picture("\(name)-3-chosen")
-        XCTAssertFalse(first.exists, "\(name): the menu is still open")
-        XCTAssertTrue(app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS '中文' OR value CONTAINS '中文'")).firstMatch.exists,
-                      "\(name): the choice is not shown")
+        picture("\(name)-4-chosen")
+        XCTAssertFalse(app.buttons["Bosanski"].exists || app.buttons["Hausa"].exists, "\(name): the menu is still open")
+        XCTAssertTrue("\(row.label) \(row.value ?? "")".contains(goal), "\(name): the choice is not shown")
     }
 
     func testSettingsDuringDownload() {
@@ -51,10 +56,7 @@ final class LanguageMenuTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Übersetzen in'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no row for the language")
         sleep(1)
-        picture("settings-0-closed")
-        print("TREE", row.debugDescription)
-        row.tap()
-        chooseLast(app, "settings")
+        chooseOtherEnd(app, row, "settings")
     }
 
     func testReadingScreenDuringDownload() {
@@ -63,7 +65,6 @@ final class LanguageMenuTests: XCTestCase {
         let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sprache'")).firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "no menu for the language")
         sleep(1)
-        menu.tap()
-        chooseLast(app, "reading")
+        chooseOtherEnd(app, menu, "reading")
     }
 }
