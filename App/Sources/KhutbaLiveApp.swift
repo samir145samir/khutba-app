@@ -105,10 +105,9 @@ struct RootTabs: View {
         .animation(.easeOut(duration: 0.25), value: locked)
     }
 
-    /// Never while a khutbah runs here, is read or can be taken up again.
-    private var locked: Bool {
-        updates.must && !session.isRunning && !session.following && !session.wantsToHost && !session.interrupted && !session.isDemo
-    }
+    /// Never while a khutbah runs here, is read or can be taken up again, and
+    /// not before a search has shown that there is none.
+    private var locked: Bool { updates.must && session.mayLock }
 
     private func answer(_ yes: Bool) {
         withAnimation(.spring(duration: 0.35)) { router.question = nil }

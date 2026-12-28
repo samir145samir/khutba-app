@@ -56,6 +56,9 @@ struct LiveView: View {
                 else {
                     LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true },
                                     settings: { showSettings = true })
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            if showsUpdate && !typeSize.isAccessibilitySize { UpdateBanner() }
+                        }
                 }
             } else if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
@@ -218,14 +221,17 @@ struct LiveView: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
-                .scrollClipDisabled()
+                .scrollClipDisabled(!typeSize.isAccessibilitySize)   // very large text would run over the date
             }
             if showsUpdate && !typeSize.isAccessibilitySize { UpdateBanner().transition(.opacity) }
         }
-        .animation(.easeOut(duration: 0.25), value: updates.banner)
+        .animation(.easeOut(duration: 0.25), value: showsUpdate)
     }
 
-    private var showsUpdate: Bool { updates.banner && !session.isRunning }
+    /// Also in place of the locked screen, when nobody can say whether a khutbah runs here.
+    private var showsUpdate: Bool {
+        !session.isRunning && (updates.banner || updates.must && (gate.blocked || session.nearby == .unsure || session.nearby == .khutbah))
+    }
 
     private var readyContent: some View {
         VStack(spacing: 0) {
@@ -291,7 +297,7 @@ struct LiveView: View {
                 Image(systemName: "translate")
                     .font(.system(size: 34, weight: .regular))
                     .symbolRenderingMode(.hierarchical)
-                Text("Translate").font(.headline).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 14)
+                Text("Translate").font(.headline).lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 12)
             }
             .foregroundStyle(Theme.text)
             .frame(width: 164, height: 164)

@@ -1,3 +1,4 @@
+import CoreLocation
 import Network
 import XCTest
 
@@ -46,9 +47,18 @@ final class UpdateTests: XCTestCase {
 
     /// A running khutbah, one that can be taken up again, a Friday, no answer from the server.
     func testNeverLocksWhenItMatters() {
-        for state in ["reading", "running", "interrupted"] {
+        // Wait until the app really shows that state, then a moment more.
+        for (state, sign) in [("reading", "Khutba beenden"), ("running", "Die Khutba läuft gerade"),
+                              ("interrupted", "Die App wurde geschlossen. Tippe, um weiterzumachen."), ("unsure", "Neue Version verfügbar")] {
             let app = launch(["-showUpdate", "must", "-showState", state])
-            sleep(5)
+            let there = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", sign)).firstMatch
+            let end = Date().addingTimeInterval(40)
+            while !there.exists && Date() < end {
+                XCTAssertFalse(app.staticTexts["Zeit für ein Update"].exists, "locked before \(state)")
+                usleep(200_000)
+            }
+            XCTAssertTrue(there.exists, "the state \(state) did not come")
+            sleep(3)
             XCTAssertFalse(app.staticTexts["Zeit für ein Update"].exists, "locked while \(state)")
             picture("update-not-\(state)")
         }
@@ -73,40 +83,87 @@ final class UpdateTests: XCTestCase {
             XCTAssertLessThanOrEqual(button.frame.maxY, words.frame.minY, "\(size): the banner lies on the big button")
             XCTAssertLessThan(button.frame.maxY, app.tabBars.firstMatch.frame.minY, "\(size): the big button is not on the screen")
             picture("update-banner-\(size)-top")
-            for _ in 1...4 where !app.buttons["Aktualisieren"].isHittable { app.swipeUp() }
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Lange hat niemand gesprochen'")).firstMatch.exists)
+            for _ in 1...6 where !app.buttons["Aktualisieren"].isHittable { app.swipeUp() }
             XCTAssertTrue(app.buttons["Aktualisieren"].isHittable, "\(size): the banner cannot be reached")
             sleep(1)
             picture("update-banner-\(size)-end")
         }
     }
 
-    /// The app asks a server, understands the answer, and the button leads out to Apple.
-    func testAnswerFromAServerAndTheButton() throws {
-        continueAfterFailure = false
-        let server = try NWListener(using: .tcp, on: .any), ready = expectation(description: "server")
-        let asked = expectation(description: "the app asks with its version")
-        asked.assertForOverFulfill = false
-        server.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
-        server.newConnectionHandler = { c in
-            c.start(queue: .global())
-            c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
-                let hit = String(decoding: data ?? Data(), as: UTF8.self).hasPrefix("GET /v1/app?build=38 ")
-                if hit { asked.fulfill() }
-                let body = hit ? #"{"hint":"must","build":40,"url":"https://testflight.apple.com/join/Dankpd1S"}"# : "{}"
-                let head = "HTTP/1.1 \(hit ? "200 OK" : "404 Not Found")\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n"
-                c.send(content: Data((head + body).utf8), completion: .contentProcessed { _ in c.cancel() })
+    /// Answers like our server: this version must go, and the khutbahs nearby after some seconds.
+    private final class Server {
+        let listener: NWListener
+        private let lock = NSLock()
+        private var seen: [String] = []
+        var asked: [String] { lock.lock(); defer { lock.unlock() }; return seen }
+        var address: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
+
+        init(near: String, after seconds: Double) throws {
+            listener = try NWListener(using: .tcp, on: .any)
+            let up = DispatchSemaphore(value: 0)
+            listener.stateUpdateHandler = { if case .ready = $0 { up.signal() } }
+            listener.newConnectionHandler = { [weak self] c in
+                c.start(queue: .global())
+                c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
+                    let path = String(decoding: data ?? Data(), as: UTF8.self).split(separator: " ").dropFirst().first.map(String.init) ?? ""
+                    if let self { self.lock.lock(); self.seen.append(path); self.lock.unlock() }
+                    var body = "", wait = 0.0
+                    if path == "/v1/app?build=38" { body = #"{"hint":"must","build":40,"url":"https://testflight.apple.com/join/Dankpd1S"}"# }
+                    if path == "/v1/locate" { body = #"{"near":[\#(near)],"open":true,"stopped":false}"#; wait = seconds }
+                    let head = "HTTP/1.1 \(body.isEmpty ? "404 Not Found" : "200 OK")\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n"
+                    DispatchQueue.global().asyncAfter(deadline: .now() + wait) {
+                        c.send(content: Data((head + body).utf8), completion: .contentProcessed { _ in c.cancel() })
+                    }
+                }
             }
+            listener.start(queue: .global())
+            _ = up.wait(timeout: .now() + 10)
         }
-        server.start(queue: .global())
-        defer { server.cancel() }
-        wait(for: [ready], timeout: 10)
-        let app = launch(["-asBuild", "38", "-showState", "finished", "-backendURL", "http://127.0.0.1:\(server.port!.rawValue)"])
-        wait(for: [asked], timeout: 30)
+    }
+
+    private func waitFor(_ seconds: Double, _ done: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end { if done() { return true }; usleep(200_000) }
+        return done()
+    }
+
+    /// The real way, without pictures: the server says "must" long before the
+    /// search for a khutbah has ended. The simulator must have the location allowed.
+    private func open(_ server: Server) -> XCUIApplication {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: 52.5208, longitude: 13.4095),
+            altitude: 30, horizontalAccuracy: 10, verticalAccuracy: 10, timestamp: Date()))
+        let app = launch(["-asBuild", "38", "-backendURL", server.address])
+        XCTAssertTrue(waitFor(30) { server.asked.contains("/v1/app?build=38") }, "the app does not ask with its version")
+        XCTAssertTrue(waitFor(60) { server.asked.contains("/v1/locate") }, "no search: is the location allowed in the simulator?")
+        return app
+    }
+
+    func testNotLockedBeforeAndAfterAKhutbahIsFound() throws {
+        continueAfterFailure = false
+        let server = try Server(near: #"{"session":"abcdef-123456","live":true,"lat":52.5208,"lon":13.4095}"#, after: 6)
+        defer { server.listener.cancel() }
+        let app = open(server)
+        // Six seconds of search, then the khutbah: the app connects to it.
+        let end = Date().addingTimeInterval(15)
+        while Date() < end {
+            XCTAssertFalse(app.staticTexts["Zeit für ein Update"].exists, "locked although a khutbah is here")
+            usleep(200_000)
+        }
+        XCTAssertTrue(server.asked.contains { $0.hasPrefix("/v1/session/abcdef-123456/") }, "the khutbah was not found")
+    }
+
+    func testLockedOnceNoKhutbahIsFoundAndTheButton() throws {
+        continueAfterFailure = false
+        let server = try Server(near: "", after: 4)
+        defer { server.listener.cancel() }
+        let app = open(server)
+        XCTAssertFalse(app.staticTexts["Zeit für ein Update"].exists, "locked before the search has ended")
         // On a real Friday the same answer is only a banner.
         let friday = Calendar(identifier: .gregorian).component(.weekday, from: Date()) == 6
-        XCTAssertTrue(app.staticTexts[friday ? "Neue Version verfügbar" : "Zeit für ein Update"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts[friday ? "Neue Version verfügbar" : "Zeit für ein Update"].waitForExistence(timeout: 20))
         app.buttons["Aktualisieren"].tap()
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15) || app.state != .runningForeground, "the button leads nowhere")
+        XCTAssertTrue(waitFor(15) { app.state != .runningForeground }, "the button leads nowhere")
     }
 
     func testLanguagesAndLargeText() {

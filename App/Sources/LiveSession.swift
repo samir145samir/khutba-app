@@ -63,6 +63,15 @@ final class LiveSession: ObservableObject {
     @Published private(set) var starts = 0
     /// The app was closed in the middle of a khutbah.
     @Published private(set) var interrupted = false
+    /// What is known about a khutbah at this place. The app may only be locked
+    /// for an update when a search has really found none.
+    enum Nearby { case searching, khutbah, nothing
+        /// No position, a vague one, or no internet.
+        case unsure }
+    @Published private(set) var nearby: Nearby = .searching
+    private var searchedAt = Date.distantPast
+    /// Nobody here is, or could be, in the middle of a khutbah.
+    var mayLock: Bool { nearby == .nothing && !isRunning && !following && !wantsToHost && !interrupted && !isDemo }
     private var mostListeners = 0
     private static let recordingKey = "recordingSince"
     /// Too much echo or murmur: the server translates nothing until it is better.
@@ -182,6 +191,8 @@ final class LiveSession: ObservableObject {
     func foreground() async {
         if micDenied && AudioCapture.isAllowed { micDenied = false }
         checkDay()
+        // The phone may be in a mosque now.
+        if nearby != .khutbah && Date().timeIntervalSince(searchedAt) > 60 { nearby = .searching }
         guard !isDemo else { return }
         if Date().timeIntervalSince(finishedAt) > (finished?.manuscript == nil ? 1 : 12) * 60 * 60 { finished = nil }
         if wantsToHost { await checkStillThere(); return }
@@ -220,7 +231,7 @@ final class LiveSession: ObservableObject {
             // better a khutbah of one's own than none.
             if here.horizontalAccuracy > 500 && !create {
                 problem = .imprecise
-                if client == nil { status = .noSession }
+                if client == nil { status = .noSession; nearby = .unsure }
                 return false
             }
             // Apple Maps is asked for the name only where this phone records.
@@ -253,6 +264,10 @@ final class LiveSession: ObservableObject {
                     disconnect()
                 }
                 status = .noSession
+                // A khutbah counts as here up to 150 m away: a vaguer or older position could miss it.
+                let sure = client == nil && here.horizontalAccuracy <= 100 && Date().timeIntervalSince(here.timestamp) < 120
+                nearby = sure ? .nothing : .unsure
+                searchedAt = Date()
                 return false
             }
             startedWhere = here
@@ -278,7 +293,7 @@ final class LiveSession: ObservableObject {
             if overtaken() { return true }
             problem = (error as? URLError)?.code == .badServerResponse ? .server : .offline
         }
-        if client == nil { status = .noSession }
+        if client == nil { status = .noSession; nearby = .unsure }
         return false
     }
 
@@ -324,6 +339,7 @@ final class LiveSession: ObservableObject {
             publish()
         }
         self.sessionID = sessionID
+        nearby = .khutbah
         lookTask?.cancel()
         lastActive = Date()
         client?.disconnect()
@@ -539,6 +555,7 @@ final class LiveSession: ObservableObject {
         locatedAt = .distantPast
         problem = nil
         status = .idle
+        nearby = .searching
         isDemo = false
         joinedByCode = false
     }
@@ -673,6 +690,7 @@ final class LiveSession: ObservableObject {
             guard ServerConfig.current().fixedSessionID == nil, !joinedByCode, !wantsToHost else { return }
             disconnect()
             status = .idle
+            nearby = .searching
             Task { await start() }
         }
     }
@@ -694,6 +712,7 @@ final class LiveSession: ObservableObject {
         placeCity = nil
         disconnect()
         status = .noSession
+        nearby = .searching
         if LocationGate.shared.allowed { keepLooking() }
     }
 
@@ -1131,6 +1150,12 @@ final class LiveSession: ObservableObject {
     func show(state: String) {
         leave()
         lookTask?.cancel()
+        switch state {
+        case "searching": nearby = .searching
+        case "unsure": nearby = .unsure
+        case "running": nearby = .khutbah
+        default: nearby = .nothing
+        }
         func text() { for (_, r) in DemoScript.responses { assembler.ingest(r.segments) }; publish(); status = .live }
         switch state {
         case "waiting": following = true; wantsToHost = true; status = .waiting
@@ -1139,6 +1164,7 @@ final class LiveSession: ObservableObject {
         case "unclear": text(); following = true; wantsToHost = true; soundUnclear = true
         case "call": text(); following = true; wantsToHost = true; problem = .call
         case "mic": following = false; micDenied = true
+        case "searching", "unsure": following = false; status = .noSession
         case "paused": following = false; status = .noSession; closed = true; stoppedByOwner = true
         case "removed": following = false; status = .noSession; problem = .removed
         case "finished": following = false; status = .noSession; finished = Finished(manuscript: nil, reason: .silence)
