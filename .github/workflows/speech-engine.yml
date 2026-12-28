@@ -1,51 +1,37 @@
 name: Speech engine
+
+# Builds llama.cpp (MIT) for iPhone AND simulator; the official package has no
+# simulator part. Started by hand, once per version. The result is a release
+# of this repository; Packages/LocalSpeech pins it by checksum.
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: unused, default: b13700 }
+      tag: { description: llama.cpp release, default: b13700 }
       runner: { description: GitHub machine, default: macos-26 }
-permissions: { contents: read }
+
+permissions:
+  contents: write
+
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix: { eager: ["NO"] }
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          set -o pipefail
-          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
-          brew install xcodegen; xcodegen generate
-          xcodebuild -project KhutbaLive.xcodeproj -scheme KhutbaLive -sdk iphonesimulator -configuration Debug -derivedDataPath build/sim \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > /tmp/b.log 2>&1 || { grep "error:" /tmp/b.log | sort -u; exit 1; }
-          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
-      - run: |
-          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
-          xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/KhutbaLive.app
-          BID=app.khutbalive.ios; E="-eagerList ${{ matrix.eager }}"; mkdir -p s
-          go() { xcrun simctl terminate "$UDID" $BID 2>/dev/null || true; xcrun simctl launch "$UDID" $BID "$@" > /dev/null; }
-          shot() { xcrun simctl io "$UDID" screenshot "s/$1.png" 2>/dev/null; }
-          for i in $(seq 40); do go -screenshotDemo -textScale 2.4 $E; sleep 4; shot demo-$i-a; done
-          xcrun simctl spawn "$UDID" log stream --predicate 'eventMessage CONTAINS "LONGLIST"' > log.txt &
-          for T in 1.0 2.4; do for r in 1 2; do
-            go -skipOnboarding -statsAsked YES -showState long -textScale $T $E
-            for i in $(seq 32); do sleep 1.5; shot long-$T-$r-$i; done; sleep 12
-          done; done
-          cat log.txt
-          /tmp/v/bin/python - <<'P'
-          import glob, collections
-          from PIL import Image
-          n = collections.Counter(); bad = []
-          for f in sorted(glob.glob("s/*.png")):
-              i = Image.open(f).convert("L"); w, h = i.size
-              lo, hi = i.crop((int(w*.03), int(h*.15), int(w*.97), int(h*.84))).getextrema()
-              k = f.split("-")[0] + (f.split("-")[1] if "long" in f else ""); n[k] += 1
-              if hi - lo < 40: bad.append(f)
-          print("RESULT eager ${{ matrix.eager }}", dict(n), "blank", len(bad), bad)
-          P
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "s-${{ matrix.eager }}", path: s, retention-days: 2 }
+          set -euo pipefail
+          [[ "$TAG" =~ ^b[0-9]+$ ]]
+          X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1 || true); sudo xcode-select -s "$X"
+          git clone -q --depth 1 -b "$TAG" https://github.com/ggml-org/llama.cpp src
+          # The iPhone part with the fast instructions of iPhone 11 and later.
+          sed -i '' '/^build_ios_device/,/^}/s/-DGGML_METAL_TARGET_OS=ios/-DGGML_METAL_TARGET_OS=ios -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16/' src/build-xcframework.sh
+          test $(grep -c ARM_ARCH src/build-xcframework.sh) = 1
+          cd src && ./build-xcframework.sh ios-sim ios-device > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
+          cd build-apple && ls llama.xcframework && cp ../LICENSE llama.xcframework/LICENSE
+          rm -rf llama.xcframework/*/dSYMs/*.dSYM/Contents/Resources/Relocations || true
+          test $(xcrun otool -tv llama.xcframework/ios-arm64/llama.framework/llama | grep -c -w sdot) -gt 0
+          zip -qry "$GITHUB_WORKSPACE/llama-ios.zip" llama.xcframework
+          cd "$GITHUB_WORKSPACE" && ls -la llama-ios.zip && echo "CHECKSUM $(shasum -a 256 llama-ios.zip | cut -d' ' -f1)"
+          gh release create "engine-$TAG-2" llama-ios.zip --repo "$GITHUB_REPOSITORY" --title "Speech engine $TAG" --notes "llama.cpp $TAG (MIT) for iPhone and simulator, built by the workflow Speech engine." --latest=false
