@@ -40,6 +40,7 @@ jobs:
           xcodebuild test -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
             -only-testing:KhutbaLiveUITests/EndTests -only-testing:KhutbaLiveUITests/NoticeTests \
             -only-testing:KhutbaLiveUITests/LockCardTests \
+            -only-testing:KhutbaLiveUITests/LanguageMenuTests \
             -destination "id=$UDID" -resultBundlePath out2.xcresult -derivedDataPath build/ui2 \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -60
       - name: Publish the pictures (branch first-start-output, or lock-card-output beside main)

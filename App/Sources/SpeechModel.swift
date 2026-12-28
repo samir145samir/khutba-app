@@ -449,12 +449,16 @@ final class SpeechModel: ObservableObject {
     }
 
     #if DEBUG
-    /// -speechState off|loading|wifi|checking|ready|nospace|failed|old|files
+    /// -speechState off|loading|counting|wifi|checking|ready|nospace|failed|old|files
     private func freeze(_ picture: String) {
         frozen = true
         wanted = !["off", "old", "nospace", "files"].contains(picture)
         switch picture {
         case "loading": state = .loading(210)
+        case "counting":   // a download that runs, for LanguageMenuTests
+            state = .loading(0)
+            // Slow enough for the test, which waits until the screen rests.
+            Task { while true { for mb in 1..<Self.megabytes { try? await Task.sleep(for: .milliseconds(1500)); state = .loading(mb) } } }
         case "wifi": state = .waitingForWiFi
         case "offline": state = .waitingForInternet
         case "checking": state = .checking

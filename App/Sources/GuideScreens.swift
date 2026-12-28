@@ -28,13 +28,23 @@ struct GuideScreen<Picture: View, Details: View>: View {
     var action: () -> Void
     var second: LocalizedStringKey?
     var secondAction: () -> Void = {}
+    /// For a question that must be read first: with very large text there is
+    /// no empty picture, and the buttons come after the last sentence.
+    var readFirst = false
     @ViewBuilder var picture: () -> Picture
     @ViewBuilder var details: () -> Details
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // Very large text scrolls, with a smaller picture above it.
-        if typeSize.isAccessibilitySize {
+        if typeSize.isAccessibilitySize, readFirst {
+            ScrollView {
+                VStack(spacing: 0) {
+                    words
+                    buttons
+                }
+            }
+        } else if typeSize.isAccessibilitySize {
             ScrollView {
                 VStack(spacing: 0) {
                     picture().frame(maxWidth: .infinity).frame(height: 220)
@@ -100,7 +110,7 @@ struct ConsentView: View {
             Theme.background.ignoresSafeArea()
             GlowLight(raised: true)
             GuideScreen(title: "Your phone is about to listen.", button: "Agree and translate", action: agree,
-                        second: "Not now", secondAction: notNow) {
+                        second: "Not now", secondAction: notNow, readFirst: true) {
                 Color.clear
             } details: {
                 Text(sendsSound ? "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text."

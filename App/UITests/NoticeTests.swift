@@ -59,9 +59,18 @@ final class NoticeTests: XCTestCase {
         let friday = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Freitags um'")).firstMatch
         XCTAssertEqual(friday.value as? String, "1", "not on by itself")
         picture("settings-on")
+        // The page scrolls to the switches first: a tap while it moves hits something else.
+        var place = friday.frame, still = 0
+        for _ in 1...40 where still < 4 {
+            usleep(250_000)
+            still = friday.frame == place ? still + 1 : 0
+            place = friday.frame
+        }
         friday.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        sleep(1)
-        XCTAssertEqual(friday.value as? String, "0")
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: friday)
+        let result = XCTWaiter().wait(for: [off], timeout: 8)
+        picture("settings-friday-off")
+        XCTAssertEqual(result, .completed, "the switch for Fridays did not go off")
         XCTAssertEqual(stopped.value as? String, "1", "one switch must not move the other")
         friday.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
