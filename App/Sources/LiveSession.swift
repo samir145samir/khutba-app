@@ -969,6 +969,7 @@ final class LiveSession: ObservableObject {
             self.early.heard(text)
             self.showWaiting()
         }
+        w.onNoEarly = { [weak self] why in self?.testRun?.note("noEarly", ["why": why, "thermal": ProcessInfo.processInfo.thermalState.rawValue]) }
         w.onEarlyTook = { [weak self] seconds, took in self?.testRun?.note("earlyWork", ["sec": seconds, "took": took, "thermal": ProcessInfo.processInfo.thermalState.rawValue]) }
         w.onWritten = { [weak self, weak w] text in
             guard let self, let w, w === self.writer else { return }
