@@ -535,7 +535,7 @@ struct LiveView: View {
                 if scrolledBack && !atEnd {
                     Button {
                         scrolledBack = false
-                        showNewest(proxy)
+                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     } label: {
                         Text("Back to the live text")
                             .font(.subheadline.weight(.semibold))

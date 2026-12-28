@@ -56,6 +56,11 @@ final class EndTests: XCTestCase {
         press(back)
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: back)
         wait(for: [gone], timeout: 5)
+        sleep(1)
         picture("6-at-the-end")
+        // The last words of the demo, the end of the verse 16:90.
+        let last = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '(90)'")).firstMatch
+        XCTAssertTrue(last.exists, "the last verse is missing")
+        XCTAssertLessThanOrEqual(last.frame.maxY, app.buttons["Khutba beenden"].frame.maxY, "the end of the text is not on the screen")
     }
 }
