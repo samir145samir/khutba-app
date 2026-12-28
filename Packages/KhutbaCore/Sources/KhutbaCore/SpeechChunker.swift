@@ -15,6 +15,10 @@ public final class SpeechChunker {
     /// Nobody pauses for `maxSeconds`: then the cut goes to the quietest place
     /// of the last seconds, not through the middle of a word.
     public var lookBack: Double = 8
+    /// Below this there is only the microphone's own noise. Speech from a TV or
+    /// a far loudspeaker can be as quiet as 0.001: with a limit of 0.004 whole
+    /// minutes of it were taken for silence.
+    public static let quietestVoice: Float = 0.0004
     /// Frame size for the level measurement.
     public let frameSize: Int
 
@@ -46,6 +50,11 @@ public final class SpeechChunker {
         }
         return finished
     }
+
+    /// Seconds since the last cut; 0 while nobody has spoken for a second.
+    public var unfinishedSeconds: Double { voicedFrames >= 33 ? Double(buffer.count) / sampleRate : 0 }
+    /// The sound since the last cut.
+    public var unfinished: [Float] { buffer }
 
     /// Returns what is left (call when recording stops).
     public func flush() -> [Float]? {
@@ -81,7 +90,7 @@ public final class SpeechChunker {
         } else {
             noise = rms
         }
-        let voiced = rms > max(noise * 2, 0.004)
+        let voiced = rms > max(noise * 2, Self.quietestVoice)
 
         buffer.append(contentsOf: frame)
         frames.append((rms, voiced))

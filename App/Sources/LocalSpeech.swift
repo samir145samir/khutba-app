@@ -13,6 +13,8 @@ final class LocalSpeech: @unchecked Sendable {
         let text: String
         let sure: Float
         let tokens: Int
+        /// Seconds of work, without loading the model or waiting for it.
+        let took: TimeInterval
     }
 
     private let queue = DispatchQueue(label: "khutba.speech", qos: .userInitiated)
@@ -72,10 +74,11 @@ final class LocalSpeech: @unchecked Sendable {
         var out = [CChar](repeating: 0, count: 8192)
         var sure: Float = 0
         var tokens: Int32 = 0
+        let start = ProcessInfo.processInfo.systemUptime
         let result = ks_transcribe(engine, samples, Int32(samples.count), "ar", &out, Int32(out.count), &sure, &tokens)
         guard result == 0 else { return nil }
         let text = out.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-        return Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens))
+        return Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens), took: ProcessInfo.processInfo.systemUptime - start)
     }
 }
 
@@ -118,6 +121,17 @@ final class PhoneWriter {
     var active = false {
         didSet { if active && !oldValue && policy.way != .server { LocalSpeech.shared.prepare() } }
     }
+    /// The words of an unfinished piece so far, and of a finished one.
+    var onEarly: ((String) -> Void)?
+    /// For the test run: seconds of sound and of work.
+    var onEarlyTook: ((Double, Double) -> Void)?
+    var onWritten: ((String) -> Void)?
+    /// Pieces that are done with; tells which piece early words belong to.
+    private var finished = 0
+    private var hearsEarly = false
+    /// This phone is too slow or short of memory for it.
+    private var noEarly = false
+    private var slowEarly = 0
     /// The phone cannot keep up any more, or can again (nil).
     var onTrouble: ((LocalSpeechPolicy.Trouble?) -> Void)?
 
@@ -177,8 +191,41 @@ final class PhoneWriter {
 
     /// iOS closes apps that keep too much now. If the server may help, it does.
     func lowMemory() {
+        noEarly = true
         LocalSpeech.shared.unload()
         if maySendSound { giveUp() }
+    }
+
+    /// Listens to a piece that still goes on, only to show its words early.
+    /// Never when that could delay anything, or nobody looks at the screen.
+    func early(_ sound: [Float], piece: Int) {
+        let info = ProcessInfo.processInfo
+        guard active, !noEarly, !hearsEarly, !isBusy, endedAt == nil, piece == finished, policy.trouble == nil,
+              !info.isLowPowerModeEnabled, info.thermalState == .nominal || info.thermalState == .fair,
+              UIApplication.shared.applicationState == .active else { return }
+        hearsEarly = true
+        Task {
+            let seconds = Double(sound.count) / 16_000
+            let heard = await LocalSpeech.shared.transcribe(sound)
+            hearsEarly = false
+            guard let heard else { return }
+            // The finished piece waits for this: a slow phone does without.
+            // Twice in a row, because the very first time is often slower.
+            slowEarly = heard.took > max(3, seconds * 0.4) ? slowEarly + 1 : 0
+            if slowEarly > 1 { noEarly = true }
+            onEarlyTook?(seconds, heard.took)
+            guard piece == finished, endedAt == nil, heard.text.split(separator: " ").count > 1,
+                  SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: seconds) == .good else { return }
+            onEarly?(heard.text)
+        }
+    }
+
+    /// The next piece leaves the queue, with or without a text.
+    private func done(_ piece: TimedChunk?) {
+        finished += 1
+        guard let piece else { onEarly?(""); return }   // given up: nothing of it is sent
+        onWritten?(piece.said?.text ?? "")
+        out.yield(piece)
     }
 
     private func check() {
@@ -207,15 +254,15 @@ final class PhoneWriter {
             check()
             if next.chunk.handOver { waiting.removeFirst(); out.yield(next.chunk); continue }
             // Too hot and a call came: the backup phone takes over at once.
-            if policy.way == .wait, waiting.contains(where: { $0.chunk.handOver }) { waiting.removeFirst(); continue }
+            if policy.way == .wait, waiting.contains(where: { $0.chunk.handOver }) { waiting.removeFirst(); done(nil); continue }
             // Stopped: the phone may finish, but nobody waits long for it.
             let sinceEnd = endedAt.map { now - $0 } ?? 0
             if maySendSound {
                 if policy.way == .server || sinceEnd > LocalSpeechPolicy.afterStop {
-                    waiting.removeFirst(); out.yield(next.chunk); continue
+                    waiting.removeFirst(); done(next.chunk); continue
                 }
             } else {
-                if now - next.since > LocalSpeechPolicy.dropAfter || sinceEnd > 15 { waiting.removeFirst(); continue }
+                if now - next.since > LocalSpeechPolicy.dropAfter || sinceEnd > 15 { waiting.removeFirst(); done(nil); continue }
                 if policy.way == .wait && endedAt == nil { return }   // the bell rings again
             }
             waiting.removeFirst()
@@ -223,7 +270,7 @@ final class PhoneWriter {
             let begun = now
             let written = await write(next.chunk)
             writingSince = nil
-            if let written { out.yield(written) }
+            done(written)
             // iOS closes an app in the background that uses 48 s of processor
             // time within 60 s.
             let rest = now + (now - begun) * 0.6

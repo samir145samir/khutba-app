@@ -116,6 +116,8 @@ final class LiveSession: ObservableObject {
     /// Code of the running test run (Settings › Advanced › Test run).
     @Published private(set) var testCode: String?
     private var testRun: TestRun?
+    /// The log of the last test run: some sentences only come after Stop.
+    private var steps: TestRun?
     /// Name of the mosque (Apple Maps) or street of the running khutbah.
     @Published private(set) var placeName: String?
     private var placeIsMosque = false
@@ -610,6 +612,7 @@ final class LiveSession: ObservableObject {
     private func handle(_ msg: ServerMessage) {
         switch msg {
         case .role(let host, let gap):
+            steps?.note("role", ["host": host])
             isHost = host
             let asked = client?.wantsToHost == true
             if wantsToHost && asked { reachedServer = true }
@@ -632,13 +635,17 @@ final class LiveSession: ObservableObject {
             lastActive = Date()
             heardWords = true
             assembler.ingest(segs)
+            early.answered()
             publish()
+            steps?.note("shown", ["sentences": segs.map(\.english), "arabic": segs.map(\.arabic)])
             saveManuscript()
             status = .live
             if problem == .server || problem == .offline || problem == .limit { problem = nil }
         case .pending(let text):
+            steps?.note("arabic", ["text": text])
             assembler.setPending(text)
-            pendingArabic = text
+            early.answered()
+            showWaiting()
             if !text.isEmpty { status = .live; lastWords = Date(); lastActive = Date(); heardWords = true }
         case .listeners(let n, let live):
             listeners = n
@@ -646,6 +653,7 @@ final class LiveSession: ObservableObject {
             isRunning = live
             if micDenied && live { readAlong() }
         case .sound(let ok, let unclear):
+            steps?.note("sound", ["ok": ok, "unclear": unclear])
             soundTooPoor = !ok
             soundUnclear = ok && unclear
         case .limit:
@@ -777,7 +785,14 @@ final class LiveSession: ObservableObject {
     private func publish() {
         blocks = assembler.blocks   // first: the screen is drawn when `items` changes
         items = assembler.items
-        pendingArabic = assembler.pending
+        showWaiting()
+    }
+
+    /// The grey line: words that are not translated yet.
+    private var early = EarlyText()
+    private func showWaiting() {
+        early.server(holds: assembler.pending)
+        if pendingArabic != early.line { pendingArabic = early.line }
     }
 
     // MARK: Audio capture (host uploads; a backup phone only keeps the last 45 s)
@@ -795,12 +810,19 @@ final class LiveSession: ObservableObject {
         }
         let (stream, cont) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
-        let pipe = ChunkPipe(onChunk: { cont.yield(TimedChunk(samples: $0, at: $1)) },
+        let run: TestRun? = TestRun.enabled ? TestRun() : nil
+        let pipe = ChunkPipe(onChunk: {
+                                 run?.note("cut", ["sec": Double($0.count) / 16_000, "db": TestRun.decibels($0), "age": Date().timeIntervalSince($1)])
+                                 cont.yield(TimedChunk(samples: $0, at: $1))
+                             },
                              onPaused: { cont.yield(TimedChunk(samples: [], at: Date(), handOver: true)) },
                              onLevel: { box.value = $0 },
                              onEnd: { cont.finish() })
         let capture = AudioCapture()
-        capture.onSamples = pipe.feed
+        capture.onSamples = { samples in
+            pipe.feed(samples)
+            run?.sound(samples)
+        }
         capture.onPause = { [weak self] in MainActor.assumeIsolated { self?.microphoneTaken() } }
         capture.onResume = { [weak self] in MainActor.assumeIsolated { self?.microphoneBack() } }
         #if DEBUG
@@ -809,14 +831,17 @@ final class LiveSession: ObservableObject {
         do {
             try capture.start()
         } catch {
+            run?.finish()
             problem = .micFailed
             return false
         }
         audio = capture
         self.pipe = pipe
         pipe.setUploading(uploading, gap: gap)
-        let run: TestRun? = TestRun.enabled ? TestRun() : nil
         testRun = run
+        steps = run
+        run?.note("start", ["version": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "", "iOS": UIDevice.current.systemVersion,
+                            "uploading": uploading, "language": Languages.currentTarget])
         testMarked = false
         if run != nil, let code = shareLinks?.code { testCode = code }
         markTestStart(uploading)
@@ -836,6 +861,11 @@ final class LiveSession: ObservableObject {
             var known: SessionClient?
             for await chunk in phone?.pieces ?? stream {
                 if known == nil { known = self?.client }
+                // Its words stay grey until the server's answer. (After Stop and
+                // Translate the line belongs to the new recording.)
+                let shown = phone != nil && phone === self?.writer && !chunk.handOver
+                if shown { self?.early.sends() }
+                defer { if shown, phone === self?.writer { self?.early.answered(); self?.showWaiting() } }
                 guard let client = known else { continue }
                 if chunk.handOver {
                     // Everything heard before the call is at the server: now a
@@ -845,7 +875,8 @@ final class LiveSession: ObservableObject {
                 }
                 var trace: String?
                 if let run {
-                    run.write(chunk.samples)
+                    run.note("written", ["sec": chunk.seconds, "writeMs": chunk.writeMs ?? 0, "sure": chunk.sure.flatMap { $0.isFinite ? Double($0) : nil } ?? 0,
+                                         "poor": chunk.said?.poor ?? false, "text": chunk.said?.text ?? ""])
                     trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000), writeMs: chunk.writeMs, sure: chunk.sure)
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
@@ -872,6 +903,7 @@ final class LiveSession: ObservableObject {
                                                      within: unsure ? UploadPolicy.unsureSeconds : nil)
                     }
                     run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
+                    run?.note("sent", ["ms": Int(Date().timeIntervalSince(sent) * 1000), "answer": "\(result)", "attempt": attempt])
                     if unsure, case .failed(let why) = result, why != .limitReached {
                         // Same id: the server counts it once, whatever arrived.
                         phone?.soundFailed = Date()
@@ -936,12 +968,29 @@ final class LiveSession: ObservableObject {
         // The app died in the middle of the last khutbah, perhaps because of
         // this. The server helps out, so it does not happen again and again.
         if interrupted && w.maySendSound { w.giveUp() }
+        early.stopped()
+        #if !STORE   // first on our own phones: does it make them too warm?
+        w.onEarly = { [weak self, weak w] text in
+            guard let self, let w, w === self.writer else { return }
+            if !text.isEmpty { self.testRun?.note("early", ["text": text]) }
+            self.early.heard(text)
+            self.showWaiting()
+        }
+        w.onEarlyTook = { [weak self] seconds, took in self?.testRun?.note("earlyWork", ["sec": seconds, "took": took, "thermal": ProcessInfo.processInfo.thermalState.rawValue]) }
+        w.onWritten = { [weak self, weak w] text in
+            guard let self, let w, w === self.writer else { return }
+            self.early.wrote(text)
+            self.showWaiting()
+        }
+        pipe?.listenEarly { [weak w] sound, piece in Task { @MainActor in w?.early(sound, piece: piece) } }
+        #endif
         w.run(sound)
         w.active = uploading
         return w
     }
 
     private func phoneTrouble(_ trouble: LocalSpeechPolicy.Trouble?, maySendSound: Bool) {
+        testRun?.note("phone", ["trouble": trouble.map { "\($0)" } ?? "none"])
         guard let trouble else {
             guard maySendSound, onPhone == .sending else { onPhone = .writing; return }
             onPhone = .back
@@ -1021,6 +1070,8 @@ final class LiveSession: ObservableObject {
         Notices.shared.withdraw(.stopped)
         self.audio = nil
         writer = nil   // goes on by itself until its last piece is written
+        early.stopped()
+        showWaiting()
         onPhone = .off
         SpeechModel.shared.recording = false
         pipe?.finish()
@@ -1217,10 +1268,14 @@ final class LevelBox: @unchecked Sendable {
 final class ChunkPipe: @unchecked Sendable {
     private let queue = DispatchQueue(label: "khutba.audio")
     private let chunker = SpeechChunker()
-    private let onChunk: @Sendable ([Float], Date) -> Void
+    private let passOn: @Sendable ([Float], Date) -> Void
     private let onLevel: @Sendable (Float) -> Void
     private let onPaused: @Sendable () -> Void
     private let onEnd: @Sendable () -> Void
+    /// The unfinished piece so far, and how many were finished before it.
+    private var onEarly: (@Sendable ([Float], Int) -> Void)?
+    private var pieces = 0
+    private var earlyAt = 0.0
     private var uploading = false
     private var buffer = SoundBuffer()
     /// Until the server is found, everything is kept.
@@ -1230,16 +1285,33 @@ final class ChunkPipe: @unchecked Sendable {
          onPaused: @escaping @Sendable () -> Void,
          onLevel: @escaping @Sendable (Float) -> Void,
          onEnd: @escaping @Sendable () -> Void) {
-        self.onChunk = onChunk
+        self.passOn = onChunk
         self.onLevel = onLevel
         self.onPaused = onPaused
         self.onEnd = onEnd
+    }
+
+    private func onChunk(_ samples: [Float], _ at: Date) {
+        pieces += 1
+        earlyAt = 0
+        passOn(samples, at)
+    }
+
+    func listenEarly(_ onEarly: @escaping @Sendable ([Float], Int) -> Void) { queue.async { self.onEarly = onEarly } }
+
+    /// The words of a piece are shown before it is finished (EarlyText).
+    private func early() {
+        guard let onEarly else { return }
+        let seconds = chunker.unfinishedSeconds
+        if EarlyText.due(seconds: seconds, last: earlyAt) { onEarly(chunker.unfinished, pieces) }
+        earlyAt = seconds
     }
 
     func feed(_ samples: [Float]) {
         queue.async {
             if self.uploading {
                 for c in self.chunker.append(samples) { self.onChunk(c, Date()) }
+                self.early()
                 self.onLevel(self.chunker.level)
             } else {
                 self.buffer.add(samples, keep: self.keep)
@@ -1263,6 +1335,7 @@ final class ChunkPipe: @unchecked Sendable {
         queue.async {
             guard on != self.uploading else { return }
             self.uploading = on
+            self.earlyAt = 0
             guard on else { self.chunker.reset(); return }
             self.keep = SoundBuffer.backupSeconds
             // Taking over: what the server is missing comes first. Each piece

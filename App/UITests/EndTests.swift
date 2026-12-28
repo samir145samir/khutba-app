@@ -40,4 +40,27 @@ final class EndTests: XCTestCase {
         sleep(1)
         picture("4-full-text")
     }
+
+    /// Scrolled back in the live text: a button leads to its end again.
+    func testBackToTheLiveText() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-screenshotDemo", "-textScale", "2.4"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Khutba beenden"].waitForExistence(timeout: 15))
+        sleep(2)
+        let back = app.buttons["Zum Live-Text"]
+        XCTAssertFalse(back.exists, "at the end there is nothing to go back to")
+        app.swipeDown(); app.swipeDown()
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to the live text")
+        picture("5-scrolled-back")
+        press(back)
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: back)
+        wait(for: [gone], timeout: 5)
+        sleep(1)
+        picture("6-at-the-end")
+        // The last words of the demo, the end of the verse 16:90.
+        let last = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '(90)'")).firstMatch
+        XCTAssertTrue(last.exists, "the last verse is missing")
+        XCTAssertLessThanOrEqual(last.frame.maxY, app.buttons["Khutba beenden"].frame.maxY, "the end of the text is not on the screen")
+    }
 }

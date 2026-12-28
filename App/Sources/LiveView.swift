@@ -481,7 +481,10 @@ struct LiveView: View {
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                // Not lazy: scrolling to a line that was never drawn sometimes
+                // left the page empty until the next sentence. A whole khutbah
+                // has a few hundred lines, that is quick enough.
+                VStack(alignment: .leading, spacing: 0) {
                     if session.items.isEmpty {
                         if session.wantsToHost {
                             if session.pendingArabic.isEmpty { WaitingText() }
@@ -506,12 +509,14 @@ struct LiveView: View {
                                 .transition(.opacity)
                         }
                     }
-                    if session.status == .live && isActive {
+                    if (session.status == .live || !session.pendingArabic.isEmpty) && isActive {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                        .onAppear { atEnd = true; scrolledBack = false }
-                        .onDisappear { atEnd = false }
+                        .onGeometryChange(for: Bool.self) { ($0.bounds(of: .scrollView)?.maxY ?? 1) > 0 } action: { visible in
+                            atEnd = visible
+                            if visible { scrolledBack = false }
+                        }
                 }
             }
             .simultaneousGesture(DragGesture().onChanged { g in
@@ -521,12 +526,16 @@ struct LiveView: View {
             .onChange(of: session.items.count) {
                 if !scrolledBack || atEnd { showNewest(proxy) }
             }
+            // The grey line grows: whoever is at the end sees its newest words.
+            .onChange(of: session.pendingArabic) {
+                if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
                 if scrolledBack && !atEnd {
                     Button {
                         scrolledBack = false
-                        showNewest(proxy)
+                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     } label: {
                         Text("Back to the live text")
                             .font(.subheadline.weight(.semibold))
@@ -551,8 +560,8 @@ struct LiveView: View {
             Text("Test run \(code)").font(.caption.weight(.semibold))
             Text("openkhutbah.com/admin/test/\(code)").font(.caption2).foregroundStyle(Theme.secondary).lineLimit(1)
             Spacer()
-            if let rec = TestRun.lastRecording, !session.wantsToHost {
-                ShareLink(item: rec) { Image(systemName: "square.and.arrow.up") }
+            if !TestRun.lastFiles.isEmpty, !session.wantsToHost {
+                ShareLink(items: TestRun.lastFiles) { Image(systemName: "square.and.arrow.up") }
             }
         }
         .foregroundStyle(Theme.accent)
@@ -763,6 +772,11 @@ struct ItemCard: View {
 }
 
 struct PendingRow: View {
+    #if STORE
+    private static let lines: Int? = 3
+    #else
+    private static let lines: Int? = nil   // early words come in at the end (EarlyText)
+    #endif
     let arabic: String
     let scale: Double
     @Environment(\.layoutDirection) private var direction
@@ -775,7 +789,7 @@ struct PendingRow: View {
             (arabic.isEmpty ? Text("Listening…") : Text(arabic))
                 .font(.system(size: 16 * scale * unit))
                 .foregroundStyle(Theme.tertiary)
-                .lineLimit(3)
+                .lineLimit(Self.lines)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
