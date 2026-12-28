@@ -506,7 +506,7 @@ struct LiveView: View {
                                 .transition(.opacity)
                         }
                     }
-                    if session.status == .live && isActive {
+                    if (session.status == .live || !session.pendingArabic.isEmpty) && isActive {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
@@ -520,6 +520,10 @@ struct LiveView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
             .onChange(of: session.items.count) {
                 if !scrolledBack || atEnd { showNewest(proxy) }
+            }
+            // The grey line grows: whoever is at the end sees its newest words.
+            .onChange(of: session.pendingArabic) {
+                if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
@@ -775,7 +779,6 @@ struct PendingRow: View {
             (arabic.isEmpty ? Text("Listening…") : Text(arabic))
                 .font(.system(size: 16 * scale * unit))
                 .foregroundStyle(Theme.tertiary)
-                .lineLimit(3)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)

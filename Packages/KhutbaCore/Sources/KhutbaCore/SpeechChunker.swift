@@ -51,6 +51,11 @@ public final class SpeechChunker {
         return finished
     }
 
+    /// Seconds since the last cut; 0 while nobody has spoken for a second.
+    public var unfinishedSeconds: Double { voicedFrames >= 33 ? Double(buffer.count) / sampleRate : 0 }
+    /// The sound since the last cut.
+    public var unfinished: [Float] { buffer }
+
     /// Returns what is left (call when recording stops).
     public func flush() -> [Float]? {
         buffer.append(contentsOf: pendingFrame)
