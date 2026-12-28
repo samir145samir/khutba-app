@@ -633,7 +633,7 @@ enum WebPages {
     private static let base = URL(string: "https://openkhutbah.com")!
     static var privacy: URL { base.appendingPathComponent("privacy") }
     static var support: URL { base.appendingPathComponent("support") }
-    static let mail = URL(string: "mailto:hallo@openkhutbah.com")!
+    static let mail = URL(string: "mailto:info@openkhutbah.com")!
 }
 
 #if DEBUG

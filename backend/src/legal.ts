@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:16.5px}td
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "accept-language" } });
 }
 
-const MAIL = `<a href="mailto:hallo@openkhutbah.com">hallo@openkhutbah.com</a>`;
+const MAIL = `<a href="mailto:info@openkhutbah.com">info@openkhutbah.com</a>`;
 
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const operator = (env: Env) => (env.OPERATOR ?? "").split("|").map((x) => escape(x.trim())).filter(Boolean);
