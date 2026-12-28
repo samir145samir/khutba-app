@@ -481,7 +481,7 @@ struct LiveView: View {
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                Lines {
                     if session.items.isEmpty {
                         if session.wantsToHost {
                             if session.pendingArabic.isEmpty { WaitingText() }
@@ -763,6 +763,17 @@ struct ItemCard: View {
         .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+}
+
+struct Lines<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        if UserDefaults.standard.bool(forKey: "eagerList") {
+            VStack(alignment: .leading, spacing: 0) { content }
+        } else {
+            LazyVStack(alignment: .leading, spacing: 0) { content }
+        }
     }
 }
 

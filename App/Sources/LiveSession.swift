@@ -1177,6 +1177,24 @@ final class LiveSession: ObservableObject {
             }
             following = false; status = .noSession
         case "running": following = false; status = .live; isRunning = true
+        case "long":   // a whole khutbah in blocks of any length, quickly
+            text(); following = true; wantsToHost = true; isRunning = true; listeners = 38
+            Task {
+                var longest = 0.0
+                for n in 0..<150 {
+                    pendingArabic = "واعلموا رحمكم الله أن"
+                    try? await Task.sleep(for: .milliseconds(200))
+                    pendingArabic += " " + String(repeating: "هذه الدنيا دار ممر وليست دار مقر ", count: n % 4)
+                    try? await Task.sleep(for: .milliseconds(200))
+                    let words = String(repeating: "Every day that passes brings us closer to meeting Allah. ", count: 1 + (n * 7) % 5)
+                    assembler.ingest((0..<(1 + (n * 5) % 4)).map { TranslatedSegment(arabic: "وكل يوم يمضي يقربنا من لقاء الله", english: "\(n).\($0) " + words, isQuran: false) })
+                    publish()
+                    let t = ProcessInfo.processInfo.systemUptime
+                    await withCheckedContinuation { c in DispatchQueue.main.async { DispatchQueue.main.async { c.resume() } } }
+                    longest = max(longest, ProcessInfo.processInfo.systemUptime - t)
+                }
+                NSLog("LONGLIST items \(items.count) longest \(longest)")
+            }
         case "blocks":   // one after the other, to see where the page stops
             text(); following = true; wantsToHost = true; isRunning = true; listeners = 38
             Task {
