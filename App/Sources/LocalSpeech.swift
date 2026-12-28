@@ -131,6 +131,7 @@ final class PhoneWriter {
     private var hearsEarly = false
     /// This phone is too slow or short of memory for it.
     private var noEarly = false
+    private var slowEarly = 0
     /// The phone cannot keep up any more, or can again (nil).
     var onTrouble: ((LocalSpeechPolicy.Trouble?) -> Void)?
 
@@ -209,7 +210,9 @@ final class PhoneWriter {
             hearsEarly = false
             guard let heard else { return }
             // The finished piece waits for this: a slow phone does without.
-            if heard.took > max(3, seconds * 0.4) { noEarly = true }
+            // Twice in a row, because the very first time is often slower.
+            slowEarly = heard.took > max(3, seconds * 0.4) ? slowEarly + 1 : 0
+            if slowEarly > 1 { noEarly = true }
             onEarlyTook?(seconds, heard.took)
             guard piece == finished, endedAt == nil, heard.text.split(separator: " ").count > 1,
                   SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: seconds) == .good else { return }

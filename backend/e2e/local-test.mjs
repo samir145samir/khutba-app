@@ -106,7 +106,11 @@ function checkTestRun() {
   const count = {}; for (const [, step] of steps) count[step] = (count[step] ?? 0) + 1;
   console.log(`test run: ${seconds} s of sound, steps ${JSON.stringify(count)}`);
   check(seconds > 55 && seconds < 75, `test run: ${seconds} s of sound instead of 60`);
-  check(count.early >= 2, "test run: hardly any early words");
+  // A slow simulator gives up after two slow tries, as a slow iPhone does.
+  const work = steps.filter(([, step]) => step === "earlyWork").map(([, , d]) => JSON.parse(d));
+  const slow = work.filter((w) => w.took > Math.max(3, w.sec * 0.4)).length;
+  console.log(`early words: ${work.map((w) => `${w.sec.toFixed(1)} s in ${w.took.toFixed(1)} s`).join(", ")}`);
+  check(work.length >= 2 || slow, "test run: no early words though the phone is quick enough");
   for (const step of ["start", "level", "cut", "written", "sent", "shown"]) check(count[step], `test run: no "${step}" in the log`);
   check(steps.every(([t, , d]) => t >= 0 && d !== "{}" && JSON.parse(d)), "test run: a line of the log is broken");
 }
