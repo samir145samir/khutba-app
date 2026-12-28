@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 /// The banner for a new version and the screen that has to be followed.
@@ -12,7 +13,7 @@ final class UpdateTests: XCTestCase {
     private func launch(_ more: [String], language: String = "de") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-skipOnboarding", "-statsAsked", "YES",
-                               "-speechState", "ready", "-backendURL", "http://127.0.0.1:9"] + more
+                               "-speechState", "ready"] + (more.contains("-backendURL") ? [] : ["-backendURL", "http://127.0.0.1:9"]) + more
         app.launch()
         return app
     }
@@ -58,6 +59,54 @@ final class UpdateTests: XCTestCase {
         sleep(5)
         XCTAssertTrue(app.buttons["Übersetzen"].isHittable)
         XCTAssertFalse(app.staticTexts["Neue Version verfügbar"].exists)
+    }
+
+    /// Very large text: the big button stays free, the banner comes below it.
+    func testLargeTextKeepsTheButtonFree() {
+        continueAfterFailure = false
+        for size in ["AccessibilityM", "AccessibilityXXXL"] {
+            let app = launch(["-showUpdate", "banner", "-showState", "paused", "-updateBannerClosed", "0",
+                              "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            let button = app.buttons["Übersetzen"], words = app.staticTexts["Neue Version verfügbar"]
+            XCTAssertTrue(button.waitForExistence(timeout: 30))
+            XCTAssertTrue(words.waitForExistence(timeout: 10))
+            XCTAssertLessThanOrEqual(button.frame.maxY, words.frame.minY, "\(size): the banner lies on the big button")
+            XCTAssertLessThan(button.frame.maxY, app.tabBars.firstMatch.frame.minY, "\(size): the big button is not on the screen")
+            picture("update-banner-\(size)-top")
+            for _ in 1...4 where !app.buttons["Aktualisieren"].isHittable { app.swipeUp() }
+            XCTAssertTrue(app.buttons["Aktualisieren"].isHittable, "\(size): the banner cannot be reached")
+            sleep(1)
+            picture("update-banner-\(size)-end")
+        }
+    }
+
+    /// The app asks a server, understands the answer, and the button leads out to Apple.
+    func testAnswerFromAServerAndTheButton() throws {
+        continueAfterFailure = false
+        let server = try NWListener(using: .tcp, on: .any), ready = expectation(description: "server")
+        let asked = expectation(description: "the app asks with its version")
+        asked.assertForOverFulfill = false
+        server.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        server.newConnectionHandler = { c in
+            c.start(queue: .global())
+            c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
+                let hit = String(decoding: data ?? Data(), as: UTF8.self).hasPrefix("GET /v1/app?build=38 ")
+                if hit { asked.fulfill() }
+                let body = hit ? #"{"hint":"must","build":40,"url":"https://testflight.apple.com/join/Dankpd1S"}"# : "{}"
+                let head = "HTTP/1.1 \(hit ? "200 OK" : "404 Not Found")\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n"
+                c.send(content: Data((head + body).utf8), completion: .contentProcessed { _ in c.cancel() })
+            }
+        }
+        server.start(queue: .global())
+        defer { server.cancel() }
+        wait(for: [ready], timeout: 10)
+        let app = launch(["-asBuild", "38", "-showState", "finished", "-backendURL", "http://127.0.0.1:\(server.port!.rawValue)"])
+        wait(for: [asked], timeout: 30)
+        // On a real Friday the same answer is only a banner.
+        let friday = Calendar(identifier: .gregorian).component(.weekday, from: Date()) == 6
+        XCTAssertTrue(app.staticTexts[friday ? "Neue Version verfügbar" : "Zeit für ein Update"].waitForExistence(timeout: 15))
+        app.buttons["Aktualisieren"].tap()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15) || app.state != .runningForeground, "the button leads nowhere")
     }
 
     func testLanguagesAndLargeText() {

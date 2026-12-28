@@ -220,10 +220,12 @@ struct LiveView: View {
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
             }
-            if updates.banner && !session.isRunning { UpdateBanner().transition(.opacity) }
+            if showsUpdate && !typeSize.isAccessibilitySize { UpdateBanner().transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.25), value: updates.banner)
     }
+
+    private var showsUpdate: Bool { updates.banner && !session.isRunning }
 
     private var readyContent: some View {
         VStack(spacing: 0) {
@@ -248,6 +250,8 @@ struct LiveView: View {
             }
             if let p = session.problem { problemNote(p).padding(.top, 12) }
             Spacer(minLength: 12)
+            // Very large text: below everything else, or it would lie on the button.
+            if showsUpdate && typeSize.isAccessibilitySize { UpdateBanner().padding(.top, 12) }
         }
     }
 
