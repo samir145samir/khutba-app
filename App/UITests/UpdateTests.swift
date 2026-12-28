@@ -65,7 +65,7 @@ final class UpdateTests: XCTestCase {
     func testLargeTextKeepsTheButtonFree() {
         continueAfterFailure = false
         for size in ["AccessibilityM", "AccessibilityXXXL"] {
-            let app = launch(["-showUpdate", "banner", "-showState", "paused", "-updateBannerClosed", "0",
+            let app = launch(["-showUpdate", "banner", "-showState", "finished", "-updateBannerClosed", "0",
                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
             let button = app.buttons["Übersetzen"], words = app.staticTexts["Neue Version verfügbar"]
             XCTAssertTrue(button.waitForExistence(timeout: 30))
