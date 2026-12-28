@@ -200,6 +200,7 @@ final class LiveSession: ObservableObject {
         /// Overtaken by a newer search: that one decides, nothing to repeat.
         func overtaken() -> Bool { mine != search }
         if client == nil { status = .locating }
+        testRun?.note("look", ["step": "begin"])
         do {
             var here: CLLocation
             do { here = try await location.currentLocation() } catch LocationProvider.LocationError.unavailable {
@@ -215,6 +216,7 @@ final class LiveSession: ObservableObject {
             }
             if overtaken() { return true }
             lastHere = here
+            testRun?.note("look", ["step": "position", "meters": here.horizontalAccuracy])
             locationDenied = false
             // Too vague to tell mosques apart. Whoever records starts anyway:
             // better a khutbah of one's own than none.
@@ -229,6 +231,7 @@ final class LiveSession: ObservableObject {
                 let p = await Self.namePlace(here)
                 placeName = p?.name; placeIsMosque = p?.isMosque ?? false; placeCity = p?.city
             }
+            testRun?.note("look", ["step": "name"])
             let lat = here.coordinate.latitude, lon = here.coordinate.longitude
             let res: LocateResult
             if create {
@@ -238,6 +241,7 @@ final class LiveSession: ObservableObject {
                 res = try await Directory.find(config, lat: lat, lon: lon)
             }
             if overtaken() { return true }
+            testRun?.note("look", ["step": "found", "session": res.session != nil])
             checkDay(res.open)
             stoppedByOwner = res.stopped == true
             if closed, wantsToHost { stopRecording(); problem = nil; status = .noSession; return false }
@@ -265,6 +269,7 @@ final class LiveSession: ObservableObject {
             }
             return true
         } catch let e as LocationProvider.LocationError {
+            testRun?.note("look", ["step": "noPosition"])
             if overtaken() { return true }
             locationDenied = e == .denied
             // No position indoors: the place found a while ago is the best guess.
@@ -276,6 +281,7 @@ final class LiveSession: ObservableObject {
             if e != .denied { problem = .noPosition }
         } catch {
             if overtaken() { return true }
+            testRun?.note("look", ["step": "failed", "error": (error as? URLError)?.code.rawValue ?? 0])
             problem = (error as? URLError)?.code == .badServerResponse ? .server : .offline
         }
         if client == nil { status = .noSession }
@@ -341,6 +347,7 @@ final class LiveSession: ObservableObject {
         c.onConnectionChange = { [weak self, weak c] up in
             Task { @MainActor in
                 guard let self, let c, c === self.client else { return }
+                self.testRun?.note("line", ["up": up])
                 if up {
                     if self.problem == .offline { self.problem = nil }
                 } else if self.status != .idle {
