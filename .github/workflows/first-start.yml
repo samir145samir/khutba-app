@@ -39,6 +39,7 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
           xcodebuild test -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
             -only-testing:KhutbaLiveUITests/EndTests -only-testing:KhutbaLiveUITests/NoticeTests \
+            -only-testing:KhutbaLiveUITests/LanguageMenuTests \
             -destination "id=$UDID" -resultBundlePath out2.xcresult -derivedDataPath build/ui2 \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -60
       - name: Publish the pictures (branch first-start-output)

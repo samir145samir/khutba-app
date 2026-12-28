@@ -38,14 +38,13 @@ struct KhutbaLiveApp: App {
                     if onboarded { await AppTest.run(session) }
                     #endif
                 }
-                #if DEBUG
-                .task {
-                    guard let kind = UserDefaults.standard.string(forKey: "showNotice").flatMap(Notices.Kind.init) else { return }
-                    try? await Task.sleep(for: .seconds(2))
-                    Notices.shared.show(kind)
-                }
-                #endif
                 .onChange(of: phase) {
+                    #if DEBUG
+                    // For the tests: a notification only shows once the app is away.
+                    if phase == .background, let kind = UserDefaults.standard.string(forKey: "showNotice").flatMap(Notices.Kind.init) {
+                        Notices.shared.show(kind)
+                    }
+                    #endif
                     if phase == .active {
                         LocationGate.shared.refresh()
                         Notices.shared.withdrawShown()

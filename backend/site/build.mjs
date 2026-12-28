@@ -32,6 +32,10 @@ function head(lang, title, text) {
 <meta property="og:image" content="${pic}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
 }
 
+// The button as the server will set it (wrangler.toml), so it is right before any script runs.
+const toml = fs.readFileSync(path.join(here, "../wrangler.toml"), "utf8"), setting = (n) => toml.match(new RegExp(`^${n} = "(.*)"`, "m"))[1];
+const ctaState = setting("APP_STORE_STATE"), ctaUrl = setting("APP_STORE_URL"), CTA_TEXT = { soon: "soon", beta: "beta", preorder: "pre", live: "get" };
+
 LANGS.forEach((lang, i) => {
   const s = Object.fromEntries(Object.entries(strings).map(([k, v]) => [k, lang === "pl" ? polish[k] : v[i]]));
   Object.assign(s, {
@@ -39,6 +43,8 @@ LANGS.forEach((lang, i) => {
     head: head(lang, s.h1.replace(/\.$/, ""), `${s.h1sub} ${s.endsub}`),
     switch: LANGS.filter((l) => l !== lang).map((l) => `<a class="sw" lang="${l}" hreflang="${l}" href="${l === "de" ? "/?l=de" : `/${l}/`}" aria-label="${NAMES[l]}">${l.toUpperCase()}</a>`).join(""),
     langlist: reading.map(([c, n]) => `<bdi lang="${c}">${n}</bdi>`).join(""),
+    ctaState, ctaText: s[CTA_TEXT[ctaState]], betaHidden: ctaState === "beta" ? "" : "hidden",
+    ctaAttr: `data-state="${ctaState}"` + (ctaState !== "soon" && ctaUrl ? ` href="${ctaUrl}" target="_blank" rel="noopener"` : ""),
     map: map({ yours: s.mapYours, other: s.mapOther, you: s.mapYou, host: s.mapHost, langs: ["Shqip", "Türkçe", "English", "Français", "اردو", "Deutsch", "Bosanski"].filter((n) => n !== NAMES[lang]).slice(0, 6) }),
     tvline1: demo[5][lang], tvline2: demo[6][lang],
   });

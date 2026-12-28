@@ -35,9 +35,9 @@
   "Sesi kapat"
  ],
  "end": [
-  "Ein Handy hört zu. Alle in der Moschee lesen mit.",
-  "One phone listens. Everyone in the mosque reads along.",
-  "Bir telefon dinler. Camideki herkes okur."
+  "Ein Handy hört zu.<br>Alle in der Moschee lesen mit.",
+  "One phone listens.<br>Everyone in the mosque reads along.",
+  "Bir telefon dinler.<br>Camideki herkes okur."
  ],
  "endsub": [
   "Kostenlos, für immer. Keine Werbung, keine Käufe.",
@@ -82,7 +82,7 @@
  "p1alt": [
   "Die App zeigt eine Beispiel-Khutba: oben der arabische Satz, darunter die deutsche Übersetzung",
   "The app shows a sample khutbah: the Arabic sentence with the English translation below it",
-  "Uygulama örnek bir hutbe gösteriyor: üstte Arapça cümle, altında çevirisi"
+  "Uygulama örnek bir hutbe gösteriyor: üstte Arapça cümle, altında Türkçe çevirisi"
  ],
  "p1": [
   "Live übersetzt.",
@@ -110,9 +110,9 @@
   "Hutbe başlayınca Çevir’e dokun. Hesap gerekmez."
  ],
  "p3alt": [
-  "Archiv der App mit gespeicherten Khutbas",
-  "Archive of the app with saved khutbahs",
-  "Kaydedilmiş hutbelerle uygulamanın arşivi"
+  "Archiv der App: drei Khutbas mit Thema, Datum und Moschee",
+  "Archive of the app: three khutbahs with topic, date and mosque",
+  "Uygulamanın arşivi: konusu, tarihi ve camisiyle üç hutbe"
  ],
  "p3": [
   "Dein Archiv.",
@@ -123,6 +123,36 @@
   "Jede Khutba, die du mitgelesen hast, bleibt auf deinem Handy.",
   "Every khutbah you followed stays on your phone.",
   "Takip ettiğin her hutbe telefonunda kalır."
+ ],
+ "beta": [
+  "Beta laden",
+  "Get the beta",
+  "Betayı indir"
+ ],
+ "betaH": [
+  "Jetzt schon ausprobieren.",
+  "Try it now.",
+  "Şimdiden dene."
+ ],
+ "beta1": [
+  "Open Khutbah ist noch nicht im App Store, aber die Beta ist offen. Du lädst sie kostenlos über TestFlight, Apples App für Testversionen. Mitlesen geht auf jedem iPhone ab iOS 17, eine arabische Khutba übersetzen ab iPhone 13.",
+  "Open Khutbah is not in the App Store yet, but the beta is open. You get it free through TestFlight, Apple’s app for test versions. Reading along works on any iPhone with iOS 17 or later, translating an Arabic khutbah from iPhone 13 on.",
+  "Open Khutbah henüz App Store’da değil, ama beta sürümü herkese açık. Apple’ın deneme sürümleri için uygulaması TestFlight üzerinden ücretsiz indirebilirsin. iOS 17 ve üstü her iPhone’da okuyabilirsin; Arapça hutbeyi çevirmek için iPhone 13 veya üstü gerekir."
+ ],
+ "beta2": [
+  "Eine Beta kann noch Fehler haben. Mit Android liest du im Browser mit, über den QR-Code auf dem Fernseher in der Moschee.",
+  "A beta can still have bugs. On Android you read along in the browser, with the QR code on the mosque’s TV.",
+  "Beta sürümünde hâlâ hatalar olabilir. Android’de camideki televizyonda görünen QR kodla tarayıcıdan okuyabilirsin."
+ ],
+ "beta3": [
+  "Beta laden für",
+  "Get the beta for",
+  "Beta sürümü"
+ ],
+ "beta4": [
+  "iPhone",
+  "iPhone",
+  "iPhone için"
  ],
  "locH": [
   "Warum wir deinen Standort brauchen.",
@@ -428,5 +458,10 @@
   "Kontakt",
   "Contact",
   "İletişim"
+ ],
+ "unmute": [
+  "Ton an",
+  "Sound on",
+  "Sesi aç"
  ]
 }

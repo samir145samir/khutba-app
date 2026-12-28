@@ -1,7 +1,7 @@
 import XCTest
 
 /// Both notifications as they appear on the phone, and their switches.
-/// Debug build: the notification comes after a few seconds.
+/// Debug build: the notification comes a few seconds after the app is left.
 final class NoticeTests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -35,8 +35,14 @@ final class NoticeTests: XCTestCase {
         }
         for (kind, title) in [("stopped", "Deine Übersetzung steht"), ("friday", "Jumu'a mubarak")] {
             app = launch(["-showNotice", kind])
-            sleep(4)
-            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.buttons["Übersetzen"].waitForExistence(timeout: 30), "the start screen did not come")
+            // A slow simulator loses the first press while the app still opens.
+            for _ in 1...5 where app.state == .runningForeground {
+                XCUIDevice.shared.press(.home)
+                // Background or already suspended; the notification does not wait for long.
+                for _ in 1...50 where app.state == .runningForeground { usleep(100_000) }
+            }
+            XCTAssertNotEqual(app.state, .runningForeground, "the app did not go away")
             // The banner is one element whose label holds title and text.
             let banner = springboard.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
@@ -53,9 +59,18 @@ final class NoticeTests: XCTestCase {
         let friday = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Freitags um'")).firstMatch
         XCTAssertEqual(friday.value as? String, "1", "not on by itself")
         picture("settings-on")
+        // The page scrolls to the switches first: a tap while it moves hits something else.
+        var place = friday.frame, still = 0
+        for _ in 1...40 where still < 4 {
+            usleep(250_000)
+            still = friday.frame == place ? still + 1 : 0
+            place = friday.frame
+        }
         friday.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        sleep(1)
-        XCTAssertEqual(friday.value as? String, "0")
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: friday)
+        let result = XCTWaiter().wait(for: [off], timeout: 8)
+        picture("settings-friday-off")
+        XCTAssertEqual(result, .completed, "the switch for Fridays did not go off")
         XCTAssertEqual(stopped.value as? String, "1", "one switch must not move the other")
         friday.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }

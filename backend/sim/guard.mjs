@@ -19,7 +19,7 @@ http.createServer(async (q, s) => {
 }).listen(AI, "127.0.0.1");
 
 const dir = mkdtempSync(join(tmpdir(), "khutba-guard-")), file = join(dir, "vars");
-writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", CARE_KEY: "care-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", CARE_KEY: "care-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6", READER_GONE_MS: "3000" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
 const server = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--inspector-port", "9338", "--ip", "127.0.0.1", "--env-file", file, "--persist-to", dir, "--log-level", "error"],
   { cwd: join(fileURLToPath(import.meta.url), "../.."), stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 for (let i = 0; i < 90; i++) { try { if ((await fetch(`${BASE}/health`)).ok) break; } catch { /* not yet */ } await sleep(700); }
@@ -96,6 +96,22 @@ try {
   const bad = await join_(next.session, "imam", true), kick = await bad.say(); check(kick.status === 503, "the blocked phone writes into another khutbah");
   const good = await join_(next.session, "muezzin", true); await sleep(200);
   check((await good.say()).status === 200, "the khutbah does not go on with another phone");
+
+  // "3 people reading": not the phone that records, no TV, nobody who is gone.
+  const hall = (await locate("recorder", 53)).session, sign = '{"type":"heartbeat","level":0}', ping = '{"type":"ping"}';
+  const rec = await join_(hall, "recorder", true), app = await join_(hall, "app", false), web = await join_(hall, "web", false), tv = await join_(hall, "tv&ch=tv", false);
+  const alive = setInterval(() => { for (const p of [rec, app]) p.ws.send(sign); for (const p of [web, tv]) p.ws.send(ping); }, 400);
+  const count = async (n, what) => { const all = [rec, app, web, tv].map((p) => p.last("stats")?.listeners), dir = (await admin()).running.find((e) => e.session === hall)?.listeners;
+    check(all.every((x) => x === n) && dir === n, `${what}: ${all} (dashboard ${dir}) instead of ${n}`); };
+  await count(2, "recorder, app, page and TV");
+  const lost = await join_(hall, "lost", false); await count(3, "one more");
+  await sleep(4500); check(rec.last("stats").listeners === 2, `gone without a word, but counted: ${rec.last("stats").listeners}`); lost.ws.close(); await sleep(300);
+  await count(2, "after it is really gone");
+  web.ws.send('{"type":"away","value":true}'); await sleep(1500); check(rec.last("stats").listeners === 1, "a page nobody looks at is counted");
+  web.ws.send('{"type":"away","value":false}'); await sleep(1500); check(rec.last("stats").listeners === 2, "a page somebody looks at again is not counted");
+  const twice = await join_(hall, "app", false); check(rec.last("stats").listeners === 2, "a phone that reconnects is counted twice"); app.ws = twice.ws; app.got = twice.got; app.last = twice.last;
+  rec.ws.send('{"type":"canHost","value":false}'); await sleep(300); await count(2, "after the end the recorder counts as a reader");
+  clearInterval(alive);
   for (const p of ["/sources", "/quellen"]) check((await (await fetch(BASE + p)).text()).includes("The ggml authors"), `${p} is missing`);
 } catch (e) { errors.push(String(e.stack ?? e)); }
 try { process.kill(-server.pid); } catch { /* gone */ }
