@@ -603,6 +603,7 @@ final class LiveSession: ObservableObject {
     private func handle(_ msg: ServerMessage) {
         switch msg {
         case .role(let host, let gap):
+            testRun?.note("role", ["host": host])
             isHost = host
             let asked = client?.wantsToHost == true
             if wantsToHost && asked { reachedServer = true }
@@ -626,10 +627,12 @@ final class LiveSession: ObservableObject {
             heardWords = true
             assembler.ingest(segs)
             publish()
+            testRun?.note("shown", ["sentences": segs.map(\.english), "arabic": segs.map(\.arabic)])
             saveManuscript()
             status = .live
             if problem == .server || problem == .offline || problem == .limit { problem = nil }
         case .pending(let text):
+            testRun?.note("arabic", ["text": text])
             assembler.setPending(text)
             pendingArabic = text
             if !text.isEmpty { status = .live; lastWords = Date(); lastActive = Date(); heardWords = true }
@@ -639,6 +642,7 @@ final class LiveSession: ObservableObject {
             isRunning = live
             if micDenied && live { readAlong() }
         case .sound(let ok, let unclear):
+            testRun?.note("sound", ["ok": ok, "unclear": unclear])
             soundTooPoor = !ok
             soundUnclear = ok && unclear
         case .limit:
@@ -788,12 +792,19 @@ final class LiveSession: ObservableObject {
         }
         let (stream, cont) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
-        let pipe = ChunkPipe(onChunk: { cont.yield(TimedChunk(samples: $0, at: $1)) },
+        let run: TestRun? = TestRun.enabled ? TestRun() : nil
+        let pipe = ChunkPipe(onChunk: {
+                                 run?.note("cut", ["sec": Double($0.count) / 16_000, "db": TestRun.decibels($0), "age": Date().timeIntervalSince($1)])
+                                 cont.yield(TimedChunk(samples: $0, at: $1))
+                             },
                              onPaused: { cont.yield(TimedChunk(samples: [], at: Date(), handOver: true)) },
                              onLevel: { box.value = $0 },
                              onEnd: { cont.finish() })
         let capture = AudioCapture()
-        capture.onSamples = pipe.feed
+        capture.onSamples = { samples in
+            pipe.feed(samples)
+            run?.sound(samples)
+        }
         capture.onPause = { [weak self] in MainActor.assumeIsolated { self?.microphoneTaken() } }
         capture.onResume = { [weak self] in MainActor.assumeIsolated { self?.microphoneBack() } }
         #if DEBUG
@@ -802,14 +813,16 @@ final class LiveSession: ObservableObject {
         do {
             try capture.start()
         } catch {
+            run?.finish()
             problem = .micFailed
             return false
         }
         audio = capture
         self.pipe = pipe
         pipe.setUploading(uploading, gap: gap)
-        let run: TestRun? = TestRun.enabled ? TestRun() : nil
         testRun = run
+        run?.note("start", ["version": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "", "iOS": UIDevice.current.systemVersion,
+                            "uploading": uploading, "language": Languages.currentTarget])
         testMarked = false
         if run != nil, let code = shareLinks?.code { testCode = code }
         markTestStart(uploading)
@@ -838,7 +851,8 @@ final class LiveSession: ObservableObject {
                 }
                 var trace: String?
                 if let run {
-                    run.write(chunk.samples)
+                    run.note("written", ["sec": chunk.seconds, "writeMs": chunk.writeMs ?? 0, "sure": chunk.sure.flatMap { $0.isFinite ? Double($0) : nil } ?? 0,
+                                         "poor": chunk.said?.poor ?? false, "text": chunk.said?.text ?? ""])
                     trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000), writeMs: chunk.writeMs, sure: chunk.sure)
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
@@ -865,6 +879,7 @@ final class LiveSession: ObservableObject {
                                                      within: unsure ? UploadPolicy.unsureSeconds : nil)
                     }
                     run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
+                    run?.note("sent", ["ms": Int(Date().timeIntervalSince(sent) * 1000), "answer": "\(result)", "attempt": attempt])
                     if unsure, case .failed(let why) = result, why != .limitReached {
                         // Same id: the server counts it once, whatever arrived.
                         phone?.soundFailed = Date()
@@ -935,6 +950,7 @@ final class LiveSession: ObservableObject {
     }
 
     private func phoneTrouble(_ trouble: LocalSpeechPolicy.Trouble?, maySendSound: Bool) {
+        testRun?.note("phone", ["trouble": trouble.map { "\($0)" } ?? "none"])
         guard let trouble else {
             guard maySendSound, onPhone == .sending else { onPhone = .writing; return }
             onPhone = .back

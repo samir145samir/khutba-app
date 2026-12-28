@@ -551,8 +551,8 @@ struct LiveView: View {
             Text("Test run \(code)").font(.caption.weight(.semibold))
             Text("openkhutbah.com/admin/test/\(code)").font(.caption2).foregroundStyle(Theme.secondary).lineLimit(1)
             Spacer()
-            if let rec = TestRun.lastRecording, !session.wantsToHost {
-                ShareLink(item: rec) { Image(systemName: "square.and.arrow.up") }
+            if !TestRun.lastFiles.isEmpty, !session.wantsToHost {
+                ShareLink(items: TestRun.lastFiles) { Image(systemName: "square.and.arrow.up") }
             }
         }
         .foregroundStyle(Theme.accent)

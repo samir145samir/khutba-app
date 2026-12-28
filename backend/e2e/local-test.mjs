@@ -95,9 +95,24 @@ async function listen(name, dir, ...args) {
 
 const errors = [];
 const check = (ok, what) => { if (!ok) errors.push(what); };
+
+/** The test run keeps all the sound and says when each step happened. */
+function checkTestRun() {
+  const dir = path.join(simctl("get_app_container", udid, BID, "data").trim(), "Documents/testruns");
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [], sound = files.findLast((f) => f.endsWith(".m4a")), log = files.findLast((f) => f.endsWith(".txt"));
+  if (!sound || !log) return check(false, `no files of the test run: ${files}`);
+  const seconds = Number(/estimated duration: ([\d.]+)/.exec(execFileSync("afinfo", [path.join(dir, sound)], { encoding: "utf8" }))?.[1] ?? 0);
+  const steps = fs.readFileSync(path.join(dir, log), "utf8").trim().split("\n").map((l) => l.split("\t"));
+  const count = {}; for (const [, step] of steps) count[step] = (count[step] ?? 0) + 1;
+  console.log(`test run: ${seconds} s of sound, steps ${JSON.stringify(count)}`);
+  check(seconds > 55 && seconds < 75, `test run: ${seconds} s of sound instead of 60`);
+  for (const step of ["start", "level", "cut", "written", "sent", "shown"]) check(count[step], `test run: no "${step}" in the log`);
+  check(steps.every(([t, , d]) => t >= 0 && d !== "{}" && JSON.parse(d)), "test run: a line of the log is broken");
+}
 const stop = await startServer();
 try {
-  const a = await listen("phone", models);
+  const a = await listen("phone", models, "-testRun", "YES");
+  checkTestRun();
   check(a.text >= 2, "the phone sent no texts");
   check(a.audio === 0, "sound left the phone although it must not");
   check(a.heardSound === 0, "the AI got sound");
