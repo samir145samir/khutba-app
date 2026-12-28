@@ -20,6 +20,19 @@ final class LocalSpeechTests: XCTestCase {
         XCTAssertEqual(j((0..<100).map { "كلمة\($0)" }.joined(separator: " ")), .poor, "100 words in 12 s")
     }
 
+    /// Measured with the app's recogniser on fast speech (28 Dec 2026).
+    func testAFastImamIsNotPoorSound() {
+        func j(_ sure: Float, _ tokens: Int, _ sec: Double) -> SpeechTrust.Verdict {
+            SpeechTrust.judge(text: "إن الحمد لله نحمده ونستعينه ونستغفره", sure: sure, tokens: tokens, seconds: sec)
+        }
+        XCTAssertEqual(j(-0.038, 179, 20.16), .good)   // 3 words a second
+        XCTAssertEqual(j(-0.059, 203, 16.71), .good)   // 3.6 words a second
+        XCTAssertEqual(j(-0.150, 169, 18.54), .good)   // the same in a small mosque
+        XCTAssertEqual(j(-0.274, 139, 13.74), .poor, "fast and in a big hall: half the words are wrong")
+        XCTAssertEqual(j(-0.274, 80, 13.74), .good, "at a calm pace as before")
+        XCTAssertEqual(j(-0.05, 400, 22), .poor, "nobody speaks that fast")
+    }
+
     func testRepeats() {
         XCTAssertEqual(SpeechTrust.repeats(["a", "b", "c"]), 1)
         XCTAssertEqual(SpeechTrust.repeats(["x", "a", "a", "a"]), 3)

@@ -1121,12 +1121,19 @@ final class LiveSession: ObservableObject {
             finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38)
         case "archive":
             text()
-            let titles = [("Diese Welt ist nur ein Durchgang", 0), ("Geduld in schweren Zeiten", 7), ("Die Rechte der Nachbarn", 14)]
-            for (title, days) in titles {
-                let day = Date().addingTimeInterval(-Double(days) * 86_400)
-                ManuscriptStore.shared.save(Manuscript(id: "picture-\(days)", session: "picture", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
+            let lang = Languages.currentTarget
+            let titles = ["de": ["Diese Welt ist nur ein Durchgang", "Geduld in schweren Zeiten", "Die Rechte der Nachbarn"],
+                          "tr": ["Bu dünya bir geçittir", "Zor zamanlarda sabır", "Komşu hakları"],
+                          "pl": ["Ten świat to tylko przejście", "Cierpliwość w trudnych czasach", "Prawa sąsiadów"]][lang]
+                ?? ["This world is only a passage", "Patience in hard times", "The rights of neighbours"]
+            // The last Fridays, as in a real archive.
+            let friday = Calendar(identifier: .gregorian).nextDate(after: Date(), matching: DateComponents(hour: 13, weekday: 6),
+                                                                   matchingPolicy: .nextTime, direction: .backward) ?? Date()
+            for (i, title) in titles.enumerated() {
+                let day = friday.addingTimeInterval(-Double(i) * 7 * 86_400)
+                ManuscriptStore.shared.save(Manuscript(id: "picture-\(i)", session: "picture", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
                                                        segments: assembler.segments, summary: KhutbaSummary(title: title, summary: "", keyPoints: []),
-                                                       summarizedCount: assembler.segments.count, lang: "de"))
+                                                       summarizedCount: assembler.segments.count, lang: lang))
             }
             following = false; status = .noSession
         case "running": following = false; status = .live; isRunning = true
@@ -1295,13 +1302,42 @@ final class ChunkPipe: @unchecked Sendable {
 enum DemoScript {
     #if DEBUG
     /// Only for the screenshots of the build.
-    static let blocks: [[TranslatedSegment]] = [
-        [.init(arabic: "وكل يوم يمضي يقربنا من لقاء الله", english: "Jeder Tag, der vergeht, bringt uns der Begegnung mit Allah näher.", isQuran: false)],
-        [.init(arabic: "الصبر ليس ضعفا بل هو قوة", english: "Geduld ist keine Schwäche, sondern Stärke.", isQuran: false),
-         .init(arabic: "ومن صبر اليوم فرح غدا", english: "Wer heute geduldig ist, freut sich morgen.", isQuran: false),
-         .init(arabic: "فاصبروا وأعينوا إخوانكم", english: "Seid also geduldig und helft euren Geschwistern.", isQuran: false)],
-        [.init(arabic: "بروا والديكم وصلوا أرحامكم", english: "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.", isQuran: false),
-         .init(arabic: "وأحسنوا إلى جيرانكم", english: "Und seid gut zu euren Nachbarn.", isQuran: false)]
+    static var blocks: [[TranslatedSegment]] {
+        let lang = Languages.currentTarget
+        return blockScript.map { $0.map { ar, words in TranslatedSegment(arabic: ar, english: words[lang] ?? words["en"]!, isQuran: false) } }
+    }
+
+    private static let blockScript: [[(String, [String: String])]] = [
+        [("وكل يوم يمضي يقربنا من لقاء الله", [
+            "en": "Every day that passes brings us closer to meeting Allah.",
+            "de": "Jeder Tag, der vergeht, bringt uns der Begegnung mit Allah näher.",
+            "tr": "Geçen her gün bizi Allah'a kavuşmaya yaklaştırır.",
+            "pl": "Każdy mijający dzień przybliża nas do spotkania z Allahem."])],
+        [("الصبر ليس ضعفا بل هو قوة", [
+            "en": "Patience is not weakness, it is strength.",
+            "de": "Geduld ist keine Schwäche, sondern Stärke.",
+            "tr": "Sabır zayıflık değil, güçtür.",
+            "pl": "Cierpliwość nie jest słabością, lecz siłą."]),
+         ("ومن صبر اليوم فرح غدا", [
+            "en": "Whoever is patient today will rejoice tomorrow.",
+            "de": "Wer heute geduldig ist, freut sich morgen.",
+            "tr": "Bugün sabreden yarın sevinir.",
+            "pl": "Kto dziś jest cierpliwy, jutro będzie się radował."]),
+         ("فاصبروا وأعينوا إخوانكم", [
+            "en": "So be patient and help your brothers and sisters.",
+            "de": "Seid also geduldig und helft euren Geschwistern.",
+            "tr": "Öyleyse sabredin ve kardeşlerinize yardım edin.",
+            "pl": "Bądźcie więc cierpliwi i pomagajcie swoim braciom i siostrom."])],
+        [("بروا والديكم وصلوا أرحامكم", [
+            "en": "Be good to your parents and keep the ties with your relatives.",
+            "de": "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.",
+            "tr": "Anne babanıza iyi davranın ve akrabalarınızla bağınızı koruyun.",
+            "pl": "Bądźcie dobrzy dla rodziców i podtrzymujcie więzi z krewnymi."]),
+         ("وأحسنوا إلى جيرانكم", [
+            "en": "And be good to your neighbours.",
+            "de": "Und seid gut zu euren Nachbarn.",
+            "tr": "Komşularınıza da iyi davranın.",
+            "pl": "Bądźcie też dobrzy dla sąsiadów."])]
     ]
     #endif
 
@@ -1326,33 +1362,39 @@ enum DemoScript {
             .said("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا", [
                 "en": "All praise is due to Allah. We praise Him, seek His help and His forgiveness, and we seek refuge in Allah from the evils of our own selves.",
                 "de": "Alles Lob gebührt Allah. Wir preisen Ihn, bitten Ihn um Hilfe und Vergebung und suchen Zuflucht bei Allah vor dem Übel in uns selbst.",
-                "tr": "Hamd Allah'a mahsustur. O'na hamd eder, O'ndan yardım ve bağışlanma dileriz. Nefislerimizin şerrinden Allah'a sığınırız."]),
+                "tr": "Hamd Allah'a mahsustur. O'na hamd eder, O'ndan yardım ve bağışlanma dileriz. Nefislerimizin şerrinden Allah'a sığınırız.",
+                "pl": "Wszelka chwała należy się Allahowi. Wychwalamy Go, prosimy Go o pomoc i przebaczenie i szukamy u Allaha schronienia przed złem w nas samych."]),
             .verse("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون")]),
         ("أيها الناس إن الدنيا دار ممر والآخرة دار مقر", [
             .said("أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم", [
                 "en": "O people, this world is a place of passing, and the Hereafter is the place of staying. So take from your passage provision for your stay.",
                 "de": "Ihr Menschen, diese Welt ist ein Durchgang, und das Jenseits ist die Bleibe. Nehmt also von eurem Durchgang etwas für eure Bleibe mit.",
-                "tr": "Ey insanlar, bu dünya bir geçit yeridir, ahiret ise kalınacak yerdir. Geçtiğiniz yerden kalacağınız yer için azık alın."])]),
+                "tr": "Ey insanlar, bu dünya bir geçit yeridir, ahiret ise kalınacak yerdir. Geçtiğiniz yerden kalacağınız yer için azık alın.",
+                "pl": "Ludzie, ten świat jest miejscem przejścia, a życie ostateczne miejscem pobytu. Zabierzcie więc z drogi zapasy na miejsce, w którym zostaniecie."])]),
         ("الصبر ليس ضعفا بل هو قوة", [
             .said("الصبر ليس ضعفا بل هو قوة", [
                 "en": "Patience is not weakness, it is strength.",
                 "de": "Geduld ist keine Schwäche, sondern Stärke.",
-                "tr": "Sabır zayıflık değil, güçtür."]),
+                "tr": "Sabır zayıflık değil, güçtür.",
+                "pl": "Cierpliwość nie jest słabością, lecz siłą."]),
             .verse("يا أيها الذين آمنوا استعينوا بالصبر والصلاة إن الله مع الصابرين")]),
         ("بروا والديكم وصلوا أرحامكم", [
             .said("بروا والديكم وصلوا أرحامكم", [
                 "en": "Be good to your parents and keep the ties with your relatives.",
                 "de": "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.",
-                "tr": "Anne babanıza iyi davranın ve akrabalarınızla bağınızı koparmayın."]),
+                "tr": "Anne babanıza iyi davranın ve akrabalarınızla bağınızı koparmayın.",
+                "pl": "Bądźcie dobrzy dla rodziców i podtrzymujcie więzi z krewnymi."]),
             .said("وأحسنوا إلى جيرانكم", [
                 "en": "And be good to your neighbours.",
                 "de": "Und seid gut zu euren Nachbarn.",
-                "tr": "Komşularınıza da iyilik edin."])]),
+                "tr": "Komşularınıza da iyilik edin.",
+                "pl": "Bądźcie też dobrzy dla sąsiadów."])]),
         ("فلنبدأ من اليوم بعمل صالح ولو كان صغيرا", [
             .said("فلنبدأ من اليوم بعمل صالح ولو كان صغيرا", [
                 "en": "So let us begin today with a good deed, even if it is small.",
                 "de": "Beginnen wir also heute mit einer guten Tat, auch wenn sie klein ist.",
-                "tr": "Öyleyse bugün, küçük de olsa, iyi bir işle başlayalım."]),
+                "tr": "Öyleyse bugün, küçük de olsa, iyi bir işle başlayalım.",
+                "pl": "Zacznijmy więc już dziś od dobrego uczynku, choćby był mały."]),
             .verse("إن الله يأمر بالعدل والإحسان وإيتاء ذي القربى وينهى عن الفحشاء والمنكر والبغي يعظكم لعلكم تذكرون")])
     ]
 }

@@ -14,9 +14,24 @@ struct MainButton: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(color, in: Capsule())
+            .background { MainButtonShape(color: color) }
             .brightness(configuration.isPressed ? 0.06 : 0)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// Very large text needs several lines; the round ends of a capsule would
+/// then cut into the words.
+private struct MainButtonShape: View {
+    let color: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            RoundedRectangle(cornerRadius: 36, style: .continuous).fill(color)
+        } else {
+            Capsule().fill(color)
+        }
     }
 }
 
@@ -314,13 +329,22 @@ struct QuietCard: View {
     }
 
     private func step(_ n: Int, _ text: LocalizedStringKey, active: Bool) -> some View {
+        // The bold line may need more room. It is always kept free, so the
+        // button below does not move while someone wants to tap it.
+        ZStack(alignment: .topLeading) {
+            stepLine(n, text).fontWeight(.bold).hidden()
+            stepLine(n, text).fontWeight(active ? .bold : .regular)
+        }
+        .font(.body)
+        .foregroundStyle(Theme.text)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func stepLine(_ n: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(verbatim: "\(n)").monospacedDigit()
             Text(text)
         }
-        .font(.body.weight(active ? .bold : .regular))
-        .foregroundStyle(Theme.text)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

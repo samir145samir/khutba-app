@@ -29,6 +29,12 @@
       nonet: "Bağlantı yok. Metin kendiliğinden devam eder.", limit: "Ücretsiz hizmetin günlük sınırına ulaşıldı. Bugün artık çeviri yapılmayacak.", sound: "Ses şu anda net değil. Düzelince çeviri devam eder.",
       jump: "Canlı metne dön", ai: "Yapay zekâ çevirdi. Hata yapabilir.", aiVerse: "Kur'an · yapay zekâ çevirisi, doğrulanmadı", quran: "Kur'an",
       tv1: "Hutbeyi kendi dilinde oku", tv2: "Kodu telefonunla tara. Çeviri kendiliğinden başlar.", scan: "Telefonunda kendi dilinde" },
+    pl: { sources: "Źródła", removed: "Ta chutba została usunięta.", stopped: "Tłumaczenie jest teraz wstrzymane.", report: "Zgłoś chutbę", rTitle: "Co jest nie tak?", rwrong: "Tłumaczenie jest błędne", rabuse: "To nie chutba albo treść obraźliwa", rconsent: "Meczet się nie zgadza", rother: "Coś innego", rNote: "Wiadomość (opcjonalnie)", rWhat: "Razem ze zgłoszeniem wysyłamy ostatnie zdania. Nie podawaj imion ani nazwisk. Zgłoszenie usuwamy po 30 dniach.", rSend: "Wyślij zgłoszenie", rCancel: "Anuluj", rClose: "Zamknij", rThanks: "Dziękujemy. Sprawdzimy to.", rFail: "Nie udało się. Spróbuj ponownie.",
+      language: "Język", privacy: "Prywatność", imprint: "Dane wydawcy", connecting: "Łączenie…", waiting: "Oczekiwanie na chutbę", live: "Na żywo", paused: "Wstrzymano", ended: "Chutba się skończyła", offline: "Brak połączenia",
+      soon: "Chutba trwa. Za chwilę pojawi się pierwszy tekst.", wait1: "Chutba jeszcze się nie zaczęła.", wait2: "Tekst sam pojawi się tutaj. Możesz zostawić tę stronę otwartą.", over: "Chutba się skończyła. Tekst zostanie tutaj, dopóki ta strona jest otwarta.",
+      nonet: "Brak połączenia. Dalszy tekst pojawi się sam.", limit: "Dzienny limit bezpłatnej usługi został wykorzystany. Dziś nie będzie już tłumaczenia.", sound: "Dźwięk jest teraz niewyraźny. Tłumaczenie ruszy dalej, gdy się poprawi.",
+      jump: "Wróć do tekstu na żywo", ai: "Tłumaczy AI. Może popełniać błędy.", aiVerse: "Koran · tłumaczenie AI, niesprawdzone", quran: "Koran",
+      tv1: "Czytaj chutbę w swoim języku", tv2: "Zeskanuj kod telefonem. Tłumaczenie zacznie się samo.", scan: "W Twoim języku na telefonie" },
     ar: { sources: "المصادر", removed: "أُزيلت هذه الخطبة.", stopped: "الترجمة متوقفة حاليًا.", report: "الإبلاغ عن الخطبة", rTitle: "ما المشكلة؟", rwrong: "الترجمة خاطئة", rabuse: "ليست خطبة أو فيها إساءة", rconsent: "المسجد غير موافق", rother: "شيء آخر", rNote: "رسالة (اختيارية)", rWhat: "تُرسل معها آخر الجمل. يُرجى عدم كتابة أسماء. نحذف البلاغ بعد 30 يومًا.", rSend: "إرسال البلاغ", rCancel: "إلغاء", rClose: "إغلاق", rThanks: "شكرًا لك. سننظر في الأمر.", rFail: "لم ينجح ذلك. يُرجى المحاولة مرة أخرى.",
       language: "اللغة", privacy: "الخصوصية", imprint: "بيانات الناشر", connecting: "جارٍ الاتصال…", waiting: "في انتظار الخطبة", live: "مباشر", paused: "متوقفة مؤقتًا", ended: "انتهت الخطبة", offline: "لا يوجد اتصال",
       soon: "الخطبة جارية، وسيظهر أول نص بعد قليل.", wait1: "لم تبدأ الخطبة بعد.", wait2: "سيظهر النص هنا تلقائيًا، ويمكنك ترك الصفحة مفتوحة.", over: "انتهت الخطبة. يبقى النص هنا ما دامت هذه الصفحة مفتوحة.",
@@ -114,13 +120,23 @@
     return d;
   }
 
-  /** Everything new from the sentences: simple, and never out of step. */
+  /** What each sentence becomes on the screen. Only new sentences are worked
+   *  out: looking up verses for the whole khutbah takes a TV too long. */
+  var made = { of: [], asm: null, by: null, out: [] };
+  function assembled() {
+    var by = verified() ? index : null, n = made.of.length;
+    if (!made.asm || made.by !== by || n > segs.length || (n && (made.of[0] !== segs[0] || made.of[n - 1] !== segs[n - 1]))) made = { of: [], asm: new KhutbaQuran.Assembler(by), by: by, out: [] };
+    for (var i = made.of.length; i < segs.length; i++) made.out.push(made.asm.add(segs[i]));
+    made.of = segs;
+    return made.out;
+  }
+
   function render() {
-    var asm = new KhutbaQuran.Assembler(verified() ? index : null), items = [];
-    segs.forEach(function (s, i) {
-      asm.add(s).forEach(function (it) { it.fresh = i >= segs.length - batch; items.push(it); });
+    var items = [], end = TV ? shown : segs.length;
+    assembled().slice(0, end).forEach(function (part, i) {
+      part.forEach(function (it) { it.fresh = i >= end - batch; items.push(it); });
     });
-    if (TV) items = items.slice(-8);
+    if (TV) items = items.slice(-Math.max(8, items.filter(function (it) { return it.fresh; }).length));
     else if (items.length) items.forEach(function (it, i) { it.fresh = i === items.length - 1; });
     if (items.length && !items.some(function (it) { return it.fresh; })) items[items.length - 1].fresh = true;
     if (!TV) list.style.minHeight = list.offsetHeight + "px";   // the page keeps its place meanwhile
@@ -136,14 +152,48 @@
    *  is room. 8 % of the height can be read from about ten metres. */
   function fit() {
     var all = [].slice.call(list.children), old = all.filter(function (e) { return !/\bcur\b/.test(e.className); }), room = list.clientHeight;
-    function height() { return all.reduce(function (h, e) { return h + (e.style.display === "none" ? 0 : e.offsetHeight); }, 0); }
+    function height() { return all.reduce(function (h, e) { return h + (e.style.display === "none" ? 0 : e.offsetHeight + 2 * parseFloat(getComputedStyle(e).marginTop)); }, 0); }
     function show(n) { old.forEach(function (e, i) { e.style.display = i >= old.length - n ? "" : "none"; }); }
     var sizes = [8, 7, 6, 5.2, 4.5, 3.8];
     for (var i = 0; i < sizes.length; i++) {
-      list.style.fontSize = sizes[i] + "vh";
+      list.style.fontSize = sizes[i] + "vh"; small = i;
       for (var n = 2; n >= 0; n--) { show(n); if (height() <= room) return; }
     }
+    small = sizes.length;   // does not fit at all
   }
+
+  // MARK: TV: a lot of text at once comes page by page
+  // A fast imam fills the screen several times with one answer. Nobody can
+  // scroll on a TV, so what does not fit in large letters waits for its turn.
+
+  var shown = 0, small = 0, turn = null;   // sentences shown so far, how small the letters are, time until the next page
+  var SMALLEST = 3;                        // 5.2 % of the height
+
+  /** Words to read (Chinese has no spaces: about 0.6 words per sign). */
+  function length(list) {
+    return list.reduce(function (n, s) {
+      var t = s.english || s.arabic || "", signs = (t.match(/[\u4E00-\u9FFF]/g) || []).length;
+      return n + (signs ? signs * 0.6 : t.split(/\s+/).length);
+    }, 0);
+  }
+  function page() {
+    turn = null;
+    while (shown < segs.length && !assembled()[shown].length) shown++;   // a verse already on the screen
+    if (shown >= segs.length) return;
+    shown++; batch = 1; render();
+    while (shown < segs.length && small <= SMALLEST) {
+      shown++; batch++; render();
+      if (small > SMALLEST) { shown--; batch--; render(); break; }
+    }
+    // Verses count with the text on the screen, not with the AI's.
+    // 200 words a minute; faster while more is waiting, so that the TV never
+    // falls far behind the imam.
+    var read = [].map.call(list.querySelectorAll(lang === "ar" ? ".cur .tr, .cur .ayah" : ".cur .tr"), function (e) { return { english: e.textContent }; });
+    var here = Math.max(length(segs.slice(shown - batch, shown)), length(read)), all = here + length(segs.slice(shown));
+    turn = setTimeout(page, Math.max(3, here * Math.max(0.15, Math.min(0.3, 24 / all))) * 1000);
+  }
+  /** Everything counts as shown (just opened, another language, a new khutbah). */
+  function pageEnd() { clearTimeout(turn); turn = null; shown = segs.length; }
 
   function atEnd() { return window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 80; }
   function toEnd(smooth) {
@@ -191,7 +241,7 @@
     if (TV && segs.length) fit();   // a warning takes room
   }
 
-  function clear() { over = false; segs = []; pending = ""; batch = 0; limit = false; badSound = false; stopped = false; removed = false; }
+  function clear() { over = false; segs = []; pageEnd(); pending = ""; batch = 0; limit = false; badSound = false; stopped = false; removed = false; }
 
   // MARK: Connection
 
@@ -216,15 +266,21 @@
       else if (m.type === "backlog") {
         // The server forgets a khutbah after a while; here its text stays.
         if (!TV && segs.length && !(m.segments || []).length) { over = true; status(); return; }
-        over = false; segs = m.segments || []; pending = m.pending || ""; batch = 1;
+        var next = m.segments || [], goes = TV && shown && next.length >= shown && next[0].arabic === segs[0].arabic && next[shown - 1].arabic === segs[shown - 1].arabic;
+        over = false; segs = next; pending = m.pending || "";
+        // The same khutbah again (reconnected, another language): the TV goes on
+        // where it was. After a long gap only the last minute of it is left.
+        if (goes) {
+          if (turn) { clearTimeout(turn); turn = null; shown -= batch; }
+          while (length(segs.slice(shown)) > 250) shown++;
+        } else { batch = 1; pageEnd(); }
         since = Date.now() - (m.idleMs || 0);
-        render();
+        if (goes && shown < segs.length) page(); else render();
       } else if (m.type === "segments") {
         if (!m.segments.length) return;
-        // Pieces of one answer arrive together; the TV shows them all large.
         if (over) clear();
-        batch = m.segments.length; segs = segs.concat(m.segments); limit = false; stopped = false;
-        render();
+        segs = segs.concat(m.segments); limit = false; stopped = false;
+        if (!TV) { batch = m.segments.length; render(); } else if (turn) status(); else page();
       } else if (m.type === "pending") {
         pending = m.arabic || "";
         if (!TV) {

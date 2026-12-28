@@ -52,11 +52,17 @@ export const WHISPER_PROMPT =
 
 export const LANGUAGE_NAMES: Record<string, string> = {
   en: "English", de: "German", tr: "Turkish", ar: "Arabic", fa: "Persian (Dari)", ps: "Pashto", ur: "Urdu",
-  bs: "Bosnian", sq: "Albanian", nl: "Dutch", fr: "French", es: "Spanish", it: "Italian", ru: "Russian",
+  bs: "Bosnian", sq: "Albanian", nl: "Dutch", fr: "French", es: "Spanish", it: "Italian", ru: "Russian", pl: "Polish",
   id: "Indonesian", ms: "Malay", bn: "Bengali", so: "Somali", sw: "Swahili", ha: "Hausa", ku: "Kurdish",
   zh: "Chinese (Simplified)", uz: "Uzbek", az: "Azerbaijani", ta: "Tamil", hi: "Hindi",
 };
 export const languageName = (code: string) => LANGUAGE_NAMES[code] ?? "English";
+
+/** What the model gets wrong in one language, as a sentence for the prompts. */
+const HINTS: Record<string, string> = {
+  pl: ` Decline Islamic words as in Polish grammar (Allah, Allaha, Allahowi; zakat, zakatu; never "do Allah"), begin a prayer that says "اللهم" with "O Allahu,", and write "bogobojność" for taqwa.`,
+};
+const hint = (code?: string) => HINTS[code ?? ""] ?? "";
 
 export function systemPrompt(target: string, source = "ar", also?: string): string {
   const lang = languageName(target);
@@ -91,7 +97,7 @@ Output: {"segments":[{"arabic":"أما بعد فاتقوا الله عباد ا�
 
 Reply with JSON only:
 {"segments":[{"arabic":"...","english":"...","isQuran":false${also ? `,"other":"..."` : ""}}],"remainder":"..."}${also ? `
-"other" is the same sentence in natural ${languageName(also)}, translated from the original words, with Islamic terms as Muslims who speak ${languageName(also)} say them${usesArabicScript(also) ? "" : " and no Arabic script"}.` : ""}
+"other" is the same sentence in natural ${languageName(also)}, translated from the original words, with Islamic terms as Muslims who speak ${languageName(also)} say them${usesArabicScript(also) ? "" : " and no Arabic script"}.${hint(also)}` : ""}
 
 The recording is cut at pauses, so "pending" may stop in the middle of a sentence, and nothing marks that place. If its last words could go on (a condition without its answer, a list, "and yet", a subject without what is said of it), return that whole last sentence in "remainder". If "pending" begins in the middle of a sentence, it continues the last sentence of the context: translate it so that both together make sense.`;
 }
@@ -291,10 +297,15 @@ export async function translate(env: Env, req: TranslateRequest, meter?: Meter):
   const parsed = parseTranslation(content, req);
   // It kept a sentence from the middle and went on after it: that one would
   // come too late, behind the others. Then everything now, in order.
-  if (!req.flush && !isEnd(req.pending, parsed.remainder)) return translate(env, { ...req, flush: true }, meter);
+  // And it may not hold back a whole long piece: a fast imam hardly pauses, and
+  // the next piece only comes after 20 seconds.
+  if (!req.flush && (!isEnd(req.pending, parsed.remainder) || (!parsed.segments.length && req.pending.split(/\s+/).length >= HOLD_WORDS))) return translate(env, { ...req, flush: true }, meter);
   await removeArabicScript(env, model, parsed.segments, meter);
   return parsed;
 }
+
+/** So many words without a finished sentence are translated as they are. */
+const HOLD_WORDS = 40;
 
 /** Is `rest` the end of `text`? A corrected word here and there is fine. */
 export function isEnd(text: string, rest: string): boolean {
@@ -376,7 +387,7 @@ export async function summarize(env: Env, segments: Segment[], lang = "en", mete
     model,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: `You summarize a Friday khutbah (sermon) for the people who heard it, from its translation. Write the summary in ${languageName(lang)}. Be faithful: only what the imam said, no opinions or additions. Use "Allah" and keep the imam's tone respectful.
+      { role: "system", content: `You summarize a Friday khutbah (sermon) for the people who heard it, from its translation. Write the summary in ${languageName(lang)}.${hint(lang)} Be faithful: only what the imam said, no opinions or additions. Use "Allah" and keep the imam's tone respectful.
 Reply with JSON only: {"title":"at most 8 words","summary":"3 to 5 sentences","keyPoints":["4 to 7 short points, the main lessons and calls to action"]}` },
       { role: "user", content: lines.join("\n").slice(0, 60_000) },
     ],
@@ -406,7 +417,7 @@ export async function translateBatch(env: Env, segments: Segment[], lang: string
     model,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: `You translate sentences of a Friday sermon (khutbah) into ${languageName(lang)} for the congregation. Each item has the original words ("o") and an English translation ("en") for reference. Translate faithfully and naturally, with no additions. Write "Allah" in the usual form of ${languageName(lang)}. Keep well-known Islamic terms as Muslims who speak ${languageName(lang)} say them. Reply with JSON only: {"t":["..."]}, one translation per item, same order.` },
+      { role: "system", content: `You translate sentences of a Friday sermon (khutbah) into ${languageName(lang)} for the congregation. Each item has the original words ("o") and an English translation ("en") for reference. Translate faithfully and naturally, with no additions. Write "Allah" in the usual form of ${languageName(lang)}. Keep well-known Islamic terms as Muslims who speak ${languageName(lang)} say them.${hint(lang)} Reply with JSON only: {"t":["..."]}, one translation per item, same order.` },
       { role: "user", content: JSON.stringify(segments.map((s) => ({ o: s.arabic, en: s.english }))) },
     ],
   };

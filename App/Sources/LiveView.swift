@@ -33,6 +33,7 @@ struct LiveView: View {
     @State private var atEnd = true
     @State private var scrolledBack = false
     @State private var heights = RowHeights()
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The text is shown once someone chose to read or record.
     private var showTranscript: Bool { session.following || session.wantsToHost || session.isDemo }
@@ -60,7 +61,8 @@ struct LiveView: View {
         .animation(.spring(duration: 0.6), value: showTranscript)
         .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
         .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
-        .overlay { cards }
+        // A card that is on its way out no longer catches a tap.
+        .overlay { cards.allowsHitTesting(cardOpen) }
         .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
         .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
                                        set: { if $0 == nil { session.dismissFinished() } })) { f in
@@ -147,17 +149,22 @@ struct LiveView: View {
 
     // MARK: Cards over the khutbah
 
+    private var cardOpen: Bool { showTranscript && (askToEnd || showQuiet) }
+
     @ViewBuilder private var cards: some View {
-        if showTranscript && (askToEnd || showQuiet) {
+        if cardOpen {
             ZStack(alignment: .bottom) {
                 Color.black.opacity(0.6).ignoresSafeArea()
                     .onTapGesture { close() }
                     .accessibilityHidden(true)
                 Group {
+                    // Very large text scrolls.
                     if askToEnd {
-                        EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
+                        ViewThatFits(in: .vertical) {
+                            endCard
+                            ScrollView { endCard }
+                        }
                     } else {
-                        // Very large text scrolls.
                         ViewThatFits(in: .vertical) {
                             QuietCard(close: close)
                             ScrollView { QuietCard(close: close) }
@@ -166,8 +173,16 @@ struct LiveView: View {
                 }
                 .transition(.move(edge: .bottom))
             }
+            // VoiceOver stays on the card. Said here too, because a card's own
+            // trait does not reach out of a scroll view.
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
             .transition(.opacity)
         }
+    }
+
+    private var endCard: some View {
+        EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
     }
 
     private func close() { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false } }
@@ -304,8 +319,11 @@ struct LiveView: View {
             withAnimation(.spring(duration: 0.4)) { askToEnd = true }
         } label: { Text("End khutbah").padding(.horizontal, 16) }
             .buttonStyle(MainButton(color: Theme.end))
-            .fixedSize(horizontal: true, vertical: false)
+            // Very large text wraps: on one line the button would be wider than
+            // a small phone and push the whole screen out at the sides.
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: typeSize.isAccessibilitySize)
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 12)
             .background {
@@ -732,7 +750,7 @@ struct ItemCard: View {
                 Image(systemName: "book.closed")
                 Text("Quran · \(title)").font(.caption.weight(.semibold))
                 Spacer()
-                Text(label).lineLimit(1).font(.caption2).foregroundStyle(Theme.tertiary)
+                Text(label).lineLimit(1).minimumScaleFactor(0.7).font(.caption2).foregroundStyle(Theme.tertiary)
             }
             .foregroundStyle(Theme.accent)
             content()
