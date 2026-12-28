@@ -17,7 +17,8 @@ test("flush drops remainder", () => {
 
 test("tolerates text around the JSON", () => {
   const out = parseTranslation('Sure:\n{"segments":[{"arabic":"x","english":"y","isQuran":true}],"remainder":""}', req);
-  assert.equal(out.segments[0].isQuran, true);
+  // "x" was not in the transcribed words, so the Quran flag is dropped.
+  assert.equal(out.segments[0].isQuran, false);
 });
 
 const env: Env = { APP_TOKEN: "t", STT_API_KEY: "k", TRANSLATE_API_KEY: "k" };

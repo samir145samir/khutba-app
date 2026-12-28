@@ -63,9 +63,15 @@ export function siteLang(request: Request, among: SiteLang[] = ["de", "en", "tr"
   return "en";
 }
 
+/** Public site. Unset or not an https URL: the address the live site already uses. */
+export function publicOrigin(env?: { PUBLIC_URL?: string }): string {
+  const v = (env?.PUBLIC_URL ?? "").trim().replace(/\/$/, "");
+  return /^https:\/\/[^\s]+$/.test(v) ? v : "https://openkhutbah.com";
+}
+
 /** Icons and the picture messengers show for a shared link. */
-export function headTags(title: string, description: string, lang: string): string {
-  const pic = `https://openkhutbah.com/assets/share-${["de", "tr", "pl"].includes(lang) ? lang : "en"}.jpg`;
+export function headTags(title: string, description: string, lang: string, origin = "https://openkhutbah.com"): string {
+  const pic = `${origin}/assets/share-${["de", "tr", "pl"].includes(lang) ? lang : "en"}.jpg`;
   return `<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/assets/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="description" content="${description}"><meta property="og:type" content="website"><meta property="og:site_name" content="Open Khutbah">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="${pic}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
@@ -81,14 +87,14 @@ const SHARE: Record<SiteLang, [string, string]> = {
 
 /** `session`: a khutbah that is known. `code`: the fixed address of a mosque's
  *  screen, which waits for the next khutbah there by itself. */
-export function livePage(request: Request, at: { session: string | null; code: string | null; tv: boolean }): Response {
+export function livePage(request: Request, at: { session: string | null; code: string | null; tv: boolean }, env?: { PUBLIC_URL?: string }): Response {
   const lang = siteLang(request), [title, text] = SHARE[lang];
   const config = { session: at.session, code: at.code, short: at.session ? shortCode(at.session) : "", tv: at.tv, langs: LANGS, translators: TRANSLATORS };
   const html = `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title} · Open Khutbah</title><meta name="robots" content="noindex">
-${headTags(title, text, lang)}
+${headTags(title, text, lang, publicOrigin(env))}
 <link rel="stylesheet" href="/assets/live.css"></head>
 <body class="${at.tv ? "tv " : ""}blank">
 <header><i id="dot" class="dot"></i><div class="name"><b>Open Khutbah</b><span id="status" aria-live="polite"></span></div>
@@ -128,10 +134,10 @@ const MESSAGES: Record<"over" | "missing", Record<SiteLang, [string, string, str
 
 /** What people see instead of a bare error: an old link from last Friday, or
  *  a mistyped address. */
-export function messagePage(request: Request, kind: "over" | "missing", tv = false): Response {
+export function messagePage(request: Request, kind: "over" | "missing", tv = false, env?: { PUBLIC_URL?: string }): Response {
   const lang = siteLang(request), [title, text, link] = MESSAGES[kind][lang];
   const html = `<!DOCTYPE html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${title} · Open Khutbah</title><meta name="robots" content="noindex">${headTags(title, text, lang)}
+<title>${title} · Open Khutbah</title><meta name="robots" content="noindex">${headTags(title, text, lang, publicOrigin(env))}
 <link rel="stylesheet" href="/assets/live.css"></head><body class="blank${tv ? " big" : ""}"><section class="empty"><h1>${title}</h1><p>${text}</p><p style="margin-top:26px"><a href="/" style="color:var(--green);font-weight:600">${link}</a></p></section></body></html>`;
   return new Response(html, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept-language" } });
 }

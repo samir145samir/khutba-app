@@ -5,6 +5,7 @@ import { adhan } from "./adhan";
 import { MAX_KHUTBAH_MS } from "./days";
 import { LANGS } from "./web";
 import { firstPiece, firstSentence, readPhonePiece, MAX_TEXT_BODY, type PhonePiece } from "./pieces";
+import { mayHost } from "./hostpin";
 
 /**
  * One live khutbah at one place. Exactly one connected phone is the host and
@@ -23,6 +24,8 @@ interface Attachment {
   lang: string;      // language this phone reads in
   src: string;       // language of the khutbah, as set on this phone (for when it records)
   canHost: boolean;
+  /** This connection showed the broadcaster PIN, or no PIN is configured. */
+  pinOk?: boolean;
   level: number;
   joined: number;
   stats: boolean;    // false: the person turned off anonymous statistics
@@ -193,11 +196,13 @@ export class Session extends DurableObject<Env> {
 
   private async join(url: URL, request: Request): Promise<Response> {
     const device = url.searchParams.get("device") ?? crypto.randomUUID();
+    const pinOk = mayHost(this.env.BROADCASTER_PIN, url.searchParams.get("hostPin") ?? request.headers.get("x-host-pin"));
     const att: Attachment = {
       device,
       lang: readingLang(url.searchParams.get("lang")),
       src: speechLang(url.searchParams.get("src")),
-      canHost: url.searchParams.get("canHost") === "1",
+      canHost: url.searchParams.get("canHost") === "1" && pinOk,
+      pinOk,
       level: 0,
       joined: Date.now(),
       stats: url.searchParams.get("stats") === "1",
@@ -245,6 +250,10 @@ export class Session extends DurableObject<Env> {
         const times = (this.volunteers.get(ws) ?? []).filter((t) => Date.now() - t < 60_000);
         if (times.length >= 20) return;
         this.volunteers.set(ws, [...times, Date.now()]);
+        // A PIN, when configured, must have been shown on join or in this message.
+        const pinOk = !!att.pinOk || mayHost(this.env.BROADCASTER_PIN, typeof msg.pin === "string" ? msg.pin : null);
+        if (!pinOk) return;
+        att.pinOk = true;
       }
       // The person tapped "Start recording" (true) or "Stop" (false).
       att.canHost = msg.value === true;

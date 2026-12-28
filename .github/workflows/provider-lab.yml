@@ -59,7 +59,7 @@ jobs:
         working-directory: backend/lab
         run: node --experimental-strip-types providers_lab.mjs "$MODE" "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
       - if: always() && inputs.mode != 'check'
-        run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out out.enc backend/lab/results-key.pem
+        run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out out.enc backend/lab/results-cert.pem
       - if: always() && inputs.mode != 'check'
         uses: actions/upload-artifact@v4
         with: { name: results, path: out.enc, retention-days: 3 }

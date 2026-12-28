@@ -2,8 +2,8 @@
  *  the website. Who runs it is a Cloudflare secret (OPERATOR, "name|street|town"):
  *  this code is public and keeps every old version forever. */
 
-import type { Env } from "./providers";
-import { LANGS, QURAN_SOURCES } from "./web";
+import type { Env } from "./providers.ts";
+import { LANGS, QURAN_SOURCES } from "./web.ts";
 
 type Lang = "de" | "en";
 
@@ -30,13 +30,22 @@ table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:16.5px}td
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "accept-language" } });
 }
 
-const MAIL = `<a href="mailto:info@openkhutbah.com">info@openkhutbah.com</a>`;
-
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const operator = (env: Env) => (env.OPERATOR ?? "").split("|").map((x) => escape(x.trim())).filter(Boolean);
 
+/** Public contact address. Unset or malformed: the address the live site already shows. */
+export function contactEmail(env: Env): string {
+  const v = (env.CONTACT_EMAIL ?? "").trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : "info@openkhutbah.com";
+}
+
+function mailLink(env: Env): string {
+  const e = escape(contactEmail(env));
+  return `<a href="mailto:${e}">${e}</a>`;
+}
+
 export function imprintPage(request: Request, env: Env): Response {
-  const lang = pick(request), who = operator(env);
+  const lang = pick(request), who = operator(env), MAIL = mailLink(env);
   if (!who.length) return new Response("Not found", { status: 404 });
   const res = lang === "de" ? page(lang, "Impressum", `
 <h1>Impressum</h1>
@@ -53,11 +62,11 @@ export function imprintPage(request: Request, env: Env): Response {
 }
 
 export function privacyPage(request: Request, env: Env): Response {
-  const lang = pick(request), name = operator(env)[0];
+  const lang = pick(request), name = operator(env)[0], MAIL = mailLink(env);
   if (lang === "de") return page(lang, "Datenschutz", `
 <h1>Was mit deinen Daten passiert</h1>
 <p>Open Khutbah braucht kein Konto, keinen Namen und keine Mailadresse. Es gibt keine Werbung und kein Tracking, und wir verkaufen keine Daten. Damit die Übersetzung funktioniert, müssen aber einige Daten dein Handy verlassen. Hier steht, welche.</p>
-<p class="s">Stand: 27. Dezember 2026. Open Khutbah ist noch im Test.</p>${name ? `
+<p class="s">Stand: 28. Dezember 2026. Open Khutbah ist noch im Test.</p>${name ? `
 <h2>Wer verantwortlich ist</h2>
 <p>${name}, ${MAIL}. Die Anschrift steht im <a href="/impressum">Impressum</a>.</p>` : ""}
 <h2>Der Ton</h2>
@@ -85,6 +94,11 @@ export function privacyPage(request: Request, env: Env): Response {
 <table><tr><td>Cloudflare</td><td>Server, Schutz vor Überlastung; bei nicht arabischen Khutbas auch Kontrolle der Tonqualität und Ersatz für OpenAI</td></tr><tr><td>OpenAI, USA</td><td>Übersetzung, Zusammenfassung; bei nicht arabischen Khutbas auch Ton zu Text</td></tr><tr><td>Apple</td><td>Name der Moschee, wenn du auf „Übersetzen“ tippst</td></tr><tr><td>Hugging Face</td><td>Einmaliger Download der Spracherkennung (ab iPhone 13)</td></tr><tr><td>Telegram</td><td>Kurze Meldungen an uns, zum Beispiel bei Störungen oder einer neuen Moschee, ohne Angaben zu Personen</td></tr></table>
 <p>Gelöschte Daten können bei Cloudflare noch bis zu 30 Tage in Sicherungen liegen.</p>
 <p>Die Website setzt keine Cookies. Sie zählt Aufrufe, ohne dich wiederzuerkennen. Die Leseseite im Browser merkt sich deine Sprache und eine zufällige Kennung.</p>
+<h2>Rechtsgrundlagen</h2>
+<p>Ton, Text, Standort und Statistik verarbeiten wir, weil du zugestimmt hast (Art. 6 Abs. 1 lit. a DSGVO). Die Zustimmung ist freiwillig. Du kannst sie jederzeit zurücknehmen. Den Schutz vor Missbrauch und den Betrieb des Servers stützen wir auf unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<p>Eine Khutba und der Besuch einer Moschee können deine religiöse Überzeugung erkennen lassen. Solche Angaben gehören zu den besonderen Kategorien personenbezogener Daten (Art. 9 DSGVO). Wir verarbeiten sie nur, weil du ausdrücklich zugestimmt hast (Art. 9 Abs. 2 lit. a DSGVO). Ohne diese Zustimmung übersetzen wir nicht.</p>
+<h2>Übermittlung in die USA</h2>
+<p>OpenAI und Cloudflare haben ihren Sitz in den USA und können Daten dort verarbeiten. Soweit der Anbieter nach dem EU-US Data Privacy Framework zertifiziert ist, stützt sich die Übermittlung darauf. Sonst gelten die Standardvertragsklauseln der EU-Kommission. Die Verarbeitung durch diese Anbieter ist über einen Vertrag zur Auftragsverarbeitung abgesichert (AVV, englisch DPA).</p>
 <h2>Deine Rechte</h2>
 <p>Grundlage für Ton, Text, Standort und Statistik ist deine Zustimmung. Du kannst sie jederzeit zurücknehmen: für Ton, Text und Statistik in den Einstellungen der App, für Mikrofon und Standort in den iPhone-Einstellungen unter Open Khutbah. Du kannst Auskunft, Berichtigung und Löschung verlangen und dich bei einer Datenschutzbehörde beschweren. Weil wir dich nicht kennen, brauchen wir dafür Ort und Uhrzeit der Khutba. Schreib uns an ${MAIL}.</p>
 <h2>Für Moscheen</h2>
@@ -92,7 +106,7 @@ export function privacyPage(request: Request, env: Env): Response {
   return page(lang, "Privacy", `
 <h1>What happens to your data</h1>
 <p>Open Khutbah needs no account, no name and no email address. There are no ads and no tracking, and we do not sell data. For the translation to work, some data has to leave your phone. This page says which.</p>
-<p class="s">As of 27 December 2026. Open Khutbah is still being tested.</p>${name ? `
+<p class="s">As of 28 December 2026. Open Khutbah is still being tested.</p>${name ? `
 <h2>Who is responsible</h2>
 <p>${name}, ${MAIL}. The postal address is in the <a href="/imprint">imprint</a>.</p>` : ""}
 <h2>The sound</h2>
@@ -120,14 +134,19 @@ export function privacyPage(request: Request, env: Env): Response {
 <table><tr><td>Cloudflare</td><td>Server, protection against overload; for khutbahs not in Arabic also sound quality check and replacement for OpenAI</td></tr><tr><td>OpenAI, USA</td><td>Translation, summary; for khutbahs not in Arabic also sound to text</td></tr><tr><td>Apple</td><td>Name of the mosque when you tap “Translate”</td></tr><tr><td>Hugging Face</td><td>One download of the speech recognition (iPhone 13 or later)</td></tr><tr><td>Telegram</td><td>Short messages to us, for example about faults or a new mosque, without details about people</td></tr></table>
 <p>Deleted data can remain in backups at Cloudflare for up to 30 days.</p>
 <p>The website sets no cookies. It counts visits without recognising you. The reading page in the browser remembers your language and a random number.</p>
+<h2>Legal bases</h2>
+<p>We process sound, text, location and statistics because you agreed (Art. 6(1)(a) GDPR). Consent is voluntary. You can withdraw it at any time. Protection against abuse and running the server rest on our legitimate interest (Art. 6(1)(f) GDPR).</p>
+<p>A khutbah and a visit to a mosque can reveal your religious belief. Such details are special categories of personal data (Art. 9 GDPR). We process them only because you explicitly agreed (Art. 9(2)(a) GDPR). Without that consent we do not translate.</p>
+<h2>Transfer to the USA</h2>
+<p>OpenAI and Cloudflare are based in the USA and may process data there. Where the provider is certified under the EU-US Data Privacy Framework, the transfer relies on that. Otherwise the European Commission's Standard Contractual Clauses apply. Processing by these providers is covered by a data processing agreement (DPA, German AVV).</p>
 <h2>Your rights</h2>
 <p>Sound, text, location and statistics are processed because you agreed. You can withdraw that at any time: for sound, text and statistics in the settings of the app, for the microphone and location in the iPhone Settings under Open Khutbah. You can ask for access, correction and deletion, and complain to a data protection authority. As we do not know who you are, we need the place and time of the khutbah for that. Write to ${MAIL}.</p>
 <h2>For mosques</h2>
 <p>Please ask the imam and the mosque whether they agree before you have a khutbah translated. The text of the khutbah always leaves the phone; if the khutbah is not in Arabic, the sound does too.</p>`);
 }
 
-export function supportPage(request: Request): Response {
-  const lang = pick(request);
+export function supportPage(request: Request, env: Env): Response {
+  const lang = pick(request), MAIL = mailLink(env);
   if (lang === "de") return page(lang, "Hilfe", `
 <h1>Hilfe</h1>
 <h2>Es kommt kein Text</h2><p>Oben in der App steht, was gerade passiert. „Hört zu…“ heißt, dass dein Handy zuhört. Der erste Text braucht etwa 15 bis 30 Sekunden. Leg das Handy offen hin, möglichst nah an einen Lautsprecher.</p>

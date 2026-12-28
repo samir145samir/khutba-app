@@ -33,6 +33,16 @@ export interface Env {
   ADMIN_KEY?: string;
   /** Who runs this, for the imprint: "name|street|town". Unset: no imprint. */
   OPERATOR?: string;
+  /** Public contact address. Unset: info@openkhutbah.com. */
+  CONTACT_EMAIL?: string;
+  /** Public site, for share images and links. Unset: https://openkhutbah.com. */
+  PUBLIC_URL?: string;
+  /** SHA-256 hex of the lab key. Unset (and LAB_KEY unset): /v1/lab is off. */
+  LAB_KEY_SHA256?: string;
+  /** Lab key itself, if the hash is not stored. Unset: see LAB_KEY_SHA256. */
+  LAB_KEY?: string;
+  /** Optional PIN a phone must send to record. Unset: anyone may record. */
+  BROADCASTER_PIN?: string;
 }
 
 export interface ContextPair { arabic: string; english: string }
@@ -75,8 +85,8 @@ Do this:
 1. Split "pending" into complete sentences or complete thoughts. Translate only complete ones. Return the trailing unfinished words unchanged in "remainder". If "flush" is true, translate everything and return an empty "remainder".
 2. Translate faithfully into natural, fluent ${lang} that ordinary listeners understand. Do not add commentary, explanations or anything the imam did not say. Use the context to fix obvious recognition errors and to keep the flow.
 3. The "english" text must not contain any Arabic script. Islamic terms: write "Allah" (never "God"). Keep well-known terms in transliteration with a short meaning in brackets the first time they appear, e.g. "taqwa (God-consciousness)", "dunya (this world)", "akhirah (the Hereafter)", "sunnah", "jannah (Paradise)". After the Prophet's name or "the Messenger of Allah" write "ﷺ" for صلى الله عليه وسلم. Translate "أما بعد" as "To proceed:". Use common English spellings for names of prophets and companions. Write other Arabic words in Latin letters (e.g. "nafs (self)", "darajat (ranks)", "ta'ala" → "the Exalted"), never in Arabic script.
-4. Quran: when the imam recites Quran verses, put the recited verses in their own segment with "isQuran": true ("arabic" = the recited words, "english" = your translation). An introduction such as "قال الله تعالى" stays in the preceding speech segment. Hadith and supplications are not Quran.
-5. "arabic" of each segment must be the original-language span you translated (whatever language was spoken), copied from "pending". Fix obvious recognition errors. Recognition often garbles recited Quran verses: if a span is clearly a known verse (or the continuation of the verse in the context), write the correct verse text in "arabic", mark it "isQuran": true and translate the correct verse.
+4. Quran: when the imam recites Quran verses, put the recited verses in their own segment with "isQuran": true ("arabic" = the recited words as they were transcribed, "english" = your translation of those words). An introduction such as "قال الله تعالى" stays in the preceding speech segment. Hadith and supplications are not Quran.
+5. "arabic" of each segment must be the original-language span you translated (whatever language was spoken), copied from "pending". You may fix an obvious single-word recognition error. Do not reconstruct, complete, or replace a garbled or incomplete span with a Quran verse from memory, and do not guess which parallel verse (mutashabihat) was meant. Mark "isQuran": true only when the transcribed words themselves clearly are that exact verse. If the words are garbled, incomplete, or could be more than one verse, set "isQuran": false and translate the words as ordinary speech. When uncertain, never tag the segment as Quran.
 6. Never invent content. If a few words are unintelligible, translate what is clear and leave the rest out; do not guess meanings from garbled words.
 
 Common khutbah phrases and how to render them:
@@ -277,7 +287,49 @@ export function parseTranslation(raw: string, req: TranslateRequest): TranslateR
         .filter((s: Segment) => s.arabic.length > 0)
     : [];
   const remainder = req.flush ? "" : typeof obj?.remainder === "string" ? obj.remainder.trim() : "";
-  return { segments, remainder };
+  return { segments: groundQuran(segments, req), remainder };
+}
+
+/** One letter wrong, missing or too many, in words of four letters or more. */
+function nearWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  const s = Math.min(a.length, b.length), l = Math.max(a.length, b.length);
+  if (s < 4 || l - s > 1) return false;
+  let i = 0, j = 0;
+  while (i < s && a[i] === b[i]) i++;
+  while (j < s - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return l - i - j <= 1;
+}
+
+/**
+ * Keep "isQuran" only when every word of the segment is a word that was
+ * actually transcribed, in order. A model that fills a garbled span in from
+ * memory, or swaps in a parallel verse, loses the flag, and "arabic" is put
+ * back to the heard words so the client matcher cannot verify the guess.
+ */
+export function groundQuran(segments: Segment[], req: TranslateRequest): Segment[] {
+  const heard = normWords(req.pending);
+  const raw = req.pending.trim().split(/\s+/).filter((w) => normWords(w).length);
+  return segments.map((s) => {
+    if (!s.isQuran) return s;
+    const claim = normWords(s.arabic);
+    if (!claim.length || !heard.length) return { ...s, isQuran: false };
+    let h = 0, matched = 0, from = -1, to = -1;
+    for (const w of claim) {
+      let found = -1;
+      for (let i = h; i < heard.length; i++) if (nearWord(w, heard[i])) { found = i; break; }
+      if (found < 0) continue;
+      if (from < 0) from = found;
+      to = found;
+      matched++;
+      h = found + 1;
+    }
+    const span = from >= 0 ? to - from + 1 : 0;
+    const grounded = matched === claim.length && span > 0 && span <= claim.length + 2;
+    if (grounded) return s;
+    const restored = from >= 0 && matched >= 1 ? raw.slice(from, to + 1).join(" ") : req.pending.trim();
+    return { ...s, isQuran: false, arabic: restored || s.arabic };
+  });
 }
 
 export async function translate(env: Env, req: TranslateRequest, meter?: Meter): Promise<TranslateResponse> {

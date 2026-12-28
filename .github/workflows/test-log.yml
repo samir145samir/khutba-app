@@ -21,6 +21,6 @@ jobs:
           printf 'header = "x-admin-key: %s"\n' "$ADMIN_KEY" > "$RUNNER_TEMP/h"
           code=$(curl -s -K "$RUNNER_TEMP/h" -o "$RUNNER_TEMP/log.json" -w '%{http_code}' "https://openkhutbah.com/v1/trace/$CODE")
           rm "$RUNNER_TEMP/h"; echo "answer $code"; [ "$code" = 200 ]
-          openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/log.json" -out log.enc backend/lab/results-key.pem
+          openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/log.json" -out log.enc backend/lab/results-cert.pem
       - uses: actions/upload-artifact@v4
         with: { name: test-log, path: log.enc, retention-days: 1 }

@@ -78,7 +78,7 @@ jobs:
             LAB_BUDGET_USD="$TBUDGET" node --experimental-strip-types translate.mjs r.json $(echo "$MODELS" | tr , '\n' | sed 's/^/h.json@/') || true
           fi
           # The texts belong to others and this repository is public: encrypted.
-          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$(echo "$RUN" | tr "/:,@ " _____).enc" results-key.pem
+          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$(echo "$RUN" | tr "/:,@ " _____).enc" results-cert.pem
       - uses: actions/upload-artifact@v4
         with: { name: "lab-${{ strategy.job-index }}", path: backend/lab/*.enc, retention-days: 3 }
 

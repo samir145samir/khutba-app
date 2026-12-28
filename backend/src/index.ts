@@ -162,7 +162,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (url.pathname === "/stats") return publicPage();
       if (/^\/(privacy|datenschutz)\/?$/.test(url.pathname)) return privacyPage(request, env);
       if (/^\/(impressum|imprint)\/?$/.test(url.pathname)) return imprintPage(request, env);
-      if (/^\/(support|hilfe)\/?$/.test(url.pathname)) return supportPage(request);
+      if (/^\/(support|hilfe)\/?$/.test(url.pathname)) return supportPage(request, env);
       if (/^\/(sources|quellen)\/?$/.test(url.pathname)) return sourcesPage(request);
       // The code on the mosque's TV -> its khutbah (for people without location).
       if (url.pathname === "/v1/code" && directory) {
@@ -178,7 +178,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       const tj = url.pathname.match(/^\/v1\/trace\/([A-Za-z0-9-]{6,64})$/);
       if (tj && stats) {
         const adminOk = !!env.ADMIN_KEY && sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY);
-        const labOk = await labKeyOk(request);
+        const labOk = await labKeyOk(request, env as any);
         if (!adminOk && !labOk) return json({ error: "unauthorized" }, env.ADMIN_KEY ? 401 : 503);
         return stats.fetch(`https://stats/trace-get?code=${tj[1]}`);
       }
@@ -230,13 +230,13 @@ async function route(request: Request, env: Env): Promise<Response> {
       const id = page[2].toLowerCase(), tv = page[1] === "tv";
       const r = (await (await directory.fetch(`https://directory/code?${id.length === 6 ? "c" : "id"}=${id}${tv ? "&screen=1" : ""}`)).json()) as { session: string | null; code: string | null };
       // A mosque's fixed address waits for the next khutbah by itself.
-      if (r.code && id === r.code.toLowerCase()) return livePage(request, { session: null, code: r.code, tv });
-      if (!r.session) return messagePage(request, tv ? "missing" : "over", tv);
+      if (r.code && id === r.code.toLowerCase()) return livePage(request, { session: null, code: r.code, tv }, env);
+      if (!r.session) return messagePage(request, tv ? "missing" : "over", tv, env);
       // A TV opened with the code of one khutbah moves to the fixed address,
       // so it can simply stay on until next Friday.
-      if (tv) return r.code ? Response.redirect(`${url.origin}/tv/${r.code}${url.search}`, 302) : livePage(request, { session: r.session, code: null, tv });
+      if (tv) return r.code ? Response.redirect(`${url.origin}/tv/${r.code}${url.search}`, 302) : livePage(request, { session: r.session, code: null, tv }, env);
       if (page[1] === "j") return Response.redirect(`${url.origin}/s/${r.session}${url.search}`, 302);
-      return livePage(request, { session: r.session, code: null, tv });
+      return livePage(request, { session: r.session, code: null, tv }, env);
     }
 
     // Short entry links for sharing (WhatsApp and QR codes send no referrer):
@@ -244,7 +244,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const short = url.pathname.match(/^\/(w|i|qr|t|f|y)\/?$/);
     if (short && request.method === "GET") return Response.redirect(`${url.origin}/?k=${short[1]}`, 302);
 
-    if (request.method === "GET" && !url.pathname.startsWith("/v1/") && (request.headers.get("accept") ?? "").includes("text/html")) return messagePage(request, "missing");
+    if (request.method === "GET" && !url.pathname.startsWith("/v1/") && (request.headers.get("accept") ?? "").includes("text/html")) return messagePage(request, "missing", false, env);
 
     // Website counter: anonymous events from the landing page. No cookie, no
     // ID, nothing stored on the device; the IP is only used for rate limiting

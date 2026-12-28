@@ -66,14 +66,30 @@ translation model cost money and stop at the given budget. Run it before changin
 
 ## Server
 
+The live Worker talks to OpenAI (`STT_BASE_URL` and `TRANSLATE_BASE_URL` in `backend/wrangler.toml`, models `gpt-transcribe` and `gpt-6-luna`). The same keys work for any OpenAI-compatible API if you change those URLs and models.
+
 ```
 cd backend
 npm install
 npx wrangler secret put APP_TOKEN
-npx wrangler secret put STT_API_KEY        # Groq
-npx wrangler secret put TRANSLATE_API_KEY  # Groq (or another OpenAI-compatible API)
+npx wrangler secret put STT_API_KEY        # OpenAI
+npx wrangler secret put TRANSLATE_API_KEY  # OpenAI (or another OpenAI-compatible API)
 npx wrangler deploy
 ```
+
+## Self-hosting
+
+`backend/wrangler.toml` is the owner's production config (domain `openkhutbah.com`). To run your own Worker, copy `backend/wrangler.example.toml` to `backend/wrangler.toml`, set `PUBLIC_URL` to your site, and add your domain under `routes` when you have one. The example has no `openkhutbah.com` routes and no personal Telegram chat id.
+
+Optional settings, all with the current live defaults when unset:
+
+- `CONTACT_EMAIL` — address on the privacy, help and imprint pages (default `info@openkhutbah.com`)
+- `PUBLIC_URL` — origin used for share images (default `https://openkhutbah.com`)
+- `OPERATOR` — imprint, as `name|street|town`
+- `LAB_KEY_SHA256` — SHA-256 hex of the lab key. Unset, `/v1/lab/*` stays off
+- `BROADCASTER_PIN` — unset, any phone may record, as today. Set, a phone must send the same value as `hostPin` on the WebSocket URL, as the header `x-host-pin`, or as `pin` on a `canHost` message
+
+`backend/lab/results-cert.pem` is the public certificate that encrypts lab results. It is not a private key.
 
 ## Website, reading page and TV
 
@@ -104,6 +120,6 @@ The Arabic Quran text (Uthmani) and all Quran translations come from [QuranEnc](
 
 ## Own domain
 
-Add the domain to the Cloudflare account, then uncomment `routes` in `backend/wrangler.toml` with the real
+Add the domain to the Cloudflare account, then set `routes` in `backend/wrangler.toml` (or start from `backend/wrangler.example.toml`) with the real
 name and set `KLBackendURL` in `project.yml` to `https://<domain>`. The workers.dev address keeps working.
 

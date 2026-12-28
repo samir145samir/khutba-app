@@ -37,6 +37,13 @@ test("the second language only when asked for", async () => {
   assert.ok(!systemPrompt("en").includes('"other"')); assert.ok(systemPrompt("en", "ar", "de").includes("natural German"));
   assert.ok(systemPrompt("en", "ar", "pl").includes("bogobojność")); assert.ok(!systemPrompt("en", "ar", "de").includes("bogobojność"));
 });
+test("the Quran prompt does not ask the model to reconstruct a verse from memory", () => {
+  const p = systemPrompt("en");
+  assert.ok(!p.includes("write the correct verse text"));
+  assert.ok(p.includes("do not guess which parallel verse"));
+  assert.ok(p.includes("Mark \"isQuran\": true only when the transcribed words themselves clearly are that exact verse"));
+  assert.ok(p.includes("When uncertain, never tag the segment as Quran"));
+});
 test("what is left over must be the end, otherwise everything comes in order", async () => {
   assert.ok(isEnd("ا ب ج د ه", "د ه")); assert.ok(isEnd("ا ب", "")); assert.ok(isEnd("وأما النفس اللوامة، فهي", "وأما النفس اللوامة فهي"));
   assert.ok(!isEnd("ا ب ج د ه", "ا ب")); assert.ok(!isEnd("ا", "ا ب"));

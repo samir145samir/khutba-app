@@ -13,7 +13,10 @@ routes = [
 #   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password),
 #   CARE_KEY (numbers and reports, only to read: /v1/care),
 #   NTFY_TOPIC (push messages to the owner, see src/notify.ts),
-#   OPERATOR (imprint: "name|street|town")
+#   OPERATOR (imprint: "name|street|town"),
+#   LAB_KEY_SHA256 (SHA-256 hex of the lab key; unset: /v1/lab stays off),
+#   BROADCASTER_PIN (optional; unset: any phone may record, as today),
+#   CONTACT_EMAIL (unset: info@openkhutbah.com)
 
 # Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
 # Groq: base URLs https://api.groq.com/openai/v1, models

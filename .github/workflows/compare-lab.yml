@@ -4,7 +4,7 @@ name: Compare lab
 # compare.mjs). Costs money: stops at the budget. The sermon texts belong to
 # others and this repository is public, so they only travel encrypted: this run
 # makes a one-time key, shows its public half as an artifact, and waits for the
-# file on the branch lab-input. Results are encrypted for results-key.pem.
+# file on the branch lab-input. Results are encrypted for results-cert.pem.
 on:
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
           SCRIPT: ${{ inputs.script }}
         run: node --experimental-strip-types "$SCRIPT.mjs" "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
       - if: always()
-        run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out compare.enc backend/lab/results-key.pem
+        run: openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/out.json" -out compare.enc backend/lab/results-cert.pem
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: results, path: compare.enc, retention-days: 3 }

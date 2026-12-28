@@ -1,0 +1,145 @@
+# Example Worker config for self-hosting. Copy to wrangler.toml and fill in
+# your own domain, public URL and Telegram chat. The owner's production file
+# stays backend/wrangler.toml and is not replaced by this example.
+#
+#   cp wrangler.example.toml wrangler.toml
+#   npx wrangler secret put STT_API_KEY
+#   npx wrangler secret put TRANSLATE_API_KEY
+#   npx wrangler deploy
+
+name = "khutba-live"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# workers.dev stays on. Add your own domain here when you have one:
+# routes = [
+#   { pattern = "example.com", custom_domain = true },
+#   { pattern = "www.example.com", custom_domain = true },
+# ]
+workers_dev = true
+
+# Secrets (set with `npx wrangler secret put NAME`):
+#   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password),
+#   CARE_KEY (numbers and reports, only to read: /v1/care),
+#   NTFY_TOPIC (push messages to the owner, see src/notify.ts),
+#   OPERATOR (imprint: "name|street|town"),
+#   LAB_KEY_SHA256 (SHA-256 hex of the lab key; unset: /v1/lab and the lab
+#   key on /v1/trace stay off),
+#   BROADCASTER_PIN (optional; unset: any phone may record, as today),
+#   CONTACT_EMAIL (unset: the code falls back to a default address)
+
+# Provider: OpenAI. Any OpenAI-compatible API works if you change the URLs
+# and models below (for example Groq: https://api.groq.com/openai/v1,
+# whisper-large-v3-turbo and openai/gpt-oss-120b).
+[triggers]
+crons = ["*/15 * * * *"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/"]
+
+[build]
+command = "node site/build.mjs"
+watch_dir = ["src", "site"]
+
+[ai]
+binding = "AI"
+
+[vars]
+STT_BASE_URL = "https://api.openai.com/v1"
+STT_MODEL = "gpt-transcribe"
+PRICE_STT_PER_MIN = "0.0045"
+TRANSLATE_BASE_URL = "https://api.openai.com/v1"
+TRANSLATE_MODEL = "gpt-6-luna"
+TRANSLATE_EFFORT = "none"
+PRICE_IN = "0.10"
+PRICE_CACHED = "0.01"
+PRICE_OUT = "0.50"
+DAILY_BUDGET_USD = "5"
+SOUND_ON = "1"
+SOUND_BUDGET_USD = "3"
+SESSION_BUDGET_USD = "0.75"
+IP_BUDGET_USD = "2"
+UNLISTED_BUDGET_USD = "0.5"
+IP_SESSIONS_PER_HOUR = "20"
+SUMMARY_BUDGET_USD = "0.25"
+# Your public site. Share images and dashboard links use this.
+PUBLIC_URL = "https://example.com"
+APP_STORE_STATE = "soon"
+APP_STORE_URL = ""
+# Your Telegram chat id (the bot token itself is a secret). Leave unset to skip.
+# TELEGRAM_CHAT_ID = ""
+
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 40
+  period = 60
+
+[[ratelimits]]
+name = "CODE_LIMITER"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 1500
+  period = 60
+
+[[ratelimits]]
+name = "EVENT_LIMITER"
+namespace_id = "1003"
+  [ratelimits.simple]
+  limit = 200
+  period = 60
+
+[[durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "Session"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Session"]
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "Directory"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Directory"]
+
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Stats"]
+
+[env.ci]
+name = "khutba-live-ci"
+routes = []
+
+[env.ci.vars]
+OPEN_ALWAYS = "1"
+SOUND_ON = "all"
+SOUND_BUDGET_USD = "100000"
+UNLISTED_BUDGET_USD = "100000"
+IP_BUDGET_USD = "100000"
+IP_SESSIONS_PER_HOUR = "100000"
+
+[[env.ci.durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "Session"
+
+[[env.ci.durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "Directory"
+
+[[env.ci.durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
+[[env.ci.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Session", "Directory", "Stats"]

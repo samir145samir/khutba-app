@@ -53,6 +53,6 @@ jobs:
           case "$MODEL" in whisper) MODE=ar ;; *) MODE="loc:$MODEL" ;; esac
           set -o pipefail
           python lab.py hear --room "$ROOM" --mode "$MODE" --n "$N" --seconds 240 --out r.json 2>&1 | grep -v -i "warning\|warn(" | tail -40
-          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$MODEL-$ROOM.enc" results-key.pem
+          openssl cms -encrypt -binary -aes256 -outform DER -in r.json -out "$MODEL-$ROOM.enc" results-cert.pem
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.model }}-${{ matrix.room }}", path: backend/lab/*.enc, retention-days: 5 }

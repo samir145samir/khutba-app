@@ -1,7 +1,8 @@
 /**
  * Test bench for comparing providers on real khutbah audio and text, used
- * from the development machine. Locked with a key whose SHA-256 is below
- * (the key itself is not in the repository). Nothing here is used by the app.
+ * from the development machine. Locked with a key whose SHA-256 is the
+ * Worker secret LAB_KEY_SHA256 (or hashed from the secret LAB_KEY). Unset:
+ * every /v1/lab route answers "not found". Nothing here is used by the app.
  *
  *   POST /v1/lab/stt?engine=openai|cf          body: WAV 16 kHz mono
  *   POST /v1/lab/translate                     {engine, ar, context, target}
@@ -9,13 +10,9 @@
  */
 import { notify } from "./notify";
 import { json, transcribe, translate, systemPrompt, parseTranslation, WHISPER_PROMPT, newMeter, type Meter, type Env, type ContextPair } from "./providers";
+import { labKeyOk } from "./labkey";
 
-const LAB_KEY_SHA256 = "e0cb7433926c27e5a38105f5b75494d8973c5a3846fac11a9393f891e3dc84fa";
-
-async function sha256(text: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-  return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+export { labKeyOk };
 
 function base64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -24,13 +21,8 @@ function base64(buf: ArrayBuffer): string {
   return btoa(s);
 }
 
-export async function labKeyOk(request: Request): Promise<boolean> {
-  const k = request.headers.get("x-lab-key");
-  return !!k && (await sha256(k)) === LAB_KEY_SHA256;
-}
-
 export async function lab(request: Request, env: Env & { AI?: any }, action: string): Promise<Response> {
-  if (!(await labKeyOk(request))) return json({ error: "not found" }, 404);
+  if (!(await labKeyOk(request, env))) return json({ error: "not found" }, 404);
   const url = new URL(request.url);
   const t0 = Date.now();
   // The test bench spends from the same daily budget.
