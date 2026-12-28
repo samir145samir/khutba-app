@@ -112,6 +112,8 @@ final class LiveSession: ObservableObject {
     /// Code of the running test run (Settings › Advanced › Test run).
     @Published private(set) var testCode: String?
     private var testRun: TestRun?
+    /// The log of the last test run: some sentences only come after Stop.
+    private var steps: TestRun?
     /// Name of the mosque (Apple Maps) or street of the running khutbah.
     @Published private(set) var placeName: String?
     private var placeIsMosque = false
@@ -603,7 +605,7 @@ final class LiveSession: ObservableObject {
     private func handle(_ msg: ServerMessage) {
         switch msg {
         case .role(let host, let gap):
-            testRun?.note("role", ["host": host])
+            steps?.note("role", ["host": host])
             isHost = host
             let asked = client?.wantsToHost == true
             if wantsToHost && asked { reachedServer = true }
@@ -628,12 +630,12 @@ final class LiveSession: ObservableObject {
             assembler.ingest(segs)
             early.answered()
             publish()
-            testRun?.note("shown", ["sentences": segs.map(\.english), "arabic": segs.map(\.arabic)])
+            steps?.note("shown", ["sentences": segs.map(\.english), "arabic": segs.map(\.arabic)])
             saveManuscript()
             status = .live
             if problem == .server || problem == .offline || problem == .limit { problem = nil }
         case .pending(let text):
-            testRun?.note("arabic", ["text": text])
+            steps?.note("arabic", ["text": text])
             assembler.setPending(text)
             early.answered()
             showWaiting()
@@ -644,7 +646,7 @@ final class LiveSession: ObservableObject {
             isRunning = live
             if micDenied && live { readAlong() }
         case .sound(let ok, let unclear):
-            testRun?.note("sound", ["ok": ok, "unclear": unclear])
+            steps?.note("sound", ["ok": ok, "unclear": unclear])
             soundTooPoor = !ok
             soundUnclear = ok && unclear
         case .limit:
@@ -830,6 +832,7 @@ final class LiveSession: ObservableObject {
         self.pipe = pipe
         pipe.setUploading(uploading, gap: gap)
         testRun = run
+        steps = run
         run?.note("start", ["version": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "", "iOS": UIDevice.current.systemVersion,
                             "uploading": uploading, "language": Languages.currentTarget])
         testMarked = false
