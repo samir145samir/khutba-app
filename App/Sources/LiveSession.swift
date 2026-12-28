@@ -112,6 +112,8 @@ final class LiveSession: ObservableObject {
     /// Code of the running test run (Settings › Advanced › Test run).
     @Published private(set) var testCode: String?
     private var testRun: TestRun?
+    /// The log of the last test run: some sentences only come after Stop.
+    private var steps: TestRun?
     /// Name of the mosque (Apple Maps) or street of the running khutbah.
     @Published private(set) var placeName: String?
     private var placeIsMosque = false
@@ -603,6 +605,7 @@ final class LiveSession: ObservableObject {
     private func handle(_ msg: ServerMessage) {
         switch msg {
         case .role(let host, let gap):
+            steps?.note("role", ["host": host])
             isHost = host
             let asked = client?.wantsToHost == true
             if wantsToHost && asked { reachedServer = true }
@@ -625,13 +628,17 @@ final class LiveSession: ObservableObject {
             lastActive = Date()
             heardWords = true
             assembler.ingest(segs)
+            early.answered()
             publish()
+            steps?.note("shown", ["sentences": segs.map(\.english), "arabic": segs.map(\.arabic)])
             saveManuscript()
             status = .live
             if problem == .server || problem == .offline || problem == .limit { problem = nil }
         case .pending(let text):
+            steps?.note("arabic", ["text": text])
             assembler.setPending(text)
-            pendingArabic = text
+            early.answered()
+            showWaiting()
             if !text.isEmpty { status = .live; lastWords = Date(); lastActive = Date(); heardWords = true }
         case .listeners(let n, let live):
             listeners = n
@@ -639,6 +646,7 @@ final class LiveSession: ObservableObject {
             isRunning = live
             if micDenied && live { readAlong() }
         case .sound(let ok, let unclear):
+            steps?.note("sound", ["ok": ok, "unclear": unclear])
             soundTooPoor = !ok
             soundUnclear = ok && unclear
         case .limit:
@@ -696,6 +704,12 @@ final class LiveSession: ObservableObject {
     func screenAddress() async throws -> URL {
         let config = ServerConfig.current()
         guard let base = config.baseURL else { throw ScreenError.noServer }
+        // While a khutbah runs the server already knows the place: nothing to
+        // measure, which takes long or fails inside a mosque.
+        if following || wantsToHost, let sessionID,
+           let code = try? await Directory.screenCode(config, place: ["session": sessionID]) {
+            return base.appendingPathComponent("tv/\(code)")
+        }
         let place: [String: Any]
         if joinedByCode || !LocationGate.shared.allowed {
             // The server knows the place of the khutbah that is open.
@@ -770,7 +784,14 @@ final class LiveSession: ObservableObject {
     private func publish() {
         blocks = assembler.blocks   // first: the screen is drawn when `items` changes
         items = assembler.items
-        pendingArabic = assembler.pending
+        showWaiting()
+    }
+
+    /// The grey line: words that are not translated yet.
+    private var early = EarlyText()
+    private func showWaiting() {
+        early.server(holds: assembler.pending)
+        if pendingArabic != early.line { pendingArabic = early.line }
     }
 
     // MARK: Audio capture (host uploads; a backup phone only keeps the last 45 s)
@@ -788,12 +809,19 @@ final class LiveSession: ObservableObject {
         }
         let (stream, cont) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
         let box = levelBox
-        let pipe = ChunkPipe(onChunk: { cont.yield(TimedChunk(samples: $0, at: $1)) },
+        let run: TestRun? = TestRun.enabled ? TestRun() : nil
+        let pipe = ChunkPipe(onChunk: {
+                                 run?.note("cut", ["sec": Double($0.count) / 16_000, "db": TestRun.decibels($0), "age": Date().timeIntervalSince($1)])
+                                 cont.yield(TimedChunk(samples: $0, at: $1))
+                             },
                              onPaused: { cont.yield(TimedChunk(samples: [], at: Date(), handOver: true)) },
                              onLevel: { box.value = $0 },
                              onEnd: { cont.finish() })
         let capture = AudioCapture()
-        capture.onSamples = pipe.feed
+        capture.onSamples = { samples in
+            pipe.feed(samples)
+            run?.sound(samples)
+        }
         capture.onPause = { [weak self] in MainActor.assumeIsolated { self?.microphoneTaken() } }
         capture.onResume = { [weak self] in MainActor.assumeIsolated { self?.microphoneBack() } }
         #if DEBUG
@@ -802,14 +830,17 @@ final class LiveSession: ObservableObject {
         do {
             try capture.start()
         } catch {
+            run?.finish()
             problem = .micFailed
             return false
         }
         audio = capture
         self.pipe = pipe
         pipe.setUploading(uploading, gap: gap)
-        let run: TestRun? = TestRun.enabled ? TestRun() : nil
         testRun = run
+        steps = run
+        run?.note("start", ["version": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "", "iOS": UIDevice.current.systemVersion,
+                            "uploading": uploading, "language": Languages.currentTarget])
         testMarked = false
         if run != nil, let code = shareLinks?.code { testCode = code }
         markTestStart(uploading)
@@ -829,6 +860,11 @@ final class LiveSession: ObservableObject {
             var known: SessionClient?
             for await chunk in phone?.pieces ?? stream {
                 if known == nil { known = self?.client }
+                // Its words stay grey until the server's answer. (After Stop and
+                // Translate the line belongs to the new recording.)
+                let shown = phone != nil && phone === self?.writer && !chunk.handOver
+                if shown { self?.early.sends() }
+                defer { if shown, phone === self?.writer { self?.early.answered(); self?.showWaiting() } }
                 guard let client = known else { continue }
                 if chunk.handOver {
                     // Everything heard before the call is at the server: now a
@@ -838,7 +874,8 @@ final class LiveSession: ObservableObject {
                 }
                 var trace: String?
                 if let run {
-                    run.write(chunk.samples)
+                    run.note("written", ["sec": chunk.seconds, "writeMs": chunk.writeMs ?? 0, "sure": chunk.sure.flatMap { $0.isFinite ? Double($0) : nil } ?? 0,
+                                         "poor": chunk.said?.poor ?? false, "text": chunk.said?.text ?? ""])
                     trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000), writeMs: chunk.writeMs, sure: chunk.sure)
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
@@ -865,6 +902,7 @@ final class LiveSession: ObservableObject {
                                                      within: unsure ? UploadPolicy.unsureSeconds : nil)
                     }
                     run?.uploaded(roundTripMs: Int(Date().timeIntervalSince(sent) * 1000))
+                    run?.note("sent", ["ms": Int(Date().timeIntervalSince(sent) * 1000), "answer": "\(result)", "attempt": attempt])
                     if unsure, case .failed(let why) = result, why != .limitReached {
                         // Same id: the server counts it once, whatever arrived.
                         phone?.soundFailed = Date()
@@ -929,12 +967,29 @@ final class LiveSession: ObservableObject {
         // The app died in the middle of the last khutbah, perhaps because of
         // this. The server helps out, so it does not happen again and again.
         if interrupted && w.maySendSound { w.giveUp() }
+        early.stopped()
+        #if !STORE   // first on our own phones: does it make them too warm?
+        w.onEarly = { [weak self, weak w] text in
+            guard let self, let w, w === self.writer else { return }
+            if !text.isEmpty { self.testRun?.note("early", ["text": text]) }
+            self.early.heard(text)
+            self.showWaiting()
+        }
+        w.onEarlyTook = { [weak self] seconds, took in self?.testRun?.note("earlyWork", ["sec": seconds, "took": took, "thermal": ProcessInfo.processInfo.thermalState.rawValue]) }
+        w.onWritten = { [weak self, weak w] text in
+            guard let self, let w, w === self.writer else { return }
+            self.early.wrote(text)
+            self.showWaiting()
+        }
+        pipe?.listenEarly { [weak w] sound, piece in Task { @MainActor in w?.early(sound, piece: piece) } }
+        #endif
         w.run(sound)
         w.active = uploading
         return w
     }
 
     private func phoneTrouble(_ trouble: LocalSpeechPolicy.Trouble?, maySendSound: Bool) {
+        testRun?.note("phone", ["trouble": trouble.map { "\($0)" } ?? "none"])
         guard let trouble else {
             guard maySendSound, onPhone == .sending else { onPhone = .writing; return }
             onPhone = .back
@@ -1014,6 +1069,8 @@ final class LiveSession: ObservableObject {
         Notices.shared.withdraw(.stopped)
         self.audio = nil
         writer = nil   // goes on by itself until its last piece is written
+        early.stopped()
+        showWaiting()
         onPhone = .off
         SpeechModel.shared.recording = false
         pipe?.finish()
@@ -1114,12 +1171,19 @@ final class LiveSession: ObservableObject {
             finished = Finished(manuscript: "picture", reason: nil, readers: state == "savedShort" ? 1 : 38)
         case "archive":
             text()
-            let titles = [("Diese Welt ist nur ein Durchgang", 0), ("Geduld in schweren Zeiten", 7), ("Die Rechte der Nachbarn", 14)]
-            for (title, days) in titles {
-                let day = Date().addingTimeInterval(-Double(days) * 86_400)
-                ManuscriptStore.shared.save(Manuscript(id: "picture-\(days)", session: "picture", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
+            let lang = Languages.currentTarget
+            let titles = ["de": ["Diese Welt ist nur ein Durchgang", "Geduld in schweren Zeiten", "Die Rechte der Nachbarn"],
+                          "tr": ["Bu dünya bir geçittir", "Zor zamanlarda sabır", "Komşu hakları"],
+                          "pl": ["Ten świat to tylko przejście", "Cierpliwość w trudnych czasach", "Prawa sąsiadów"]][lang]
+                ?? ["This world is only a passage", "Patience in hard times", "The rights of neighbours"]
+            // The last Fridays, as in a real archive.
+            let friday = Calendar(identifier: .gregorian).nextDate(after: Date(), matching: DateComponents(hour: 13, weekday: 6),
+                                                                   matchingPolicy: .nextTime, direction: .backward) ?? Date()
+            for (i, title) in titles.enumerated() {
+                let day = friday.addingTimeInterval(-Double(i) * 7 * 86_400)
+                ManuscriptStore.shared.save(Manuscript(id: "picture-\(i)", session: "picture", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
                                                        segments: assembler.segments, summary: KhutbaSummary(title: title, summary: "", keyPoints: []),
-                                                       summarizedCount: assembler.segments.count, lang: "de"))
+                                                       summarizedCount: assembler.segments.count, lang: lang))
             }
             following = false; status = .noSession
         case "running": following = false; status = .live; isRunning = true
@@ -1200,10 +1264,14 @@ final class LevelBox: @unchecked Sendable {
 final class ChunkPipe: @unchecked Sendable {
     private let queue = DispatchQueue(label: "khutba.audio")
     private let chunker = SpeechChunker()
-    private let onChunk: @Sendable ([Float], Date) -> Void
+    private let passOn: @Sendable ([Float], Date) -> Void
     private let onLevel: @Sendable (Float) -> Void
     private let onPaused: @Sendable () -> Void
     private let onEnd: @Sendable () -> Void
+    /// The unfinished piece so far, and how many were finished before it.
+    private var onEarly: (@Sendable ([Float], Int) -> Void)?
+    private var pieces = 0
+    private var earlyAt = 0.0
     private var uploading = false
     private var buffer = SoundBuffer()
     /// Until the server is found, everything is kept.
@@ -1213,16 +1281,33 @@ final class ChunkPipe: @unchecked Sendable {
          onPaused: @escaping @Sendable () -> Void,
          onLevel: @escaping @Sendable (Float) -> Void,
          onEnd: @escaping @Sendable () -> Void) {
-        self.onChunk = onChunk
+        self.passOn = onChunk
         self.onLevel = onLevel
         self.onPaused = onPaused
         self.onEnd = onEnd
+    }
+
+    private func onChunk(_ samples: [Float], _ at: Date) {
+        pieces += 1
+        earlyAt = 0
+        passOn(samples, at)
+    }
+
+    func listenEarly(_ onEarly: @escaping @Sendable ([Float], Int) -> Void) { queue.async { self.onEarly = onEarly } }
+
+    /// The words of a piece are shown before it is finished (EarlyText).
+    private func early() {
+        guard let onEarly else { return }
+        let seconds = chunker.unfinishedSeconds
+        if EarlyText.due(seconds: seconds, last: earlyAt) { onEarly(chunker.unfinished, pieces) }
+        earlyAt = seconds
     }
 
     func feed(_ samples: [Float]) {
         queue.async {
             if self.uploading {
                 for c in self.chunker.append(samples) { self.onChunk(c, Date()) }
+                self.early()
                 self.onLevel(self.chunker.level)
             } else {
                 self.buffer.add(samples, keep: self.keep)
@@ -1246,6 +1331,7 @@ final class ChunkPipe: @unchecked Sendable {
         queue.async {
             guard on != self.uploading else { return }
             self.uploading = on
+            self.earlyAt = 0
             guard on else { self.chunker.reset(); return }
             self.keep = SoundBuffer.backupSeconds
             // Taking over: what the server is missing comes first. Each piece
@@ -1285,13 +1371,42 @@ final class ChunkPipe: @unchecked Sendable {
 enum DemoScript {
     #if DEBUG
     /// Only for the screenshots of the build.
-    static let blocks: [[TranslatedSegment]] = [
-        [.init(arabic: "وكل يوم يمضي يقربنا من لقاء الله", english: "Jeder Tag, der vergeht, bringt uns der Begegnung mit Allah näher.", isQuran: false)],
-        [.init(arabic: "الصبر ليس ضعفا بل هو قوة", english: "Geduld ist keine Schwäche, sondern Stärke.", isQuran: false),
-         .init(arabic: "ومن صبر اليوم فرح غدا", english: "Wer heute geduldig ist, freut sich morgen.", isQuran: false),
-         .init(arabic: "فاصبروا وأعينوا إخوانكم", english: "Seid also geduldig und helft euren Geschwistern.", isQuran: false)],
-        [.init(arabic: "بروا والديكم وصلوا أرحامكم", english: "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.", isQuran: false),
-         .init(arabic: "وأحسنوا إلى جيرانكم", english: "Und seid gut zu euren Nachbarn.", isQuran: false)]
+    static var blocks: [[TranslatedSegment]] {
+        let lang = Languages.currentTarget
+        return blockScript.map { $0.map { ar, words in TranslatedSegment(arabic: ar, english: words[lang] ?? words["en"]!, isQuran: false) } }
+    }
+
+    private static let blockScript: [[(String, [String: String])]] = [
+        [("وكل يوم يمضي يقربنا من لقاء الله", [
+            "en": "Every day that passes brings us closer to meeting Allah.",
+            "de": "Jeder Tag, der vergeht, bringt uns der Begegnung mit Allah näher.",
+            "tr": "Geçen her gün bizi Allah'a kavuşmaya yaklaştırır.",
+            "pl": "Każdy mijający dzień przybliża nas do spotkania z Allahem."])],
+        [("الصبر ليس ضعفا بل هو قوة", [
+            "en": "Patience is not weakness, it is strength.",
+            "de": "Geduld ist keine Schwäche, sondern Stärke.",
+            "tr": "Sabır zayıflık değil, güçtür.",
+            "pl": "Cierpliwość nie jest słabością, lecz siłą."]),
+         ("ومن صبر اليوم فرح غدا", [
+            "en": "Whoever is patient today will rejoice tomorrow.",
+            "de": "Wer heute geduldig ist, freut sich morgen.",
+            "tr": "Bugün sabreden yarın sevinir.",
+            "pl": "Kto dziś jest cierpliwy, jutro będzie się radował."]),
+         ("فاصبروا وأعينوا إخوانكم", [
+            "en": "So be patient and help your brothers and sisters.",
+            "de": "Seid also geduldig und helft euren Geschwistern.",
+            "tr": "Öyleyse sabredin ve kardeşlerinize yardım edin.",
+            "pl": "Bądźcie więc cierpliwi i pomagajcie swoim braciom i siostrom."])],
+        [("بروا والديكم وصلوا أرحامكم", [
+            "en": "Be good to your parents and keep the ties with your relatives.",
+            "de": "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.",
+            "tr": "Anne babanıza iyi davranın ve akrabalarınızla bağınızı koruyun.",
+            "pl": "Bądźcie dobrzy dla rodziców i podtrzymujcie więzi z krewnymi."]),
+         ("وأحسنوا إلى جيرانكم", [
+            "en": "And be good to your neighbours.",
+            "de": "Und seid gut zu euren Nachbarn.",
+            "tr": "Komşularınıza da iyi davranın.",
+            "pl": "Bądźcie też dobrzy dla sąsiadów."])]
     ]
     #endif
 
@@ -1316,33 +1431,39 @@ enum DemoScript {
             .said("إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا", [
                 "en": "All praise is due to Allah. We praise Him, seek His help and His forgiveness, and we seek refuge in Allah from the evils of our own selves.",
                 "de": "Alles Lob gebührt Allah. Wir preisen Ihn, bitten Ihn um Hilfe und Vergebung und suchen Zuflucht bei Allah vor dem Übel in uns selbst.",
-                "tr": "Hamd Allah'a mahsustur. O'na hamd eder, O'ndan yardım ve bağışlanma dileriz. Nefislerimizin şerrinden Allah'a sığınırız."]),
+                "tr": "Hamd Allah'a mahsustur. O'na hamd eder, O'ndan yardım ve bağışlanma dileriz. Nefislerimizin şerrinden Allah'a sığınırız.",
+                "pl": "Wszelka chwała należy się Allahowi. Wychwalamy Go, prosimy Go o pomoc i przebaczenie i szukamy u Allaha schronienia przed złem w nas samych."]),
             .verse("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون")]),
         ("أيها الناس إن الدنيا دار ممر والآخرة دار مقر", [
             .said("أيها الناس إن الدنيا دار ممر والآخرة دار مقر فخذوا من ممركم لمقركم", [
                 "en": "O people, this world is a place of passing, and the Hereafter is the place of staying. So take from your passage provision for your stay.",
                 "de": "Ihr Menschen, diese Welt ist ein Durchgang, und das Jenseits ist die Bleibe. Nehmt also von eurem Durchgang etwas für eure Bleibe mit.",
-                "tr": "Ey insanlar, bu dünya bir geçit yeridir, ahiret ise kalınacak yerdir. Geçtiğiniz yerden kalacağınız yer için azık alın."])]),
+                "tr": "Ey insanlar, bu dünya bir geçit yeridir, ahiret ise kalınacak yerdir. Geçtiğiniz yerden kalacağınız yer için azık alın.",
+                "pl": "Ludzie, ten świat jest miejscem przejścia, a życie ostateczne miejscem pobytu. Zabierzcie więc z drogi zapasy na miejsce, w którym zostaniecie."])]),
         ("الصبر ليس ضعفا بل هو قوة", [
             .said("الصبر ليس ضعفا بل هو قوة", [
                 "en": "Patience is not weakness, it is strength.",
                 "de": "Geduld ist keine Schwäche, sondern Stärke.",
-                "tr": "Sabır zayıflık değil, güçtür."]),
+                "tr": "Sabır zayıflık değil, güçtür.",
+                "pl": "Cierpliwość nie jest słabością, lecz siłą."]),
             .verse("يا أيها الذين آمنوا استعينوا بالصبر والصلاة إن الله مع الصابرين")]),
         ("بروا والديكم وصلوا أرحامكم", [
             .said("بروا والديكم وصلوا أرحامكم", [
                 "en": "Be good to your parents and keep the ties with your relatives.",
                 "de": "Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.",
-                "tr": "Anne babanıza iyi davranın ve akrabalarınızla bağınızı koparmayın."]),
+                "tr": "Anne babanıza iyi davranın ve akrabalarınızla bağınızı koparmayın.",
+                "pl": "Bądźcie dobrzy dla rodziców i podtrzymujcie więzi z krewnymi."]),
             .said("وأحسنوا إلى جيرانكم", [
                 "en": "And be good to your neighbours.",
                 "de": "Und seid gut zu euren Nachbarn.",
-                "tr": "Komşularınıza da iyilik edin."])]),
+                "tr": "Komşularınıza da iyilik edin.",
+                "pl": "Bądźcie też dobrzy dla sąsiadów."])]),
         ("فلنبدأ من اليوم بعمل صالح ولو كان صغيرا", [
             .said("فلنبدأ من اليوم بعمل صالح ولو كان صغيرا", [
                 "en": "So let us begin today with a good deed, even if it is small.",
                 "de": "Beginnen wir also heute mit einer guten Tat, auch wenn sie klein ist.",
-                "tr": "Öyleyse bugün, küçük de olsa, iyi bir işle başlayalım."]),
+                "tr": "Öyleyse bugün, küçük de olsa, iyi bir işle başlayalım.",
+                "pl": "Zacznijmy więc już dziś od dobrego uczynku, choćby był mały."]),
             .verse("إن الله يأمر بالعدل والإحسان وإيتاء ذي القربى وينهى عن الفحشاء والمنكر والبغي يعظكم لعلكم تذكرون")])
     ]
 }

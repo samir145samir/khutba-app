@@ -148,4 +148,43 @@ final class LocalSpeechTests: XCTestCase {
         for _ in 0..<9 { w.heard(sure: -0.2, words: 1, poor: false) }
         XCTAssertFalse(w.unclear, "single words say nothing")
     }
+
+    /// The grey line: early words, then the finished piece, then the server's own.
+    func testEarlyText() {
+        var t = EarlyText()
+        t.heard("ان الحمد")
+        t.heard("ان الحمد لله")
+        XCTAssertEqual(t.line, "ان الحمد لله")
+        t.wrote("إن الحمد لله نحمده")
+        XCTAssertEqual(t.line, "إن الحمد لله نحمده", "the finished piece replaces the early words")
+        t.sends()
+        t.heard("أما بعد")
+        t.wrote("أما بعد فاتقوا")
+        XCTAssertEqual(t.line, "إن الحمد لله نحمده أما بعد فاتقوا")
+        t.answered()
+        t.server(holds: "نحمده")
+        t.answered()   // sentences and the rest arrive as two messages
+        XCTAssertEqual(t.line, "نحمده أما بعد فاتقوا", "only the piece at the server is answered")
+        t.sends(); t.answered(); t.server(holds: "")
+        XCTAssertEqual(t.line, "")
+        t.heard("شيء"); t.wrote("")
+        XCTAssertEqual(t.line, "", "not understood after all")
+        t.stopped(); t.answered()
+        XCTAssertEqual(t.line, "")
+    }
+
+    func testEarlyTextIsDueAFewTimes() {
+        var last = 0.0, times: [Double] = []
+        for i in 1...220 { let s = Double(i) / 10; if EarlyText.due(seconds: s, last: last) { times.append(s) }; last = s }
+        XCTAssertEqual(times, [4, 8, 14])
+    }
+
+    func testChunkerShowsTheUnfinishedPiece() {
+        let c = SpeechChunker()
+        XCTAssertTrue(c.append([Float](repeating: 0, count: 32_000)).isEmpty)
+        XCTAssertEqual(c.unfinishedSeconds, 0, "nobody speaks")
+        _ = c.append((0..<80_000).map { 0.3 * sin(Float($0) * 0.17) * (($0 / 1_600) % 5 == 4 ? 0.02 : 1) })
+        XCTAssertGreaterThan(c.unfinishedSeconds, 4.5)
+        XCTAssertEqual(Double(c.unfinished.count) / 16_000, c.unfinishedSeconds, accuracy: 0.01)
+    }
 }

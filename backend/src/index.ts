@@ -142,7 +142,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     // The start page in the visitor's language. A redirect (not a script)
     // keeps the referrer for the visit counter. "?l=de" stays in German.
     if (url.pathname === "/" && env.ASSETS && !url.hostname.startsWith("www.") && /^(GET|HEAD)$/.test(request.method)) {
-      const lang = url.searchParams.get("l") || !request.headers.get("accept-language") ? "de" : siteLang(request, ["de", "en", "tr"]);
+      const lang = url.searchParams.get("l") || !request.headers.get("accept-language") ? "de" : siteLang(request, ["de", "en", "tr", "pl"]);
       if (lang !== "de") return new Response(null, { status: 302, headers: { location: `/${lang}/${url.search}`, vary: "accept-language", "cache-control": "no-store" } });
       return env.ASSETS.fetch(request);
     }
@@ -261,7 +261,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       const bot = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord/i.test(ua);
       const cf = (request as any).cf ?? {};
       if (stats && !bot) await stats.fetch("https://stats/web", { method: "POST", body: JSON.stringify({ ...body, dev, os, country: cf.country ?? "" }) });
-      const state = ["soon", "preorder", "live"].includes((env as any).APP_STORE_STATE) ? (env as any).APP_STORE_STATE : "soon";
+      const state = ["soon", "beta", "preorder", "live"].includes((env as any).APP_STORE_STATE) ? (env as any).APP_STORE_STATE : "soon";
       return json({ cta: { state, url: state === "soon" ? "" : ((env as any).APP_STORE_URL ?? "") } });
     }
 

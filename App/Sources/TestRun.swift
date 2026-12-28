@@ -4,17 +4,33 @@ import os
 import UIKit
 
 /// Test run (Settings › Advanced): while recording, the phone sends its own
-/// measurements with every audio chunk and keeps the recording, so a test can
-/// be followed live on openkhutbah.com/admin/test/CODE and analysed afterwards.
+/// measurements with every audio chunk, so a test can be followed live on
+/// openkhutbah.com/admin/test/CODE. On the phone it keeps everything the
+/// microphone heard, also what the app took for silence, and a log of every step.
 final class TestRun: @unchecked Sendable {
 
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: "testRun") }
+    /// On in the builds for our own phones, until switched off. Never in the App
+    /// Store, also when the switch is still on from a build of our own.
+    static var enabled: Bool {
+        #if STORE
+        return false
+        #else
+        let d = UserDefaults.standard
+        return d.object(forKey: "testRun") == nil ? onAtFirst : d.bool(forKey: "testRun")
+        #endif
+    }
+    #if OWNTEST
+    static let onAtFirst = true
+    #else
+    static let onAtFirst = false
+    #endif
 
-    /// The recording of the last test run (what was sent to the server).
-    static var lastRecording: URL? {
-        guard let name = UserDefaults.standard.string(forKey: "testRunLastFile") else { return nil }
-        let url = folder.appendingPathComponent(name)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    /// The last test run: the sound and the log.
+    static var lastFiles: [URL] {
+        guard let name = UserDefaults.standard.string(forKey: "testRunLastFile") else { return [] }
+        let sound = folder.appendingPathComponent(name)
+        return [sound, sound.deletingPathExtension().appendingPathExtension("txt")]
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     static let folder: URL = {
@@ -28,7 +44,14 @@ final class TestRun: @unchecked Sendable {
     }()
 
     private let lock = NSLock()
+    /// The files are written here, never on the audio thread.
+    private let disk = DispatchQueue(label: "khutba.testrun")
     private var file: AVAudioFile?
+    private var log: FileHandle?
+    private let began = Date()
+    /// Loudness of every second (dB, 0 = as loud as possible), logged in tens.
+    private var second: [Float] = []
+    private var levels: [Int] = []
     private var seq = 0
     private var prevRoundTripMs: Int?
 
@@ -38,25 +61,62 @@ final class TestRun: @unchecked Sendable {
         let name = "Testlauf_\(f.string(from: Date())).m4a"
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16_000,
-            AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000,
+            AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 48_000,
         ]
         file = try? AVAudioFile(forWriting: Self.folder.appendingPathComponent(name), settings: settings,
                                 commonFormat: .pcmFormatFloat32, interleaved: false)
         if file != nil { UserDefaults.standard.set(name, forKey: "testRunLastFile") }
+        let text = Self.folder.appendingPathComponent(name).deletingPathExtension().appendingPathExtension("txt")
+        FileManager.default.createFile(atPath: text.path, contents: nil)
+        log = try? FileHandle(forWritingTo: text)
         DispatchQueue.main.async { UIDevice.current.isBatteryMonitoringEnabled = true }
         NetworkKind.shared.start()
     }
 
-    /// Keeps the chunk in the test recording.
-    func write(_ samples: [Float]) {
-        lock.lock(); defer { lock.unlock() }
-        guard let file, !samples.isEmpty,
-              let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
-        buf.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { src in
-            buf.floatChannelData![0].update(from: src.baseAddress!, count: samples.count)
+    /// Everything the microphone hears, before the app decides what is speech.
+    func sound(_ samples: [Float]) {
+        disk.async {
+            guard let file = self.file, !samples.isEmpty,
+                  let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
+            buf.frameLength = AVAudioFrameCount(samples.count)
+            samples.withUnsafeBufferPointer { src in
+                buf.floatChannelData![0].update(from: src.baseAddress!, count: samples.count)
+            }
+            try? file.write(from: buf)
+            self.second += samples
+            while self.second.count >= 16_000 {
+                self.levels.append(Self.decibels(self.second.prefix(16_000)))
+                self.second.removeFirst(16_000)
+            }
+            if self.levels.count >= 10 { self.line("level", ["db": self.levels], at: Date()); self.levels = [] }
         }
-        try? file.write(from: buf)
+    }
+
+    static func decibels(_ samples: some Collection<Float>) -> Int {
+        guard !samples.isEmpty else { return -120 }
+        let power = samples.reduce(Float(0)) { $0 + $1 * $1 } / Float(samples.count)
+        return Int((10 * log10(max(power, 1e-12))).rounded())
+    }
+
+    /// One step, with the seconds since the start.
+    func note(_ event: String, _ details: [String: Any] = [:]) {
+        let now = Date()
+        // Written as text here: only that crosses to the other queue.
+        let text = Self.json(details)
+        disk.async { self.line(event, text, at: now) }
+    }
+
+    private func line(_ event: String, _ details: [String: Any], at: Date) { line(event, Self.json(details), at: at) }
+
+    private func line(_ event: String, _ details: String, at: Date) {
+        let text = String(format: "%.1f\t%@\t%@\n", at.timeIntervalSince(began), event, details)
+        try? log?.write(contentsOf: Data(text.utf8))
+    }
+
+    private static func json(_ details: [String: Any]) -> String {
+        guard JSONSerialization.isValidJSONObject(details),
+              let data = try? JSONSerialization.data(withJSONObject: details, options: .sortedKeys) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// Measurements for the X-Test-Trace header of one upload.
@@ -91,7 +151,10 @@ final class TestRun: @unchecked Sendable {
     }
 
     func finish() {
-        lock.lock(); file = nil; lock.unlock()   // closing the file finishes the m4a
+        disk.async {
+            if !self.levels.isEmpty { self.line("level", ["db": self.levels], at: Date()) }
+            self.file = nil   // closing the file finishes the m4a; the last texts still reach the log
+        }
     }
 }
 

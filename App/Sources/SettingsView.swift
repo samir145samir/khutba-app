@@ -11,9 +11,9 @@ struct SettingsView: View {
     @AppStorage("sourceLang") private var sourceLang = "ar"
     @AppStorage("statsEnabled") private var statsEnabled = false
     @AppStorage("statsAsked") private var statsAsked = false
-    @AppStorage("testRun") private var testRun = false
+    @AppStorage("testRun") private var testRun = TestRun.onAtFirst
     /// Server address and test runs: tap the version five times.
-    @AppStorage("showTestSettings") private var showTests = false
+    @AppStorage("showTestSettings") private var showTests = TestRun.onAtFirst
     @State private var versionTaps = 0
     @State private var showTV = false
     /// How much may be sent (SendConsent); asked before the first khutbah.
@@ -185,9 +185,11 @@ struct SettingsView: View {
         }
     }
 
-    /// For the reading language; Arabic has no translator.
+    /// For the reading language; Arabic has no translator. Without a verified
+    /// translation (Polish) the verses are shown in English.
     private var quranSource: String {
-        QuranIndex.sources[targetLang].map { "\($0.translator), QuranEnc.com" } ?? "QuranEnc.com"
+        guard targetLang != "ar", let s = QuranIndex.sources[targetLang] ?? QuranIndex.sources["en"] else { return "QuranEnc.com" }
+        return "\(s.translator), QuranEnc.com" + (QuranIndex.sources[targetLang] == nil ? " · English" : "")
     }
 
     private var tests: some View {
@@ -197,8 +199,8 @@ struct SettingsView: View {
                 .keyboardType(.URL)
                 .autocorrectionDisabled()
             Toggle("Test run (detailed log)", isOn: $testRun)
-            if let rec = TestRun.lastRecording {
-                ShareLink(item: rec) { Label("Share last test recording", systemImage: "waveform") }
+            if !TestRun.lastFiles.isEmpty {
+                ShareLink(items: TestRun.lastFiles) { Label("Share last test recording", systemImage: "waveform") }
             }
         } header: {
             Text("Advanced")

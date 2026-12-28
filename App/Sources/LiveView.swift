@@ -33,6 +33,7 @@ struct LiveView: View {
     @State private var atEnd = true
     @State private var scrolledBack = false
     @State private var heights = RowHeights()
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The text is shown once someone chose to read or record.
     private var showTranscript: Bool { session.following || session.wantsToHost || session.isDemo }
@@ -60,7 +61,8 @@ struct LiveView: View {
         .animation(.spring(duration: 0.6), value: showTranscript)
         .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
         .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
-        .overlay { cards }
+        // A card that is on its way out no longer catches a tap.
+        .overlay { cards.allowsHitTesting(cardOpen) }
         .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
         .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
                                        set: { if $0 == nil { session.dismissFinished() } })) { f in
@@ -87,13 +89,15 @@ struct LiveView: View {
         .onChange(of: gate.status) {
             if gate.allowed { Task { await session.start() } }
         }
-        .onChange(of: showTranscript, initial: true) {
+        .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
             UIApplication.shared.isIdleTimerDisabled = showTranscript
             scrolledBack = false
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { Router.shared.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false }
+            // The khutbah ended by itself: the saved one must not wait behind this sheet.
+            if before && !showTranscript { showTV = false }
         }
         #if DEBUG
         .onAppear {
@@ -147,17 +151,22 @@ struct LiveView: View {
 
     // MARK: Cards over the khutbah
 
+    private var cardOpen: Bool { showTranscript && (askToEnd || showQuiet) }
+
     @ViewBuilder private var cards: some View {
-        if showTranscript && (askToEnd || showQuiet) {
+        if cardOpen {
             ZStack(alignment: .bottom) {
                 Color.black.opacity(0.6).ignoresSafeArea()
                     .onTapGesture { close() }
                     .accessibilityHidden(true)
                 Group {
+                    // Very large text scrolls.
                     if askToEnd {
-                        EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
+                        ViewThatFits(in: .vertical) {
+                            endCard
+                            ScrollView { endCard }
+                        }
                     } else {
-                        // Very large text scrolls.
                         ViewThatFits(in: .vertical) {
                             QuietCard(close: close)
                             ScrollView { QuietCard(close: close) }
@@ -166,8 +175,16 @@ struct LiveView: View {
                 }
                 .transition(.move(edge: .bottom))
             }
+            // VoiceOver stays on the card. Said here too, because a card's own
+            // trait does not reach out of a scroll view.
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
             .transition(.opacity)
         }
+    }
+
+    private var endCard: some View {
+        EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
     }
 
     private func close() { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false } }
@@ -304,8 +321,11 @@ struct LiveView: View {
             withAnimation(.spring(duration: 0.4)) { askToEnd = true }
         } label: { Text("End khutbah").padding(.horizontal, 16) }
             .buttonStyle(MainButton(color: Theme.end))
-            .fixedSize(horizontal: true, vertical: false)
+            // Very large text wraps: on one line the button would be wider than
+            // a small phone and push the whole screen out at the sides.
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: typeSize.isAccessibilitySize)
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 12)
             .background {
@@ -370,6 +390,12 @@ struct LiveView: View {
                 .popover(isPresented: $showTextSize) {
                     TextSizeSlider(scale: $textScale, language: session.isDemo ? nil : $targetLang,
                                    link: session.isDemo ? nil : session.shareLinks?.reader,
+                                   tv: session.isDemo ? nil : {
+                                       showTextSize = false
+                                       Analytics.track(.tvLink)
+                                       // As below: first the menu, then the sheet.
+                                       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showTV = true }
+                                   },
                                    report: session.isDemo || session.sessionID == nil || session.items.isEmpty ? nil : {
                                        showTextSize = false
                                        // The menu has to be gone before the next card comes.
@@ -488,7 +514,7 @@ struct LiveView: View {
                                 .transition(.opacity)
                         }
                     }
-                    if session.status == .live && isActive {
+                    if (session.status == .live || !session.pendingArabic.isEmpty) && isActive {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
@@ -503,12 +529,16 @@ struct LiveView: View {
             .onChange(of: session.items.count) {
                 if !scrolledBack || atEnd { showNewest(proxy) }
             }
+            // The grey line grows: whoever is at the end sees its newest words.
+            .onChange(of: session.pendingArabic) {
+                if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
                 if scrolledBack && !atEnd {
                     Button {
                         scrolledBack = false
-                        showNewest(proxy)
+                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     } label: {
                         Text("Back to the live text")
                             .font(.subheadline.weight(.semibold))
@@ -533,8 +563,8 @@ struct LiveView: View {
             Text("Test run \(code)").font(.caption.weight(.semibold))
             Text("openkhutbah.com/admin/test/\(code)").font(.caption2).foregroundStyle(Theme.secondary).lineLimit(1)
             Spacer()
-            if let rec = TestRun.lastRecording, !session.wantsToHost {
-                ShareLink(item: rec) { Image(systemName: "square.and.arrow.up") }
+            if !TestRun.lastFiles.isEmpty, !session.wantsToHost {
+                ShareLink(items: TestRun.lastFiles) { Image(systemName: "square.and.arrow.up") }
             }
         }
         .foregroundStyle(Theme.accent)
@@ -732,7 +762,7 @@ struct ItemCard: View {
                 Image(systemName: "book.closed")
                 Text("Quran · \(title)").font(.caption.weight(.semibold))
                 Spacer()
-                Text(label).lineLimit(1).font(.caption2).foregroundStyle(Theme.tertiary)
+                Text(label).lineLimit(1).minimumScaleFactor(0.7).font(.caption2).foregroundStyle(Theme.tertiary)
             }
             .foregroundStyle(Theme.accent)
             content()
@@ -745,6 +775,11 @@ struct ItemCard: View {
 }
 
 struct PendingRow: View {
+    #if STORE
+    private static let lines: Int? = 3
+    #else
+    private static let lines: Int? = nil   // early words come in at the end (EarlyText)
+    #endif
     let arabic: String
     let scale: Double
     @Environment(\.layoutDirection) private var direction
@@ -757,7 +792,7 @@ struct PendingRow: View {
             (arabic.isEmpty ? Text("Listening…") : Text(arabic))
                 .font(.system(size: 16 * scale * unit))
                 .foregroundStyle(Theme.tertiary)
-                .lineLimit(3)
+                .lineLimit(Self.lines)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
@@ -792,8 +827,19 @@ struct TextSizeSlider: View {
     var language: Binding<String>?
     /// For people without the app: the khutbah in the browser.
     var link: URL?
+    /// The address for the TV, also while the khutbah runs.
+    var tv: (() -> Void)?
     var report: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // Very large text scrolls.
+        if typeSize.isAccessibilitySize {
+            ScrollView { rows }.scrollBounceBehavior(.basedOnSize)
+        } else { rows }
+    }
+
+    private var rows: some View {
         VStack(spacing: 0) {
             slider
             if let language {
@@ -816,22 +862,25 @@ struct TextSizeSlider: View {
                 }
                 .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
             }
-            if let report {
-                Rectangle().fill(Theme.hairline).frame(height: 0.5)
-                Button(action: report) {
-                    HStack {
-                        Text("Report khutbah")
-                        Spacer()
-                        Image(systemName: "flag")
-                    }
-                    .foregroundStyle(Theme.text)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 56)
-                    .contentShape(Rectangle())
-                }
-            }
+            if let tv { row("TV in the mosque", "tv", tv) }
+            if let report { row("Report khutbah", "flag", report) }
         }
         .frame(width: 290)
+    }
+
+    @ViewBuilder private func row(_ title: LocalizedStringKey, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Rectangle().fill(Theme.hairline).frame(height: 0.5)
+        Button(action: action) {
+            HStack {
+                Text(title).multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: icon)
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 20)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
     }
 
     private var slider: some View {

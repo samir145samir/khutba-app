@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: ["backend/**", ".github/workflows/deploy-backend.yml"]
   workflow_dispatch:
+    inputs:
+      urgent: { description: "Do not wait for the end of the Friday hours (then the owner must say yes)", type: boolean, default: false }
 
 # One at a time, newest last. Only main may replace the live server.
 concurrency:
@@ -49,21 +51,30 @@ jobs:
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
         run: bash .github/scripts/push.sh "Tests fehlgeschlagen" "Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter." "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
-      - name: Tell the owner that it waits
-        continue-on-error: true
-        env:
-          ICON: "🟡"
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
-        run: |
-          bash .github/scripts/push.sh "Neue Server-Version ist geprüft" "Alle Tests sind grün. Zum Veröffentlichen: Link öffnen, Review deployments, dann Approve and deploy. Ohne eingeschaltete Freigabe geht sie jetzt von selbst live." "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-
-  # The environment "production" can hold this job until the owner says yes
-  # (Settings > Environments > production > Required reviewers).
-  deploy:
+  # Nothing goes live on Fridays from 11 to 15 o'clock in Berlin: it waits here
+  # and goes out by itself afterwards. Only "urgent" skips the wait, with the
+  # owner's yes (environment "production").
+  friday:
     needs: test
-    environment: production
+    if: ${{ !inputs.urgent }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Wait until the Friday hours are over
+        run: |
+          wait=$(bash .github/scripts/friday.sh)
+          echo "wait: $wait seconds"
+          sleep "$wait"
+
+  # Goes live by itself once all tests are green (the owner's wish, 28 Dec 2026).
+  deploy:
+    needs: [test, friday]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.friday.result == 'success' || inputs.urgent) }}
+    environment: ${{ inputs.urgent && 'production' || '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -158,3 +169,13 @@ jobs:
           text="Die neue Server-Version wurde nicht veröffentlicht, die alte läuft weiter."
           [ "${{ steps.publish.outputs.live }}" = "true" ] && text="Die neue Server-Version ist wohl schon live, aber danach ging etwas schief. Bitte prüfen, ob openkhutbah.com läuft."
           bash .github/scripts/push.sh "Deploy fehlgeschlagen" "$text" "https://github.com/${{ github.repository }}/actions"
+
+      - name: Tell the owner that it is live
+        if: steps.publish.outputs.live == 'true'
+        continue-on-error: true
+        env:
+          ICON: "✅"
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: bash .github/scripts/push.sh "Neue Server-Version ist live" "Alle Tests waren grün. Du musst nichts tun." "https://openkhutbah.com"

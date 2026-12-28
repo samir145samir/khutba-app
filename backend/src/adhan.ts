@@ -4,16 +4,16 @@
  * (First real test, 25 Dec 2026: "hayya 'ala l-falah" was heard as
  * "هيا على البلاء" and translated as "Come to the trial".)
  */
-interface Line { arabic: string; en: string; de: string; tr: string }
+interface Line { arabic: string; en: string; de: string; tr: string; pl: string }
 
 const LINES: Line[] = [
-  { arabic: "الله أكبر", en: "Allah is the Greatest.", de: "Allah ist der Größte.", tr: "Allah en büyüktür." },
-  { arabic: "أشهد أن لا إله إلا الله", en: "I bear witness that there is no god but Allah.", de: "Ich bezeuge, dass es keinen Gott gibt außer Allah.", tr: "Şahitlik ederim ki Allah’tan başka ilah yoktur." },
-  { arabic: "أشهد أن محمدا رسول الله", en: "I bear witness that Muhammad is the Messenger of Allah.", de: "Ich bezeuge, dass Muhammad der Gesandte Allahs ist.", tr: "Şahitlik ederim ki Muhammed Allah’ın elçisidir." },
-  { arabic: "حي على الصلاة", en: "Come to prayer.", de: "Kommt zum Gebet.", tr: "Haydi namaza." },
-  { arabic: "حي على الفلاح", en: "Come to success.", de: "Kommt zum Erfolg.", tr: "Haydi kurtuluşa." },
-  { arabic: "قد قامت الصلاة", en: "The prayer is about to begin.", de: "Das Gebet beginnt.", tr: "Namaz başlıyor." },
-  { arabic: "لا إله إلا الله", en: "There is no god but Allah.", de: "Es gibt keinen Gott außer Allah.", tr: "Allah’tan başka ilah yoktur." },
+  { arabic: "الله أكبر", en: "Allah is the Greatest.", de: "Allah ist der Größte.", tr: "Allah en büyüktür.", pl: "Allah jest największy." },
+  { arabic: "أشهد أن لا إله إلا الله", en: "I bear witness that there is no god but Allah.", de: "Ich bezeuge, dass es keinen Gott gibt außer Allah.", tr: "Şahitlik ederim ki Allah’tan başka ilah yoktur.", pl: "Świadczę, że nie ma boga oprócz Allaha." },
+  { arabic: "أشهد أن محمدا رسول الله", en: "I bear witness that Muhammad is the Messenger of Allah.", de: "Ich bezeuge, dass Muhammad der Gesandte Allahs ist.", tr: "Şahitlik ederim ki Muhammed Allah’ın elçisidir.", pl: "Świadczę, że Muhammad jest Wysłannikiem Allaha." },
+  { arabic: "حي على الصلاة", en: "Come to prayer.", de: "Kommt zum Gebet.", tr: "Haydi namaza.", pl: "Przybądźcie na modlitwę." },
+  { arabic: "حي على الفلاح", en: "Come to success.", de: "Kommt zum Erfolg.", tr: "Haydi kurtuluşa.", pl: "Przybądźcie po sukces." },
+  { arabic: "قد قامت الصلاة", en: "The prayer is about to begin.", de: "Das Gebet beginnt.", tr: "Namaz başlıyor.", pl: "Modlitwa się rozpoczyna." },
+  { arabic: "لا إله إلا الله", en: "There is no god but Allah.", de: "Es gibt keinen Gott außer Allah.", tr: "Allah’tan başka ilah yoktur.", pl: "Nie ma boga oprócz Allaha." },
 ];
 const PRAYER = 3, SUCCESS = 4;
 /** Said nowhere else: these show that it is the call to prayer. */
@@ -76,6 +76,6 @@ export function adhan(text: string, before = ""): { arabic: string; english: str
 /** Fixed translation of one line, or null. */
 export function adhanLine(arabic: string, lang: string): string | null {
   const at = split(arabic, false);
-  if (at?.length !== 1 || (lang !== "en" && lang !== "de" && lang !== "tr")) return null;
+  if (at?.length !== 1 || (lang !== "en" && lang !== "de" && lang !== "tr" && lang !== "pl")) return null;
   return LINES[at[0]][lang];
 }

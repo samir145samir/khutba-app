@@ -25,6 +25,8 @@ final class QuranMatchTests: XCTestCase {
         for lang in QuranIndex.sources.keys {
             XCTAssertTrue(q.translation(of: v, in: lang).isRequestedLanguage, lang)
         }
+        // Polish: nobody has a verified translation we may use yet, so the English one is shown.
+        XCTAssertFalse(q.translation(of: v, in: "pl").isRequestedLanguage)
         let fallback = q.translation(of: v, in: "xx")
         XCTAssertFalse(fallback.isRequestedLanguage)
         XCTAssertEqual(fallback.text, v.english)
@@ -258,6 +260,28 @@ final class ChunkerTests: XCTestCase {
         for x in chunks { XCTAssertLessThan(x.suffix(300).map(abs).max()!, 0.05) }
         if let rest = c.flush() { chunks.append(rest) }
         XCTAssertEqual(Array(chunks.joined()), speech, "nothing lost, nothing twice")
+    }
+
+    /// A TV across the room: quiet, but every word counts.
+    func testQuietSpeechIsKept() {
+        let c = SpeechChunker()
+        var speech: [Float] = []
+        for _ in 0..<100 { speech += tone(0.5, amp: 0.0014) + tone(0.1, amp: 0.0001) }
+        var chunks = c.append(speech)
+        if let rest = c.flush() { chunks.append(rest) }
+        XCTAssertEqual(Array(chunks.joined()), speech)
+    }
+
+    /// An empty room at different loudness: steady noise is not speech.
+    func testSteadyNoiseIsNotSent() {
+        for amp: Float in [0.0001, 0.001, 0.01] {
+            var seed: UInt64 = 1
+            let c = SpeechChunker(), noise = (0..<16_000 * 40).map { _ -> Float in
+                seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return (Float(seed >> 40) / Float(1 << 23) - 1) * amp
+            }
+            XCTAssertTrue(c.append(noise).isEmpty, "\(amp)")
+        }
     }
 
     func testSilenceIsNotSent() {

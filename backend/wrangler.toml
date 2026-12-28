@@ -67,10 +67,10 @@ IP_SESSIONS_PER_HOUR = "20"
 # Summaries of old khutbahs from archives (all together, per day).
 SUMMARY_BUDGET_USD = "0.25"
 PUBLIC_URL = "https://openkhutbah.com"
-# Website App Store button: "soon" (no link), "preorder" or "live" (APP_STORE_URL,
+# Website button: "soon" (no link), "beta" (public TestFlight link), "preorder" or "live" (APP_STORE_URL,
 # ideally with Apple campaign tokens pt=...&ct=website).
-APP_STORE_STATE = "soon"
-APP_STORE_URL = ""
+APP_STORE_STATE = "beta"
+APP_STORE_URL = "https://testflight.apple.com/join/Dankpd1S"
 # Telegram chat of the owner (the bot token itself is a secret).
 TELEGRAM_CHAT_ID = "1407461590"
 
