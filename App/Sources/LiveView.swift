@@ -89,13 +89,15 @@ struct LiveView: View {
         .onChange(of: gate.status) {
             if gate.allowed { Task { await session.start() } }
         }
-        .onChange(of: showTranscript, initial: true) {
+        .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
             UIApplication.shared.isIdleTimerDisabled = showTranscript
             scrolledBack = false
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { Router.shared.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false }
+            // The khutbah ended by itself: the saved one must not wait behind this sheet.
+            if before && !showTranscript { showTV = false }
         }
         #if DEBUG
         .onAppear {
@@ -388,6 +390,12 @@ struct LiveView: View {
                 .popover(isPresented: $showTextSize) {
                     TextSizeSlider(scale: $textScale, language: session.isDemo ? nil : $targetLang,
                                    link: session.isDemo ? nil : session.shareLinks?.reader,
+                                   tv: session.isDemo ? nil : {
+                                       showTextSize = false
+                                       Analytics.track(.tvLink)
+                                       // As below: first the menu, then the sheet.
+                                       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showTV = true }
+                                   },
                                    report: session.isDemo || session.sessionID == nil || session.items.isEmpty ? nil : {
                                        showTextSize = false
                                        // The menu has to be gone before the next card comes.
@@ -824,8 +832,19 @@ struct TextSizeSlider: View {
     var language: Binding<String>?
     /// For people without the app: the khutbah in the browser.
     var link: URL?
+    /// The address for the TV, also while the khutbah runs.
+    var tv: (() -> Void)?
     var report: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // Very large text scrolls.
+        if typeSize.isAccessibilitySize {
+            ScrollView { rows }.scrollBounceBehavior(.basedOnSize)
+        } else { rows }
+    }
+
+    private var rows: some View {
         VStack(spacing: 0) {
             slider
             if let language {
@@ -848,22 +867,25 @@ struct TextSizeSlider: View {
                 }
                 .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedLink) })
             }
-            if let report {
-                Rectangle().fill(Theme.hairline).frame(height: 0.5)
-                Button(action: report) {
-                    HStack {
-                        Text("Report khutbah")
-                        Spacer()
-                        Image(systemName: "flag")
-                    }
-                    .foregroundStyle(Theme.text)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 56)
-                    .contentShape(Rectangle())
-                }
-            }
+            if let tv { row("TV in the mosque", "tv", tv) }
+            if let report { row("Report khutbah", "flag", report) }
         }
         .frame(width: 290)
+    }
+
+    @ViewBuilder private func row(_ title: LocalizedStringKey, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Rectangle().fill(Theme.hairline).frame(height: 0.5)
+        Button(action: action) {
+            HStack {
+                Text(title).multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: icon)
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 20)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
     }
 
     private var slider: some View {
