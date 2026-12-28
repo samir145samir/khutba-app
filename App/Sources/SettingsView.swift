@@ -185,9 +185,11 @@ struct SettingsView: View {
         }
     }
 
-    /// For the reading language; Arabic has no translator.
+    /// For the reading language; Arabic has no translator. Without a verified
+    /// translation (Polish) the verses are shown in English.
     private var quranSource: String {
-        QuranIndex.sources[targetLang].map { "\($0.translator), QuranEnc.com" } ?? "QuranEnc.com"
+        guard targetLang != "ar", let s = QuranIndex.sources[targetLang] ?? QuranIndex.sources["en"] else { return "QuranEnc.com" }
+        return "\(s.translator), QuranEnc.com" + (QuranIndex.sources[targetLang] == nil ? " · English" : "")
     }
 
     private var tests: some View {

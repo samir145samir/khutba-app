@@ -11,7 +11,7 @@ const LANG_NAMES: Record<string, string> = {
   en: "English", de: "Deutsch", tr: "Türkçe", fa: "Dari/Farsi", ps: "Pashto", ur: "Urdu", ar: "Arabic", bs: "Bosnian",
   sq: "Albanian", ku: "Kurdish", nl: "Dutch", fr: "French", es: "Spanish", it: "Italian", ru: "Russian", uz: "Uzbek",
   az: "Azerbaijani", id: "Indonesian", ms: "Malay", bn: "Bengali", hi: "Hindi", ta: "Tamil", so: "Somali",
-  sw: "Swahili", ha: "Hausa", zh: "Chinese", auto: "automatic",
+  sw: "Swahili", ha: "Hausa", zh: "Chinese", pl: "Polish", auto: "automatic",
 };
 
 const BASE_CSS = `
@@ -273,7 +273,7 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
 {
 const $=id=>document.getElementById(id);
 const LN=${JSON.stringify(LANG_NAMES)};
-const DE={English:"Englisch",Deutsch:"Deutsch","Türkçe":"Türkisch",Arabic:"Arabisch",Bosnian:"Bosnisch",Albanian:"Albanisch",Kurdish:"Kurdisch",French:"Französisch",Dutch:"Niederländisch",Russian:"Russisch",Spanish:"Spanisch",Italian:"Italienisch",Indonesian:"Indonesisch",Pashto:"Paschtu",Bengali:"Bengalisch",Chinese:"Chinesisch",Uzbek:"Usbekisch",Azerbaijani:"Aserbaidschanisch",Malay:"Malaiisch",Hindi:"Hindi",Tamil:"Tamil",Somali:"Somali",Swahili:"Suaheli",Hausa:"Hausa",Urdu:"Urdu","Dari/Farsi":"Dari/Farsi"};
+const DE={English:"Englisch",Deutsch:"Deutsch","Türkçe":"Türkisch",Arabic:"Arabisch",Bosnian:"Bosnisch",Albanian:"Albanisch",Kurdish:"Kurdisch",French:"Französisch",Dutch:"Niederländisch",Russian:"Russisch",Polish:"Polnisch",Spanish:"Spanisch",Italian:"Italienisch",Indonesian:"Indonesisch",Pashto:"Paschtu",Bengali:"Bengalisch",Chinese:"Chinesisch",Uzbek:"Usbekisch",Azerbaijani:"Aserbaidschanisch",Malay:"Malaiisch",Hindi:"Hindi",Tamil:"Tamil",Somali:"Somali",Swahili:"Suaheli",Hausa:"Hausa",Urdu:"Urdu","Dari/Farsi":"Dari/Farsi"};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nf=new Intl.NumberFormat("de-DE"),usd=v=>(v||0).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" $";
 const sec=ms=>(ms/1000).toLocaleString("de-DE",{maximumFractionDigits:1})+" s";

@@ -83,7 +83,8 @@ final class FirstStartTests: XCTestCase {
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked for the microphone before the consent")
         picture("5-consent")
         press(agree)
-        XCTAssertTrue(question.waitForExistence(timeout: 10), "Apple's question for the microphone did not come")
+        // The app asks at once, but a slow simulator needed 17 s to show it (28 Dec 2026).
+        XCTAssertTrue(question.waitForExistence(timeout: 45), "Apple's question for the microphone did not come")
         picture("6-apple-asks-microphone")
         question.buttons.element(boundBy: 1).tap()
         let go = app.buttons["Weiter zur Khutba"].firstMatch

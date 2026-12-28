@@ -21,6 +21,7 @@ test("the sermon itself is left alone", () => {
 test("other languages", () => {
   assert.equal(adhanLine("حي على الفلاح", "de"), "Kommt zum Erfolg.");
   assert.equal(adhanLine("حي على الفلاح", "tr"), "Haydi kurtuluşa.");
+  assert.equal(adhanLine("حي على الصلاة", "pl"), "Przybądźcie na modlitwę.");
   assert.equal(adhanLine("حي على الفلاح", "fr"), null);
   assert.equal(adhanLine("عباد الله", "de"), null);
 });

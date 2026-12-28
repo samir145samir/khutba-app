@@ -25,6 +25,8 @@ final class QuranMatchTests: XCTestCase {
         for lang in QuranIndex.sources.keys {
             XCTAssertTrue(q.translation(of: v, in: lang).isRequestedLanguage, lang)
         }
+        // Polish: nobody has a verified translation we may use yet, so the English one is shown.
+        XCTAssertFalse(q.translation(of: v, in: "pl").isRequestedLanguage)
         let fallback = q.translation(of: v, in: "xx")
         XCTAssertFalse(fallback.isRequestedLanguage)
         XCTAssertEqual(fallback.text, v.english)

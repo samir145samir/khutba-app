@@ -7,13 +7,15 @@ struct SourcesView: View {
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
     @State private var showAll = false
 
-    private var others: [AppLanguage] { Languages.targets.filter { $0.code != targetLang && QuranIndex.sources[$0.code] != nil } }
+    /// The language the verses are shown in: English where there is no verified translation.
+    private var verseLang: String { targetLang == "ar" || QuranIndex.sources[targetLang] != nil ? targetLang : "en" }
+    private var others: [AppLanguage] { Languages.targets.filter { $0.code != verseLang && QuranIndex.sources[$0.code] != nil } }
 
     var body: some View {
         Form {
             Group {
                 Section {
-                    if let mine = QuranIndex.sources[targetLang] { source(Languages.target(targetLang).name, mine) }
+                    if let mine = QuranIndex.sources[verseLang] { source(Languages.target(verseLang).name, mine) }
                     Link(destination: URL(string: "https://quranenc.com")!) {
                         two("Arabic text", Text(verbatim: "QuranEnc.com"))
                     }
