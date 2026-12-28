@@ -704,6 +704,12 @@ final class LiveSession: ObservableObject {
     func screenAddress() async throws -> URL {
         let config = ServerConfig.current()
         guard let base = config.baseURL else { throw ScreenError.noServer }
+        // While a khutbah runs the server already knows the place: nothing to
+        // measure, which takes long or fails inside a mosque.
+        if following || wantsToHost, let sessionID,
+           let code = try? await Directory.screenCode(config, place: ["session": sessionID]) {
+            return base.appendingPathComponent("tv/\(code)")
+        }
         let place: [String: Any]
         if joinedByCode || !LocationGate.shared.allowed {
             // The server knows the place of the khutbah that is open.
