@@ -55,23 +55,20 @@ try {
   // The stranger comes first, then the known phone.
   const bad = await locate(thief, 40), t1 = await joins(bad, thief); await t1.say();
   check((await near(40)).some((k) => k.session === bad), "the khutbah of an unknown phone is not found");
+  // Stolen, changed, elsewhere: such a phone joins like any unknown one.
+  const far = await locate(thief, 41), t4 = await joins(far, thief); await t4.say();
+  for (const [who, lat, p, what] of [[spare, 40, passes, "stolen"], [imam, 41, passes, "for another place"], [imam, 40, [passes[0].slice(0, -3) + "abc"], "changed"], [imam, 40, ["x", 5, null, "a.b"], "senseless"]])
+    check((await locate(who, lat, { passes: p })) === (lat === 40 ? bad : far), `a ${what} pass is taken`);
   const mine = await locate(imam, 40, { passes }), i1 = await joins(mine, imam);
   check(mine !== bad && i1.role() === "host" && (await i1.say()) === 200, "the known phone does not get a khutbah of its own");
-  let list = await near(40); check(list.length === 1 && list[0].session === mine, `readers find ${JSON.stringify(list)}`);
-  list = await near(40, { choose: true }); check(list.length === 2 && list.find((k) => k.session === mine).known && !list.find((k) => k.session === bad).known, "the choice is wrong");
+  const list = await near(40); check(list.length === 1 && list[0].session === mine, `readers find ${JSON.stringify(list)}`);
   check(!JSON.stringify(list).includes("phone-"), "the list gives away a phone");
   check((await locate(spare, 40)) === mine, "an unknown phone does not join the known one");
-
-  // Stolen, changed, elsewhere.
-  for (const [who, lat, p, what] of [[thief, 40, passes, "stolen"], [imam, 41, passes, "for another place"], [imam, 40, [passes[0].slice(0, -3) + "abc"], "changed"], [imam, 40, ["x", 5, null, "a.b"], "senseless"]]) {
-    const s = await locate(who, lat, { passes: p }), k = (await near(lat, { choose: true })).find((e) => e.session === s);
-    check(!k?.known || s === mine && what !== "for another place", `a ${what} pass is taken`);
-  }
 
   // The stranger inside the khutbah of the known phone, after a drop.
   const t2 = await joins(mine, thief); i1.ws.close(); await sleep(1500);
   t2.ws.send('{"type":"heartbeat","level":1}'); await sleep(300);
-  check(t2.role() === "host" && !(await near(40, { choose: true })).find((e) => e.session === mine).known, "somebody else counts as the known phone");
+  check(t2.role() === "host" && (await near(40)).length === 2, "somebody else counts as the known phone");
   await t2.say(); check((await locate(phone("new"), 40)) !== undefined, "no khutbah");
   const i2 = await joins(mine, imam); check(i2.role() === "host" && t2.role() === "reader" && (await t2.say()) === 409 && (await i2.say()) === 200, "the khutbah does not return to its phone");
 

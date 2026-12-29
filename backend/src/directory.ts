@@ -460,13 +460,12 @@ export class Directory extends DurableObject<Env> {
    *  applies the rule of nearest() with its exact position, which stays there.
    *  One connection can ask for a limited number of different cells, so nobody
    *  walks over the map with this (asking again for the same one is free). */
-  private async near(cell: any, headers: Headers, choose = false): Promise<Response> {
+  private async near(cell: any, headers: Headers): Promise<Response> {
     if (!Array.isArray(cell) || !validCoord(cell[0], cell[1])) return json({ error: "bad cell" }, 422); // 400 means "unknown format" to the app
     const [lat, lon] = [cell[0], cell[1] as number].map((x) => Math.round(x / CELL_DEG) * CELL_DEG);
     if (!this.mayLook(lat, lon, headers)) return json({ error: "too many" }, 429);
-    // Newer apps let the person choose when several run in one mosque.
-    const all = await this.entries(), list = (choose ? all : this.forReaders(all)).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
-    return json({ open: await this.isOpen(headers.get("x-cf-zone")), stopped: await this.stopped(), near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name, city: e.city, ...(choose ? { known: !!e.known, since: Math.round((Date.now() - e.created) / 1000) } : {}) })) });
+    const list = this.forReaders(await this.entries()).filter((e) => distanceMeters(lat, lon, e.lat, e.lon) <= CELL_REACH_M);
+    return json({ open: await this.isOpen(headers.get("x-cf-zone")), stopped: await this.stopped(), near: list.map((e) => ({ session: e.id, live: e.live, lat: e.lat, lon: e.lon, name: e.name, city: e.city })) });
   }
 
   private mayLook(lat: number, lon: number, headers: Headers): boolean {
@@ -480,7 +479,7 @@ export class Directory extends DurableObject<Env> {
   /** Nearest active session within reach; with create=true a new one is
    *  opened when there is none. */
   private async locate(body: any, headers: Headers): Promise<Response> {
-    if (body?.cell !== undefined) return this.near(body.cell, headers, body.choose === true);
+    if (body?.cell !== undefined) return this.near(body.cell, headers);
     let { lat, lon, create, place, city, mosque } = body ?? {};
     const device = headers.get("x-device-id");
     // A paired phone that already reads along knows its place from there.
