@@ -116,8 +116,9 @@ final class EndTests: XCTestCase {
             picture("9-\(name)-empty")
             XCTAssertFalse(pair.isEnabled, "\(name): can be sent without a code")
             field.tap()
-            sleep(2)
             let keys = app.keyboards.firstMatch
+            _ = keys.waitForExistence(timeout: 5)
+            sleep(2)
             if keys.exists { XCTAssertLessThanOrEqual(pair.frame.maxY, keys.frame.minY + 1, "\(name): the keyboard covers the button") }
             picture("9-\(name)-keyboard")
             field.typeText("482915")

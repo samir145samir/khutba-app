@@ -957,10 +957,10 @@ private struct PairTVSection: View {
                     if !digits.isEmpty { message = nil }
                     if digits.count == 6 { typing = false }   // the number pad has no key to close it
                 }
-                .task(id: typing) {
-                    guard typing else { return }
-                    try? await Task.sleep(for: .milliseconds(400))   // until the keyboard is up
-                    if !Task.isCancelled { showButton() }
+                // Only once the keyboard is up: before that the button is still free
+                // and nothing would scroll. The first time it can take a second.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    if typing { showButton() }
                 }
             if let message {
                 Text(message)
