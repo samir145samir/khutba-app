@@ -116,9 +116,14 @@ final class EndTests: XCTestCase {
             picture("9-\(name)-empty")
             XCTAssertFalse(pair.isEnabled, "\(name): can be sent without a code")
             field.tap()
+            sleep(2)
+            let keys = app.keyboards.firstMatch
+            if keys.exists { XCTAssertLessThanOrEqual(pair.frame.maxY, keys.frame.minY + 1, "\(name): the keyboard covers the button") }
+            picture("9-\(name)-keyboard")
             field.typeText("482915")
-            XCTAssertEqual(field.value as? String, "482 915")
+            XCTAssertEqual(field.value as? String, "482915")
             sleep(1)
+            XCTAssertFalse(keys.exists, "\(name): the keyboard stays open")
             picture("10-\(name)-code")
             XCTAssertTrue(pair.isEnabled, "\(name): the code cannot be sent")
             for _ in 0..<4 where !pair.isHittable { app.swipeUp() }

@@ -918,7 +918,11 @@ extension LiveSession.Problem {
 /// Pairs this phone with the TV: the code there is typed in once, and then the
 /// TV shows only text from paired phones.
 private struct PairTVSection: View {
+    static let button = "pair-button"
+    /// Brings the button above the keyboard.
+    let showButton: () -> Void
     @EnvironmentObject private var session: LiveSession
+    @FocusState private var typing: Bool
     @State private var code = ""
     @State private var paired = PairedTV.isPaired
     @State private var message: LocalizedStringKey?
@@ -934,21 +938,27 @@ private struct PairTVSection: View {
                  : "Tap “Pair a phone” on the TV and enter the code here. After that it shows only text from paired phones.")
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(Theme.secondary)
-            TextField(text: $code) { Text(verbatim: "123 456") }
+            TextField(text: $code) { Text(verbatim: "123456") }
                 .font(.title.weight(.semibold))
                 .foregroundStyle(Theme.text)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
+                .focused($typing)
                 .accessibilityLabel(Text("Code from the TV"))
                 .accessibilityIdentifier("pair-code")
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .environment(\.layoutDirection, .leftToRight)
+                // The text is never rewritten here: fast digits could get lost.
                 .onChange(of: code) {
-                    let shown = Self.grouped(digits)
-                    if shown != code { code = shown }
                     if !digits.isEmpty { message = nil }
+                    if digits.count == 6 { typing = false }   // the number pad has no key to close it
+                }
+                .task(id: typing) {
+                    guard typing else { return }
+                    try? await Task.sleep(for: .milliseconds(400))   // until the keyboard is up
+                    if !Task.isCancelled { showButton() }
                 }
             if let message {
                 Text(message)
@@ -959,18 +969,17 @@ private struct PairTVSection: View {
                 if busy { ProgressView().tint(.white) } else { Text("Pair") }
             }
             .buttonStyle(MainButton())
-            .disabled(digits.count < 6 || busy)
-            .opacity(digits.count < 6 ? 0.45 : 1)
+            .disabled(digits.count != 6 || busy)
+            .opacity(digits.count != 6 ? 0.45 : 1)
+            .id(Self.button)
         }
         .padding(.top, 12)
     }
 
     /// Arabic keyboards type ٠١٢: the server wants 012.
     private var digits: String {
-        String(code.compactMap { $0.wholeNumberValue }.filter { (0...9).contains($0) }.map(String.init).joined().prefix(6))
+        String(code.compactMap { $0.wholeNumberValue }.filter { (0...9).contains($0) }.map(String.init).joined())
     }
-
-    private static func grouped(_ d: String) -> String { d.count > 3 ? "\(d.prefix(3)) \(d.dropFirst(3))" : d }
 
     private func pair() {
         guard digits.count == 6, !busy else { return }
@@ -1002,6 +1011,7 @@ struct TVLinkSheet: View {
     @State private var copied = 0
 
     var body: some View {
+        ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("TV in the mosque")
@@ -1060,12 +1070,14 @@ struct TVLinkSheet: View {
                     .font(.headline)
                     .frame(minHeight: 44)
                 }
-                PairTVSection()
+                PairTVSection { withAnimation { page.scrollTo(PairTVSection.button, anchor: .bottom) } }
             }
             .tint(Theme.accent)
             .padding(24)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        }
         .background(Theme.background)
         .presentationDetents([.medium, .large])
         .task { await load() }
