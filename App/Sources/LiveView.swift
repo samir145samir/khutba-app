@@ -928,6 +928,8 @@ private struct PairTVSection: View {
     @State private var message: LocalizedStringKey?
     @State private var busy = false
 
+    init(showButton: @escaping () -> Void) { self.showButton = showButton }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(paired ? "This phone is paired" : "Pair this phone")
