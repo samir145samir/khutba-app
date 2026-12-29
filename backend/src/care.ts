@@ -11,6 +11,7 @@ export function careData(d: any) {
       latAvgMs: a.latN ? Math.round(a.latSum / a.latN) : 0, lat: a.lat, errors: a.err, versions: a.ver,
       feedback: { up: a.ev?.feedback_up ?? 0, down: a.ev?.feedback_down ?? 0 },
     })),
+    faults: (d.stats.faults ?? []).map((f: any) => ({ at: new Date(f.at).toISOString(), what: f.what, why: f.why, times: f.n })),
     reports: d.guard.reports.map((r: any) => ({ at: new Date(r.at).toISOString(), reason: r.reason, lang: r.lang, mosque: r.mosque, note: r.note, text: r.text, textFrom: r.from })),
   };
 }

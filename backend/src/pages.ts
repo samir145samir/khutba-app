@@ -258,6 +258,7 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
  <div class="card" id="ret"></div>
  <h2>Ist die Übersetzung gut?</h2><p class="q">Zeit vom gesprochenen Satz bis zum Text, letzter Freitag</p>
  <div class="card" id="lat"></div>
+ <div class="card" id="fl" style="margin-top:12px"></div>
  <h2>Was kostet es?</h2><p class="q">Letzter Freitag und die letzten 30 Tage</p>
  <div class="two"><div class="card" id="cost"></div><div class="card"><div class="kv"><span>Kosten pro Tag, 30 Tage</span></div><div class="spark" id="spark"></div><div class="q" id="sparkn" style="margin:8px 0 0"></div></div></div>
  <h2>Moscheen</h2><p class="q">Letzter Freitag im Vergleich zum Freitag davor. Ein Handy zählt am Tag nur in der ersten Moschee. Spitze: die meisten Mitleser gleichzeitig, ohne Fernseher und ohne das übersetzende Handy. Moscheen mit weniger als 5 Lesern sind ausgeblendet.</p>
@@ -357,6 +358,11 @@ function render(D){
  const L=last.lat&&sum(last.lat)?last.lat:(S.totals30?.lat||{}),LN2=sum(L);
  const lr=[["unter 2 s",(L["<2s"]||0),""],["2 bis 4 s",(L["2-4s"]||0),""],["4 bis 8 s",(L["4-8s"]||0),"w"],["über 8 s",(L[">8s"]||0),"b"]];
  $("lat").innerHTML=LN2?lr.map(([l,v,c])=>'<div class="hb"><span class="l">'+l+'</span><span class="t"><i class="'+c+'" style="width:'+pct(v,LN2)+'%"></i></span><span class="v">'+pct(v,LN2)+' %</span></div>').join("")+'<div class="sub2"><span>Durchschnitt <b>'+(last.latAvgMs?sec(last.latAvgMs):"–")+'</b></span><span>Fehler <b>'+nf.format(last.errors||0)+'</b></span><span>OpenAI eingesprungen <b>'+(last.fallback?"ja":"nein")+'</b></span></div>':'<div class="empty">Noch keine Messwerte.</div>';
+ // error log: when, what, why
+ const FW={speech:"Spracherkennung",translation:"Übersetzung",empty:"Satz ohne Übersetzung",stt_fallback:"Ersatz für OpenAI eingesprungen",control_off:"Tonprüfung aus",summary:"Zusammenfassung",server:"Server"};
+ const FY=w=>/quota/.test(w)?"Guthaben bei OpenAI leer":/^429/.test(w)?"zu viele Anfragen":/^40[13]/.test(w)?"Schlüssel abgelehnt":/^5/.test(w)?"Störung beim Anbieter":w==="timeout"?"keine Antwort":w==="not_json"||w==="no_answer"?"Antwort unbrauchbar":"";
+ const FL=S.faults||[];
+ $("fl").innerHTML='<b>Letzte Fehler</b>'+(FL.length?FL.slice(0,12).map(f=>'<div class="rp"><b>'+esc(FW[f.what]||f.what)+(f.n>1?" · "+nf.format(f.n)+"×":"")+'</b><small style="margin-bottom:0">'+new Date(f.at).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+(FY(f.why)?" · "+FY(f.why):"")+(f.why?" · Code "+esc(f.why):"")+'</small></div>').join(""):'<div class="empty">Keine in den letzten 14 Tagen.</div>');
  // cost
  const fc=costOf(last.day),c30=(D.costs||[]).slice(0,30).reduce((a,c)=>a+c.usd,0);
  $("cost").innerHTML=[["Letzter Freitag",usd(fc)],["Pro Khutba",last.sessions?usd(fc/last.sessions):"–"],["Pro Leser",last.readers?usd(fc/last.readers):"–"],["30 Tage gesamt",usd(c30)]].map(([l,v])=>'<div class="kv"><span>'+l+'</span><b>'+v+'</b></div>').join("");

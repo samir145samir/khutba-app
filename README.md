@@ -70,10 +70,13 @@ translation model cost money and stop at the given budget. Run it before changin
 cd backend
 npm install
 npx wrangler secret put APP_TOKEN
-npx wrangler secret put STT_API_KEY        # Groq
-npx wrangler secret put TRANSLATE_API_KEY  # Groq (or another OpenAI-compatible API)
+npx wrangler secret put STT_API_KEY        # OpenAI
+npx wrangler secret put TRANSLATE_API_KEY  # OpenAI
 npx wrangler deploy
 ```
+
+Another OpenAI-compatible provider needs its own keys, plus its addresses and models in `backend/wrangler.toml`
+(`STT_BASE_URL`, `STT_MODEL`, `TRANSLATE_BASE_URL`, `TRANSLATE_MODEL`).
 
 ## Website, reading page and TV
 
@@ -91,6 +94,8 @@ The Arabic Quran text (Uthmani) and all Quran translations come from [QuranEnc](
 
 - `/admin` – owner dashboard (password: GitHub secret `ADMIN_KEY`, set on deploy). Also: stop everything, take one khutbah down (its phone is blocked for 30 days), read reports (kept 30 days).
 - `/v1/care` – the same numbers and reports as JSON, only to read (header `x-care-key`, GitHub secret `CARE_KEY`).
+- Error log (dashboard, `/v1/care`): time, kind and a short code of the last faults, 14 days (`src/faults.ts`). Never a message text: it could repeat the khutbah.
+- `packages.yml` looks once a week for known security holes in the packages and tells the owner.
 - Telegram bot of the owner: `/heute`, `/woche`, `/kosten`, `/stand` (`src/telegram.ts`), an evening report, warnings. The server checks itself every 15 minutes; UptimeRobot looks from outside.
 - Server, website and TestFlight uploads go out by themselves once the tests are green; the server never on Fridays from 11 to 15 o'clock in Berlin (it waits). Handing a build to Apple for the public beta or the App Store waits for the owner's yes (GitHub environment `production`), and so does an urgent server deploy in the Friday hours.
 - `/stats` – public live numbers; `/m/<id>` – report for one mosque (from the app: “Mosque report”)

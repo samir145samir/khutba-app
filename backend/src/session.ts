@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { transcribe, controlTranscript, translate, translateBatch, usesArabicScript, summarize, removeOverlap, newMeter, json, type Meter, type Env, type Segment, type ContextPair, type Summary } from "./providers";
 import { judgeSound, judgePhone, needsControl, RESUME_WINDOW, type Heard } from "./quality";
 import { adhan } from "./adhan";
+import { reason } from "./faults";
 import { MAX_KHUTBAH_MS } from "./days";
 import { LANGS } from "./web";
 import { firstPiece, firstSentence, readPhonePiece, MAX_TEXT_BODY, type PhonePiece } from "./pieces";
@@ -573,7 +574,7 @@ export class Session extends DurableObject<Env> {
     try { text = "wav" in piece ? await transcribe(this.env, piece.wav, src, meter) : piece.text; }
     catch (e) {
       // Nothing is stored yet: the phone sends this chunk again.
-      await this.count("error", { what: "speech" });
+      await this.count("error", { what: "speech", why: reason(e) });
       if (clientTrace) await this.trace({ ...trace, sttMs: Date.now() - started, error: `speech: ${String(e).slice(0, 200)}` });
       return json({ error: "speech recognition failed" }, 502);
     }
@@ -582,7 +583,7 @@ export class Session extends DurableObject<Env> {
     if ((text || poor) && !(await this.ctx.storage.get("began"))) await this.ctx.storage.put("began", Date.now());
     // When the last words that arrived were spoken (failed attempts don't count).
     await this.ctx.storage.put("coveredAt", Math.max(before, spoken)); // late pieces never turn it back
-    if (meter.sttFallback) await this.count("error", { what: "stt_fallback" });
+    if (meter.sttFallback) await this.count("error", { what: "stt_fallback", why: meter.sttWhy });
     trace.sttMs = sttMs;
     trace.engine = "text" in piece ? "phone" : meter.sttFallback ? "whisper-fallback" : this.env.STT_ENGINE === "cf" ? "cloudflare" : "openai";
     const unclear = "text" in piece && !!piece.unclear;
@@ -637,7 +638,7 @@ export class Session extends DurableObject<Env> {
       }
       return json({ text, segments: added });
     } catch (e) {
-      await this.count("error", { what: "translation" });
+      await this.count("error", { what: "translation", why: reason(e) });
       if (clientTrace) await this.trace({ ...trace, totalMs: Date.now() - started, error: `translation: ${String(e).slice(0, 200)}` });
       // The text waits and is translated with the next chunk, or by the alarm.
       this.broadcast({ type: "pending", arabic: (await this.state()).pending });
@@ -776,7 +777,7 @@ export class Session extends DurableObject<Env> {
       st.refused = (st.refused ?? 0) + 1;
       if (st.refused < 3) { await this.save(st); return true; }
       st.refused = 0;
-      await this.count("error", { what: "empty" });
+      await this.count("error", { what: "empty", why: reason(e) });
       res = { segments: [{ arabic: piece, english: "…", isQuran: false }], remainder: "" };
     }
 
@@ -792,7 +793,7 @@ export class Session extends DurableObject<Env> {
         await this.save(st);
         return true;
       }
-      await this.count("error", { what: "empty" });
+      await this.count("error", { what: "empty", why: "no_answer" });
       if (piece.split(/\s+/).length >= 3) res.segments.push({ arabic: piece, english: "…", isQuran: false });
     }
     st.empty = false;
