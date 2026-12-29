@@ -103,7 +103,7 @@ enum Directory {
     }
 
     /// The same formula as distanceMeters() on the server.
-    private static func meters(_ aLat: Double, _ aLon: Double, _ bLat: Double, _ bLon: Double) -> Double {
+    static func meters(_ aLat: Double, _ aLon: Double, _ bLat: Double, _ bLon: Double) -> Double {
         let rad = Double.pi / 180
         let y = sin((bLat - aLat) * rad / 2)
         let x = sin((bLon - aLon) * rad / 2)
@@ -133,9 +133,27 @@ enum Directory {
         // and never a street).
         // Readers see it above the text; statistics only with "stats" (never a street).
         if create, isMosque, let place { body["place"] = place; body["mosque"] = true; body["city"] = city ?? "" }
+        let passes = create ? MosquePass.near(lat: lat, lon: lon).map(\.pass) : []
+        if !passes.isEmpty { body["passes"] = passes }
         let (data, status) = try await ask(config, body: body)
         guard status == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(LocateResult.self, from: data)
+    }
+
+    /// This phone has translated here for a while: one more week in its pass.
+    static func renewPass(_ config: ServerConfig, session: String, lat: Double, lon: Double) async -> Bool {
+        guard let url = config.baseURL?.appendingPathComponent("v1/pass") else { return false }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["session": session, "passes": MosquePass.near(lat: lat, lon: lon).map(\.pass)])
+        guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let pass = try? JSONDecoder().decode(MosquePass.self, from: data) else { return false }
+        MosquePass.keep(pass)
+        return true
     }
 
     /// The fixed code for the TV of the mosque at this position. It stays the
@@ -223,6 +241,30 @@ enum PairedTV {
     static var isPaired: Bool {
         get { UserDefaults.standard.bool(forKey: "pairedTV") }
         set { UserDefaults.standard.set(newValue, forKey: "pairedTV") }
+    }
+}
+
+/// Where this phone has often translated. The server signs it and keeps no copy
+/// (backend/src/pass.ts); a known phone goes before a stranger's.
+struct MosquePass: Codable {
+    let pass: String
+    let lat: Double
+    let lon: Double
+
+    private static let key = "mosquePasses"
+
+    static var all: [MosquePass] {
+        get { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([MosquePass].self, from: $0) } ?? [] }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(Array(newValue.suffix(10))), forKey: key) }
+    }
+
+    /// Only those of this place: the server learns nothing about other mosques.
+    static func near(lat: Double, lon: Double) -> [MosquePass] {
+        all.filter { Directory.meters(lat, lon, $0.lat, $0.lon) <= 150 }
+    }
+
+    static func keep(_ new: MosquePass) {
+        all = all.filter { Directory.meters(new.lat, new.lon, $0.lat, $0.lon) > 150 } + [new]
     }
 }
 

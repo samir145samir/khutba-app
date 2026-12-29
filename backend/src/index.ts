@@ -15,6 +15,7 @@
  *   POST /v1/screen              { lat, lon } -> fixed code for the TV of this mosque
  *   POST /v1/tv/code|state|done|clear   the TV: code for pairing a phone (pairing.ts)
  *   POST /v1/tv/pair             { code } the phone types it in
+ *   POST /v1/pass                { session, passes } this phone translates here (pass.ts)
  *   POST /v1/report              { session, reason, note, lang } report a khutbah
  *   POST /v1/admin/...           the owner: open a day, stop, remove a khutbah
  *   GET  /v1/care                numbers and reports, only to read (CARE_KEY)
@@ -291,6 +292,11 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: `tv-${tv[1]}:${ip || "x"}` }); if (!success) return json({ error: "rate limited" }, 429); }
       if (Number(request.headers.get("content-length") ?? 0) > 1000) return json({ error: "too long" }, 413);
       return directory.fetch(`https://directory/tv?do=${tv[1]}`, { method: "POST", headers: { "cf-connecting-ip": ip, "x-device-id": request.headers.get("x-device-id") ?? "" }, body: await request.text() });
+    }
+
+    if (url.pathname === "/v1/pass" && request.method === "POST" && directory) {
+      if (Number(request.headers.get("content-length") ?? 0) > 6000) return json({ error: "too long" }, 413);
+      return directory.fetch("https://directory/pass", { method: "POST", headers: { "x-device-id": request.headers.get("x-device-id") ?? "" }, body: await request.text() });
     }
 
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/stats")) {

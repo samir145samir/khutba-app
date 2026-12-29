@@ -26,6 +26,8 @@ interface Attachment {
   canHost: boolean;
   /** This khutbah belongs to paired phones, and this is none of them. */
   barred?: boolean;
+  /** Has often translated in this mosque (pass.ts). */
+  known?: boolean;
   level: number;
   joined: number;
   stats: boolean;    // false: the person turned off anonymous statistics
@@ -85,6 +87,8 @@ const END_FLUSH_MS = 3_000;
 /** A recording phone that is silent this long is replaced by a backup phone
  *  (its connection can look open for minutes after the network is gone). */
 const HOST_SILENT_MS = 20_000;
+/** After this much speech a khutbah belongs to the phone that brought it. */
+const OWNER_SEC = 60;
 /** Who sent no sign of life this long does not read any more. Apps send one
  *  every 5 s, pages every 15 s; a dead line can look open for minutes. */
 const READER_GONE_MS = 40_000;
@@ -133,7 +137,11 @@ export class Session extends DurableObject<Env> {
     const action = url.pathname.split("/").pop();
     // Only from the directory: requests from outside always carry the id.
     if (!sid && action === "halt") { this.broadcast({ type: "notice", code: "closed", stopped: true, text: STOPPED }); return json({ ok: true }); }
-    if (!sid && action === "remove") return this.remove();
+    if (!sid && action === "remove") return this.remove(Number(url.searchParams.get("at")) || Date.now());
+    if (!sid && action === "worked") {
+      const device = url.searchParams.get("device") ?? "";
+      return json({ sec: (await this.work())[device] ?? 0, alone: device === (await this.hostDevice()) && !(await this.ctx.storage.get("mixed")) });
+    }
     if (!sid && action === "guard") return this.guard(url.searchParams.get("device") ?? "", url.searchParams.has("spare"));
     if (!sid && action === "excerpt") return json({ text: this.segmentsIn(await this.state(), readingLang(url.searchParams.get("lang"))).slice(-6).map((s) => s.english.slice(0, 600)) });
     if (this.gone && action === "ws") {
@@ -188,8 +196,43 @@ export class Session extends DurableObject<Env> {
 
   // MARK: Taken down by the owner
 
-  private async remove(): Promise<Response> {
-    const host = (await this.hostDevice()) ?? (await this.ctx.storage.get<string>("lastUploader")) ?? null;
+  /** Who has written here, and since when. */
+  private async writers(): Promise<{ d: string; at: number }[]> { return (await this.ctx.storage.get<{ d: string; at: number }[]>("writers")) ?? []; }
+
+  /** The phone behind the text of these two minutes. If two have written in
+   *  them, not the one this khutbah belongs to. */
+  private async author(at: number): Promise<string | null> {
+    const list = await this.writers(), owner = await this.ctx.storage.get<string>("owner");
+    const then = list.filter((w, i) => w.at <= at && (list[i + 1]?.at ?? Infinity) > at - 120_000).map((w) => w.d);
+    return then.filter((d) => d !== owner).at(-1) ?? then.at(-1) ?? null;
+  }
+
+  /** Seconds of speech each phone has brought in. */
+  private async work(): Promise<Record<string, number>> { return (await this.ctx.storage.get<Record<string, number>>("work")) ?? {}; }
+
+  private async worked(device: string, sec: number) {
+    const list = await this.writers();
+    if (list.at(-1)?.d !== device) await this.ctx.storage.put("writers", [...list, { d: device, at: Date.now() }].slice(-30));
+    const work = await this.work();
+    if (!(device in work) && Object.keys(work).length >= 20) return;
+    work[device] = (work[device] ?? 0) + sec;
+    await this.ctx.storage.put("work", work);
+    // The khutbah belongs to the first phone that has translated for a while.
+    if (work[device] >= this.ms("OWNER_SEC", OWNER_SEC) && !(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", device);
+  }
+
+  /** The phone this khutbah belongs to is back: whoever took over meanwhile
+   *  steps aside, so nobody can keep it after a short drop. */
+  private async reclaim(a: Attachment) {
+    const host = await this.hostDevice(), owner = await this.ctx.storage.get<string>("owner");
+    if (!a.canHost || a.barred || !host || host === a.device) return;
+    const other = this.openSockets().map((w) => this.att(w)).find((x) => x?.device === host);
+    if (a.device !== owner && !(a.known && host !== owner && !other?.known)) return;
+    await this.ctx.storage.put({ host: a.device, lastHost: a.device, lastHostAt: Date.now(), src: a.src ?? "auto" });
+  }
+
+  private async remove(at: number): Promise<Response> {
+    const host = (await this.author(at)) ?? (await this.hostDevice()) ?? (await this.ctx.storage.get<string>("lastUploader")) ?? null;
     this.gone = true;           // from here on nothing is saved or sent (save, step)
     this.recording = false;
     this.mem = freshState();
@@ -225,7 +268,7 @@ export class Session extends DurableObject<Env> {
       seen: Date.now(),
       tv: url.searchParams.get("ch") === "tv",
     };
-    if (att.canHost) att.barred = await this.barred(device);
+    if (att.canHost) Object.assign(att, await this.rights(device));
     // A phone that reconnects replaces its old connection.
     for (const ws of this.ctx.getWebSockets()) {
       if (this.att(ws)?.device === device) ws.close(1000, "replaced");
@@ -239,6 +282,7 @@ export class Session extends DurableObject<Env> {
     await this.sendBacklog(server, att.lang);
     const sound = await this.state();
     if (sound.badSound || sound.unclear) this.safeSend(server, soundNotice(!!sound.badSound, sound.unclear));
+    await this.reclaim(att);
     await this.electHost();
     await this.broadcastStats();
     // Forgotten in the directory (hours later): nobody else can find this
@@ -263,7 +307,7 @@ export class Session extends DurableObject<Env> {
     const att = this.att(ws);
     if (!att) return;
     if (msg.type === "canHost") {
-      const barred = msg.value === true && (await this.barred(att.device));
+      const rights = msg.value === true ? await this.rights(att.device) : {};
       Object.assign(att, this.att(ws));   // may have changed meanwhile
       if (msg.value === true) {
         const times = (this.volunteers.get(ws) ?? []).filter((t) => Date.now() - t < 60_000);
@@ -272,12 +316,13 @@ export class Session extends DurableObject<Env> {
       }
       // The person tapped "Start recording" (true) or "Stop" (false).
       att.canHost = msg.value === true;
-      att.barred = barred;
+      Object.assign(att, rights);
       if (att.canHost) att.joined = Date.now(); // newest volunteer
       ws.serializeAttachment(att);
       if (!att.canHost && att.device === (await this.hostDevice())) {
         await this.ctx.storage.delete("host");
       }
+      await this.reclaim(att);
       await this.electHost();
       if (att.canHost && (await this.state()).badSound) this.safeSend(ws, soundNotice(true));
       await this.finishSoon();
@@ -396,21 +441,22 @@ export class Session extends DurableObject<Env> {
     try {
       const r = await dir.fetch("https://directory/touch", {
         method: "POST",
-        body: JSON.stringify({ id, listeners: await this.readers(except), live }),
+        body: JSON.stringify({ id, listeners: await this.readers(except), live, host: await this.hostDevice() }),
       });
       return ((await r.json()) as { ok?: boolean }).ok !== false;
     } catch { return true; /* not critical */ }
   }
 
   /** In a khutbah of paired phones nobody else records (directory.ts, "may"). */
-  private async barred(device: string): Promise<boolean> {
-    const id = await this.ctx.storage.get<string>("id");
+  private async rights(device: string): Promise<{ barred: boolean; known: boolean }> {
+    const id = await this.ctx.storage.get<string>("id"), lost = async () => !!(await this.ctx.storage.get("guarded")) && device !== (await this.ctx.storage.get("lastHost"));
     try {
-      const r = (await (await this.directory()!.fetch(`https://directory/may?${new URLSearchParams({ session: id ?? "", device })}`)).json()) as { guarded: boolean; ok: boolean };
+      const r = (await (await this.directory()!.fetch(`https://directory/may?${new URLSearchParams({ session: id ?? "", device })}`)).json()) as { guarded: boolean; ok: boolean; known: boolean };
       if (r.guarded) await this.ctx.storage.put("guarded", true);
+      if (r.known && !(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", device);
       // Forgotten in the directory: it still belongs to its phones.
-      return r.guarded ? !r.ok : !!(await this.ctx.storage.get("guarded")) && device !== (await this.ctx.storage.get("lastHost"));
-    } catch { return !!(await this.ctx.storage.get("guarded")) && device !== (await this.ctx.storage.get("lastHost")); }
+      return { known: r.known, barred: r.guarded ? !r.ok : await lost() };
+    } catch { return { known: false, barred: await lost() }; }
   }
 
   private att(ws: WebSocket): Attachment | null {
@@ -669,6 +715,7 @@ export class Session extends DurableObject<Env> {
       const total = Date.now() - started;
       // The length of text is only a claim: never more than the time that passed.
       const sec = "text" in piece && before ? Math.max(0, Math.min(audioSec, (spoken - before) / 1000)) : audioSec;
+      await this.worked(device, sec);
       await this.count("audio", { sec, ms: added.length ? total : 0 });
       if (clientTrace) {
         const st = await this.state();
@@ -741,7 +788,7 @@ export class Session extends DurableObject<Env> {
     await this.save(this.mem);
     const old = [...(await this.ctx.storage.list({ prefix: "summary:" })).keys()];
     if (old.length) await this.ctx.storage.delete(old);
-    await this.ctx.storage.delete("lastUploader");
+    await this.ctx.storage.delete(["lastUploader", "owner", "work", "mixed"]);
     this.broadcast({ type: "reset", khutbah: this.mem.khutbah });
   }
 

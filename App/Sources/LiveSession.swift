@@ -136,6 +136,9 @@ final class LiveSession: ObservableObject {
     // Automatic end (see AutoStop)
     private var startedAt = Date.distantPast
     private var startedWhere: CLLocation?
+    /// This khutbah is already in the phone's pass (MosquePass).
+    private var hasPass = false
+    private var passAsked = Date.distantPast
     /// Last position found. iOS gives none to a locked phone, but the search
     /// must go on when the internet returns.
     private var lastHere: CLLocation?
@@ -406,6 +409,7 @@ final class LiveSession: ObservableObject {
         guard capture(uploading: false) else { wantsToHost = false; following = wasFollowing; return }
         interrupted = false
         mostListeners = 0
+        hasPass = false
         starts += 1
         UserDefaults.standard.set(startedAt.timeIntervalSince1970, forKey: Self.recordingKey)
         hideOldKhutbah()
@@ -418,9 +422,11 @@ final class LiveSession: ObservableObject {
         // A paired phone records in a khutbah of its own: the TV shows only
         // that. Its own position decides where, not the khutbah it reads.
         let paired = PairedTV.isPaired && client != nil
+        // So does a phone that is known here.
+        let known = client != nil && startedWhere.map { !MosquePass.near(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude).isEmpty } == true
         if paired, joinedByCode || !LocationGate.shared.allowed, await recordOwn() { return }
         // Just opened: this is the place. Otherwise look where the phone is now.
-        if !paired, let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
+        if !paired, !known, let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
             placed = true
             client.setCanHost(true)
             if !joinedByCode { nameRecordingPlace() }
@@ -595,8 +601,17 @@ final class LiveSession: ObservableObject {
                 // Poor sound brings no text; pieces of speech still go out.
                 if self.soundTooPoor { self.lastWords = max(self.lastWords, self.lastUpload) }
                 self.endIfOver(moved: nil)
+                await self.renewPass()
             }
         }
+    }
+
+    /// Once in a khutbah, after ten minutes of speech (the server counts them).
+    private func renewPass() async {
+        guard isHost, !hasPass, Date().timeIntervalSince(startedAt) > 11 * 60, Date().timeIntervalSince(passAsked) > 60,
+              let sessionID, let here = startedWhere else { return }
+        passAsked = Date()
+        hasPass = await Directory.renewPass(ServerConfig.current(), session: sessionID, lat: here.coordinate.latitude, lon: here.coordinate.longitude)
     }
 
     /// As long as sound comes in, the notification that the translation has
