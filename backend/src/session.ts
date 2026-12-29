@@ -24,6 +24,8 @@ interface Attachment {
   lang: string;      // language this phone reads in
   src: string;       // language of the khutbah, as set on this phone (for when it records)
   canHost: boolean;
+  /** This khutbah belongs to paired phones, and this is none of them. */
+  barred?: boolean;
   level: number;
   joined: number;
   stats: boolean;    // false: the person turned off anonymous statistics
@@ -205,6 +207,7 @@ export class Session extends DurableObject<Env> {
       seen: Date.now(),
       tv: url.searchParams.get("ch") === "tv",
     };
+    if (att.canHost) att.barred = await this.barred(device);
     // A phone that reconnects replaces its old connection.
     for (const ws of this.ctx.getWebSockets()) {
       if (this.att(ws)?.device === device) ws.close(1000, "replaced");
@@ -242,6 +245,8 @@ export class Session extends DurableObject<Env> {
     const att = this.att(ws);
     if (!att) return;
     if (msg.type === "canHost") {
+      const barred = msg.value === true && (await this.barred(att.device));
+      Object.assign(att, this.att(ws));   // may have changed meanwhile
       if (msg.value === true) {
         const times = (this.volunteers.get(ws) ?? []).filter((t) => Date.now() - t < 60_000);
         if (times.length >= 20) return;
@@ -249,6 +254,7 @@ export class Session extends DurableObject<Env> {
       }
       // The person tapped "Start recording" (true) or "Stop" (false).
       att.canHost = msg.value === true;
+      att.barred = barred;
       if (att.canHost) att.joined = Date.now(); // newest volunteer
       ws.serializeAttachment(att);
       if (!att.canHost && att.device === (await this.hostDevice())) {
@@ -378,6 +384,17 @@ export class Session extends DurableObject<Env> {
     } catch { return true; /* not critical */ }
   }
 
+  /** In a khutbah of paired phones nobody else records (directory.ts, "may"). */
+  private async barred(device: string): Promise<boolean> {
+    const id = await this.ctx.storage.get<string>("id");
+    try {
+      const r = (await (await this.directory()!.fetch(`https://directory/may?${new URLSearchParams({ session: id ?? "", device })}`)).json()) as { guarded: boolean; ok: boolean };
+      if (r.guarded) await this.ctx.storage.put("guarded", true);
+      // Forgotten in the directory: it still belongs to its phones.
+      return r.guarded ? !r.ok : !!(await this.ctx.storage.get("guarded")) && device !== (await this.ctx.storage.get("lastHost"));
+    } catch { return !!(await this.ctx.storage.get("guarded")) && device !== (await this.ctx.storage.get("lastHost")); }
+  }
+
   private att(ws: WebSocket): Attachment | null {
     try { return ws.deserializeAttachment() as Attachment; } catch { return null; }
   }
@@ -419,13 +436,13 @@ export class Session extends DurableObject<Env> {
     const here = !!host && sockets.some((w) => this.att(w)?.device === host);
     const lost = !!host && (await this.hostLost(host, except));
     const awake = (a: Attachment) => Date.now() - (a.seen ?? Date.now()) <= this.ms("HOST_SILENT_MS", HOST_SILENT_MS);
-    const others = sockets.map((w) => this.att(w)).filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== host);
+    const others = sockets.map((w) => this.att(w)).filter((a): a is Attachment => !!a && a.canHost && !a.barred && awake(a) && a.device !== host);
     if (!host || (lost && (!here || others.length))) {
       const gone = lost ? host : null;
       const previous = await this.ctx.storage.get<string>("lastUploader");
       const candidates = sockets
         .map((w) => this.att(w))
-        .filter((a): a is Attachment => !!a && a.canHost && awake(a) && a.device !== gone)
+        .filter((a): a is Attachment => !!a && a.canHost && !a.barred && awake(a) && a.device !== gone)
         // The phone that recorded before comes first when it is back.
         .sort((a, b) => Number(b.device === previous) - Number(a.device === previous) || b.level - a.level || a.joined - b.joined);
       host = candidates[0]?.device ?? null;
@@ -447,6 +464,9 @@ export class Session extends DurableObject<Env> {
       // that takes over sends exactly what is missing from its own buffer.
       const covered = role === "host" ? await this.ctx.storage.get<number>("coveredAt") : undefined;
       this.safeSend(w, { type: "role", role, ...(covered ? { gapMs: Date.now() - covered } : {}) });
+      // Its own phones are gone: whoever wants to translate opens another khutbah.
+      const a = this.att(w);
+      if (!host && a?.canHost && a.barred) this.safeSend(w, { type: "elsewhere" });
     }
   }
 

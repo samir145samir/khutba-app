@@ -13,6 +13,8 @@
  *   POST /v1/session/:id/summary AI summary of the whole khutbah (cached)
  *   GET  /v1/code?c=ABC123       code on the TV -> session (running now?)
  *   POST /v1/screen              { lat, lon } -> fixed code for the TV of this mosque
+ *   POST /v1/tv/code|state|done|clear   the TV: code for pairing a phone (pairing.ts)
+ *   POST /v1/tv/pair             { code } the phone types it in
  *   POST /v1/report              { session, reason, note, lang } report a khutbah
  *   POST /v1/admin/...           the owner: open a day, stop, remove a khutbah
  *   GET  /v1/care                numbers and reports, only to read (CARE_KEY)
@@ -280,6 +282,15 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (url.pathname === "/v1/screen" && request.method === "POST" && directory) {
       if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "screen:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
       return directory.fetch("https://directory/screen", { method: "POST", headers: { "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "" }, body: await request.text() });
+    }
+
+    // A phone is paired with the TV, so that nobody else can write on it.
+    const tv = url.pathname.match(/^\/v1\/tv\/(code|state|done|clear|pair)$/);
+    if (tv && request.method === "POST" && directory) {
+      const ip = request.headers.get("cf-connecting-ip") ?? "";
+      if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: `tv-${tv[1]}:${ip || "x"}` }); if (!success) return json({ error: "rate limited" }, 429); }
+      if (Number(request.headers.get("content-length") ?? 0) > 1000) return json({ error: "too long" }, 413);
+      return directory.fetch(`https://directory/tv?do=${tv[1]}`, { method: "POST", headers: { "cf-connecting-ip": ip, "x-device-id": request.headers.get("x-device-id") ?? "" }, body: await request.text() });
     }
 
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/stats")) {

@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
 import { notify, sendHeld, dashboardURL, type Note } from "./notify";
 import { localDay, NEW_UNTIL } from "./days";
+import { Pairing } from "./pairing";
 
 /**
  * Knows where live khutbahs are happening. A phone that reads sends only a
@@ -21,10 +22,13 @@ interface Entry {
   live: boolean;       // someone is recording right now
   name?: string;       // the mosque's name from the phone that records, for the readers
   city?: string;       // and its town, for their archive
+  /** Opened by a phone that is paired with these screens (pairing.ts): only
+   *  their phones may record here. */
+  screens?: string[];
 }
 
 /** What one internet address did (only in memory, never stored). */
-interface Visitor { opened: number[]; usd: number; screens: number; cells: Map<string, number>; reports: number[] }
+interface Visitor { opened: number[]; usd: number; screens: number; cells: Map<string, number>; reports: number[]; pairs: number; misses: number[] }
 
 /** Somebody reported a khutbah (app or browser). Nothing about who it was. */
 interface Report {
@@ -52,6 +56,9 @@ const SCREEN_MOVE_M = 60;
 /** The TV and the recording phone are each a little off, so a screen looks
  *  further than a phone does. */
 const SCREEN_RADIUS_M = 300;
+/** A paired phone is trusted, so its position may be further off. Beyond this
+ *  it is in another mosque, and its khutbah does not belong on this screen. */
+const PAIRED_RADIUS_M = 1000;
 /** A screen nobody has opened for this long is forgotten. */
 const SCREEN_KEEP_MS = 400 * 86_400_000;
 
@@ -83,6 +90,8 @@ const coarse = (x: number) => Math.round(x * 1e4) / 1e4;
 
 export class Directory extends DurableObject<Env> {
 
+  private pairing = new Pairing(this.ctx.storage);
+
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const action = url.pathname.split("/").pop();
@@ -99,6 +108,8 @@ export class Directory extends DurableObject<Env> {
     if (action === "guard") return json(await this.guard());
     if (action === "stats") return this.stats(Number(url.searchParams.get("days") ?? "7"));
     if (action === "code") return this.code(url.searchParams);
+    if (action === "may") return this.may(url.searchParams);
+    if (action === "tv" && request.method === "POST") return this.tv(url.searchParams.get("do") ?? "", await request.json().catch(() => null), request.headers);
     if (action === "screen" && request.method === "POST") {
       const b = (await request.json().catch(() => ({}))) as any;
       // Without a position: the place of the khutbah that is open on the phone.
@@ -122,7 +133,7 @@ export class Directory extends DurableObject<Env> {
     if (this.visitorDay !== this.day()) { this.visitorDay = this.day(); this.visitors.clear(); }
     const key = network(ip);
     let v = this.visitors.get(key);
-    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, screens: 0, cells: new Map(), reports: [] }));
+    if (!v) this.visitors.set(key, (v = { opened: [], usd: 0, screens: 0, cells: new Map(), reports: [], pairs: 0, misses: [] }));
     return v;
   }
 
@@ -267,6 +278,76 @@ export class Directory extends DurableObject<Env> {
     return near[0]?.e ?? null;
   }
 
+  // MARK: Phones paired with a screen (pairing.ts)
+
+  /** Wrong codes of everyone together, within an hour. */
+  private misses: number[] = [];
+
+  private async tv(what: string, b: any, headers: Headers): Promise<Response> {
+    const who = this.visitor(headers.get("cf-connecting-ip")), now = Date.now();
+    // The phone. A million codes: nobody gets to try many.
+    if (what === "pair") {
+      const device = headers.get("x-device-id") ?? "", digits = String(b?.code ?? "");
+      if (device.length < 16 || !/^\d{6}$/.test(digits)) return json({ error: "bad code" }, 400);
+      const recent = (l: number[]) => l.filter((t) => now - t < 3_600_000);
+      who.misses = recent(who.misses); this.misses = recent(this.misses);
+      if (who.misses.length >= this.setting("IP_PAIR_MISSES_PER_HOUR", 10) || this.misses.length >= 500) return json({ error: "too many" }, 429);
+      const got = await this.pairing.join(digits, device);
+      if (got === "wrong") { who.misses.push(now); this.misses.push(now); return json({ error: "wrong code" }, 404); }
+      return got === "ok" ? json({ ok: true }) : json({ error: "too many phones" }, 409);
+    }
+    // The screen.
+    let mine = await this.pairing.own(b?.id, b?.key), key: string | undefined;
+    if (what === "code") {
+      if (!mine) {
+        const code = String(b?.code ?? "").toLowerCase();
+        const at = /^[0-9a-f]{6}$/.test(code) ? ((await this.ctx.storage.get(`p:${code}`)) ? code : (await this.pairing.get(code))?.at) : undefined;
+        if (!at) return json({ error: "not found" }, 404);
+        if (++who.pairs > this.setting("IP_SCREENS_PER_DAY", 20)) return json({ error: "too many" }, 429);
+        const running = await this.entries();
+        const made = await this.pairing.create(at, async (id) => !!(await this.ctx.storage.get(`p:${id}`)) || running.some((e) => e.id.startsWith(id)));
+        key = made.key;
+        mine = [made.id, (await this.pairing.get(made.id))!];
+        await this.wakeIn(86_400_000);
+      }
+      const [id, p] = mine;
+      return json({ id: id.toUpperCase(), at: p.at.toUpperCase(), phones: p.phones.length, ...(key ? { key } : {}), ...(await this.pairing.offer(id)) });
+    }
+    if (!mine) return json({ error: "not found" }, 404);
+    if (what === "state") return json({ phones: mine[1].phones.length, open: !!mine[1].digits });
+    if (what === "done") { await this.pairing.withdraw(mine[0]); return json({ phones: mine[1].phones.length }); }
+    if (what === "clear") { await this.pairing.clear(mine[0]); return json({ ok: true }); }
+    return json({ error: "not found" }, 404);
+  }
+
+  /** The screens of this phone that stand here. */
+  private async screensHere(device: string | null, lat: number, lon: number): Promise<string[]> {
+    const out: string[] = [];
+    for (const [id, p] of await this.pairing.screensOf(device)) {
+      const place = await this.ctx.storage.get<Screen>(`p:${p.at}`);
+      if (place && distanceMeters(lat, lon, place.lat, place.lon) <= PAIRED_RADIUS_M) out.push(id);
+    }
+    return out;
+  }
+
+  /** May this phone record in this khutbah? */
+  private async may(q: URLSearchParams): Promise<Response> {
+    const e = await this.ctx.storage.get<Entry>(`s:${q.get("session")}`);
+    if (!e?.screens) return json({ guarded: false, ok: true });
+    return json({ guarded: true, ok: (await this.pairing.screensOf(q.get("device"))).some(([id]) => e.screens!.includes(id)) });
+  }
+
+  /** What a paired screen shows: only khutbahs of its own phones. */
+  private async codeOfScreen(id: string, list: Entry[]): Promise<Response | null> {
+    const p = await this.pairing.get(id);
+    if (!p?.phones.length) return null;
+    await this.pairing.used(id, p);
+    const key = `p:${p.at}`, place = await this.ctx.storage.get<Screen>(key);
+    if (place && Date.now() - place.last > 86_400_000) await this.ctx.storage.put(key, { ...place, last: Date.now() });
+    const e = list.filter((e) => e.screens?.includes(id)).sort((a, b) => Number(b.live) - Number(a.live) || b.last - a.last)[0];
+    return json({ session: e?.id ?? null, live: !!e?.live, code: id.toUpperCase() });
+  }
+
   /** What an address leads to: a mosque's fixed code, the short code of one
    *  khutbah (first 6 characters of its id), or the id itself. With "screen"
    *  a khutbah's address also gets the fixed code of its place. */
@@ -283,6 +364,8 @@ export class Directory extends DurableObject<Env> {
         const e = this.nearest(mine, p.lat, p.lon, SCREEN_RADIUS_M);
         return json({ session: e?.id ?? null, live: !!e?.live, code: code.toUpperCase() });
       }
+      const paired = await this.codeOfScreen(code, list);
+      if (paired) return paired;
     }
     // Only the whole code: with less of it, all running khutbahs could be listed.
     const hit = list.find((e) => (code ? code.length === 6 && e.id.replace(/-/g, "").startsWith(code) : e.id === id));
@@ -306,7 +389,7 @@ export class Directory extends DurableObject<Env> {
     } else {
       if (who && ++who.screens > this.setting("IP_SCREENS_PER_DAY", 20)) return "";
       const taken = (await this.entries()).map((e) => e.id.replace(/-/g, "").slice(0, 6));
-      do best = crypto.randomUUID().slice(0, 6); while (all.has(`p:${best}`) || taken.includes(best));
+      do best = crypto.randomUUID().slice(0, 6); while (all.has(`p:${best}`) || taken.includes(best) || (await this.pairing.get(best)));
       await this.ctx.storage.put(`p:${best}`, { lat: coarse(lat), lon: coarse(lon), last: Date.now(), acc } satisfies Screen);
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
     }
@@ -337,20 +420,36 @@ export class Directory extends DurableObject<Env> {
    *  opened when there is none. */
   private async locate(body: any, headers: Headers): Promise<Response> {
     if (body?.cell !== undefined) return this.near(body.cell, headers);
-    const { lat, lon, create } = body ?? {};
+    let { lat, lon, create, place, city, mosque } = body ?? {};
+    const device = headers.get("x-device-id");
+    // A paired phone that already reads along knows its place from there.
+    if (create === true && typeof body.session === "string") {
+      const e = await this.ctx.storage.get<Entry>(`s:${body.session}`);
+      if (!e) return json({ error: "not found" }, 404);
+      ({ lat, lon } = e);
+      if (e.name) { place = e.name; city = e.city; mosque = true; }
+    }
     if (!validCoord(lat, lon)) return json({ error: "bad position" }, 400);
     if (create !== true && !this.mayLook(lat, lon, headers)) return json({ error: "too many" }, 429);
-    let best = this.nearest(await this.entries(), lat, lon);
-    const stopped = await this.stopped(), open = await this.isOpen(headers.get("x-cf-zone")) && !(create === true && await this.banned(headers.get("x-device-id")));
+    const all = await this.entries(), screens = create === true ? await this.screensHere(device, lat, lon) : [];
+    // A paired phone opens a khutbah of its own, whoever else records here.
+    // Everyone else cannot record in such a khutbah once its phones are gone.
+    let best = screens.length ? this.nearest(all.filter((e) => e.screens?.some((s) => screens.includes(s))), lat, lon, PAIRED_RADIUS_M)
+      : this.nearest(create === true ? all.filter((e) => !e.screens || e.live) : all, lat, lon);
+    if (best && screens.some((s) => !best!.screens!.includes(s))) {
+      best.screens = [...new Set([...best.screens!, ...screens])];
+      await this.ctx.storage.put(`s:${best.id}`, best);
+    }
+    const stopped = await this.stopped(), open = await this.isOpen(headers.get("x-cf-zone")) && !(create === true && await this.banned(device));
     if (!open && create === true) return json({ session: null, open, stopped });
     if (!best && create === true) {
       const now = Date.now(), who = this.visitor(headers.get("cf-connecting-ip"));
       who.opened = who.opened.filter((t) => now - t < 3_600_000);
       if (who.opened.length >= this.setting("IP_SESSIONS_PER_HOUR", 20)) return json({ error: "too many" }, 429);
       who.opened.push(now);
-      best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false };
+      best = { id: crypto.randomUUID(), lat: coarse(lat), lon: coarse(lon), created: now, last: now, listeners: 0, live: false, ...(screens.length ? { screens } : {}) };
       const plain = (v: unknown) => (typeof v === "string" ? v.replace(/[^\p{L}\p{M}\p{N} .,&’\-_'()]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || undefined : undefined);
-      if (body?.mosque === true) { best.name = plain(body.place); if (best.name) best.city = plain(body.city); }
+      if (mosque === true) { best.name = plain(place); if (best.name) best.city = plain(city); }
       await this.ctx.storage.put(`s:${best.id}`, best);
       const next = await this.ctx.storage.getAlarm();
       if (!next || next > now + STALE_MS) await this.ctx.storage.setAlarm(now + STALE_MS);
@@ -361,7 +460,7 @@ export class Directory extends DurableObject<Env> {
         try {
           await this.env.STATS.get(this.env.STATS.idFromName("global")).fetch("https://stats/session", {
             method: "POST",
-            body: JSON.stringify({ session: best.id, lat, lon, place: body?.mosque === true ? body?.place ?? "" : "",
+            body: JSON.stringify({ session: best.id, lat, lon, place: mosque === true ? place ?? "" : "",
                                    city: headers.get("x-cf-city") ?? "", country: headers.get("x-cf-country") ?? "" }),
           });
         } catch { /* not critical */ }
@@ -485,7 +584,7 @@ export class Directory extends DurableObject<Env> {
     const screens = await this.ctx.storage.list<Screen>({ prefix: "p:" });
     const old = [...screens].filter(([, p]) => Date.now() - p.last > SCREEN_KEEP_MS).map(([k]) => k);
     for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
-    const later = await this.forgetOld();
+    const pairs = await this.pairing.forgetOld(), later = (await this.forgetOld()) || pairs;
     if (live) await this.ctx.storage.setAlarm(Date.now() + STALE_MS);
     else if (later || screens.size > old.length) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
   }

@@ -155,6 +155,35 @@ enum Directory {
         return try JSONDecoder().decode(Answer.self, from: data).code
     }
 
+    enum PairResult { case paired, wrongCode, tooMany }
+
+    /// Pairs this phone with the TV that shows this code (backend/src/pairing.ts).
+    static func pair(_ config: ServerConfig, code: String) async throws -> PairResult {
+        guard let url = config.baseURL?.appendingPathComponent("v1/tv/pair") else { throw URLError(.badURL) }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["code": code])
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        switch (resp as? HTTPURLResponse)?.statusCode {
+        case 200: PairedTV.isPaired = true; return .paired
+        case 404: return .wrongCode
+        case 409, 429: return .tooMany
+        default: throw URLError(.badServerResponse)
+        }
+    }
+
+    /// The khutbah in which a paired phone records, at the place of the one it
+    /// reads right now. No position needed.
+    static func own(_ config: ServerConfig, near session: String) async throws -> LocateResult {
+        let (data, status) = try await ask(config, body: ["session": session, "create": true, "stats": Analytics.enabled])
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode(LocateResult.self, from: data)
+    }
+
     /// Reports a khutbah. True when the server has it.
     static func report(_ config: ServerConfig, session: String, reason: String, note: String, lang: String, text: [String]) async -> Bool {
         guard let url = config.baseURL?.appendingPathComponent("v1/report") else { return false }
@@ -184,6 +213,15 @@ enum Directory {
     }
 }
 
+/// This phone was paired with a TV. The TV can end that without the phone
+/// knowing; the server then treats it like any other.
+enum PairedTV {
+    static var isPaired: Bool {
+        get { UserDefaults.standard.bool(forKey: "pairedTV") }
+        set { UserDefaults.standard.set(newValue, forKey: "pairedTV") }
+    }
+}
+
 enum ServerMessage {
     /// `gap`: seconds since the last sound that reached the server was spoken.
     case role(isHost: Bool, gap: Double?)
@@ -203,6 +241,9 @@ enum ServerMessage {
     case timeUp
     /// The server forgot this place (hours later): look for the khutbah again.
     case gone
+    /// This khutbah belongs to phones paired with the TV, and none is here:
+    /// this phone needs another one to translate.
+    case elsewhere
     case sound(ok: Bool, unclear: Bool)
 }
 
@@ -310,6 +351,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         case "notice" where obj["removed"] as? Bool == true: msg = nil   // for older apps
         case "notice": msg = obj["code"] as? String == "closed" ? .closed(stopped: obj["stopped"] as? Bool ?? false) : obj["code"] as? String == "time" ? .timeUp : .limit
         case "gone": msg = .gone
+        case "elsewhere": msg = .elsewhere
         case "sound": msg = .sound(ok: obj["ok"] as? Bool ?? true, unclear: obj["unclear"] as? Bool ?? false)
         default: msg = nil
         }

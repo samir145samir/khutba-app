@@ -266,3 +266,12 @@
 "Open Khutbah is ready. Tap “Translate” when the imam begins." = "تطبيق Open Khutbah جاهز. اضغط على «ترجمة» عندما يبدأ الإمام.";
 "We only write when it matters" = "لا نراسلك إلا عند الأهمية";
 "When your translation stops, and on Fridays before the prayer." = "عندما تتوقف ترجمتك، وأيام الجمعة قبل الصلاة.";
+"This phone is paired" = "هذا الهاتف مرتبط";
+"Pair this phone" = "ربط هذا الهاتف";
+"The TV shows only text from paired phones. For another TV, enter its code." = "لا تعرض الشاشة إلا نص الهواتف المرتبطة. لربط شاشة أخرى أدخل رمزها.";
+"Tap “Pair a phone” on the TV and enter the code here. After that it shows only text from paired phones." = "اختر «ربط هاتف» على الشاشة وأدخل الرمز هنا. بعد ذلك لن تعرض إلا نص الهواتف المرتبطة.";
+"Code from the TV" = "الرمز الظاهر على الشاشة";
+"Pair" = "ربط";
+"Done. The TV now shows the text of this phone." = "تم. تعرض الشاشة الآن نص هذا الهاتف.";
+"This code is wrong or too old. Check the TV and try again." = "الرمز خاطئ أو انتهت صلاحيته. انظر إلى الشاشة وحاول مرة أخرى.";
+"Too many attempts. Please try again later." = "محاولات كثيرة. يُرجى المحاولة لاحقًا.";

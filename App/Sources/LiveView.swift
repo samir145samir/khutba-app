@@ -915,6 +915,83 @@ extension LiveSession.Problem {
     }
 }
 
+/// Pairs this phone with the TV: the code there is typed in once, and then the
+/// TV shows only text from paired phones.
+private struct PairTVSection: View {
+    @State private var code = ""
+    @State private var paired = PairedTV.isPaired
+    @State private var message: LocalizedStringKey?
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(paired ? "This phone is paired" : "Pair this phone")
+                .font(.headline)
+                .foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(paired ? "The TV shows only text from paired phones. For another TV, enter its code."
+                 : "Tap “Pair a phone” on the TV and enter the code here. After that it shows only text from paired phones.")
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Theme.secondary)
+            TextField(text: $code) { Text(verbatim: "123 456") }
+                .font(.title.weight(.semibold))
+                .foregroundStyle(Theme.text)
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .accessibilityLabel(Text("Code from the TV"))
+                .accessibilityIdentifier("pair-code")
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .environment(\.layoutDirection, .leftToRight)
+                .onChange(of: code) {
+                    let shown = Self.grouped(digits)
+                    if shown != code { code = shown }
+                    if !digits.isEmpty { message = nil }
+                }
+            if let message {
+                Text(message)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Theme.text)
+            }
+            Button(action: pair) {
+                if busy { ProgressView().tint(.white) } else { Text("Pair") }
+            }
+            .buttonStyle(MainButton())
+            .disabled(digits.count < 6 || busy)
+            .opacity(digits.count < 6 ? 0.45 : 1)
+        }
+        .padding(.top, 12)
+    }
+
+    /// Arabic keyboards type ٠١٢: the server wants 012.
+    private var digits: String {
+        String(code.compactMap { $0.wholeNumberValue }.filter { (0...9).contains($0) }.map(String.init).joined().prefix(6))
+    }
+
+    private static func grouped(_ d: String) -> String { d.count > 3 ? "\(d.prefix(3)) \(d.dropFirst(3))" : d }
+
+    private func pair() {
+        guard digits.count == 6, !busy else { return }
+        busy = true
+        message = nil
+        Task {
+            do {
+                switch try await Directory.pair(ServerConfig.current(), code: digits) {
+                case .paired:
+                    paired = true
+                    code = ""
+                    message = "Done. The TV now shows the text of this phone."
+                case .wrongCode: message = "This code is wrong or too old. Check the TV and try again."
+                case .tooMany: message = "Too many attempts. Please try again later."
+                }
+                if code.isEmpty { AccessibilityNotification.Announcement(String(localized: "This phone is paired")).post() }
+            } catch { message = "Could not reach the server. Check your internet connection." }
+            busy = false
+        }
+    }
+}
+
 /// The TV in the mosque: one address that never changes.
 struct TVLinkSheet: View {
     @EnvironmentObject private var session: LiveSession
@@ -980,6 +1057,7 @@ struct TVLinkSheet: View {
                     .font(.headline)
                     .frame(minHeight: 44)
                 }
+                PairTVSection()
             }
             .tint(Theme.accent)
             .padding(24)

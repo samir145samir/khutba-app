@@ -91,4 +91,41 @@ final class EndTests: XCTestCase {
             app.terminate()
         }
     }
+
+    /// The code from the TV is typed in below its address.
+    func testPairingWithTheTV() {
+        continueAfterFailure = false
+        for (name, size) in [("pair", "UICTContentSizeCategoryL"), ("pair-large", "UICTContentSizeCategoryAccessibilityXXXL")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-skipOnboarding",
+                                   "-backendURL", "http://127.0.0.1:9", "-showState", "reading", "-pairedTV", "NO",
+                                   "-UIPreferredContentSizeCategoryName", size]
+            app.launch()
+            let menu = app.buttons["Schriftgröße und Sprache"]
+            XCTAssertTrue(menu.waitForExistence(timeout: 15))
+            sleep(1)
+            press(menu)
+            let tv = app.buttons["Fernseher in der Moschee"]
+            XCTAssertTrue(tv.waitForExistence(timeout: 5), "\(name): no TV in the menu")
+            for _ in 0..<3 where !tv.isHittable { app.sliders.firstMatch.swipeUp() }
+            press(tv)
+            let field = app.textFields["pair-code"], pair = app.buttons["Koppeln"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "\(name): no field for the code")
+            for _ in 0..<8 where !field.isHittable { app.swipeUp() }
+            sleep(1)
+            picture("9-\(name)-empty")
+            XCTAssertFalse(pair.isEnabled, "\(name): can be sent without a code")
+            field.tap()
+            field.typeText("482915")
+            XCTAssertEqual(field.value as? String, "482 915")
+            sleep(1)
+            picture("10-\(name)-code")
+            XCTAssertTrue(pair.isEnabled, "\(name): the code cannot be sent")
+            for _ in 0..<4 where !pair.isHittable { app.swipeUp() }
+            press(pair)
+            let answer = app.staticTexts["Server nicht erreichbar. Prüfe deine Internetverbindung."].firstMatch
+            XCTAssertTrue(answer.waitForExistence(timeout: 20), "\(name): no word about the failure")
+            app.terminate()
+        }
+    }
 }

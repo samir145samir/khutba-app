@@ -87,6 +87,26 @@ body.tv.blank .wait{display:flex;align-items:center;flex:1 1 0;min-height:0;padd
 .wait p{font-size:3.4vh;line-height:1.4;margin:0;color:var(--sec)}
 .wait .addr{color:var(--text);font-weight:600;margin-top:3vh}
 @media (orientation:portrait){body.tv.blank .wait{display:block;text-align:center}.wait .qr{width:60vw;height:60vw;margin:4vh auto}.wait h1{font-size:5vh}.wait p{font-size:2.6vh}.join div:first-child{display:none}}
+/* Pairing a phone: the code large enough for the whole room. */
+#pairbtn,.pair button{font:inherit;font-weight:600;background:none;border:.25vh solid transparent;border-radius:5vh;cursor:pointer}
+#pairbtn{font-size:2.2vh;color:var(--quiet);padding:.6vh 1.2vw;margin-right:1vw}
+.pair,.pairing #pairbtn,body.tv.paired:not(.blank) #pairbtn{display:none}
+body.tv.pairing .wait{display:none}
+body.tv.pairing .pair{display:flex;flex-direction:column;justify-content:center;flex:1 1 0;min-height:0;padding:0 8vw 6vh}
+.pairing footer{visibility:hidden}
+.pair h1{font-size:7vh;line-height:1.08;letter-spacing:-.02em;margin:0 0 2.4vh}
+.pair p{font-size:3.4vh;line-height:1.4;margin:0;color:var(--sec);max-width:62vw}
+.pair p b{color:var(--text);font-weight:600}
+#pcode{font-size:24vh;font-weight:600;line-height:1;letter-spacing:-.02em;height:1em;margin:6vh 0 3vh -.05em;white-space:nowrap}
+#pcode span+span{margin-left:.24em}
+.pair[dir=rtl] #pcode{margin-left:0;text-align:right}
+.pair .row{display:flex;align-items:center;justify-content:space-between}
+.pair .row p{color:var(--quiet);font-size:2.8vh}
+.pair button{font-size:2.8vh;color:var(--text);padding:1.4vh 2.6vw;margin:0 1vw}
+#pdone{border-color:var(--quiet)}
+#pclear{color:var(--sec)}
+#pairbtn:focus,.pair button:focus{outline:0;border-color:var(--text);color:var(--text)}
+@media (orientation:portrait){#pcode{font-size:20vw}.pair p{max-width:none}.pair h1{font-size:5vh}.pair p{font-size:2.6vh}}
 .big .empty{max-width:70vw}.big .empty h1{font-size:7vh}.big .empty p{font-size:3.6vh}
 /* The code stands beside the text while the khutbah runs, large enough to be
    scanned from the front rows and by those who come late. */

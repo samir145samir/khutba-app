@@ -414,8 +414,22 @@ final class LiveSession: ObservableObject {
             if let client { client.setCanHost(true) } else { connect(to: fixed) }
             return
         }
+        // A paired phone records in a khutbah of its own: the TV shows only that.
+        let paired = PairedTV.isPaired && client != nil
+        if paired, let sessionID {
+            search += 1
+            let mine = search
+            let own = try? await Directory.own(ServerConfig.current(), near: sessionID).session
+            guard mine == search, wantsToHost else { return }
+            if let own {
+                placed = true
+                if own == self.sessionID, let client { client.setCanHost(true) } else { connect(to: own) }
+                if !joinedByCode { nameRecordingPlace() }
+                return
+            }
+        }
         // Just opened: this is the place. Otherwise look where the phone is now.
-        if let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
+        if !paired, let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
             placed = true
             client.setCanHost(true)
             if !joinedByCode { nameRecordingPlace() }
@@ -669,6 +683,12 @@ final class LiveSession: ObservableObject {
             assembler.reset()
             publish()
             status = .waiting
+        case .elsewhere:
+            guard wantsToHost, ServerConfig.current().fixedSessionID == nil, LocationGate.shared.allowed else { return }
+            joinedByCode = false
+            disconnect()
+            placed = false
+            Task { if !(await look(create: true)) && wantsToHost { keepLooking() } }
         case .gone:
             guard ServerConfig.current().fixedSessionID == nil, !joinedByCode, !wantsToHost else { return }
             disconnect()
