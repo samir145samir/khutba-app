@@ -80,10 +80,13 @@ final class UpdateTests: XCTestCase {
             let button = app.buttons["Übersetzen"], words = app.staticTexts["Neue Version verfügbar"]
             XCTAssertTrue(button.waitForExistence(timeout: 30))
             XCTAssertTrue(words.waitForExistence(timeout: 10))
+            // The notice between the two comes only after the search for a khutbah, and moves the banner down.
+            let notice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Lange hat niemand gesprochen'")).firstMatch
+            XCTAssertTrue(notice.waitForExistence(timeout: 30), "\(size): the notice did not come")
+            XCTAssertLessThanOrEqual(notice.frame.maxY, words.frame.minY, "\(size): the banner lies on the notice")
             XCTAssertLessThanOrEqual(button.frame.maxY, words.frame.minY, "\(size): the banner lies on the big button")
             XCTAssertLessThan(button.frame.maxY, app.tabBars.firstMatch.frame.minY, "\(size): the big button is not on the screen")
             picture("update-banner-\(size)-top")
-            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Lange hat niemand gesprochen'")).firstMatch.exists)
             for _ in 1...6 where !app.buttons["Aktualisieren"].isHittable { app.swipeUp() }
             XCTAssertTrue(app.buttons["Aktualisieren"].isHittable, "\(size): the banner cannot be reached")
             sleep(1)
@@ -163,7 +166,8 @@ final class UpdateTests: XCTestCase {
         let friday = Calendar(identifier: .gregorian).component(.weekday, from: Date()) == 6
         XCTAssertTrue(app.staticTexts[friday ? "Neue Version verfügbar" : "Zeit für ein Update"].waitForExistence(timeout: 20))
         app.buttons["Aktualisieren"].tap()
-        XCTAssertTrue(waitFor(15) { app.state != .runningForeground }, "the button leads nowhere")
+        // `wait` lets the test hear of the change; asking `state` in a sleeping loop does not.
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15) || app.state != .runningForeground, "the button leads nowhere")
     }
 
     func testLanguagesAndLargeText() {
