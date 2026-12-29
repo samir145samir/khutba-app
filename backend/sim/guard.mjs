@@ -20,7 +20,7 @@ http.createServer(async (q, s) => {
 }).listen(AI, "127.0.0.1");
 
 const dir = mkdtempSync(join(tmpdir(), "khutba-guard-")), file = join(dir, "vars");
-writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", CARE_KEY: "care-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6", READER_GONE_MS: "3000" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", APP_STORE_URL: "https://testflight.apple.com/join/x", CARE_KEY: "care-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6", READER_GONE_MS: "3000" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
 const server = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--inspector-port", "9338", "--ip", "127.0.0.1", "--env-file", file, "--persist-to", dir, "--log-level", "error"],
   { cwd: join(fileURLToPath(import.meta.url), "../.."), stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 for (let i = 0; i < 90; i++) { try { if ((await fetch(`${BASE}/health`)).ok) break; } catch { /* not yet */ } await sleep(700); }
@@ -36,7 +36,21 @@ async function join_(session, id, canHost) {
            say: (text = "اتقوا الله عباد الله") => post(`/v1/session/${session}/text`, { text, sec: 10, poor: false }, { "x-device-id": id }) };
 }
 try {
-  for (const [path, body] of [["stop", { on: true }], ["remove", { session: "abcdef" }], ["report-done", { id: "rep:1" }]]) check((await post(`/v1/admin/${path}`, body)).status === 401, `a stranger can use ${path}`);
+  for (const [path, body] of [["stop", { on: true }], ["remove", { session: "abcdef" }], ["report-done", { id: "rep:1" }], ["release", { build: 40 }], ["update", { build: 40, hint: "must" }]]) check((await post(`/v1/admin/${path}`, body)).status === 401, `a stranger can use ${path}`);
+
+  // Updates: the owner decides for each version, and a new one starts with nothing.
+  const appHint = async (build) => (await fetch(`${BASE}/v1/app?build=${build}`)).json(), owner = (path, body) => post(`/v1/admin/${path}`, body, OWNER);
+  check((await appHint(30)).hint === "none", "a hint without any version");
+  for (const build of [9, 10, 11]) check((await owner("release", { build })).ok, "a version is not taken");
+  check((await appHint(8)).hint === "none", "a new version shows something by itself");
+  check((await owner("update", { build: 12, hint: "must" })).status === 404 && (await owner("update", { build: 11, hint: "now" })).status === 400, "a wrong choice is taken");
+  const chosen = await owner("update", { build: 10, hint: "must" });
+  check(chosen.releases?.map((r) => `${r.build}${r.hint}`).join() === "11none,10must,9none", `versions: ${JSON.stringify(chosen.releases)}`);
+  check((await owner("release", { build: 10 })).ok && (await appHint(9)).hint === "must", "a known version loses the choice");
+  await owner("update", { build: 11, hint: "banner" });
+  const [a9, a10, a11] = [await appHint(9), await appHint(10), await appHint(11)];
+  check(a9.hint === "must" && a10.hint === "banner" && a10.build === 11 && a11.hint === "none" && a9.url.startsWith("https://"), `hints: ${JSON.stringify([a9, a10, a11])}`);
+  check((await fetch(`${BASE}/v1/app?build=x`)).status === 400, "a wrong build number is taken");
 
   // A khutbah with a reader.
   const { session } = await locate("imam", 50), imam = await join_(session, "imam", true), reader = await join_(session, "reader", false);
@@ -126,5 +140,5 @@ try {
 } catch (e) { errors.push(String(e.stack ?? e)); }
 try { process.kill(-server.pid); } catch { /* gone */ }
 for (const e of errors) console.log(`✗ ${e}`);
-console.log(errors.length ? "FAILED" : "OK: stop, take down, reports");
+console.log(errors.length ? "FAILED" : "OK: stop, take down, reports, updates");
 process.exit(errors.length ? 1 : 0);
