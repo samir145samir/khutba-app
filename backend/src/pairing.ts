@@ -18,6 +18,8 @@ interface Pair {
 interface Offer { id: string; until: number }
 
 const CODE_MS = 10 * 60_000;
+/** The code for a spare phone comes by itself, so it hangs there for less time. */
+const SPARE_MS = 5 * 60_000;
 /** A screen without phones is forgotten after a day, others when nobody has
  *  opened them for this long. */
 const EMPTY_MS = 86_400_000, KEEP_MS = 400 * 86_400_000;
@@ -62,11 +64,12 @@ export class Pairing {
   /** A new code for this screen; the one before stops working. */
   async offer(id: string): Promise<{ digits: string; leftMs: number }> {
     const p = (await this.get(id))!;
+    const ms = p.phones.length ? SPARE_MS : CODE_MS;
     let digits = "";
     do digits = sixDigits(); while (await this.store.get(`pc:${digits}`));
     if (p.digits) await this.store.delete(`pc:${p.digits}`);
-    await this.store.put({ [`pc:${digits}`]: { id, until: Date.now() + CODE_MS } satisfies Offer, [`pk:${id}`]: { ...p, digits, last: Date.now() } satisfies Pair });
-    return { digits, leftMs: CODE_MS };
+    await this.store.put({ [`pc:${digits}`]: { id, until: Date.now() + ms } satisfies Offer, [`pk:${id}`]: { ...p, digits, last: Date.now() } satisfies Pair });
+    return { digits, leftMs: ms };
   }
 
   /** The screen left the page with the code. */
@@ -78,15 +81,15 @@ export class Pairing {
   }
 
   /** A phone typed in a code. Each code works once. */
-  async join(digits: string, device: string): Promise<"ok" | "wrong" | "full"> {
+  async join(digits: string, device: string): Promise<{ id: string } | "wrong" | "full"> {
+    const h = await hash(device);   // first: from here on only storage, nobody slips in between
     const o = await this.store.get<Offer>(`pc:${digits}`);
     const p = o && Date.now() < o.until ? await this.get(o.id) : undefined;
     if (!o || !p) return "wrong";
-    const h = await hash(device);
     if (!p.phones.includes(h) && p.phones.length >= MAX_PHONES) return "full";
     await this.store.delete(`pc:${digits}`);
     await this.store.put(`pk:${o.id}`, { ...p, digits: undefined, phones: [...p.phones.filter((x) => x !== h), h], last: Date.now() } satisfies Pair);
-    return "ok";
+    return { id: o.id };
   }
 
   /** The screen forgets all its phones. */

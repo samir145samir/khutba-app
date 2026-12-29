@@ -272,6 +272,6 @@
 "Tap “Pair a phone” on the TV and enter the code here. After that it shows only text from paired phones." = "Televizyonda “Telefon eşleştir”i seç ve kodu buraya gir. Bundan sonra yalnızca eşleştirilmiş telefonların metnini gösterir.";
 "Code from the TV" = "Televizyondaki kod";
 "Pair" = "Eşleştir";
-"Done. The TV now shows the text of this phone." = "Tamam. Televizyon artık bu telefonun metnini gösteriyor.";
+"Done. The TV shows the text as soon as this phone translates." = "Tamam. Bu telefon çevirmeye başlayınca metin televizyonda görünür.";
 "This code is wrong or too old. Check the TV and try again." = "Kod yanlış ya da süresi dolmuş. Televizyona bakıp tekrar dene.";
 "Too many attempts. Please try again later." = "Çok fazla deneme yapıldı. Lütfen daha sonra tekrar dene.";

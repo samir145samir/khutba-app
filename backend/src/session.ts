@@ -134,6 +134,7 @@ export class Session extends DurableObject<Env> {
     // Only from the directory: requests from outside always carry the id.
     if (!sid && action === "halt") { this.broadcast({ type: "notice", code: "closed", stopped: true, text: STOPPED }); return json({ ok: true }); }
     if (!sid && action === "remove") return this.remove();
+    if (!sid && action === "guard") return this.guard(url.searchParams.get("device") ?? "", url.searchParams.has("spare"));
     if (!sid && action === "excerpt") return json({ text: this.segmentsIn(await this.state(), readingLang(url.searchParams.get("lang"))).slice(-6).map((s) => s.english.slice(0, 600)) });
     if (this.gone && action === "ws") {
       const pair = new WebSocketPair();
@@ -166,6 +167,23 @@ export class Session extends DurableObject<Env> {
     // Never who records: a phone's id is what lets it send audio.
     if (action === "state") return json({ recording: !!(await this.hostDevice()), listeners: await this.readers() });
     return json({ error: "not found" }, 404);
+  }
+
+  /** The recording phone was paired with a TV just now: the khutbah belongs to
+   *  its paired phones from here on. Not when others have written in it too. */
+  private async guard(device: string, spare: boolean): Promise<Response> {
+    if (spare) {   // it was listening already: from now on it may take over
+      for (const w of this.openSockets()) { const a = this.att(w); if (a?.device === device) { a.barred = false; w.serializeAttachment(a); } }
+      await this.electHost();
+      return json({ ok: true });
+    }
+    if (this.gone || !device || device !== (await this.hostDevice()) || (await this.ctx.storage.get("mixed"))) return json({ ok: false });
+    await this.ctx.storage.put("guarded", true);
+    for (const w of this.openSockets()) {
+      const a = this.att(w);
+      if (a && a.device !== device) { a.barred = true; w.serializeAttachment(a); }
+    }
+    return json({ ok: true });
   }
 
   // MARK: Taken down by the owner
@@ -638,6 +656,7 @@ export class Session extends DurableObject<Env> {
       if (cut !== text) trace.overlapRemoved = text.length - cut.length;
       text = cut;
       trace.hostChange = true;
+      if (!(await this.ctx.storage.get("guarded"))) await this.ctx.storage.put("mixed", true);
     }
     // Nothing understood: the next words of this phone can still repeat.
     if (!poor) await this.ctx.storage.put("lastUploader", device);
@@ -975,7 +994,7 @@ export class Session extends DurableObject<Env> {
     if (this.gone) { this.gone = false; this.mem = undefined; await this.ctx.storage.deleteAll(); return; }
     const last = (await this.ctx.storage.get<number>("lastAudio")) ?? 0;
     const idle = Date.now() - last;
-    if (!last && !this.openSockets().length && Date.now() - ((await this.ctx.storage.get<number>("openedAt")) ?? 0) >= EXPIRE_MS) {
+    if (!last && !this.openSockets().length && Date.now() - ((await this.ctx.storage.get<number>("openedAt")) ?? 0) >= this.ms("EXPIRE_MS", EXPIRE_MS)) {
       this.mem = undefined;
       await this.ctx.storage.deleteAll();
       return;
@@ -985,9 +1004,16 @@ export class Session extends DurableObject<Env> {
       await this.electHost();
       await this.touchDirectory(true);
     }
-    if (last && idle >= EXPIRE_MS) {
+    if (last && idle >= this.ms("EXPIRE_MS", EXPIRE_MS)) {
       this.mem = undefined;
+      // Who is still connected stays in this khutbah: it must not forget
+      // whose it is, or a stranger could record on the paired TV.
+      const keep = this.openSockets().length ? await this.ctx.storage.get(["id", "guarded"]) : new Map();
       await this.ctx.storage.deleteAll();
+      if (keep.size) {
+        await this.ctx.storage.put({ ...Object.fromEntries(keep), openedAt: Date.now() });
+        await this.ctx.storage.setAlarm(Date.now() + this.ms("EXPIRE_MS", EXPIRE_MS));
+      }
       this.broadcast({ type: "reset", khutbah: (await this.state()).khutbah });
       return;
     }
@@ -1007,7 +1033,7 @@ export class Session extends DurableObject<Env> {
     if (!last) { await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS); return; }
     // Did audio arrive meanwhile? Then its own alarm is already set.
     if (await this.ctx.storage.getAlarm()) return;
-    await this.ctx.storage.setAlarm(again ? Date.now() + this.ms("END_FLUSH_MS", END_FLUSH_MS) * 5 : last + EXPIRE_MS);
+    await this.ctx.storage.setAlarm(again ? Date.now() + this.ms("END_FLUSH_MS", END_FLUSH_MS) * 5 : last + this.ms("EXPIRE_MS", EXPIRE_MS));
   }
 }
 

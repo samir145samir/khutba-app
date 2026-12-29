@@ -272,6 +272,6 @@
 "Tap “Pair a phone” on the TV and enter the code here. After that it shows only text from paired phones." = "Wybierz na telewizorze „Połącz telefon” i wpisz tutaj kod. Potem będzie pokazywał tylko tekst z połączonych telefonów.";
 "Code from the TV" = "Kod z telewizora";
 "Pair" = "Połącz";
-"Done. The TV now shows the text of this phone." = "Gotowe. Telewizor pokazuje teraz tekst z tego telefonu.";
+"Done. The TV shows the text as soon as this phone translates." = "Gotowe. Telewizor pokaże tekst, gdy tylko ten telefon zacznie tłumaczyć.";
 "This code is wrong or too old. Check the TV and try again." = "Kod jest błędny lub wygasł. Sprawdź na telewizorze i spróbuj ponownie.";
 "Too many attempts. Please try again later." = "Zbyt wiele prób. Spróbuj ponownie później.";

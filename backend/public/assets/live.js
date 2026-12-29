@@ -17,35 +17,35 @@
       nonet: "No connection. The text goes on by itself.", limit: "Today's limit of the free service is reached. There is no more translation today.", sound: "The sound is not clear right now. The translation goes on as soon as it is better.",
       jump: "Back to the live text", ai: "Translated by an AI. It can make mistakes.", aiVerse: "Quran · AI translation, not verified", quran: "Quran",
       tv1: "Read the khutbah in your language", tv2: "Scan the code with your phone. The translation starts by itself.", scan: "In your language on your phone",
-      pTitle: "Pair a phone", pText: "Enter this code on the phone that translates the khutbah. In the app under *Settings*, *TV in the mosque*.", pOk: "The phone is paired.", pSpare: "It is best to pair a spare phone now, in case this one is missing one day. It gets a new code.", pLeft: "The code is valid for another # min.", pNone: "No phone paired yet", pOne: "1 phone paired", pMany: "Phones paired: #", pDone: "Done", pBack: "Back", pClear: "Unpair all phones", pSure: "Really unpair all?" },
+      pTitle: "Pair a phone", pText: "Enter this code on the phone that translates the khutbah. In the app under *Settings*, *TV in the mosque*.", pOk: "The phone is paired.", pSpare: "It is best to pair a spare phone now, in case this one is missing one day. It gets a new code.", pLeft: "The code is valid for another # min.", pNone: "No phone paired yet", pOne: "1 phone paired", pMany: "Phones paired: #", pDone: "Done", pBack: "Back", pClear: "Unpair all phones", pOther: "Another phone is translating here that is not paired with this TV. If you know it, pair it here.", pSure: "Really unpair all?" },
     de: { sources: "Quellen", removed: "Diese Khutba wurde entfernt.", stopped: "Die Übersetzung ist gerade angehalten.", report: "Khutba melden", rTitle: "Was stimmt nicht?", rwrong: "Die Übersetzung ist falsch", rabuse: "Keine Khutba oder beleidigend", rconsent: "Die Moschee ist nicht einverstanden", rother: "Etwas anderes", rNote: "Nachricht (freiwillig)", rWhat: "Die letzten Sätze werden mitgeschickt. Bitte schreib keine Namen. Nach 30 Tagen löschen wir die Meldung.", rSend: "Meldung senden", rCancel: "Abbrechen", rClose: "Schließen", rThanks: "Danke. Wir sehen es uns an.", rFail: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
       language: "Sprache", privacy: "Datenschutz", imprint: "Impressum", connecting: "Verbindet…", waiting: "Wartet auf die Khutba", live: "Live", paused: "Pause", ended: "Die Khutba ist vorbei", offline: "Keine Verbindung",
       soon: "Die Khutba läuft. Der erste Text kommt gleich.", wait1: "Die Khutba hat noch nicht begonnen.", wait2: "Der Text erscheint hier von selbst. Du kannst die Seite offen lassen.", over: "Die Khutba ist vorbei. Der Text bleibt, solange diese Seite offen ist.",
       nonet: "Keine Verbindung. Der Text geht von selbst weiter.", limit: "Das Tageslimit des kostenlosen Dienstes ist erreicht. Heute wird nicht weiter übersetzt.", sound: "Der Ton ist gerade zu undeutlich. Die Übersetzung geht weiter, sobald er besser ist.",
       jump: "Zum Live-Text", ai: "Von einer KI übersetzt. Sie kann Fehler machen.", aiVerse: "Koran · KI-Übersetzung, ungeprüft", quran: "Koran",
       tv1: "Lies die Khutba in deiner Sprache", tv2: "Scanne den Code mit deinem Handy. Die Übersetzung beginnt von selbst.", scan: "In deiner Sprache auf dem Handy",
-      pTitle: "Handy koppeln", pText: "Gib diesen Code auf dem Handy ein, das die Khutba übersetzt. In der App unter *Einstellungen*, *Fernseher in der Moschee*.", pOk: "Das Handy ist gekoppelt.", pSpare: "Kopple am besten gleich ein Ersatzhandy, falls dieses einmal fehlt. Dafür gilt ein neuer Code.", pLeft: "Der Code gilt noch # Minuten.", pNone: "Noch kein Handy gekoppelt", pOne: "1 Handy gekoppelt", pMany: "# Handys gekoppelt", pDone: "Fertig", pBack: "Zurück", pClear: "Alle Handys trennen", pSure: "Wirklich alle trennen?" },
+      pTitle: "Handy koppeln", pText: "Gib diesen Code auf dem Handy ein, das die Khutba übersetzt. In der App unter *Einstellungen*, *Fernseher in der Moschee*.", pOk: "Das Handy ist gekoppelt.", pSpare: "Kopple am besten gleich ein Ersatzhandy, falls dieses einmal fehlt. Dafür gilt ein neuer Code.", pLeft: "Der Code gilt noch # Minuten.", pNone: "Noch kein Handy gekoppelt", pOne: "1 Handy gekoppelt", pMany: "# Handys gekoppelt", pDone: "Fertig", pBack: "Zurück", pClear: "Alle Handys trennen", pOther: "Hier übersetzt gerade ein Handy, das nicht gekoppelt ist. Wenn du es kennst, kopple es hier.", pSure: "Wirklich alle trennen?" },
     tr: { sources: "Kaynaklar", removed: "Bu hutbe kaldırıldı.", stopped: "Çeviri şu anda durduruldu.", report: "Hutbeyi bildir", rTitle: "Sorun nedir?", rwrong: "Çeviri yanlış", rabuse: "Hutbe değil ya da hakaret içeriyor", rconsent: "Cami buna izin vermiyor", rother: "Başka bir şey", rNote: "Mesaj (isteğe bağlı)", rWhat: "Son cümleler de gönderilir. Lütfen isim yazma. Bildirimi 30 gün sonra sileriz.", rSend: "Bildirimi gönder", rCancel: "Vazgeç", rClose: "Kapat", rThanks: "Teşekkürler. İnceleyeceğiz.", rFail: "Olmadı. Lütfen tekrar dene.",
       language: "Dil", privacy: "Gizlilik", imprint: "Künye", connecting: "Bağlanıyor…", waiting: "Hutbe bekleniyor", live: "Canlı", paused: "Duraklatıldı", ended: "Hutbe bitti", offline: "Bağlantı yok",
       soon: "Hutbe sürüyor. İlk metin birazdan geliyor.", wait1: "Hutbe henüz başlamadı.", wait2: "Metin burada kendiliğinden görünür. Sayfayı açık bırakabilirsin.", over: "Hutbe bitti. Bu sayfa açık kaldığı sürece metin burada durur.",
       nonet: "Bağlantı yok. Metin kendiliğinden devam eder.", limit: "Ücretsiz hizmetin günlük sınırına ulaşıldı. Bugün artık çeviri yapılmayacak.", sound: "Ses şu anda net değil. Düzelince çeviri devam eder.",
       jump: "Canlı metne dön", ai: "Yapay zekâ çevirdi. Hata yapabilir.", aiVerse: "Kur'an · yapay zekâ çevirisi, doğrulanmadı", quran: "Kur'an",
       tv1: "Hutbeyi kendi dilinde oku", tv2: "Kodu telefonunla tara. Çeviri kendiliğinden başlar.", scan: "Telefonunda kendi dilinde",
-      pTitle: "Telefon eşleştir", pText: "Bu kodu hutbeyi çeviren telefona gir. Uygulamada: *Ayarlar*, *Camideki televizyon*.", pOk: "Telefon eşleştirildi.", pSpare: "Bu telefon bir gün yoksa diye şimdi bir yedek telefon da eşleştir. Onun için yeni bir kod geçerli.", pLeft: "Kod # dakika daha geçerli.", pNone: "Henüz eşleştirilmiş telefon yok", pOne: "1 telefon eşleştirildi", pMany: "# telefon eşleştirildi", pDone: "Bitti", pBack: "Geri", pClear: "Tüm eşleştirmeleri kaldır", pSure: "Hepsi kaldırılsın mı?" },
+      pTitle: "Telefon eşleştir", pText: "Bu kodu hutbeyi çeviren telefona gir. Uygulamada: *Ayarlar*, *Camideki televizyon*.", pOk: "Telefon eşleştirildi.", pSpare: "Bu telefon bir gün yoksa diye şimdi bir yedek telefon da eşleştir. Onun için yeni bir kod geçerli.", pLeft: "Kod # dakika daha geçerli.", pNone: "Henüz eşleştirilmiş telefon yok", pOne: "1 telefon eşleştirildi", pMany: "# telefon eşleştirildi", pDone: "Bitti", pBack: "Geri", pClear: "Tüm eşleştirmeleri kaldır", pOther: "Burada bu televizyonla eşleştirilmemiş bir telefon çeviriyor. Tanıyorsan buradan eşleştir.", pSure: "Hepsi kaldırılsın mı?" },
     pl: { sources: "Źródła", removed: "Ta chutba została usunięta.", stopped: "Tłumaczenie jest teraz wstrzymane.", report: "Zgłoś chutbę", rTitle: "Co jest nie tak?", rwrong: "Tłumaczenie jest błędne", rabuse: "To nie chutba albo treść obraźliwa", rconsent: "Meczet się nie zgadza", rother: "Coś innego", rNote: "Wiadomość (opcjonalnie)", rWhat: "Razem ze zgłoszeniem wysyłamy ostatnie zdania. Nie podawaj imion ani nazwisk. Zgłoszenie usuwamy po 30 dniach.", rSend: "Wyślij zgłoszenie", rCancel: "Anuluj", rClose: "Zamknij", rThanks: "Dziękujemy. Sprawdzimy to.", rFail: "Nie udało się. Spróbuj ponownie.",
       language: "Język", privacy: "Prywatność", imprint: "Dane wydawcy", connecting: "Łączenie…", waiting: "Oczekiwanie na chutbę", live: "Na żywo", paused: "Wstrzymano", ended: "Chutba się skończyła", offline: "Brak połączenia",
       soon: "Chutba trwa. Za chwilę pojawi się pierwszy tekst.", wait1: "Chutba jeszcze się nie zaczęła.", wait2: "Tekst sam pojawi się tutaj. Możesz zostawić tę stronę otwartą.", over: "Chutba się skończyła. Tekst zostanie tutaj, dopóki ta strona jest otwarta.",
       nonet: "Brak połączenia. Dalszy tekst pojawi się sam.", limit: "Dzienny limit bezpłatnej usługi został wykorzystany. Dziś nie będzie już tłumaczenia.", sound: "Dźwięk jest teraz niewyraźny. Tłumaczenie ruszy dalej, gdy się poprawi.",
       jump: "Wróć do tekstu na żywo", ai: "Tłumaczy AI. Może popełniać błędy.", aiVerse: "Koran · tłumaczenie AI, niesprawdzone", quran: "Koran",
       tv1: "Czytaj chutbę w swoim języku", tv2: "Zeskanuj kod telefonem. Tłumaczenie zacznie się samo.", scan: "W Twoim języku na telefonie",
-      pTitle: "Połącz telefon", pText: "Wpisz ten kod w telefonie, który tłumaczy chutbę. W aplikacji: *Ustawienia*, *Telewizor w meczecie*.", pOk: "Telefon jest połączony.", pSpare: "Najlepiej od razu połącz telefon zapasowy, na wypadek gdyby tego kiedyś zabrakło. Dla niego jest nowy kod.", pLeft: "Kod jest ważny jeszcze # min.", pNone: "Nie połączono jeszcze telefonu", pOne: "Połączono 1 telefon", pMany: "Połączone telefony: #", pDone: "Gotowe", pBack: "Wróć", pClear: "Odłącz wszystkie telefony", pSure: "Na pewno odłączyć wszystkie?" },
+      pTitle: "Połącz telefon", pText: "Wpisz ten kod w telefonie, który tłumaczy chutbę. W aplikacji: *Ustawienia*, *Telewizor w meczecie*.", pOk: "Telefon jest połączony.", pSpare: "Najlepiej od razu połącz telefon zapasowy, na wypadek gdyby tego kiedyś zabrakło. Dla niego jest nowy kod.", pLeft: "Kod jest ważny jeszcze # min.", pNone: "Nie połączono jeszcze telefonu", pOne: "Połączono 1 telefon", pMany: "Połączone telefony: #", pDone: "Gotowe", pBack: "Wróć", pClear: "Odłącz wszystkie telefony", pOther: "Tłumaczy tu telefon, który nie jest połączony z tym telewizorem. Jeśli go znasz, połącz go tutaj.", pSure: "Na pewno odłączyć wszystkie?" },
     ar: { sources: "المصادر", removed: "أُزيلت هذه الخطبة.", stopped: "الترجمة متوقفة حاليًا.", report: "الإبلاغ عن الخطبة", rTitle: "ما المشكلة؟", rwrong: "الترجمة خاطئة", rabuse: "ليست خطبة أو فيها إساءة", rconsent: "المسجد غير موافق", rother: "شيء آخر", rNote: "رسالة (اختيارية)", rWhat: "تُرسل معها آخر الجمل. يُرجى عدم كتابة أسماء. نحذف البلاغ بعد 30 يومًا.", rSend: "إرسال البلاغ", rCancel: "إلغاء", rClose: "إغلاق", rThanks: "شكرًا لك. سننظر في الأمر.", rFail: "لم ينجح ذلك. يُرجى المحاولة مرة أخرى.",
       language: "اللغة", privacy: "الخصوصية", imprint: "بيانات الناشر", connecting: "جارٍ الاتصال…", waiting: "في انتظار الخطبة", live: "مباشر", paused: "متوقفة مؤقتًا", ended: "انتهت الخطبة", offline: "لا يوجد اتصال",
       soon: "الخطبة جارية، وسيظهر أول نص بعد قليل.", wait1: "لم تبدأ الخطبة بعد.", wait2: "سيظهر النص هنا تلقائيًا، ويمكنك ترك الصفحة مفتوحة.", over: "انتهت الخطبة. يبقى النص هنا ما دامت هذه الصفحة مفتوحة.",
       nonet: "لا يوجد اتصال. سيتابع النص تلقائيًا.", limit: "بلغت الخدمة المجانية حدّها اليومي. لن تُترجم خطب أخرى اليوم.", sound: "الصوت غير واضح الآن. ستستأنف الترجمة عندما يتحسّن.",
       jump: "العودة إلى النص المباشر", ai: "ترجمة بالذكاء الاصطناعي، وقد تحتوي على أخطاء.", aiVerse: "القرآن · ترجمة بالذكاء الاصطناعي غير مدققة", quran: "القرآن",
       tv1: "اقرأ الخطبة بلغتك", tv2: "امسح الرمز بهاتفك، وستبدأ الترجمة تلقائيًا.", scan: "بلغتك على هاتفك",
-      pTitle: "ربط هاتف", pText: "أدخل هذا الرمز في الهاتف الذي يترجم الخطبة. في التطبيق: *الإعدادات*، *شاشة في المسجد*.", pOk: "تم ربط الهاتف.", pSpare: "يُفضّل ربط هاتف احتياطي الآن، تحسّبًا لغياب هذا الهاتف يومًا ما. وله رمز جديد.", pLeft: "الرمز صالح لمدة # د.", pNone: "لم يُربط أي هاتف بعد", pOne: "هاتف واحد مرتبط", pMany: "الهواتف المرتبطة: #", pDone: "تم", pBack: "رجوع", pClear: "فصل كل الهواتف", pSure: "هل تريد فصل الكل فعلًا؟" }
+      pTitle: "ربط هاتف", pText: "أدخل هذا الرمز في الهاتف الذي يترجم الخطبة. في التطبيق: *الإعدادات*، *شاشة في المسجد*.", pOk: "تم ربط الهاتف.", pSpare: "يُفضّل ربط هاتف احتياطي الآن، تحسّبًا لغياب هذا الهاتف يومًا ما. وله رمز جديد.", pLeft: "الرمز صالح لمدة # د.", pNone: "لم يُربط أي هاتف بعد", pOne: "هاتف واحد مرتبط", pMany: "الهواتف المرتبطة: #", pDone: "تم", pBack: "رجوع", pClear: "فصل كل الهواتف", pOther: "يترجم هنا هاتف غير مرتبط بهذه الشاشة. إذا كنت تعرفه فاربطه من هنا.", pSure: "هل تريد فصل الكل فعلًا؟" }
   };
 
   function $(id) { return document.getElementById(id); }
@@ -238,7 +238,7 @@
     document.body.className = (TV ? "tv " : "") + s + (segs.length && !pairing ? " text" : " blank") + (pairing ? " pairing" : "") + (pair && pair.on ? " paired" : "");
     var up = document.querySelectorAll("[data-w]"), i;
     for (i = 0; i < up.length; i++) { var k = up[i].getAttribute("data-w"); up[i].textContent = w(k === "wait1" && live ? "soon" : k); if (up[i].href) up[i].href = up[i].href.replace(/lang=.*/, "lang=" + (lang === "de" ? "de" : "en")); up[i].dir = WORDS[lang] && RTL[lang] ? "rtl" : "ltr"; }
-    var n = removed ? "removed" : stopped ? "stopped" : limit ? "limit" : lost ? "nonet" : badSound && live ? "sound" : s === "ended" && !TV ? "over" : "";
+    var n = removed ? "removed" : stopped ? "stopped" : limit ? "limit" : lost ? "nonet" : badSound && live ? "sound" : other && !live ? "pOther" : s === "ended" && !TV ? "over" : "";
     if (pairing) n = "";
     notice.hidden = !n;
     if (notice.textContent !== (n ? w(n) : "")) notice.textContent = n ? w(n) : "";
@@ -340,7 +340,7 @@
   // A paired screen has an address of its own and shows only what its phones
   // translate. The key that opens this page of the TV stays in its browser.
 
-  var pairing = false, phones = 0, fresh = false, sure = false, digits = "", until = 0, failed = false;
+  var pairing = false, closes = 0, other = false, asking = false, phones = 0, fresh = false, sure = false, digits = "", until = 0, failed = false;
   var pair = null, HOME = CFG.code, CODE = CFG.code, PAIR_KEY = "kl-pair";
   if (TV && CODE) {
     try { pair = JSON.parse(store(PAIR_KEY) || "null"); } catch (e) { pair = null; }
@@ -350,7 +350,7 @@
   /** The TV follows its own phones from now on, or whatever runs here. */
   function follows(on) {
     pair.on = on; store(PAIR_KEY, JSON.stringify(on ? pair : null));
-    CODE = on ? pair.id : HOME;
+    CODE = on ? pair.id : HOME; other = false;
     if (!on) pair = null;
     // Also when the browser forgets its storage, the TV opens this address.
     try { history.replaceState(null, "", "/tv/" + CODE + location.search); } catch (e) { /* stays */ }
@@ -359,7 +359,8 @@
   function ask(what, done) {
     var r = new XMLHttpRequest();
     r.open("POST", "/v1/tv/" + what); r.setRequestHeader("content-type", "application/json"); r.setRequestHeader("x-device-id", device);
-    r.onload = r.onerror = function () { var a = null; try { a = JSON.parse(r.responseText); } catch (e) { /* no answer */ } done(r.status === 200 ? a : null, r.status); };
+    r.timeout = 15000;
+    r.onload = r.onerror = r.ontimeout = function () { var a = null; try { a = JSON.parse(r.responseText); } catch (e) { /* no answer */ } done(r.status === 200 ? a : null, r.status); };
     r.send(JSON.stringify({ code: CODE, id: pair ? pair.id : "", key: pair ? pair.key : "" }));
   }
   function newCode() {
@@ -367,15 +368,22 @@
     ask("code", function (a) {
       if (!a) { failed = true; status(); return; }
       if (a.key) { pair = { id: a.id, key: a.key, at: a.at, on: false }; HOME = a.at; store(PAIR_KEY, JSON.stringify(pair)); }
-      phones = a.phones; digits = a.digits; until = Date.now() + a.leftMs;
+      phones = a.phones; digits = a.digits; until = closes = Date.now() + a.leftMs;
       if (!pairing) done();   // closed meanwhile
       status();
     });
   }
-  function openPairing() { pairing = true; fresh = false; sure = false; phones = 0; newCode(); $("pdone").focus(); }
+  function openPairing() { pairing = true; closes = Date.now() + 600000; fresh = false; sure = false; phones = 0; newCode(); $("pdone").focus(); }
   function closePairing() { pairing = false; digits = ""; done(); render(); $("pairbtn").focus(); }
   /** The code stops working. A phone may have used it in the last moment. */
-  function done() { if (pair) ask("done", function (a) { if (a && a.phones && pair && !pair.on) follows(true); }); }
+  function done() {
+    if (!pair) return;
+    asking = true;   // no answer: asked again below, or the phone is paired and the TV does not know
+    ask("done", function (a, code) {
+      if (a || code === 404) asking = false;
+      if (a && a.phones && pair && !pair.on) follows(true);
+    });
+  }
   function words(e, text) {   // *bold*
     if (e.getAttribute("data-t") === text) return;
     e.setAttribute("data-t", text); e.textContent = "";
@@ -403,10 +411,12 @@
       });
     };
     document.addEventListener("keydown", function (e) { if (pairing && e.key === "Escape") closePairing(); });
+    var tried = 0;
     setInterval(function () {
-      if (!pairing || !digits) return;
+      if (!pairing) { if (asking && Date.now() - tried > 20000) { tried = Date.now(); done(); } return; }
       // Nobody needs the code any more: it does not stay on the wall.
-      if (Date.now() > until) { closePairing(); return; }
+      if (Date.now() > closes) { closePairing(); return; }
+      if (!digits) return;
       ask("state", function (a) {
         if (!a || !pairing || !digits) return;
         if (!a.open) {   // a phone has used the code
@@ -430,6 +440,7 @@
       if (r.status !== 200 || here !== CODE || live) return;
       // The server knows nothing of this pairing any more.
       if (pair && pair.on && a.code === null) { follows(false); return; }
+      if (other !== !!a.other) { other = !!a.other; status(); }
       if (!a.session) return;
       if (a.session !== sid ? (a.live || (!sid && !TV)) : (a.live && !ws)) { drop(); clear(); forgotten = false; sid = a.session; since = Date.now(); render(); connect(); }
     };

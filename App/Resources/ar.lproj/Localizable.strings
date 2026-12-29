@@ -272,6 +272,6 @@
 "Tap “Pair a phone” on the TV and enter the code here. After that it shows only text from paired phones." = "اختر «ربط هاتف» على الشاشة وأدخل الرمز هنا. بعد ذلك لن تعرض إلا نص الهواتف المرتبطة.";
 "Code from the TV" = "الرمز الظاهر على الشاشة";
 "Pair" = "ربط";
-"Done. The TV now shows the text of this phone." = "تم. تعرض الشاشة الآن نص هذا الهاتف.";
+"Done. The TV shows the text as soon as this phone translates." = "تم. ستعرض الشاشة النص بمجرد أن يبدأ هذا الهاتف بالترجمة.";
 "This code is wrong or too old. Check the TV and try again." = "الرمز خاطئ أو انتهت صلاحيته. انظر إلى الشاشة وحاول مرة أخرى.";
 "Too many attempts. Please try again later." = "محاولات كثيرة. يُرجى المحاولة لاحقًا.";

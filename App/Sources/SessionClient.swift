@@ -155,10 +155,11 @@ enum Directory {
         return try JSONDecoder().decode(Answer.self, from: data).code
     }
 
-    enum PairResult { case paired, wrongCode, tooMany }
+    enum PairResult { case paired(shown: Bool), wrongCode, tooMany }
 
     /// Pairs this phone with the TV that shows this code (backend/src/pairing.ts).
-    static func pair(_ config: ServerConfig, code: String) async throws -> PairResult {
+    /// `session`: the khutbah this phone records right now; the TV takes it over.
+    static func pair(_ config: ServerConfig, code: String, session: String?) async throws -> PairResult {
         guard let url = config.baseURL?.appendingPathComponent("v1/tv/pair") else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -166,10 +167,13 @@ enum Directory {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["code": code])
-        let (_, resp) = try await URLSession.shared.data(for: req)
+        req.httpBody = try JSONSerialization.data(withJSONObject: session.map { ["code": code, "session": $0] } ?? ["code": code])
+        let (data, resp) = try await URLSession.shared.data(for: req)
         switch (resp as? HTTPURLResponse)?.statusCode {
-        case 200: PairedTV.isPaired = true; return .paired
+        case 200:
+            PairedTV.isPaired = true
+            struct Answer: Decodable { let taken: Bool? }
+            return .paired(shown: (try? JSONDecoder().decode(Answer.self, from: data))?.taken == true)
         case 404: return .wrongCode
         case 409, 429: return .tooMany
         default: throw URLError(.badServerResponse)

@@ -281,7 +281,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     // The fixed TV address of the mosque where this phone is (set up any day).
     if (url.pathname === "/v1/screen" && request.method === "POST" && directory) {
       if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "screen:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
-      return directory.fetch("https://directory/screen", { method: "POST", headers: { "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "" }, body: await request.text() });
+      return directory.fetch("https://directory/screen", { method: "POST", headers: { "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "", "x-device-id": request.headers.get("x-device-id") ?? "" }, body: await request.text() });
     }
 
     // A phone is paired with the TV, so that nobody else can write on it.

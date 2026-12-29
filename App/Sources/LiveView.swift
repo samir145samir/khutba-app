@@ -918,6 +918,7 @@ extension LiveSession.Problem {
 /// Pairs this phone with the TV: the code there is typed in once, and then the
 /// TV shows only text from paired phones.
 private struct PairTVSection: View {
+    @EnvironmentObject private var session: LiveSession
     @State private var code = ""
     @State private var paired = PairedTV.isPaired
     @State private var message: LocalizedStringKey?
@@ -977,11 +978,11 @@ private struct PairTVSection: View {
         message = nil
         Task {
             do {
-                switch try await Directory.pair(ServerConfig.current(), code: digits) {
+                switch try await session.pairWithTV(code: digits) {
                 case .paired:
                     paired = true
                     code = ""
-                    message = "Done. The TV now shows the text of this phone."
+                    message = "Done. The TV shows the text as soon as this phone translates."
                 case .wrongCode: message = "This code is wrong or too old. Check the TV and try again."
                 case .tooMany: message = "Too many attempts. Please try again later."
                 }
@@ -1031,9 +1032,11 @@ struct TVLinkSheet: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Text("As soon as someone in the mosque taps Translate, the text appears on the TV by itself.")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Theme.secondary)
+                if !PairedTV.isPaired {   // otherwise only text from paired phones
+                    Text("As soon as someone in the mosque taps Translate, the text appears on the TV by itself.")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Theme.secondary)
+                }
                 Text("Everyone can scan the code there and read along in their own language.")
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Theme.secondary)

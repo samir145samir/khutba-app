@@ -90,7 +90,7 @@ body.tv.blank .wait{display:flex;align-items:center;flex:1 1 0;min-height:0;padd
 /* Pairing a phone: the code large enough for the whole room. */
 #pairbtn,.pair button{font:inherit;font-weight:600;background:none;border:.25vh solid transparent;border-radius:5vh;cursor:pointer}
 #pairbtn{font-size:2.2vh;color:var(--quiet);padding:.6vh 1.2vw;margin-right:1vw}
-.pair,.pairing #pairbtn,body.tv.paired:not(.blank) #pairbtn{display:none}
+.pair,.pairing #pairbtn,body.tv.paired.live:not(.blank) #pairbtn{display:none}
 body.tv.pairing .wait{display:none}
 body.tv.pairing .pair{display:flex;flex-direction:column;justify-content:center;flex:1 1 0;min-height:0;padding:0 8vw 6vh}
 .pairing footer{visibility:hidden}

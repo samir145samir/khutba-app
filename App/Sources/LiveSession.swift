@@ -268,6 +268,7 @@ final class LiveSession: ObservableObject {
             if overtaken() { return true }
             locationDenied = e == .denied
             // No position indoors: the place found a while ago is the best guess.
+            if create, PairedTV.isPaired, client != nil, await recordOwn() { return true }
             if create, let client, Date().timeIntervalSince(locatedAt) < 3 * 60 * 60 {
                 placed = true
                 client.setCanHost(true)
@@ -414,20 +415,10 @@ final class LiveSession: ObservableObject {
             if let client { client.setCanHost(true) } else { connect(to: fixed) }
             return
         }
-        // A paired phone records in a khutbah of its own: the TV shows only that.
+        // A paired phone records in a khutbah of its own: the TV shows only
+        // that. Its own position decides where, not the khutbah it reads.
         let paired = PairedTV.isPaired && client != nil
-        if paired, let sessionID {
-            search += 1
-            let mine = search
-            let own = try? await Directory.own(ServerConfig.current(), near: sessionID).session
-            guard mine == search, wantsToHost else { return }
-            if let own {
-                placed = true
-                if own == self.sessionID, let client { client.setCanHost(true) } else { connect(to: own) }
-                if !joinedByCode { nameRecordingPlace() }
-                return
-            }
-        }
+        if paired, joinedByCode || !LocationGate.shared.allowed, await recordOwn() { return }
         // Just opened: this is the place. Otherwise look where the phone is now.
         if !paired, let client, joinedByCode || Date().timeIntervalSince(locatedAt) < 3 * 60 {
             placed = true
@@ -437,6 +428,29 @@ final class LiveSession: ObservableObject {
         }
         lookTask?.cancel()
         if !(await look(create: true)) && wantsToHost { keepLooking() }
+    }
+
+    /// Without a position: the khutbah for the TV at the place of the one that
+    /// is open. False: the server did not answer or knows no such place.
+    private func recordOwn() async -> Bool {
+        guard let sessionID else { return false }
+        search += 1
+        let mine = search
+        let own = try? await Directory.own(ServerConfig.current(), near: sessionID).session
+        guard mine == search, wantsToHost else { return true }
+        guard let own else { return false }
+        placed = true
+        if own == self.sessionID, let client { client.setCanHost(true) } else { connect(to: own) }
+        return true
+    }
+
+    /// The code from the TV was typed in. If this phone records already, the
+    /// TV shows that khutbah, or this phone changes to one of its own.
+    func pairWithTV(code: String) async throws -> Directory.PairResult {
+        let recording = wantsToHost && !isDemo
+        let result = try await Directory.pair(ServerConfig.current(), code: code, session: recording ? sessionID : nil)
+        if case .paired(shown: false) = result, recording, wantsToHost { _ = await recordOwn() }
+        return result
     }
 
     /// The khutbah from before (first Friday prayer) is not the one that

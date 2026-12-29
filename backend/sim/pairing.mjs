@@ -16,7 +16,7 @@ http.createServer(async (q, s) => {
   s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ segments: [{ arabic: user.pending, english: "A sentence.", isQuran: false }], remainder: "" }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
 }).listen(AI, "127.0.0.1");
 const dir = mkdtempSync(join(tmpdir(), "khutba-pairing-")), file = join(dir, "vars");
-writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, HOST_GRACE_MS: "500", IP_SESSIONS_PER_HOUR: "100" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, HOST_GRACE_MS: "500", EXPIRE_MS: "20000", IP_SESSIONS_PER_HOUR: process.env.KEEP ? "100" : "12" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
 const server = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--inspector-port", "9339", "--ip", "127.0.0.1", "--env-file", file, "--persist-to", dir, "--log-level", "error"],
   { cwd: join(fileURLToPath(import.meta.url), "../.."), stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 for (let i = 0; i < 90; i++) { try { if ((await fetch(`${BASE}/health`)).ok) break; } catch { /* not yet */ } await sleep(700); }
@@ -84,6 +84,41 @@ try {
   // In another mosque it is a phone like any other.
   const far = (await locate(imam, { lat: 41 })).session, f = await joins(far, thief);
   check(far !== mine && f.role() === "host" && (await code(tv.id)).session === mine, "the TV shows a khutbah from another mosque");
+
+  // Pairing in the middle of the khutbah: the TV takes it over, nobody loses the text.
+  const screenAt = async (lat) => { const c = (await post("/v1/screen", { lat, lon: 10 }, other)).code; return { home: c, ...(await post("/v1/tv/code", { code: c })) }; };
+  const pairs = async (tv, id, session) => { const c = await post("/v1/tv/code", { id: tv.id, key: tv.key }); return post("/v1/tv/pair", { code: c.digits, session }, id); };
+  const tv2 = await screenAt(42), run2 = (await locate(phone("a"), { lat: 42 })).session, a = await joins(run2, phone("a")), b = await joins(run2, phone("b")), watch = await joins(run2, phone("w"));
+  await a.say(); check(b.role() === "reader", "two phones record");
+  check((await code(tv2.id)).code === null && (await pairs(tv2, phone("a"), run2)).taken === true, "the TV does not take over the running khutbah");
+  check((await code(tv2.id)).session === run2 && (await a.say()) === 200, "pairing in the middle leaves the TV empty");
+  a.ws.close(); await sleep(1500); check(b.role() === "reader" && watch.role() === "reader", "a stranger who was there takes over after the pairing");
+  check((await pairs(tv2, phone("b"), run2)).taken === true && b.role() === "host" && (await b.say()) === 200, "a phone paired in the emergency does not go on");
+  check((await post("/v1/screen", { lat: 42, lon: 10 }, phone("a"))).code === tv2.id && (await post("/v1/screen", { lat: 42, lon: 10 }, other)).code === tv2.home, "a paired phone hands out the open address");
+  // Others have written there too: the TV must not show that.
+  const tv3 = await screenAt(43), run3 = (await locate(thief, { lat: 43 })).session, x = await joins(run3, thief), y = await joins(run3, phone("y"));
+  await x.say(); x.ws.close(); await sleep(1500); await y.say();
+  check((await pairs(tv3, phone("y"), run3)).taken === false && (await code(tv3.id)).session === null, "the TV takes over the text of a stranger");
+  check((await code(tv3.id)).other === true, "the TV does not say that somebody else translates");
+  // Readers by location stay with the khutbah that was first.
+  const own3 = (await post("/v1/locate", { session: run3, create: true, stats: false }, phone("y"))).session, z = await joins(own3, phone("y")); await z.say();
+  const near = (await post("/v1/locate", { cell: [43, 10] })).near.map((k) => k.session);
+  check(own3 !== run3 && (near.length === 1) === ((await code(tv3.home)).session === near[0]), `readers see ${near.length} khutbahs`);
+  check((await code(tv3.id)).session === own3, "the TV does not show its own phone");
+
+  // Strangers on the Wi-Fi use up what one connection may open: not for paired phones.
+  let refused = 0; for (let i = 0; i < 20; i++) if ((await locate(phone("z") + i, { lat: -50 + i })).status === 429) refused++;
+  check(refused > 0, "one connection opens any number of khutbahs");
+  const tv4 = await screenAt(44); await pairs(tv4, imam);
+  const run4 = (await locate(imam, { lat: 44 })).session; check(!!run4, "strangers on the Wi-Fi keep the paired phone from starting");
+
+  // Long after the end: whoever is still connected cannot take the khutbah.
+  const m4 = await joins(run4, imam), late = await joins(run4, thief, false); await m4.say(); m4.ws.close();
+  for (let i = 0; i < 30 && !late.has("reset"); i++) { late.ws.send('{"type":"heartbeat","level":1}'); await sleep(1000); }
+  check(late.has("reset"), "the khutbah is not forgotten");
+  late.ws.send('{"type":"canHost","value":true}'); await sleep(500);
+  check(late.role() !== "host" && (await late.say()) === 409, "a stranger records in the forgotten khutbah of the TV");
+  const m5 = await joins((await locate(imam, { lat: 44 })).session, imam); check(m5.role() === "host" && (await m5.say()) === 200, "the paired phone cannot begin again");
 
   // The page.
   const page = await fetch(`${BASE}/tv/${tv.id}`); check(page.status === 200 && (await page.text()).includes(`"code":"${tv.id}"`), "the paired TV has no page of its own");
