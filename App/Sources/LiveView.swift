@@ -96,7 +96,7 @@ struct LiveView: View {
         .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
             UIApplication.shared.isIdleTimerDisabled = showTranscript
-            place.set(scrolledBack: false)
+            place.scrolled(back: false)
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { Router.shared.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false }
@@ -531,18 +531,12 @@ struct LiveView: View {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                }
-                // Measured, not asked with onAppear: a lazy list also makes its
-                // last line appear for a moment while somebody scrolls back.
-                .onGeometryChange(for: Bool.self) { list in
-                    guard let seen = list.bounds(of: .scrollView) else { return true }
-                    return seen.maxY > list.size.height - 24
-                } action: { atEnd in
-                    place.set(atEnd: atEnd, scrolledBack: atEnd ? false : nil)
+                        .onAppear { place.end(visible: true) }
+                        .onDisappear { place.end(visible: false) }
                 }
             }
             .simultaneousGesture(DragGesture().onChanged { g in
-                if g.translation.height > 24 { place.set(scrolledBack: true) }
+                if g.translation.height > 24 { place.scrolled(back: true) }
             })
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
             .onChange(of: session.items.count) {
@@ -555,7 +549,7 @@ struct LiveView: View {
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
                 BackToLiveText(place: place) {
-                    place.set(scrolledBack: false)
+                    place.scrolled(back: false)
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     // Lines that were not drawn yet have a guessed height: with
                     // large text the way can end one line too early.
@@ -665,28 +659,55 @@ final class RowHeights {
     var screen: CGFloat = 0
 }
 
-/// Whether the end of the text is on the screen. Only the button below watches
-/// it: when the whole list was drawn anew each time its end came or went, the
-/// end came and went without a pause while scrolling back, and the app froze
-/// (iOS 26.5, large text).
+/// Whether the end of the text is on the screen, and whether the way back is
+/// offered. On iOS 26.5 a lazy list with large text lets its last line come and
+/// go many times while somebody scrolls back. Drawing anything because of that
+/// lays out the list again, the line comes and goes again, and the app hangs.
+/// So nothing is drawn at once: only when the line has been quiet for a moment.
 final class ReadingPlace: ObservableObject {
-    @Published private(set) var atEnd = true
-    @Published private(set) var scrolledBack = false
+    @Published private(set) var offersWayBack = false
+    private(set) var atEnd = true
+    private(set) var scrolledBack = false
+    private var changes = 0
+    private var waiting = false
 
-    func set(atEnd end: Bool? = nil, scrolledBack back: Bool? = nil) {
-        if let end, end != atEnd { atEnd = end }
-        if let back, back != scrolledBack { scrolledBack = back }
+    func end(visible: Bool) {
+        guard visible != atEnd else { return }
+        atEnd = visible
+        changes += 1
+        settle(rounds: 10)
+    }
+
+    func scrolled(back: Bool) {
+        if !back && offersWayBack { offersWayBack = false }
+        guard back != scrolledBack else { return }
+        scrolledBack = back
+        changes += 1
+        settle(rounds: 10)
+    }
+
+    private func settle(rounds: Int) {
+        guard !waiting else { return }
+        waiting = true
+        let before = changes
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self else { return }
+            self.waiting = false
+            guard self.changes == before || rounds == 0 else { return self.settle(rounds: rounds - 1) }
+            if self.atEnd { self.scrolledBack = false }
+            let offers = self.scrolledBack && !self.atEnd
+            if offers != self.offersWayBack { self.offersWayBack = offers }
+        }
     }
 }
 
 private struct BackToLiveText: View {
     @ObservedObject var place: ReadingPlace
     let action: () -> Void
-    private var shown: Bool { place.scrolledBack && !place.atEnd }
 
     var body: some View {
         ZStack {
-            if shown {
+            if place.offersWayBack {
                 Button(action: action) {
                     Text("Back to the live text")
                         .font(.subheadline.weight(.semibold))
@@ -700,7 +721,7 @@ private struct BackToLiveText: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: shown)
+        .animation(.easeOut(duration: 0.2), value: place.offersWayBack)
     }
 }
 

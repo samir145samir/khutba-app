@@ -63,6 +63,10 @@ jobs:
           xcodebuild test-without-building -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
             -only-testing:KhutbaLiveUITests/EndTests -destination "id=$UDID" \
             -derivedDataPath build/tv -resultBundlePath end.xcresult | grep -vE "^    |^$" | tail -60
+          # The live text once froze in one run and not in the next.
+          xcodebuild test-without-building -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
+            -only-testing:KhutbaLiveUITests/EndTests/testBackToTheLiveText -test-iterations 6 -destination "id=$UDID" \
+            -derivedDataPath build/tv | grep -E "error:|Test Case.*(passed|failed)|TEST"
       - name: Pictures of the pages
         if: ${{ !cancelled() }}
         run: xcrun xcresulttool export attachments --path end.xcresult --output-path tv-pictures/end || true
