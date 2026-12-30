@@ -31,8 +31,8 @@ struct LiveView: View {
     @AppStorage("statsEnabled") private var statsEnabled = false
     @State private var askStats = false
     /// The text follows the imam until the person scrolls back.
-    /// Not observed here: see ReadingPlace.
-    @State private var place = ReadingPlace()
+    @State private var atEnd = true
+    @State private var scrolledBack = false
     @State private var heights = RowHeights()
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -96,7 +96,7 @@ struct LiveView: View {
         .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
             UIApplication.shared.isIdleTimerDisabled = showTranscript
-            place.scrolled(back: false)
+            scrolledBack = false
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { Router.shared.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false }
@@ -531,34 +531,41 @@ struct LiveView: View {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                        .onAppear { place.end(visible: true) }
-                        .onDisappear { place.end(visible: false) }
+                        .onAppear { atEnd = true; scrolledBack = false }
+                        .onDisappear { atEnd = false }
                 }
             }
             .simultaneousGesture(DragGesture().onChanged { g in
-                if g.translation.height > 24 { place.scrolled(back: true) }
+                if g.translation.height > 24 { scrolledBack = true }
             })
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
             .onChange(of: session.items.count) {
-                if !place.scrolledBack || place.atEnd { showNewest(proxy) }
+                if !scrolledBack || atEnd { showNewest(proxy) }
             }
             // The grey line grows: whoever is at the end sees its newest words.
             .onChange(of: session.pendingArabic) {
-                if place.atEnd && !place.scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
+                if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                BackToLiveText(place: place) {
-                    place.scrolled(back: false)
-                    withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
-                    // Lines that were not drawn yet have a guessed height: with
-                    // large text the way can end one line too early.
-                    Task {
-                        try? await Task.sleep(for: .seconds(0.5))
-                        if !place.scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
+                if scrolledBack && !atEnd {
+                    Button {
+                        scrolledBack = false
+                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                    } label: {
+                        Text("Back to the live text")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 44)
+                            .glassCapsule()
                     }
+                    .buttonStyle(PressScale())
+                    .padding(.bottom, 14)
+                    .transition(.opacity)
                 }
             }
+            .animation(.easeOut(duration: 0.2), value: scrolledBack && !atEnd)
         }
     }
 
@@ -657,72 +664,6 @@ struct TranscriptRow: Identifiable {
 final class RowHeights {
     var of: [String: CGFloat] = [:]
     var screen: CGFloat = 0
-}
-
-/// Whether the end of the text is on the screen, and whether the way back is
-/// offered. On iOS 26.5 a lazy list with large text lets its last line come and
-/// go many times while somebody scrolls back. Drawing anything because of that
-/// lays out the list again, the line comes and goes again, and the app hangs.
-/// So nothing is drawn at once: only when the line has been quiet for a moment.
-final class ReadingPlace: ObservableObject {
-    @Published private(set) var offersWayBack = false
-    private(set) var atEnd = true
-    private(set) var scrolledBack = false
-    private var changes = 0
-    private var waiting = false
-
-    func end(visible: Bool) {
-        guard visible != atEnd else { return }
-        atEnd = visible
-        changes += 1
-        settle(rounds: 10)
-    }
-
-    func scrolled(back: Bool) {
-        if !back && offersWayBack { offersWayBack = false }
-        guard back != scrolledBack else { return }
-        scrolledBack = back
-        changes += 1
-        settle(rounds: 10)
-    }
-
-    private func settle(rounds: Int) {
-        guard !waiting else { return }
-        waiting = true
-        let before = changes
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard let self else { return }
-            self.waiting = false
-            guard self.changes == before || rounds == 0 else { return self.settle(rounds: rounds - 1) }
-            if self.atEnd { self.scrolledBack = false }
-            let offers = self.scrolledBack && !self.atEnd
-            if offers != self.offersWayBack { self.offersWayBack = offers }
-        }
-    }
-}
-
-private struct BackToLiveText: View {
-    @ObservedObject var place: ReadingPlace
-    let action: () -> Void
-
-    var body: some View {
-        ZStack {
-            if place.offersWayBack {
-                Button(action: action) {
-                    Text("Back to the live text")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.text)
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 44)
-                        .glassCapsule()
-                }
-                .buttonStyle(PressScale())
-                .padding(.bottom, 14)
-                .transition(.opacity)
-            }
-        }
-        .animation(.easeOut(duration: 0.2), value: place.offersWayBack)
-    }
 }
 
 /// One line of the khutbah: original above, translation below. A line at the
