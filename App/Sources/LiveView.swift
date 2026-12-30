@@ -31,8 +31,8 @@ struct LiveView: View {
     @AppStorage("statsEnabled") private var statsEnabled = false
     @State private var askStats = false
     /// The text follows the imam until the person scrolls back.
-    @State private var atEnd = true
-    @State private var scrolledBack = false
+    /// Not observed here: see ReadingPlace.
+    @State private var place = ReadingPlace()
     @State private var heights = RowHeights()
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -96,7 +96,7 @@ struct LiveView: View {
         .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
             UIApplication.shared.isIdleTimerDisabled = showTranscript
-            scrolledBack = false
+            place.set(scrolledBack: false)
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { Router.shared.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false }
@@ -531,47 +531,34 @@ struct LiveView: View {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                        .onAppear { atEnd = true; scrolledBack = false }
-                        .onDisappear { atEnd = false }
+                        .onAppear { place.set(atEnd: true, scrolledBack: false) }
+                        .onDisappear { place.set(atEnd: false) }
                 }
             }
             .simultaneousGesture(DragGesture().onChanged { g in
-                if g.translation.height > 24 { scrolledBack = true }
+                if g.translation.height > 24 { place.set(scrolledBack: true) }
             })
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
             .onChange(of: session.items.count) {
-                if !scrolledBack || atEnd { showNewest(proxy) }
+                if !place.scrolledBack || place.atEnd { showNewest(proxy) }
             }
             // The grey line grows: whoever is at the end sees its newest words.
             .onChange(of: session.pendingArabic) {
-                if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
+                if place.atEnd && !place.scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                if scrolledBack && !atEnd {
-                    Button {
-                        scrolledBack = false
-                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
-                        // Lines that were not drawn yet have a guessed height: with
-                        // large text the way can end one line too early.
-                        Task {
-                            try? await Task.sleep(for: .seconds(0.5))
-                            if !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
-                        }
-                    } label: {
-                        Text("Back to the live text")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.text)
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
-                            .glassCapsule()
+                BackToLiveText(place: place) {
+                    place.set(scrolledBack: false)
+                    withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                    // Lines that were not drawn yet have a guessed height: with
+                    // large text the way can end one line too early.
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.5))
+                        if !place.scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
                     }
-                    .buttonStyle(PressScale())
-                    .padding(.bottom, 14)
-                    .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: scrolledBack && !atEnd)
         }
     }
 
@@ -670,6 +657,45 @@ struct TranscriptRow: Identifiable {
 final class RowHeights {
     var of: [String: CGFloat] = [:]
     var screen: CGFloat = 0
+}
+
+/// Whether the end of the text is on the screen. Only the button below watches
+/// it: when the whole list was drawn anew each time its end came or went, the
+/// end came and went without a pause while scrolling back, and the app froze
+/// (iOS 26.5, large text).
+final class ReadingPlace: ObservableObject {
+    @Published private(set) var atEnd = true
+    @Published private(set) var scrolledBack = false
+
+    func set(atEnd end: Bool? = nil, scrolledBack back: Bool? = nil) {
+        if let end, end != atEnd { atEnd = end }
+        if let back, back != scrolledBack { scrolledBack = back }
+    }
+}
+
+private struct BackToLiveText: View {
+    @ObservedObject var place: ReadingPlace
+    let action: () -> Void
+    private var shown: Bool { place.scrolledBack && !place.atEnd }
+
+    var body: some View {
+        ZStack {
+            if shown {
+                Button(action: action) {
+                    Text("Back to the live text")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .glassCapsule()
+                }
+                .buttonStyle(PressScale())
+                .padding(.bottom, 14)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: shown)
+    }
 }
 
 /// One line of the khutbah: original above, translation below. A line at the

@@ -15,7 +15,7 @@ on:
       - "backend/src/pairing.ts"
   workflow_dispatch:
     inputs:
-      runner: { description: GitHub machine (macos-26 is often busy), default: macos-15 }
+      runner: { description: GitHub machine (macos-15 when macos-26 is busy), default: macos-26 }
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +54,15 @@ jobs:
         run: |
           set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          # An app that hangs says where (tv-pictures/hang-*.txt).
+          mkdir -p tv-pictures
+          (n=0; busy=0; while [ $n -lt 4 ]; do sleep 4
+            P=$(pgrep -f 'KhutbaLive.app/KhutbaLive$' | head -1 || true); [ -n "$P" ] || { busy=0; continue; }
+            C=$(ps -o %cpu= -p "$P" | cut -d. -f1 | tr -d ' ' || true)
+            if [ "${C:-0}" -ge 85 ]; then busy=$((busy+1)); else busy=0; fi
+            if [ $busy -ge 4 ]; then n=$((n+1)); busy=0; sample "$P" 2 -file "tv-pictures/hang-$n.txt" > /dev/null 2>&1 || true; fi
+          done) & W=$!
+          trap 'kill $W 2>/dev/null || true' EXIT
           xcodebuild test-without-building -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
             -only-testing:KhutbaLiveUITests/EndTests -destination "id=$UDID" \
             -derivedDataPath build/tv -resultBundlePath end.xcresult | grep -vE "^    |^$" | tail -60
