@@ -552,6 +552,12 @@ struct LiveView: View {
                     Button {
                         scrolledBack = false
                         withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                        // Lines that were not drawn yet have a guessed height: with
+                        // large text the way can end one line too early.
+                        Task {
+                            try? await Task.sleep(for: .seconds(0.5))
+                            if !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
+                        }
                     } label: {
                         Text("Back to the live text")
                             .font(.subheadline.weight(.semibold))
