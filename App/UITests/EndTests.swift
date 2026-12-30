@@ -123,6 +123,8 @@ final class EndTests: XCTestCase {
             XCTAssertTrue(keys.waitForExistence(timeout: 8), "\(name): the keyboard stays closed")
             sleep(2)
             picture("10-\(name)-code")
+            // A simulator that believes in a real keyboard keeps it below the screen.
+            XCTAssertLessThan(keys.frame.minY, app.windows.firstMatch.frame.maxY - 100, "\(name): the keyboard is not on the screen")
             XCTAssertLessThanOrEqual(field.frame.maxY, keys.frame.minY + 1, "\(name): the keyboard covers the field")
             XCTAssertGreaterThan(field.frame.minY, 60, "\(name): the field is above the screen")
             field.typeText("48291")
