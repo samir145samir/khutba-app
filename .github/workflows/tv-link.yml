@@ -49,6 +49,17 @@ jobs:
           xcrun simctl privacy "$UDID" grant location app.khutbalive.ios
           xcrun simctl privacy "$UDID" grant microphone app.khutbalive.ios
           node backend/e2e/tv-test.mjs "$UDID" build/tv backend/public/assets/khutba.mp3
+      - name: The pages of the app (EndTests, same build, same machine)
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          xcodebuild test-without-building -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
+            -only-testing:KhutbaLiveUITests/EndTests -destination "id=$UDID" \
+            -derivedDataPath build/tv -resultBundlePath end.xcresult | grep -vE "^    |^$" | tail -60
+      - name: Pictures of the pages
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool export attachments --path end.xcresult --output-path tv-pictures/end || true
       - name: Publish the pictures (branch tv-link-output)
         if: always()
         run: |
