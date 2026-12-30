@@ -1,0 +1,59 @@
+name: App and TV
+
+# The app in the simulator and the TV page in Chrome, connected for real
+# (backend/e2e/tv-test.mjs).
+on:
+  push:
+    paths:
+      - ".github/workflows/tv-link.yml"
+      - "backend/e2e/tv-test.mjs"
+      - "App/UITests/TVLinkTests.swift"
+      - "App/Sources/LiveView.swift"
+      - "App/Sources/SessionClient.swift"
+      - "backend/public/assets/live.js"
+      - "backend/src/directory.ts"
+      - "backend/src/pairing.ts"
+  workflow_dispatch:
+    inputs:
+      runner: { description: GitHub machine (macos-15 when macos-26 is busy), default: macos-26 }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tv-link-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
+          brew install xcodegen; xcodegen generate
+          xcodebuild build-for-testing -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/tv \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; tail -20 /tmp/build.log; exit 1; }
+          cd backend && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core
+      - name: Connect the app and the TV, then a khutbah
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl location "$UDID" set 52.5208,13.4095
+          xcrun simctl install "$UDID" build/tv/Build/Products/Debug-iphonesimulator/KhutbaLive.app
+          xcrun simctl privacy "$UDID" grant location app.khutbalive.ios
+          xcrun simctl privacy "$UDID" grant microphone app.khutbalive.ios
+          node backend/e2e/tv-test.mjs "$UDID" build/tv backend/public/assets/khutba.mp3
+      - name: Publish the pictures (branch tv-link-output)
+        if: always()
+        run: |
+          mkdir -p tv-pictures && cd tv-pictures && echo "$GITHUB_SHA" > COMMIT
+          git init -q -b tv-link-output
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A; git commit -qm "App and TV of ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" tv-link-output
