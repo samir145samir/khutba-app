@@ -17,6 +17,10 @@ Open Khutbah translates the Friday sermon in a mosque. One phone listens and wri
 
 **Notifications:** asked once after the first start, after a card that says what for. Settings › Notifications switches each off. Both are made by the phone itself, there is no push server: one when the translation on this phone stops during a khutbah (time sensitive, because the app advises Do Not Disturb while it listens), one on Fridays at 11:30.
 
+**Lock screen:** while this phone translates, a Live Activity shows that it is running and for how long. It holds no text of the sermon and ends with the khutbah.
+
+**Updates:** the app asks our server whether a newer version is out and may ask to load it from TestFlight or the App Store. It never does so for the version under review, on Fridays or during a khutbah.
+
 **Reports and misuse (guideline 1.2):** the text comes from whoever speaks into the recording phone, so
 - anyone can report a khutbah: while it runs with "AA" at the top right › Report khutbah, later at the end of the saved text, in the browser below the text. The report reaches us with a notification, with the last sentences.
 - after reporting, the khutbah can be hidden on the own phone.
