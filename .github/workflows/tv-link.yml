@@ -26,9 +26,9 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: &machine ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 40
-    steps:
+    steps: &steps
       - uses: actions/checkout@v4
       - name: Build
         run: |
@@ -77,3 +77,17 @@ jobs:
           git config user.name ci; git config user.email ci@users.noreply.github.com
           git add -A; git commit -qm "App and TV of ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" tv-link-output
+
+  # GitHub gives up after 15 minutes without a free Mac: asks again, twice.
+  again:
+    needs: test
+    if: ${{ always() && needs.test.result == 'cancelled' }}
+    runs-on: *machine
+    timeout-minutes: 40
+    steps: *steps
+  once-more:
+    needs: again
+    if: ${{ always() && needs.again.result == 'cancelled' }}
+    runs-on: *machine
+    timeout-minutes: 40
+    steps: *steps
