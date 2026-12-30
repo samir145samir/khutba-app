@@ -28,7 +28,11 @@ jobs:
   test:
     runs-on: &machine ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 40
+    outputs: &ran
+      ran: ${{ steps.ran.outputs.ran }}
     steps: &steps
+      - id: ran
+        run: echo ran=yes >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - name: Build
         run: |
@@ -84,13 +88,14 @@ jobs:
   # GitHub gives up after 15 minutes without a free Mac: asks again, twice.
   again:
     needs: test
-    if: ${{ always() && needs.test.result == 'cancelled' }}
+    if: ${{ always() && needs.test.outputs.ran != 'yes' }}
     runs-on: *machine
     timeout-minutes: 40
+    outputs: *ran
     steps: *steps
   once-more:
     needs: again
-    if: ${{ always() && needs.again.result == 'cancelled' }}
+    if: ${{ always() && needs.again.outputs.ran != 'yes' && needs.again.result != 'skipped' }}
     runs-on: *machine
     timeout-minutes: 40
     steps: *steps
