@@ -43,8 +43,11 @@ final class TVLinkTests: XCTestCase {
         app.launchArguments = base + ["-showSettings", "YES"]
         app.launch()
         let row = app.buttons["Fernseher in der Moschee"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "no TV in the settings")
-        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 20), "no settings")
+        sleep(1)
+        // The list only knows the rows that are on the screen.
+        for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+        XCTAssertTrue(row.exists, "no TV in the settings")
         row.tap()
         let address = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '/tv/'")).firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 40), "no address")
@@ -61,7 +64,6 @@ final class TVLinkTests: XCTestCase {
         sleep(1)
         picture("2-connected")
         XCTAssertEqual(try tv("joined"), "Handy verbunden")
-        app.buttons["Fertig"].firstMatch.tap()
         app.terminate()
 
         // The khutbah, from a file instead of the microphone.
