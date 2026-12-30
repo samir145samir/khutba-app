@@ -158,6 +158,7 @@ enum Directory {
 
     /// The fixed code for the TV of the mosque at this position. It stays the
     /// same, so the TV is set up once.
+    /// Asked for connecting: opened there, the TV shows its code by itself.
     static func screenCode(_ config: ServerConfig, place: [String: Any]) async throws -> String {
         guard let url = config.baseURL?.appendingPathComponent("v1/screen") else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
@@ -166,7 +167,7 @@ enum Directory {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
         req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
-        req.httpBody = try JSONSerialization.data(withJSONObject: place)
+        req.httpBody = try JSONSerialization.data(withJSONObject: place.merging(["pair": true]) { $1 })
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         struct Answer: Decodable { let code: String }

@@ -928,119 +928,57 @@ extension LiveSession.Problem {
     }
 }
 
-/// Pairs this phone with the TV: the code there is typed in once, and then the
-/// TV shows only text from paired phones.
-private struct PairTVSection: View {
-    static let button = "pair-button"
-    /// Brings the button above the keyboard.
-    let showButton: () -> Void
-    @EnvironmentObject private var session: LiveSession
-    @State private var code = ""
-    @State private var paired = PairedTV.isPaired
-    @State private var message: LocalizedStringKey?
-    @State private var busy = false
-
-    init(showButton: @escaping () -> Void) { self.showButton = showButton }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(paired ? "This phone is paired" : "Pair this phone")
-                .font(.headline)
-                .foregroundStyle(Theme.text)
-                .accessibilityAddTraits(.isHeader)
-            Text(paired ? "The TV shows only text from paired phones. For another TV, enter its code."
-                 : "Tap “Pair a phone” on the TV and enter the code here. After that it shows only text from paired phones.")
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(Theme.secondary)
-            TextField(text: $code) { Text(verbatim: "123456") }
-                .font(.title.weight(.semibold))
-                .foregroundStyle(Theme.text)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
-                .accessibilityLabel(Text("Code from the TV"))
-                .accessibilityIdentifier("pair-code")
-                .padding(.vertical, 12)
-                .padding(.horizontal, 16)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .environment(\.layoutDirection, .leftToRight)
-                // The text is never rewritten here: fast digits could get lost.
-                .onChange(of: code) {
-                    if !digits.isEmpty { message = nil }
-                    // The number pad has no key to close it. (@FocusState stays false in this sheet.)
-                    if digits.count == 6 {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    }
-                }
-                // Only once the keyboard is up: before that the button is still free
-                // and nothing would scroll. The first time it can take a second.
-                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    showButton()
-                }
-            if let message {
-                Text(message)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Theme.text)
-            }
-            Button(action: pair) {
-                if busy { ProgressView().tint(.white) } else { Text("Pair") }
-            }
-            .buttonStyle(MainButton())
-            .disabled(digits.count != 6 || busy)
-            .opacity(digits.count != 6 ? 0.45 : 1)
-            .id(Self.button)
-        }
-        .padding(.top, 12)
-    }
-
-    /// Arabic keyboards type ٠١٢: the server wants 012.
-    private var digits: String {
-        String(code.compactMap { $0.wholeNumberValue }.filter { (0...9).contains($0) }.map(String.init).joined())
-    }
-
-    private func pair() {
-        guard digits.count == 6, !busy else { return }
-        busy = true
-        message = nil
-        Task {
-            do {
-                switch try await session.pairWithTV(code: digits) {
-                case .paired:
-                    paired = true
-                    code = ""
-                    message = "Done. The TV shows the text as soon as this phone translates."
-                case .wrongCode: message = "This code is wrong or too old. Check the TV and try again."
-                case .tooMany: message = "Too many attempts. Please try again later."
-                }
-                if code.isEmpty { AccessibilityNotification.Announcement(String(localized: "This phone is paired")).post() }
-            } catch { message = "Could not reach the server. Check your internet connection." }
-            busy = false
-        }
-    }
-}
-
-/// The TV in the mosque: one address that never changes.
+/// Connects this phone with the TV in the mosque. One thing on each page: open
+/// the address there, type in the code from there, done. After that the TV
+/// shows only text from connected phones.
 struct TVLinkSheet: View {
+    private enum Page { case address, code, done, connected }
+
     @EnvironmentObject private var session: LiveSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var page: Page = PairedTV.isPaired ? .connected : .address
     @State private var url: URL?
     @State private var problem: LocalizedStringKey?
     /// Counts the taps for two seconds, then the button says "Copy" again.
     @State private var copied = 0
 
     var body: some View {
-        ScrollViewReader { page in
+        Group {
+            switch page {
+            case .address: address
+            case .code: TVCodePage(back: { page = .address }, done: { page = .done })
+            case .done:
+                connected("Connected to the TV", session.wantsToHost
+                          ? "The text now appears on the TV."
+                          : "Tap “Translate” when the khutbah begins. The text then appears on the TV.") {
+                    Button("Done") { dismiss() }.buttonStyle(MainButton())
+                }
+            case .connected:
+                connected("This phone is connected", "The TV shows only text from connected phones.") {
+                    Button("Connect another TV") { page = .address }
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .background(Theme.background)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: 1. The address
+
+    private var address: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("TV in the mosque")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Theme.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Open this address once in the TV's browser, or on a laptop with a projector. It stays the same every week.")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Theme.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                TVStepTitle(step: "Step 1 of 2", title: "Open this address on the TV",
+                            text: "In the TV's browser, or on a laptop with a projector.")
                 Group {
                     if let url {
                         Text(verbatim: "\(url.host() ?? "")\(url.port.map { ":\($0)" } ?? "")\(url.path())")
-                            .font(.system(.title3, design: .monospaced).weight(.semibold))
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(Theme.text)
                             .textSelection(.enabled)
                             .environment(\.layoutDirection, .leftToRight)
@@ -1055,17 +993,10 @@ struct TVLinkSheet: View {
                         ProgressView().frame(maxWidth: .infinity)
                     }
                 }
-                .padding(16)
+                .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                if !PairedTV.isPaired {   // otherwise only text from paired phones
-                    Text("As soon as someone in the mosque taps Translate, the text appears on the TV by itself.")
-                        .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(Theme.secondary)
-                }
-                Text("Everyone can scan the code there and read along in their own language.")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Theme.secondary)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.top, 14)
                 if let url {
                     HStack {
                         ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
@@ -1086,17 +1017,20 @@ struct TVLinkSheet: View {
                     .font(.headline)
                     .frame(minHeight: 44)
                 }
-                PairTVSection { withAnimation { page.scrollTo(PairTVSection.button, anchor: .center) } }
             }
-            .tint(Theme.accent)
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.top, 48)
+            .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            Button("Enter code") { page = .code }
+                .buttonStyle(MainButton())
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .background(Theme.background)
         }
-        .background(Theme.background)
-        .presentationDetents([.medium, .large])
-        .task { await load() }
+        .task { if url == nil { await load() } }
     }
 
     private func load() async {
@@ -1105,5 +1039,186 @@ struct TVLinkSheet: View {
         catch LiveSession.ScreenError.noPosition {
             problem = "Your phone does not know exactly where it is. Turn on location and try again in the mosque."
         } catch { problem = "Could not reach the server. Check your internet connection." }
+    }
+
+    // MARK: 3. Connected
+
+    private func connected<B: View>(_ title: LocalizedStringKey, _ text: LocalizedStringKey, @ViewBuilder button: () -> B) -> some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 12) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 88))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.bottom, 16)
+                        .accessibilityHidden(true)
+                    Text(title)
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(text).foregroundStyle(Theme.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .safeAreaInset(edge: .bottom) {
+            button()
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .background(Theme.background)
+        }
+    }
+}
+
+private struct TVStepTitle: View {
+    let step: LocalizedStringKey, title: LocalizedStringKey, text: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(step)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.secondary)
+            Text(title)
+                .font(.title.weight(.semibold))
+                .foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(text)
+                .foregroundStyle(Theme.secondary)
+                .padding(.top, 4)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// 2. The code from the TV. The keyboard is open from the start, and the sixth
+/// digit sends it.
+private struct TVCodePage: View {
+    let back: () -> Void, done: () -> Void
+    @EnvironmentObject private var session: LiveSession
+    @State private var code = ""
+    @State private var message: LocalizedStringKey?
+    @State private var busy = false
+
+    init(back: @escaping () -> Void, done: @escaping () -> Void) {
+        self.back = back
+        self.done = done
+    }
+
+    var body: some View {
+        ScrollViewReader { page in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button("Back", action: back)
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44)
+                    TVStepTitle(step: "Step 2 of 2", title: "Enter the code that the TV shows",
+                                text: "Six digits. Then your phone connects by itself.")
+                    VStack(alignment: .leading, spacing: 12) {
+                        CodeDigits(code: $code)
+                            .frame(maxWidth: .infinity, minHeight: 84)
+                            .opacity(busy ? 0.4 : 1)
+                            .overlay { if busy { ProgressView() } }
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        Text(message ?? "No code on the TV? Load the page there again.")
+                            .foregroundStyle(message == nil ? Theme.secondary : Theme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .id("code")
+                    .padding(.top, 14)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
+                .padding(.bottom, 16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            // With very large text the field would lie behind the keyboard.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                withAnimation { page.scrollTo("code", anchor: .bottom) }
+            }
+            .onChange(of: code) {
+                if !code.isEmpty { message = nil }
+                if code.count == 6 { connect() }
+            }
+        }
+    }
+
+    private func connect() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            do {
+                switch try await session.pairWithTV(code: code) {
+                case .paired:
+                    AccessibilityNotification.Announcement(String(localized: "Connected to the TV")).post()
+                    done()
+                    return
+                case .wrongCode: message = "This code is wrong or too old. Check the TV and try again."
+                case .tooMany: message = "Too many attempts. Please try again later."
+                }
+            } catch { message = "Could not reach the server. Check your internet connection." }
+            code = ""
+            busy = false
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+        }
+    }
+}
+
+/// Six digits, large. A field of UIKit: it opens the keyboard by itself, which
+/// @FocusState does not do in this sheet, and nothing rewrites what is typed.
+private struct CodeDigits: UIViewRepresentable {
+    @Binding var code: String
+
+    final class Field: UITextField {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { DispatchQueue.main.async { [weak self] in _ = self?.becomeFirstResponder() } }
+        }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var code: Binding<String>
+        init(_ code: Binding<String>) { self.code = code }
+
+        /// Arabic keyboards type ٠١٢: the server wants 012.
+        static func digits(_ s: String) -> String {
+            s.compactMap { $0.wholeNumberValue }.filter { (0...9).contains($0) }.map(String.init).joined()
+        }
+
+        func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange, replacementString new: String) -> Bool {
+            let next = ((field.text ?? "") as NSString).replacingCharacters(in: range, with: new)
+            return Self.digits(next).count <= 6
+        }
+
+        @objc func changed(_ field: UITextField) { code.wrappedValue = Self.digits(field.text ?? "") }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator($code) }
+
+    func makeUIView(context: Context) -> Field {
+        let f = Field()
+        f.delegate = context.coordinator
+        f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        f.font = UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 44, weight: .semibold), maximumPointSize: 60)
+        f.textColor = UIColor(Theme.text)
+        f.tintColor = UIColor(Theme.accent)
+        f.textAlignment = .center
+        f.keyboardType = .numberPad
+        f.textContentType = .oneTimeCode
+        f.adjustsFontSizeToFitWidth = true
+        f.semanticContentAttribute = .forceLeftToRight
+        f.accessibilityIdentifier = "pair-code"
+        f.accessibilityLabel = String(localized: "Code from the TV")
+        f.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return f
+    }
+
+    func updateUIView(_ f: Field, context: Context) {
+        context.coordinator.code = $code
+        if code.isEmpty, f.text?.isEmpty == false { f.text = "" }   // a new try
     }
 }

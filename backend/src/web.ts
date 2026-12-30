@@ -91,12 +91,12 @@ export function livePage(request: Request, at: { session: string | null; code: s
 ${headTags(title, text, lang)}
 <link rel="stylesheet" href="/assets/live.css"></head>
 <body class="${at.tv ? "tv " : ""}blank">
-<header><i id="dot" class="dot"></i><div class="name"><b>Open Khutbah</b><span id="status" aria-live="polite"></span></div>${at.tv && at.code ? `<button type="button" id="pairbtn" data-w="pTitle"></button>` : ""}
+<header><i id="dot" class="dot"></i><div class="name"><b>Open Khutbah</b><span id="status" aria-live="polite"></span></div>${at.tv && at.code ? `<button type="button" id="pairbtn"></button>` : ""}
 <select id="lang" aria-label="Language"></select>${at.tv ? `<div class="join"><div><span data-w="scan"></span><span class="addr"></span></div><div class="qr"></div></div>` : ""}</header>
 <div id="notice" role="status" hidden></div>
 ${at.tv ? `<section class="wait"><div class="qr"></div><div><h1 data-w="tv1"></h1><p data-w="tv2"></p><p class="addr"></p></div></section>
-<section class="pair"><h1 id="ph"></h1><p id="pp"></p><div id="pcode" dir="ltr"><span></span><span></span></div>
-<div class="row"><p id="pleft"></p><div><button type="button" id="pclear"></button><button type="button" id="pdone"></button></div></div></section>`
+<section class="pair"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50"/><path d="M29 52l14 14 29-31"/></svg><h1 id="ph"></h1><p id="pp"></p><div id="pcode" dir="ltr"><span></span><span></span></div>
+<div class="row"><p id="pleft"></p><div><button type="button" id="pdone"></button><button type="button" id="pclear"></button></div></div></section>`
     : `<section class="empty"><h1 data-w="wait1"></h1><p data-w="wait2"></p></section>`}
 <main id="list" aria-live="off"></main>
 <button id="jump" data-w="jump" hidden></button>

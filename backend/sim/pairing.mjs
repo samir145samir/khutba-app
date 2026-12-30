@@ -94,6 +94,9 @@ try {
   check((await code(tv2.id)).session === run2 && (await a.say()) === 200, "pairing in the middle leaves the TV empty");
   a.ws.close(); await sleep(1500); check(b.role() === "reader" && watch.role() === "reader", "a stranger who was there takes over after the pairing");
   check((await pairs(tv2, phone("b"), run2)).taken === true && b.role() === "host" && (await b.say()) === 200, "a phone paired in the emergency does not go on");
+  // Who wants to connect gets the open address, and the TV opened there shows its code. Nobody else makes it do that.
+  check(!(await code(tv2.home)).ask, "a TV shows a code nobody asked for");
+  check((await post("/v1/screen", { lat: 42, lon: 10, pair: true }, phone("a"))).code === tv2.home && (await code(tv2.home)).ask, "the TV does not show the code by itself");
   check((await post("/v1/screen", { lat: 42, lon: 10 }, phone("a"))).code === tv2.id && (await post("/v1/screen", { lat: 42, lon: 10 }, other)).code === tv2.home, "a paired phone hands out the open address");
   // Others have written there too: the TV must not show that.
   const tv3 = await screenAt(43), run3 = (await locate(thief, { lat: 43 })).session, x = await joins(run3, thief), y = await joins(run3, phone("y"));

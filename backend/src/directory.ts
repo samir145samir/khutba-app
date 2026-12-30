@@ -57,7 +57,11 @@ export function network(ip: string | null): string {
 
 /** The screen of a mosque: a fixed code that leads to whatever khutbah runs
  *  there, so the TV is set up once and not every Friday. */
-interface Screen { lat: number; lon: number; last: number; acc: number; home?: [number, number] }
+interface Screen { lat: number; lon: number; last: number; acc: number; home?: [number, number];
+  /** A phone wants to connect with the TV here: opened within this time, the
+   *  page shows the code by itself. */
+  asked?: number }
+const ASKED_MS = 15 * 60_000;
 /** A better position moves a screen at most this far from where it was made. */
 const SCREEN_MOVE_M = 60;
 /** The TV and the recording phone are each a little off, so a screen looks
@@ -127,12 +131,14 @@ export class Directory extends DurableObject<Env> {
       // Without a position: the place of the khutbah that is open on the phone.
       if (typeof b?.session === "string") {
         const e = await this.ctx.storage.get<Entry>(`s:${b.session}`);
+        if (e && b.pair === true) return json({ code: await this.askedAt(await this.screenAt(e.lat, e.lon)) });
         return e ? json({ code: (await this.screensHere(request.headers.get("x-device-id"), e.lat, e.lon))[0]?.toUpperCase() ?? (await this.screenAt(e.lat, e.lon)) }) : json({ error: "not found" }, 404);
       }
       if (!validCoord(b?.lat, b?.lon)) return json({ error: "bad position" }, 400);
       const who = this.visitor(request.headers.get("cf-connecting-ip"));
       const code = await this.screenAt(b.lat, b.lon, Math.min(1000, Math.max(5, Number(b.acc) || 100)), who);
       if (!code) return json({ error: "too many" }, 429);
+      if (b.pair === true) return json({ code: await this.askedAt(code) });
       // A paired phone gets the address of its own TV, which is protected.
       return json({ code: (await this.screensHere(request.headers.get("x-device-id"), b.lat, b.lon))[0]?.toUpperCase() ?? code });
     }
@@ -414,6 +420,8 @@ export class Directory extends DurableObject<Env> {
     return json({ pass, lat: old?.lat ?? e.lat, lon: old?.lon ?? e.lon });
   }
 
+  private asks(p?: Screen): { ask?: true } { return p?.asked && Date.now() - p.asked < ASKED_MS ? { ask: true } : {}; }
+
   /** What a paired screen shows: only khutbahs of its own phones. */
   private async codeOfScreen(id: string, list: Entry[]): Promise<Response | null> {
     const p = await this.pairing.get(id);
@@ -424,7 +432,7 @@ export class Directory extends DurableObject<Env> {
     const e = list.filter((e) => e.screens?.includes(id)).sort((a, b) => Number(b.live) - Number(a.live) || b.last - a.last)[0];
     // Somebody else translates here: the TV says why it stays empty.
     const other = !e?.live && !!place && list.some((o) => o.live && !o.screens?.includes(id) && distanceMeters(o.lat, o.lon, place.lat, place.lon) <= SCREEN_RADIUS_M);
-    return json({ session: e?.id ?? null, live: !!e?.live, code: id.toUpperCase(), ...(other ? { other } : {}) });
+    return json({ session: e?.id ?? null, live: !!e?.live, code: id.toUpperCase(), phones: p.phones.length, ...this.asks(place), ...(other ? { other } : {}) });
   }
 
   /** For people who find a khutbah by location: a paired phone can open one
@@ -450,7 +458,7 @@ export class Directory extends DurableObject<Env> {
         const others = [...(await this.ctx.storage.list<Screen>({ prefix: "p:" }))].filter(([k]) => k !== key).map(([, o]) => o);
         const mine = this.forReaders(list).filter((e) => { const d = distanceMeters(p.lat, p.lon, e.lat, e.lon); return d <= JOIN_RADIUS_M / 2 || !others.some((o) => distanceMeters(o.lat, o.lon, e.lat, e.lon) < d); });
         const e = this.nearest(mine, p.lat, p.lon, SCREEN_RADIUS_M);
-        return json({ session: e?.id ?? null, live: !!e?.live, code: code.toUpperCase() });
+        return json({ session: e?.id ?? null, live: !!e?.live, code: code.toUpperCase(), ...this.asks(p) });
       }
       const paired = await this.codeOfScreen(code, list);
       if (paired) return paired;
@@ -459,6 +467,13 @@ export class Directory extends DurableObject<Env> {
     const hit = list.find((e) => (code ? code.length === 6 && e.id.replace(/-/g, "").startsWith(code) : e.id === id));
     if (!hit) return json({ session: null, live: false, code: null });
     return json({ session: hit.id, live: hit.live, code: q.get("screen") ? await this.screenAt(hit.lat, hit.lon) : null });
+  }
+
+  /** From this address the TV goes straight to the code for the phone. */
+  private async askedAt(code: string): Promise<string> {
+    const key = `p:${code.toLowerCase()}`, p = await this.ctx.storage.get<Screen>(key);
+    if (p) await this.ctx.storage.put(key, { ...p, asked: Date.now() } satisfies Screen);
+    return code;
   }
 
   /** The fixed code of this place; the first person who asks creates it. */

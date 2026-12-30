@@ -89,19 +89,27 @@ body.tv.blank .wait{display:flex;align-items:center;flex:1 1 0;min-height:0;padd
 @media (orientation:portrait){body.tv.blank .wait{display:block;text-align:center}.wait .qr{width:60vw;height:60vw;margin:4vh auto}.wait h1{font-size:5vh}.wait p{font-size:2.6vh}.join div:first-child{display:none}}
 /* Pairing a phone: the code large enough for the whole room. */
 #pairbtn,.pair button{font:inherit;font-weight:600;background:none;border:.25vh solid transparent;border-radius:5vh;cursor:pointer}
-#pairbtn{font-size:2.2vh;color:var(--quiet);padding:.6vh 1.2vw;margin-right:1vw}
+#pairbtn{font-size:2.4vh;color:var(--sec);padding:.6vh 1.2vw;margin-right:1vw}
 .pair,.pairing #pairbtn,body.tv.paired.live:not(.blank) #pairbtn{display:none}
 body.tv.pairing .wait{display:none}
 body.tv.pairing .pair{display:flex;flex-direction:column;justify-content:center;flex:1 1 0;min-height:0;padding:0 8vw 6vh}
 .pairing footer{visibility:hidden}
-.pair h1{font-size:7vh;line-height:1.08;letter-spacing:-.02em;margin:0 0 2.4vh}
-.pair p{font-size:3.4vh;line-height:1.4;margin:0;color:var(--sec);max-width:62vw}
+.pair h1{font-size:8vh;line-height:1.08;letter-spacing:-.02em;margin:0 0 2.4vh}
+.pair p{font-size:3.4vh;line-height:1.4;margin:0;color:var(--sec);max-width:66vw}
 .pair p b{color:var(--text);font-weight:600}
-#pcode{font-size:24vh;font-weight:600;line-height:1;letter-spacing:-.02em;height:1em;margin:6vh 0 3vh -.05em;white-space:nowrap}
+#pcode{font-size:26vh;font-weight:600;line-height:1;letter-spacing:-.02em;height:1em;margin:4vh 0 3vh -.05em;white-space:nowrap}
 #pcode span+span{margin-left:.24em}
 .pair[dir=rtl] #pcode{margin-left:0;text-align:right}
-.pair .row{display:flex;align-items:center;justify-content:space-between}
-.pair .row p{color:var(--quiet);font-size:2.8vh}
+.pair .row{margin:5vh 0 0 -1vw}
+.pair .row p{color:var(--text);font-size:2.8vh;margin:0 1vw 2vh}
+.pair .row p:empty{display:none}
+/* Connected: seen from the last row. */
+.pair svg{display:none;width:18vh;height:18vh;margin-bottom:4vh}
+.pair circle{fill:var(--green)}
+.pair path{fill:none;stroke:#000;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+.joined .pair{align-items:center;text-align:center}
+.joined .pair svg{display:block}
+.joined #pcode,.joined .row{display:none}
 .pair button{font-size:2.8vh;color:var(--text);padding:1.4vh 2.6vw;margin:0 1vw}
 #pdone{border-color:var(--quiet)}
 #pclear{color:var(--sec)}

@@ -83,7 +83,7 @@ final class EndTests: XCTestCase {
             picture("7-\(name)-menu")
             for _ in 0..<3 where !tv.isHittable { app.sliders.firstMatch.swipeUp() }
             press(tv)
-            XCTAssertTrue(app.staticTexts["Fernseher in der Moschee"].waitForExistence(timeout: 5), "\(name): the address did not open")
+            XCTAssertTrue(app.staticTexts["Öffne diese Adresse am Fernseher"].waitForExistence(timeout: 5), "\(name): the address did not open")
             sleep(1)
             picture("8-\(name)-sheet")
             app.swipeDown(velocity: .fast)
@@ -92,7 +92,7 @@ final class EndTests: XCTestCase {
         }
     }
 
-    /// The code from the TV is typed in below its address.
+    /// One step on each page: the address, the code, connected.
     func testPairingWithTheTV() {
         continueAfterFailure = false
         for (name, size) in [("pair", "UICTContentSizeCategoryL"), ("pair-large", "UICTContentSizeCategoryAccessibilityXXXL")] {
@@ -109,28 +109,41 @@ final class EndTests: XCTestCase {
             XCTAssertTrue(tv.waitForExistence(timeout: 5), "\(name): no TV in the menu")
             for _ in 0..<3 where !tv.isHittable { app.sliders.firstMatch.swipeUp() }
             press(tv)
-            let field = app.textFields["pair-code"], pair = app.buttons["Koppeln"]
+            let next = app.buttons["Code eingeben"], field = app.textFields["pair-code"], keys = app.keyboards.firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "\(name): no first step")
+            sleep(1)
+            picture("9-\(name)-address")
+            XCTAssertTrue(next.isHittable, "\(name): the button is not on the screen")
+            next.tap()
+            // The keyboard comes by itself and covers nothing.
             XCTAssertTrue(field.waitForExistence(timeout: 5), "\(name): no field for the code")
-            for _ in 0..<8 where !field.isHittable { app.swipeUp() }
-            sleep(1)
-            picture("9-\(name)-empty")
-            XCTAssertFalse(pair.isEnabled, "\(name): can be sent without a code")
-            field.tap()
-            let keys = app.keyboards.firstMatch
-            _ = keys.waitForExistence(timeout: 5)
+            XCTAssertTrue(keys.waitForExistence(timeout: 8), "\(name): the keyboard stays closed")
             sleep(2)
-            if keys.exists { XCTAssertLessThanOrEqual(pair.frame.maxY, keys.frame.minY + 1, "\(name): the keyboard covers the button") }
-            picture("9-\(name)-keyboard")
-            field.typeText("482915")
-            XCTAssertEqual(field.value as? String, "482915")
-            sleep(1)
-            XCTAssertFalse(keys.exists, "\(name): the keyboard stays open")
             picture("10-\(name)-code")
-            XCTAssertTrue(pair.isEnabled, "\(name): the code cannot be sent")
-            for _ in 0..<4 where !pair.isHittable { app.swipeUp() }
-            press(pair)
+            XCTAssertLessThanOrEqual(field.frame.maxY, keys.frame.minY + 1, "\(name): the keyboard covers the field")
+            XCTAssertGreaterThan(field.frame.minY, 60, "\(name): the field is above the screen")
+            field.typeText("48291")
+            XCTAssertEqual(field.value as? String, "48291")
+            // The sixth digit sends the code. There is no server here.
+            field.typeText("5")
             let answer = app.staticTexts["Server nicht erreichbar. Prüfe deine Internetverbindung."].firstMatch
             XCTAssertTrue(answer.waitForExistence(timeout: 20), "\(name): no word about the failure")
+            sleep(1)
+            picture("11-\(name)-failed")
+            app.buttons["Zurück"].firstMatch.tap()
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "\(name): no way back")
+            app.terminate()
+
+            // A phone that is connected says only that.
+            app.launchArguments = app.launchArguments.map { $0 == "NO" ? "YES" : $0 } + ["-showTV", "YES"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Dieses Handy ist verbunden"].waitForExistence(timeout: 15), "\(name): not connected")
+            sleep(1)
+            picture("12-\(name)-connected")
+            let another = app.buttons["Anderen Fernseher verbinden"]
+            XCTAssertTrue(another.isHittable, "\(name): the button is not on the screen")
+            another.tap()
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "\(name): no other TV")
             app.terminate()
         }
     }
