@@ -1175,7 +1175,16 @@ private struct CodeDigits: UIViewRepresentable {
     final class Field: UITextField {
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window != nil { DispatchQueue.main.async { [weak self] in _ = self?.becomeFirstResponder() } }
+            open(after: 0)
+        }
+
+        /// The only thing to do on this page is typing: while it is there, the
+        /// keyboard stays, also when something else has taken the focus away.
+        func open(after delay: TimeInterval) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.window != nil, !self.isFirstResponder else { return }
+                _ = self.becomeFirstResponder()
+            }
         }
     }
 
@@ -1192,6 +1201,8 @@ private struct CodeDigits: UIViewRepresentable {
             let next = ((field.text ?? "") as NSString).replacingCharacters(in: range, with: new)
             return Self.digits(next).count <= 6
         }
+
+        func textFieldDidEndEditing(_ field: UITextField) { (field as? Field)?.open(after: 0.3) }
 
         @objc func changed(_ field: UITextField) { code.wrappedValue = Self.digits(field.text ?? "") }
     }

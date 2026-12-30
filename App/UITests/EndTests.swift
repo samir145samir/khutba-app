@@ -125,6 +125,8 @@ final class EndTests: XCTestCase {
             field.typeText("48291")
             XCTAssertEqual(field.value as? String, "48291")
             // The sixth digit sends the code. There is no server here.
+            sleep(1)
+            XCTAssertTrue(keys.exists, "\(name): the keyboard closed while typing")
             field.typeText("5")
             let answer = app.staticTexts["Server nicht erreichbar. Prüfe deine Internetverbindung."].firstMatch
             XCTAssertTrue(answer.waitForExistence(timeout: 20), "\(name): no word about the failure")
