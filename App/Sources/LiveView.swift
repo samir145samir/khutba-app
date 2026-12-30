@@ -922,7 +922,6 @@ private struct PairTVSection: View {
     /// Brings the button above the keyboard.
     let showButton: () -> Void
     @EnvironmentObject private var session: LiveSession
-    @FocusState private var typing: Bool
     @State private var code = ""
     @State private var paired = PairedTV.isPaired
     @State private var message: LocalizedStringKey?
@@ -945,7 +944,6 @@ private struct PairTVSection: View {
                 .foregroundStyle(Theme.text)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
-                .focused($typing)
                 .accessibilityLabel(Text("Code from the TV"))
                 .accessibilityIdentifier("pair-code")
                 .padding(.vertical, 12)
@@ -955,12 +953,15 @@ private struct PairTVSection: View {
                 // The text is never rewritten here: fast digits could get lost.
                 .onChange(of: code) {
                     if !digits.isEmpty { message = nil }
-                    if digits.count == 6 { typing = false }   // the number pad has no key to close it
+                    // The number pad has no key to close it. (@FocusState stays false in this sheet.)
+                    if digits.count == 6 {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
                 // Only once the keyboard is up: before that the button is still free
                 // and nothing would scroll. The first time it can take a second.
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    if typing { showButton() }
+                    showButton()
                 }
             if let message {
                 Text(message)
@@ -1072,7 +1073,7 @@ struct TVLinkSheet: View {
                     .font(.headline)
                     .frame(minHeight: 44)
                 }
-                PairTVSection { withAnimation { page.scrollTo(PairTVSection.button, anchor: .bottom) } }
+                PairTVSection { withAnimation { page.scrollTo(PairTVSection.button, anchor: .center) } }
             }
             .tint(Theme.accent)
             .padding(24)
