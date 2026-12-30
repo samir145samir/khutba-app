@@ -531,8 +531,14 @@ struct LiveView: View {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                        .onAppear { place.set(atEnd: true, scrolledBack: false) }
-                        .onDisappear { place.set(atEnd: false) }
+                }
+                // Measured, not asked with onAppear: a lazy list also makes its
+                // last line appear for a moment while somebody scrolls back.
+                .onGeometryChange(for: Bool.self) { list in
+                    guard let seen = list.bounds(of: .scrollView) else { return true }
+                    return seen.maxY > list.size.height - 24
+                } action: { atEnd in
+                    place.set(atEnd: atEnd, scrolledBack: atEnd ? false : nil)
                 }
             }
             .simultaneousGesture(DragGesture().onChanged { g in
