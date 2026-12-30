@@ -70,7 +70,7 @@ final class EndTests: XCTestCase {
         for (name, size) in [("tv", "UICTContentSizeCategoryL"), ("tv-large", "UICTContentSizeCategoryAccessibilityXXXL")] {
             let app = XCUIApplication()
             app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-skipOnboarding",
-                                   "-backendURL", "http://127.0.0.1:9", "-showState", "reading",
+                                   "-backendURL", "http://127.0.0.1:9", "-showState", "reading", "-pairedTV", "NO",
                                    "-UIPreferredContentSizeCategoryName", size]
             app.launch()
             let menu = app.buttons["Schriftgröße und Sprache"]

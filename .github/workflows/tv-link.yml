@@ -39,25 +39,16 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/tv \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > /tmp/build.log 2>&1 || { grep -E "error:" /tmp/build.log | sort -u | head -40; tail -20 /tmp/build.log; exit 1; }
           cd backend && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core
-      - name: Connect the app and the TV, then a khutbah
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl location "$UDID" set 52.5208,13.4095
-          xcrun simctl install "$UDID" build/tv/Build/Products/Debug-iphonesimulator/KhutbaLive.app
-          xcrun simctl privacy "$UDID" grant location app.khutbalive.ios
-          xcrun simctl privacy "$UDID" grant microphone app.khutbalive.ios
-          node backend/e2e/tv-test.mjs "$UDID" build/tv backend/public/assets/khutba.mp3
-      - name: The pages of the app (EndTests, same build, same machine)
-        if: ${{ !cancelled() }}
+      - name: The pages of the app (EndTests)
         run: |
           set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
           # An app that hangs says where (tv-pictures/hang-*.txt).
           mkdir -p tv-pictures
           (n=0; busy=0; while [ $n -lt 4 ]; do sleep 4
-            P=$(pgrep -f 'KhutbaLive.app/KhutbaLive$' | head -1 || true); [ -n "$P" ] || { busy=0; continue; }
+            P=$(pgrep -f 'KhutbaLive.app/KhutbaLive( |$)' | head -1 || true); [ -n "$P" ] || { busy=0; continue; }
             C=$(ps -o %cpu= -p "$P" | cut -d. -f1 | tr -d ' ' || true)
             if [ "${C:-0}" -ge 85 ]; then busy=$((busy+1)); else busy=0; fi
             if [ $busy -ge 4 ]; then n=$((n+1)); busy=0; sample "$P" 2 -file "tv-pictures/hang-$n.txt" > /dev/null 2>&1 || true; fi
@@ -69,6 +60,18 @@ jobs:
       - name: Pictures of the pages
         if: ${{ !cancelled() }}
         run: xcrun xcresulttool export attachments --path end.xcresult --output-path tv-pictures/end || true
+      - name: Connect the app and the TV, then a khutbah
+        if: ${{ !cancelled() }}
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl uninstall "$UDID" app.khutbalive.ios || true
+          xcrun simctl location "$UDID" set 52.5208,13.4095
+          xcrun simctl install "$UDID" build/tv/Build/Products/Debug-iphonesimulator/KhutbaLive.app
+          xcrun simctl privacy "$UDID" grant location app.khutbalive.ios
+          xcrun simctl privacy "$UDID" grant microphone app.khutbalive.ios
+          node backend/e2e/tv-test.mjs "$UDID" build/tv backend/public/assets/khutba.mp3
       - name: Publish the pictures (branch tv-link-output)
         if: always()
         run: |
