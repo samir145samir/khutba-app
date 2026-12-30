@@ -51,6 +51,8 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/tv/Build/Products/Debug-iphonesimulator/KhutbaLive.app
           xcrun simctl privacy "$UDID" grant location app.khutbalive.ios
+          # Otherwise the simulator may take a real keyboard for granted and hide its own.
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false || true
           # An app that hangs says where (tv-pictures/hang-*.txt).
           mkdir -p tv-pictures
           (n=0; busy=0; while [ $n -lt 4 ]; do sleep 4
