@@ -501,8 +501,10 @@ struct LiveView: View {
 
     private var transcript: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+            // A List, not a LazyVStack: that one laid itself out without end on
+            // iOS 26.5 when somebody scrolled back through very large text.
+            List {
+                Group {
                     if session.items.isEmpty {
                         if session.wantsToHost {
                             if session.pendingArabic.isEmpty { WaitingText() }
@@ -534,7 +536,14 @@ struct LiveView: View {
                         .onAppear { atEnd = true; scrolledBack = false }
                         .onDisappear { atEnd = false }
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
+            .listRowSpacing(0)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 0)
             .simultaneousGesture(DragGesture().onChanged { g in
                 if g.translation.height > 24 { scrolledBack = true }
             })
