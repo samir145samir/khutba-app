@@ -1,0 +1,41 @@
+name: App versions
+
+# Tells the server which version of the app everyone can load now (after
+# Apple's yes). Then it stands in the dashboard, where the owner chooses what
+# people with an older one see: nothing, a banner, or that they must update.
+# A new version starts with "must" (the owner wants it so); a choice made there stays.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: app-versions
+
+jobs:
+  tell:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: apple
+        env:
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          build=$(node .github/asc.mjs public)
+          echo "newest for everyone: ${build:-none}"
+          [ -z "$build" ] || [[ "$build" =~ ^[0-9]+$ ]]
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - if: steps.apple.outputs.build != ''
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          BUILD: ${{ steps.apple.outputs.build }}
+        run: |
+          curl -fsS -m 20 https://openkhutbah.com/v1/admin/release -H "x-admin-key: $ADMIN_KEY" \
+            -H "content-type: application/json" -d "{\"build\":$BUILD}"

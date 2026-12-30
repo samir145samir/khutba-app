@@ -19,6 +19,7 @@ struct KhutbaLiveApp: App {
         d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
         d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
         _ = SpeechModel.shared   // a download goes on by itself
+        _ = LockCard.shared      // takes away a card from before
     }
 
     var body: some Scene {
@@ -30,6 +31,7 @@ struct KhutbaLiveApp: App {
                                                       set: { _ in })) {
                     OnboardingView { onboarded = true }
                 }
+                .task { await Updates.shared.check() }
                 .task(id: onboarded) {
                     if screenshotDemo { session.loadDemoInstantly(); return }
                     if onboarded { Analytics.appOpened(); await session.start() }
@@ -51,6 +53,7 @@ struct KhutbaLiveApp: App {
                         // Open again after iOS had closed it: the start screen says so.
                         if !session.wantsToHost { Notices.shared.withdraw(.stopped) }
                         Task { await Notices.shared.refresh() }
+                        Task { await Updates.shared.check() }
                     }
                     if phase == .active && onboarded && !screenshotDemo {
                         Analytics.appOpened()
@@ -66,6 +69,7 @@ enum AppTab: Hashable { case live, library }
 /// Two screens: Live and Archive. On iOS 26 the tab bar is Liquid Glass.
 struct RootTabs: View {
     @ObservedObject private var router = Router.shared
+    @ObservedObject private var updates = Updates.shared
     @EnvironmentObject private var session: LiveSession
 
     var body: some View {
@@ -78,7 +82,7 @@ struct RootTabs: View {
                 .tag(AppTab.library)
         }
         .tint(Theme.accent)
-        .accessibilityHidden(router.question != nil)
+        .accessibilityHidden(router.question != nil || locked)
         .overlay {
             Group {
                 if let question = router.question {
@@ -98,7 +102,13 @@ struct RootTabs: View {
             // While the card slides away, the tabs below it can be tapped already.
             .allowsHitTesting(router.question != nil)
         }
+        .overlay { if locked { UpdateScreen().transition(.opacity) } }
+        .animation(.easeOut(duration: 0.25), value: locked)
     }
+
+    /// Never while a khutbah runs here, is read or can be taken up again, and
+    /// not before a search has shown that there is none.
+    private var locked: Bool { updates.must && session.mayLock }
 
     private func answer(_ yes: Bool) {
         withAnimation(.spring(duration: 0.35)) { router.question = nil }

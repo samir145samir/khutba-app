@@ -19,6 +19,7 @@ struct LiveView: View {
     @AppStorage("sourceLang") private var sourceLang = "ar"
     private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
     @ObservedObject private var speech = SpeechModel.shared
+    @ObservedObject private var updates = Updates.shared
     @State private var showCode = false
     @State private var showTextSize = false
     @State private var showReport = false
@@ -55,6 +56,9 @@ struct LiveView: View {
                 else {
                     LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true },
                                     settings: { showSettings = true })
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            if showsUpdate && !typeSize.isAccessibilitySize { UpdateBanner() }
+                        }
                 }
             } else if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
@@ -217,9 +221,16 @@ struct LiveView: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
-                .scrollClipDisabled()
+                .scrollClipDisabled(!typeSize.isAccessibilitySize)   // very large text would run over the date
             }
+            if showsUpdate && !typeSize.isAccessibilitySize { UpdateBanner().transition(.opacity) }
         }
+        .animation(.easeOut(duration: 0.25), value: showsUpdate)
+    }
+
+    /// Also in place of the locked screen, when nobody can say whether a khutbah runs here.
+    private var showsUpdate: Bool {
+        !session.isRunning && (updates.banner || updates.must && (gate.blocked || session.nearby == .unsure || session.nearby == .khutbah))
     }
 
     private var readyContent: some View {
@@ -245,6 +256,8 @@ struct LiveView: View {
             }
             if let p = session.problem { problemNote(p).padding(.top, 12) }
             Spacer(minLength: 12)
+            // Very large text: below everything else, or it would lie on the button.
+            if showsUpdate && typeSize.isAccessibilitySize { UpdateBanner().padding(.top, 12) }
         }
     }
 
@@ -284,7 +297,7 @@ struct LiveView: View {
                 Image(systemName: "translate")
                     .font(.system(size: 34, weight: .regular))
                     .symbolRenderingMode(.hierarchical)
-                Text("Translate").font(.headline).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 14)
+                Text("Translate").font(.headline).lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 12)
             }
             .foregroundStyle(Theme.text)
             .frame(width: 164, height: 164)

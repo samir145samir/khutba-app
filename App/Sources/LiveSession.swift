@@ -46,7 +46,9 @@ final class LiveSession: ObservableObject {
     @Published private(set) var status: Status = .idle
     @Published private(set) var isHost = false
     /// The person tapped "Translate" (may still be the backup phone).
-    @Published private(set) var wantsToHost = false
+    @Published private(set) var wantsToHost = false {
+        didSet { if !wantsToHost { LockCard.shared.end() } }
+    }
     /// The person reads this khutbah: text on screen, kept in the archive.
     @Published private(set) var following = UserDefaults.standard.bool(forKey: "autoRead")
     /// Somebody records at this place right now.
@@ -56,13 +58,24 @@ final class LiveSession: ObservableObject {
     /// Where each block of `items` begins (see TranscriptAssembler).
     private(set) var blocks: [Int] = []
     @Published private(set) var pendingArabic: String = ""
-    @Published private(set) var problem: Problem?
+    @Published private(set) var problem: Problem? {
+        didSet { if problem != oldValue { LockCard.shared.update(problem) } }
+    }
     @Published private(set) var micDenied = false
     @Published private(set) var finished: Finished?
     /// Goes up whenever the microphone has begun to listen.
     @Published private(set) var starts = 0
     /// The app was closed in the middle of a khutbah.
     @Published private(set) var interrupted = false
+    /// What is known about a khutbah at this place. The app may only be locked
+    /// for an update when a search has really found none.
+    enum Nearby { case searching, khutbah, nothing
+        /// No position, a vague one, or no internet.
+        case unsure }
+    @Published private(set) var nearby: Nearby = .searching
+    private var searchedAt = Date.distantPast
+    /// Nobody here is, or could be, in the middle of a khutbah.
+    var mayLock: Bool { nearby == .nothing && !isRunning && !following && !wantsToHost && !interrupted && !isDemo }
     private var mostListeners = 0
     private static let recordingKey = "recordingSince"
     /// Too much echo or murmur: the server translates nothing until it is better.
@@ -185,6 +198,8 @@ final class LiveSession: ObservableObject {
     func foreground() async {
         if micDenied && AudioCapture.isAllowed { micDenied = false }
         checkDay()
+        // The phone may be in a mosque now.
+        if nearby != .khutbah && Date().timeIntervalSince(searchedAt) > 60 { nearby = .searching }
         guard !isDemo else { return }
         if Date().timeIntervalSince(finishedAt) > (finished?.manuscript == nil ? 1 : 12) * 60 * 60 { finished = nil }
         if wantsToHost { await checkStillThere(); return }
@@ -203,6 +218,7 @@ final class LiveSession: ObservableObject {
         /// Overtaken by a newer search: that one decides, nothing to repeat.
         func overtaken() -> Bool { mine != search }
         if client == nil { status = .locating }
+        testRun?.note("look", ["step": "begin"])
         do {
             var here: CLLocation
             do { here = try await location.currentLocation() } catch LocationProvider.LocationError.unavailable {
@@ -218,12 +234,13 @@ final class LiveSession: ObservableObject {
             }
             if overtaken() { return true }
             lastHere = here
+            testRun?.note("look", ["step": "position", "meters": here.horizontalAccuracy])
             locationDenied = false
             // Too vague to tell mosques apart. Whoever records starts anyway:
             // better a khutbah of one's own than none.
             if here.horizontalAccuracy > 500 && !create {
                 problem = .imprecise
-                if client == nil { status = .noSession }
+                if client == nil { status = .noSession; nearby = .unsure }
                 return false
             }
             // Apple Maps is asked for the name only where this phone records.
@@ -232,6 +249,7 @@ final class LiveSession: ObservableObject {
                 let p = await Self.namePlace(here)
                 placeName = p?.name; placeIsMosque = p?.isMosque ?? false; placeCity = p?.city
             }
+            testRun?.note("look", ["step": "name"])
             let lat = here.coordinate.latitude, lon = here.coordinate.longitude
             let res: LocateResult
             if create {
@@ -241,6 +259,7 @@ final class LiveSession: ObservableObject {
                 res = try await Directory.find(config, lat: lat, lon: lon)
             }
             if overtaken() { return true }
+            testRun?.note("look", ["step": "found", "session": res.session != nil])
             checkDay(res.open)
             stoppedByOwner = res.stopped == true
             if closed, wantsToHost { stopRecording(); problem = nil; status = .noSession; return false }
@@ -256,6 +275,10 @@ final class LiveSession: ObservableObject {
                     disconnect()
                 }
                 status = .noSession
+                // A khutbah counts as here up to 150 m away: a vaguer or older position could miss it.
+                let sure = client == nil && here.horizontalAccuracy <= 100 && Date().timeIntervalSince(here.timestamp) < 120
+                nearby = sure ? .nothing : .unsure
+                searchedAt = Date()
                 return false
             }
             startedWhere = here
@@ -268,6 +291,7 @@ final class LiveSession: ObservableObject {
             }
             return true
         } catch let e as LocationProvider.LocationError {
+            testRun?.note("look", ["step": "noPosition"])
             if overtaken() { return true }
             locationDenied = e == .denied
             // No position indoors: the place found a while ago is the best guess.
@@ -280,9 +304,10 @@ final class LiveSession: ObservableObject {
             if e != .denied { problem = .noPosition }
         } catch {
             if overtaken() { return true }
+            testRun?.note("look", ["step": "failed", "error": (error as? URLError)?.code.rawValue ?? 0])
             problem = (error as? URLError)?.code == .badServerResponse ? .server : .offline
         }
-        if client == nil { status = .noSession }
+        if client == nil { status = .noSession; nearby = .unsure }
         return false
     }
 
@@ -328,6 +353,7 @@ final class LiveSession: ObservableObject {
             publish()
         }
         self.sessionID = sessionID
+        nearby = .khutbah
         lookTask?.cancel()
         lastActive = Date()
         client?.disconnect()
@@ -345,6 +371,7 @@ final class LiveSession: ObservableObject {
         c.onConnectionChange = { [weak self, weak c] up in
             Task { @MainActor in
                 guard let self, let c, c === self.client else { return }
+                self.testRun?.note("line", ["up": up])
                 if up {
                     if self.problem == .offline { self.problem = nil }
                 } else if self.status != .idle {
@@ -411,6 +438,7 @@ final class LiveSession: ObservableObject {
         mostListeners = 0
         hasPass = false
         starts += 1
+        LockCard.shared.begin(started: startedAt, problem: problem)
         UserDefaults.standard.set(startedAt.timeIntervalSince1970, forKey: Self.recordingKey)
         hideOldKhutbah()
         watch()
@@ -573,6 +601,7 @@ final class LiveSession: ObservableObject {
         locatedAt = .distantPast
         problem = nil
         status = .idle
+        nearby = .searching
         isDemo = false
         joinedByCode = false
     }
@@ -619,10 +648,12 @@ final class LiveSession: ObservableObject {
     private func stillListening() {
         guard wantsToHost, !micPaused, let audio else { return }
         if isHost || !reachedServer {
-            if audio.hears { Notices.shared.warnOfStop(in: 90) }
+            guard audio.hears else { return }
+            Notices.shared.warnOfStop(in: 90)
         } else {
             Notices.shared.withdraw(.stopped)
         }
+        LockCard.shared.update(problem)
     }
 
     private func endIfOver(moved: Double?) {
@@ -722,6 +753,7 @@ final class LiveSession: ObservableObject {
             guard ServerConfig.current().fixedSessionID == nil, !joinedByCode, !wantsToHost else { return }
             disconnect()
             status = .idle
+            nearby = .searching
             Task { await start() }
         }
     }
@@ -743,6 +775,7 @@ final class LiveSession: ObservableObject {
         placeCity = nil
         disconnect()
         status = .noSession
+        nearby = .searching
         if LocationGate.shared.allowed { keepLooking() }
     }
 
@@ -1024,6 +1057,7 @@ final class LiveSession: ObservableObject {
             self.early.heard(text)
             self.showWaiting()
         }
+        w.onNoEarly = { [weak self] why in self?.testRun?.note("noEarly", ["why": why, "thermal": ProcessInfo.processInfo.thermalState.rawValue]) }
         w.onEarlyTook = { [weak self] seconds, took in self?.testRun?.note("earlyWork", ["sec": seconds, "took": took, "thermal": ProcessInfo.processInfo.thermalState.rawValue]) }
         w.onWritten = { [weak self, weak w] text in
             guard let self, let w, w === self.writer else { return }
@@ -1180,6 +1214,12 @@ final class LiveSession: ObservableObject {
     func show(state: String) {
         leave()
         lookTask?.cancel()
+        switch state {
+        case "searching": nearby = .searching
+        case "unsure": nearby = .unsure
+        case "running": nearby = .khutbah
+        default: nearby = .nothing
+        }
         func text() { for (_, r) in DemoScript.responses { assembler.ingest(r.segments) }; publish(); status = .live }
         switch state {
         case "waiting": following = true; wantsToHost = true; status = .waiting
@@ -1188,6 +1228,7 @@ final class LiveSession: ObservableObject {
         case "unclear": text(); following = true; wantsToHost = true; soundUnclear = true
         case "call": text(); following = true; wantsToHost = true; problem = .call
         case "mic": following = false; micDenied = true
+        case "searching", "unsure": following = false; status = .noSession
         case "paused": following = false; status = .noSession; closed = true; stoppedByOwner = true
         case "removed": following = false; status = .noSession; problem = .removed
         case "finished": following = false; status = .noSession; finished = Finished(manuscript: nil, reason: .silence)
@@ -1246,6 +1287,9 @@ final class LiveSession: ObservableObject {
                 }
             }
         default: break
+        }
+        if UserDefaults.standard.bool(forKey: "lockCard") {
+            LockCard.shared.begin(started: Date().addingTimeInterval(-23 * 60), problem: problem)
         }
     }
     #endif

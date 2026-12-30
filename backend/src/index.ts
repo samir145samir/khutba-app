@@ -21,6 +21,7 @@
  *   GET  /v1/care                numbers and reports, only to read (CARE_KEY)
  *   POST /telegram               the owner's bot: /heute, /woche ... (telegram.ts)
  *   POST /v1/event               anonymous app event (opened, saved, feedback)
+ *   GET  /v1/app?build=         is there a newer app, and must it be loaded?
  *   GET  /v1/public, /stats      public numbers; /m/:id mosque report; /admin dashboard
  *
  * Every request carries X-App-Token and X-Device-ID headers.
@@ -36,6 +37,7 @@ import { reason } from "./faults";
 import { notify, berlinHour, dashboardURL } from "./notify";
 import { onTelegram } from "./telegram";
 import { careData } from "./care";
+import { validBuild } from "./updates";
 import { imprintPage, privacyPage, sourcesPage, supportPage, termsPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
@@ -179,6 +181,16 @@ async function route(request: Request, env: Env): Promise<Response> {
         if (limiter) { const { success } = await limiter.limit({ key: "code:" + ip }); if (!success) return json({ error: "rate limited" }, 429); }
         return directory.fetch(`https://directory/code?c=${encodeURIComponent(url.searchParams.get("c") ?? "")}`);
       }
+      // Is there a newer app? Only the version number is asked, nothing about the phone.
+      if (url.pathname === "/v1/app" && directory) {
+        const build = Number(url.searchParams.get("build"));
+        if (!validBuild(build)) return json({ error: "bad build" }, 400);
+        const limiter = env.CODE_LIMITER ?? env.RATE_LIMITER;
+        if (limiter) { const { success } = await limiter.limit({ key: "app:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
+        const link = (env as any).APP_STORE_URL ?? "";
+        const hint = (await (await directory.fetch(`https://directory/app?build=${build}`)).json()) as { hint: string; build: number };
+        return json(link ? { ...hint, url: link } : { hint: "none", build: 0, url: "" });
+      }
       if (url.pathname === "/admin") return adminPage();
       const tp = url.pathname.match(/^\/admin\/test\/([A-Za-z0-9-]{6,64})$/);
       if (tp) return testPage(tp[1]);
@@ -222,7 +234,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     // The owner chooses the days (all, or Fridays and single ones), stops everything,
     // takes one khutbah down or has dealt with a report.
-    const order = url.pathname.match(/^\/v1\/admin\/(open|stop|remove|report-done)$/);
+    const order = url.pathname.match(/^\/v1\/admin\/(open|stop|remove|report-done|release|update)$/);
     if (order && request.method === "POST" && directory) {
       if (!env.ADMIN_KEY || !sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
       return directory.fetch(`https://directory/${order[1]}`, { method: "POST", body: await request.text() });

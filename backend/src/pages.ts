@@ -250,6 +250,8 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
  <div class="card" id="gs"></div><div class="card" id="gr" style="margin-top:12px"></div><div class="card" id="gm" style="margin-top:12px"></div>
  <h2>Wann wird übersetzt?</h2><p class="q">Gilt sofort für alle Handys. Die Kostengrenze am Tag bleibt in beiden Fällen gleich.</p>
  <div class="card"><div class="seg" id="gd"></div><div id="fd"><p class="q" style="margin:14px 0 10px">Für Eid oder einen Test kannst du einzelne Tage dazunehmen.</p><div class="days"><input id="od" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div></div>
+ <h2>Updates</h2><p class="q">Du entscheidest bei jeder Version, was Leute mit einer älteren sehen. Neue Versionen starten mit „Pflicht“, sobald alle sie laden können.</p>
+ <div class="card" id="gu"></div>
  <h2>Wächst es?</h2><p class="q">Leser und Moscheen an den letzten Freitagen</p>
  <div class="card"><div class="cols" id="fr"></div><div class="axis" id="fra"></div><div class="sub2" id="frs"></div></div>
  <h2>Kommen die Leute wieder?</h2><p class="q">Leser am letzten Freitag, nach ihrem letzten Mitlesen</p>
@@ -305,6 +307,8 @@ function guard(G){
  const when=t=>new Date(t).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
  $("gs").innerHTML='<div class="halt"><div><b class="'+(G.stopped?"bad":"ok")+'">'+(G.stopped?"Übersetzung ist gestoppt":"Übersetzung läuft normal")+'</b><span>'+(G.stopped?"Niemand kann gerade übersetzen.":G.everyDay?"An allen Tagen.":"Freitags und an geöffneten Tagen.")+'</span></div><button type="button" class="act '+(G.stopped?"":"red")+'" data-act="stop" data-on="'+(G.stopped?"":"1")+'">'+(G.stopped?"Wieder einschalten":"Alles stoppen")+'</button></div>';
  $("gd").innerHTML=[["1","An allen Tagen"],["","Nur freitags"]].map(([v,t])=>'<button type="button" data-act="open" data-on="'+v+'" aria-pressed="'+(G.everyDay===!!v)+'">'+t+'</button>').join("");
+ const UP={none:["Nichts","Niemand sieht etwas."],banner:["Banner","Kleines Banner, das man wegtippen kann."],must:["Pflicht","Wer eine ältere hat, muss erst aktualisieren. Nicht freitags und nie während einer Khutba."]};
+ $("gu").innerHTML=(G.releases||[]).length?G.releases.map((r,i)=>'<div class="rp"><b>Version '+r.build+'</b><small>'+(i?"":"Neueste Version · ")+'seit '+new Date(r.since).toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"short"})+'</small><div class="seg">'+Object.entries(UP).map(([h,[t]])=>'<button type="button" data-act="update" data-build="'+r.build+'" data-hint="'+h+'" aria-pressed="'+(r.hint===h)+'">'+t+'</button>').join("")+'</div><p class="q" style="margin:10px 0 0">'+UP[r.hint][1]+'</p></div>').join(""):'<div class="empty">Noch keine Version. Neue erscheinen hier von selbst, sobald alle sie laden können.</div>';
  $("fd").style.display=G.everyDay?"none":"";
  $("gr").innerHTML='<b>Khutbas gerade</b>'+(G.running.length?G.running.map(e=>'<div class="rp"><b>'+esc(e.mosque||"Ohne Namen")+'</b><small>'+(e.live?"läuft":"Pause oder vorbei")+' · '+nf.format(e.listeners||0)+' dabei · seit '+when(e.since)+'</small><button type="button" class="act" data-act="remove" data-id="'+esc(e.session)+'">Entfernen</button></div>').join(""):'<div class="empty">Gerade läuft keine.</div>');
  $("gm").innerHTML='<b>Meldungen</b>'+(G.reports.length?G.reports.map(r=>'<div class="rp"><b>'+esc(WHY[r.reason]||r.reason)+'</b><small>'+when(r.at)+' · '+esc(r.mosque||"Moschee unbekannt")+(r.lang?' · gelesen auf '+esc(DE[LN[r.lang]]||LN[r.lang]||r.lang):"")+'</small>'+(r.note?'<div>„'+esc(r.note)+'“</div>':"")+(r.text.length?'<blockquote>'+r.text.map(esc).join("<br>")+'</blockquote>':"")+(r.from==="phone"&&r.text.length?'<small>Diese Sätze hat das Handy geschickt, wir können sie nicht prüfen.</small>':"")+'<div class="bt">'+(r.running?'<button type="button" class="act" data-act="remove" data-id="'+esc(r.session)+'">Khutba entfernen</button>':"")+'<button type="button" class="act" data-act="report-done" data-id="'+esc(r.id)+'">Erledigt</button></div></div>').join(""):'<div class="empty">Keine offenen Meldungen.</div>');
@@ -313,9 +317,11 @@ function guard(G){
 $("dash").onclick=async e=>{
  const b=e.target.closest?.("[data-act]");if(!b)return;
  const a=b.dataset.act,on=b.dataset.on==="1";
- if((a==="remove"||(a==="stop"&&on))&&!b.classList.contains("sure")){const t=b.textContent;b.classList.add("sure");b.textContent=a==="stop"?"Wirklich alles stoppen?":"Wirklich entfernen?";setTimeout(()=>{if(b.isConnected){b.classList.remove("sure");b.textContent=t}},5000);return}
+ const must=b.dataset.hint==="must";
+ if(a==="update"&&b.getAttribute("aria-pressed")==="true")return;
+ if((a==="remove"||must||(a==="stop"&&on))&&!b.classList.contains("sure")){const t=b.textContent;b.classList.add("sure");b.textContent=a==="stop"?"Wirklich alles stoppen?":must?"Wirklich Pflicht?":"Wirklich entfernen?";setTimeout(()=>{if(b.isConnected){b.classList.remove("sure");b.textContent=t}},5000);return}
  b.disabled=true;
- const body=a==="stop"?{on}:a==="open"?{everyDay:on}:a==="remove"?{session:b.dataset.id}:{id:b.dataset.id};
+ const body=a==="stop"?{on}:a==="open"?{everyDay:on}:a==="remove"?{session:b.dataset.id}:a==="update"?{build:Number(b.dataset.build),hint:b.dataset.hint}:{id:b.dataset.id};
  const r=await fetch("/v1/admin/"+a,{method:"POST",headers:{"x-admin-key":key,"content-type":"application/json"},body:JSON.stringify(body)}).catch(()=>null);
  if(r?.ok)guard(await r.json());else{b.disabled=false;b.textContent="Hat nicht geklappt, noch einmal"}
 };

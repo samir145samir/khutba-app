@@ -43,6 +43,7 @@
 "Privacy" = "Prywatność";
 "Test run (detailed log)" = "Test (szczegółowy dziennik)";
 "Share last test recording" = "Udostępnij ostatnie nagranie testowe";
+"Share test recordings of the last 3 days" = "Udostępnij nagrania testowe z ostatnich 3 dni";
 "For testing: while you record, every step is logged with times and can be followed live on a laptop. The recording is kept on this phone." = "Do testów: podczas nagrywania każdy krok jest zapisywany z czasem i można go śledzić na żywo na laptopie. Nagranie zostaje na tym telefonie.";
 "Test run %@" = "Test %@";
 
@@ -262,6 +263,8 @@
 "Both are on as soon as you allow notifications. They come from your phone, not from our server." = "Oba włączą się, gdy zezwolisz na powiadomienia. Wysyła je Twój telefon, a nie nasz serwer.";
 "Your translation has stopped" = "Tłumaczenie się zatrzymało";
 "Open the app and it goes on." = "Otwórz aplikację, a ruszy dalej.";
+"Translation is running" = "Tłumaczenie trwa";
+"Open the app to see whether it is still running." = "Otwórz Open Khutbah i sprawdź, czy nadal trwa.";
 "Jumu'a mubarak" = "Jumu'a mubarak";
 "Open Khutbah is ready. Tap “Translate” when the imam begins." = "Open Khutbah jest gotowe. Dotknij „Tłumacz”, gdy imam zacznie.";
 "We only write when it matters" = "Piszemy tylko wtedy, gdy to ważne";
@@ -275,3 +278,9 @@
 "Done. The TV shows the text as soon as this phone translates." = "Gotowe. Telewizor pokaże tekst, gdy tylko ten telefon zacznie tłumaczyć.";
 "This code is wrong or too old. Check the TV and try again." = "Kod jest błędny lub wygasł. Sprawdź na telewizorze i spróbuj ponownie.";
 "Too many attempts. Please try again later." = "Zbyt wiele prób. Spróbuj ponownie później.";
+"New version available" = "Dostępna nowa wersja";
+"Update" = "Aktualizuj";
+"Time for an update" = "Czas na aktualizację";
+"Then you can go straight on." = "Potem możesz od razu kontynuować.";
+"Your archive stays." = "Twoje archiwum pozostanie.";
+"Close" = "Zamknij";
