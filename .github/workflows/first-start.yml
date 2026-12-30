@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: first-start
+  group: first-start-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -41,11 +41,14 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick_simulator.py)
           xcodebuild test -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Debug \
             -only-testing:KhutbaLiveUITests/EndTests -only-testing:KhutbaLiveUITests/NoticeTests \
+            -only-testing:KhutbaLiveUITests/LockCardTests \
             -only-testing:KhutbaLiveUITests/LanguageMenuTests \
             -destination "id=$UDID" -resultBundlePath out2.xcresult -derivedDataPath build/ui2 \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO | grep -vE "^    |^$" | tail -60
-      - name: Publish the pictures (branch first-start-output)
+      - name: Publish the pictures (branch first-start-output, or lock-card-output beside main)
         if: always()
+        env:
+          OUT: ${{ github.ref == 'refs/heads/main' && 'first-start-output' || 'lock-card-output' }}
         run: |
           mkdir -p /tmp/out /tmp/att
           xcrun xcresulttool export attachments --path out.xcresult --output-path /tmp/att || true
@@ -56,4 +59,4 @@ jobs:
           git init -q -b first-start-output
           git config user.name ci; git config user.email ci@users.noreply.github.com
           git add -A; git commit -qm "First start of ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" first-start-output
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" "first-start-output:$OUT"

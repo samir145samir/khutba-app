@@ -46,7 +46,9 @@ final class LiveSession: ObservableObject {
     @Published private(set) var status: Status = .idle
     @Published private(set) var isHost = false
     /// The person tapped "Translate" (may still be the backup phone).
-    @Published private(set) var wantsToHost = false
+    @Published private(set) var wantsToHost = false {
+        didSet { if !wantsToHost { LockCard.shared.end() } }
+    }
     /// The person reads this khutbah: text on screen, kept in the archive.
     @Published private(set) var following = UserDefaults.standard.bool(forKey: "autoRead")
     /// Somebody records at this place right now.
@@ -56,7 +58,9 @@ final class LiveSession: ObservableObject {
     /// Where each block of `items` begins (see TranscriptAssembler).
     private(set) var blocks: [Int] = []
     @Published private(set) var pendingArabic: String = ""
-    @Published private(set) var problem: Problem?
+    @Published private(set) var problem: Problem? {
+        didSet { if problem != oldValue { LockCard.shared.update(problem) } }
+    }
     @Published private(set) var micDenied = false
     @Published private(set) var finished: Finished?
     /// Goes up whenever the microphone has begun to listen.
@@ -429,6 +433,7 @@ final class LiveSession: ObservableObject {
         interrupted = false
         mostListeners = 0
         starts += 1
+        LockCard.shared.begin(started: startedAt, problem: problem)
         UserDefaults.standard.set(startedAt.timeIntervalSince1970, forKey: Self.recordingKey)
         hideOldKhutbah()
         watch()
@@ -600,10 +605,12 @@ final class LiveSession: ObservableObject {
     private func stillListening() {
         guard wantsToHost, !micPaused, let audio else { return }
         if isHost || !reachedServer {
-            if audio.hears { Notices.shared.warnOfStop(in: 90) }
+            guard audio.hears else { return }
+            Notices.shared.warnOfStop(in: 90)
         } else {
             Notices.shared.withdraw(.stopped)
         }
+        LockCard.shared.update(problem)
     }
 
     private func endIfOver(moved: Double?) {
@@ -1231,6 +1238,9 @@ final class LiveSession: ObservableObject {
                 }
             }
         default: break
+        }
+        if UserDefaults.standard.bool(forKey: "lockCard") {
+            LockCard.shared.begin(started: Date().addingTimeInterval(-23 * 60), problem: problem)
         }
     }
     #endif

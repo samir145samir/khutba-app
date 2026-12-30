@@ -19,6 +19,7 @@ struct KhutbaLiveApp: App {
         d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
         d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
         _ = SpeechModel.shared   // a download goes on by itself
+        _ = LockCard.shared      // takes away a card from before
     }
 
     var body: some Scene {

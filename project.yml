@@ -31,6 +31,7 @@ targets:
     dependencies:
       - package: KhutbaCore
       - package: LocalSpeech
+      - target: KhutbaLock
     info:
       path: App/Info.plist
       properties:
@@ -44,6 +45,7 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
         UIAppFonts: [AmiriQuran.ttf]
         NSMicrophoneUsageDescription: When you tap Translate, Open Khutbah listens to the khutbah. For Arabic khutbahs the sound stays on your phone. For other languages it goes through our server to OpenAI and Cloudflare to be translated, only if you agree.
         NSLocationWhenInUseUsageDescription: Open Khutbah uses your location to find the live khutbah in the mosque you are in. The exact place only goes to our server when you tap Translate or set up the TV of the mosque, so others there can read along.
@@ -67,6 +69,25 @@ targets:
         KL_BACKEND_URL: https://openkhutbah.com
         KL_APP_TOKEN: ""
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+  # The card on the lock screen while this phone translates.
+  KhutbaLock:
+    type: app-extension
+    platform: iOS
+    sources:
+      - App/LockScreen
+      - App/Sources/KhutbaActivity.swift
+    info:
+      path: App/LockScreen-Info.plist
+      properties:
+        CFBundleDisplayName: Open Khutbah
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.khutbalive.ios.lock
+        TARGETED_DEVICE_FAMILY: "1"
   KhutbaLiveUITests:
     type: bundle.ui-testing
     platform: iOS
