@@ -242,7 +242,7 @@ export class Directory extends DurableObject<Env> {
   private async addRelease(b: any): Promise<Response> {
     if (!validBuild(b?.build)) return json({ error: "bad build" }, 400);
     const key = `rel:${b.build}`;
-    if (!(await this.ctx.storage.get(key))) await this.ctx.storage.put(key, { build: b.build, since: Date.now(), hint: "none" } satisfies Release);
+    if (!(await this.ctx.storage.get(key))) await this.ctx.storage.put(key, { build: b.build, since: Date.now(), hint: "must" } satisfies Release);
     return json({ ok: true });
   }
 

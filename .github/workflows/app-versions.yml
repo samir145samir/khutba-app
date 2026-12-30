@@ -3,7 +3,7 @@ name: App versions
 # Tells the server which version of the app everyone can load now (after
 # Apple's yes). Then it stands in the dashboard, where the owner chooses what
 # people with an older one see: nothing, a banner, or that they must update.
-# This workflow never chooses, a new version starts with "nothing".
+# A new version starts with "must" (the owner wants it so); a choice made there stays.
 on:
   schedule:
     - cron: "17 */2 * * *"

@@ -1,5 +1,5 @@
 /** Which hint an older app shows. The owner decides it for every version in the
- *  dashboard; a new version starts with "nothing". Versions are build numbers:
+ *  dashboard; a new version starts with "must". Versions are build numbers:
  *  the visible number is the same for all of them. */
 export type Hint = "none" | "banner" | "must";
 export const HINTS: Hint[] = ["none", "banner", "must"];

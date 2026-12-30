@@ -250,7 +250,7 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
  <div class="card" id="gs"></div><div class="card" id="gr" style="margin-top:12px"></div><div class="card" id="gm" style="margin-top:12px"></div>
  <h2>Wann wird übersetzt?</h2><p class="q">Gilt sofort für alle Handys. Die Kostengrenze am Tag bleibt in beiden Fällen gleich.</p>
  <div class="card"><div class="seg" id="gd"></div><div id="fd"><p class="q" style="margin:14px 0 10px">Für Eid oder einen Test kannst du einzelne Tage dazunehmen.</p><div class="days"><input id="od" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div></div>
- <h2>Updates</h2><p class="q">Du entscheidest bei jeder Version, was Leute mit einer älteren sehen. Neue Versionen starten mit „Nichts“.</p>
+ <h2>Updates</h2><p class="q">Du entscheidest bei jeder Version, was Leute mit einer älteren sehen. Neue Versionen starten mit „Pflicht“, sobald alle sie laden können.</p>
  <div class="card" id="gu"></div>
  <h2>Wächst es?</h2><p class="q">Leser und Moscheen an den letzten Freitagen</p>
  <div class="card"><div class="cols" id="fr"></div><div class="axis" id="fra"></div><div class="sub2" id="frs"></div></div>

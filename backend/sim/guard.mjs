@@ -38,11 +38,13 @@ async function join_(session, id, canHost) {
 try {
   for (const [path, body] of [["stop", { on: true }], ["remove", { session: "abcdef" }], ["report-done", { id: "rep:1" }], ["release", { build: 40 }], ["update", { build: 40, hint: "must" }]]) check((await post(`/v1/admin/${path}`, body)).status === 401, `a stranger can use ${path}`);
 
-  // Updates: the owner decides for each version, and a new one starts with nothing.
+  // Updates: the owner decides for each version, and a new one starts as a must.
   const appHint = async (build) => (await fetch(`${BASE}/v1/app?build=${build}`)).json(), owner = (path, body) => post(`/v1/admin/${path}`, body, OWNER);
   check((await appHint(30)).hint === "none", "a hint without any version");
   for (const build of [9, 10, 11]) check((await owner("release", { build })).ok, "a version is not taken");
-  check((await appHint(8)).hint === "none", "a new version shows something by itself");
+  check((await appHint(8)).hint === "must" && (await appHint(11)).hint === "none", "a new version is no must by itself");
+  for (const build of [9, 10, 11]) await owner("update", { build, hint: "none" });
+  check((await owner("release", { build: 9 })).ok && (await appHint(8)).hint === "none", "the owner cannot take a must back");
   check((await owner("update", { build: 12, hint: "must" })).status === 404 && (await owner("update", { build: 11, hint: "now" })).status === 400, "a wrong choice is taken");
   const chosen = await owner("update", { build: 10, hint: "must" });
   check(chosen.releases?.map((r) => `${r.build}${r.hint}`).join() === "11none,10must,9none", `versions: ${JSON.stringify(chosen.releases)}`);
