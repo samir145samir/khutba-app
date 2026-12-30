@@ -128,6 +128,8 @@ final class EndTests: XCTestCase {
             XCTAssertLessThanOrEqual(field.frame.maxY, keys.frame.minY + 1, "\(name): the keyboard covers the field")
             XCTAssertGreaterThan(field.frame.minY, 60, "\(name): the field is above the screen")
             field.typeText("48291")
+            // A slow machine is still typing when typeText comes back.
+            for _ in 0..<20 where field.value as? String != "48291" { usleep(500_000) }
             XCTAssertEqual(field.value as? String, "48291")
             // The sixth digit sends the code. There is no server here.
             sleep(1)
