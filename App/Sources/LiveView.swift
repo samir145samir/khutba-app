@@ -962,6 +962,9 @@ struct TVLinkSheet: View {
                 }
             }
         }
+        // Even larger, the address and the field for the code would only be
+        // found by scrolling.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .tint(Theme.accent)
         .background(Theme.background)
         .presentationDetents([.large])
@@ -996,6 +999,8 @@ struct TVLinkSheet: View {
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("tv-address")
                 .padding(.top, 14)
                 if let url {
                     HStack {

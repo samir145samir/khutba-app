@@ -114,6 +114,9 @@ final class EndTests: XCTestCase {
             sleep(1)
             picture("9-\(name)-address")
             XCTAssertTrue(next.isHittable, "\(name): the button is not on the screen")
+            let box = app.descendants(matching: .any)["tv-address"].firstMatch
+            XCTAssertTrue(box.exists, "\(name): no address")
+            XCTAssertLessThanOrEqual(box.frame.maxY, next.frame.minY, "\(name): the address lies behind the button")
             next.tap()
             // The keyboard comes by itself and covers nothing.
             XCTAssertTrue(field.waitForExistence(timeout: 5), "\(name): no field for the code")
