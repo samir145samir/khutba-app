@@ -16,6 +16,12 @@ ks_small *ks_small_load(const char *model, const char *pauses, int threads, char
 int ks_small_transcribe(ks_small *e, const float *pcm, int n, const char *lang,
                         char *out, int outlen, float *sure, int *tokens);
 
+/// One word of the piece transcribed last: when it was said (seconds), and
+/// where it ends in the text (bytes).
+typedef struct { float start, end; int upto; } ks_word;
+/// How many there are. They stay until the next piece.
+int ks_small_words(const ks_small *e, const ks_word **words);
+
 void ks_small_free(ks_small *e);
 
 #ifdef __cplusplus

@@ -7,10 +7,15 @@
 #include <string.h>
 #include <zlib.h>
 
+/// Half a minute has at most about a hundred.
+enum { KS_WORDS = 400 };
+
 struct ks_small {
     tinyasr_models *models;
     float *sound;     // cleaned copy of the piece
     int room;
+    ks_word words[KS_WORDS];
+    int count;
 };
 
 void ks_small_free(ks_small *e) {
@@ -55,7 +60,7 @@ ks_small *ks_small_load(const char *model, const char *pauses, int threads, char
 
 /// Adds the words of [{"text":"…","start":…},…] with spaces between them.
 /// Only ever a whole word: what does not fit is left out. Returns the length.
-static int add_words(const char *json, char *out, int used, int outlen) {
+static int add_words(ks_small *e, const char *json, char *out, int used, int outlen) {
     static const char key[] = "{\"text\":\"";
     while ((json = strstr(json, key))) {
         json += sizeof key - 1;
@@ -74,8 +79,15 @@ static int add_words(const char *json, char *out, int used, int outlen) {
         if (!fits) used = begin;
         out[used] = 0;
         if (!fits) break;
+        const char *start = strstr(json, "\"start\":"), *end = strstr(json, "\"end\":");
+        if (start && end && e->count < KS_WORDS) e->words[e->count++] = (ks_word){ strtof(start + 8, NULL), strtof(end + 6, NULL), used };
     }
     return used;
+}
+
+int ks_small_words(const ks_small *e, const ks_word **words) {
+    if (words) *words = e ? e->words : NULL;
+    return e ? e->count : 0;
 }
 
 int ks_small_transcribe(ks_small *e, const float *pcm, int n, const char *lang,
@@ -84,6 +96,7 @@ int ks_small_transcribe(ks_small *e, const float *pcm, int n, const char *lang,
     if (tokens) *tokens = 0;
     if (!e || !out || outlen < 8) return -1;
     out[0] = 0;
+    e->count = 0;
     if (!pcm || n < 1600) return 0;          // under a tenth of a second there is nothing to hear
     if (n > 16000 * 30) n = 16000 * 30;
     if (n > e->room) {
@@ -107,10 +120,10 @@ int ks_small_transcribe(ks_small *e, const float *pcm, int n, const char *lang,
     // once, it cuts a few pieces differently.
     for (int i = 0; i < n; i += 16000) {
         tinyasr_file_push(f, e->sound + i, (size_t)(n - i < 16000 ? n - i : 16000));
-        while ((words = tinyasr_file_next(f))) used = add_words(words, out, used, outlen);
+        while ((words = tinyasr_file_next(f))) used = add_words(e, words, out, used, outlen);
     }
     tinyasr_file_finish(f);
-    while ((words = tinyasr_file_next(f))) used = add_words(words, out, used, outlen);
+    while ((words = tinyasr_file_next(f))) used = add_words(e, words, out, used, outlen);
     uint32_t count = 0;
     const float mean = tinyasr_file_sure(f, &count);
     tinyasr_file_free(f);

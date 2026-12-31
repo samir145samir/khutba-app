@@ -7,9 +7,11 @@ extension SpeechPackage {
 
     var name: LocalizedStringKey { isTurkish ? "Turkish" : "Arabic" }
     var loadTitle: LocalizedStringKey { isTurkish ? "Load Turkish once" : "Load Arabic once" }
-    var loadButton: LocalizedStringKey { isTurkish ? "Load Turkish (\(megabytes) MB)" : "Load Arabic (\(megabytes) MB)" }
-    var loadText: LocalizedStringKey {
-        isTurkish ? "You need this to translate Turkish khutbahs. \(megabytes) MB, once."
+    /// With Arabic for the verses of the Quran, unless it is there already.
+    @MainActor var megabytesToLoad: Int { SpeechModel.of(language)?.megabytesToLoad ?? megabytes }
+    @MainActor var loadButton: LocalizedStringKey { isTurkish ? "Load Turkish (\(megabytesToLoad) MB)" : "Load Arabic (\(megabytes) MB)" }
+    @MainActor var loadText: LocalizedStringKey {
+        isTurkish ? "You need this to translate Turkish khutbahs. \(megabytesToLoad) MB, once."
             : "You need this to translate Arabic khutbahs. \(megabytes) MB, once."
     }
     var deleteButton: LocalizedStringKey { isTurkish ? "Delete the download for Turkish" : "Delete the download for Arabic" }
@@ -26,10 +28,13 @@ extension SpeechPackage {
 struct KhutbahLanguageSection: View {
     /// Opens the screen with the download.
     let load: (SpeechPackage) -> Void
+    @ObservedObject private var arabic = SpeechModel.of("ar") ?? .arabic
     @AppStorage("sourceLang") private var sourceLang = "ar"
 
     private static let others = Languages.sources.filter { SpeechPackage.of($0.code) == nil }
     private var chosen: String { Languages.source(sourceLang).code }
+    /// Turkish works, but the verses of the Quran are missing.
+    private var lacksVerses: Bool { chosen == "tr" && !arabic.wanted && !arabic.tooWeak && SpeechModel.of("tr")?.wanted == true }
     private var isOther: Bool { SpeechPackage.of(chosen) == nil }
 
     var body: some View {
@@ -55,6 +60,7 @@ struct KhutbahLanguageSection: View {
             Text("Khutbah language")
         } footer: {
             Text(isOther ? "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare."
+                 : lacksVerses ? "Load Arabic too, so that verses of the Quran appear in Turkish khutbahs."
                  : "For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone.")
                 .foregroundStyle(Theme.secondary)
         }
@@ -123,7 +129,7 @@ private struct PhoneLanguageRow: View {
     private var line: Text {
         switch speech.state {
         case .ready: return Text("Loaded, \(speech.megabytes) MB")
-        case .off: return Text("Not loaded, \(speech.megabytes) MB")
+        case .off: return Text("Not loaded, \(speech.megabytesToLoad) MB")
         case .tooOld: return speech.tooWeak ? Text("Needs an iPhone 13 or later") : Text("Too slow on this iPhone")
         default: return speech.stateLine ?? Text(verbatim: "")
         }
@@ -206,7 +212,7 @@ struct LanguageQuestion: View {
             HStack {
                 Text(p.name).fontWeight(.medium).foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
-                Text("\(p.megabytes) MB").monospacedDigit().foregroundStyle(Theme.secondary)
+                Text("\(p.megabytesToLoad) MB").monospacedDigit().foregroundStyle(Theme.secondary)
             }
             .font(.body)
             .padding(.horizontal, 18)

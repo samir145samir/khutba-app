@@ -287,6 +287,7 @@
 "Not loaded, %lld MB" = "Niepobrany, %lld MB";
 "Needs an iPhone 13 or later" = "Wymaga iPhone’a 13 lub nowszego";
 "Too slow on this iPhone" = "Za wolno na tym iPhonie";
+"Load Arabic too, so that verses of the Quran appear in Turkish khutbahs." = "Pobierz też arabski, aby w tureckich chutbach pojawiały się wersety Koranu.";
 "For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone." = "Dla arabskiego i tureckiego telefon potrzebuje osobnego pobrania. Dźwięk zostaje wtedy na telefonie.";
 "%lld of %lld MB" = "%lld z %lld MB";
 "%lld MB" = "%lld MB";

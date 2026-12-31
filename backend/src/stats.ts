@@ -5,7 +5,7 @@ import { notify, sendHeld, dashboardURL } from "./notify";
 import { addFault, keepFaults, type Fault } from "./faults";
 
 /** Counted under errors, but nothing is broken. */
-const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok", "unclear_sound"]);
+const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok", "unclear_sound", "no_verses"]);
 
 /**
  * Anonymous usage statistics. Counts what happens, never who does it:
@@ -345,7 +345,7 @@ export class Stats extends DurableObject<Env> {
   private async error(b: any): Promise<Response> {
     const what = clean(b?.what, 20) || "other";
     await this.day((a) => bump(a.err, what));
-    if (what === "stt_fallback" || !NO_FAULT.has(what)) await this.fault(what, b?.why);
+    if (what === "stt_fallback" || what === "no_verses" || !NO_FAULT.has(what)) await this.fault(what, b?.why);
     if (what === "control_off") {
       await notify(this.env, this.ctx.storage, {
         key: `control_off:${dayKey()}`, cooldownMin: Infinity, priority: 4, tags: ["warning"],
@@ -364,7 +364,7 @@ export class Stats extends DurableObject<Env> {
       });
       return json({ ok: true });
     }
-    if (what === "bad_sound" || what === "sound_ok" || what === "unclear_sound") return json({ ok: true }); // counted, not a fault
+    if (what === "bad_sound" || what === "sound_ok" || what === "unclear_sound" || what === "no_verses") return json({ ok: true }); // counted, not a fault
     // Several real errors within 10 minutes: tell the owner (at most every 30 min).
     const now = Date.now();
     const recent = ((await this.ctx.storage.get<number[]>("ew")) ?? []).filter((t) => now - t < 10 * 60_000);
