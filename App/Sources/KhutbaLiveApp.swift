@@ -3,67 +3,10 @@ import SwiftUI
 
 @main
 struct KhutbaLiveApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var session = LiveSession()
-    @AppStorage("onboarded") private var onboarded = false
-    @Environment(\.scenePhase) private var phase
-
-    private let screenshotDemo = ProcessInfo.processInfo.arguments.contains("-screenshotDemo")
-
-    init() {
-        let args = ProcessInfo.processInfo.arguments
-        if args.contains("-skipOnboarding") { UserDefaults.standard.set(true, forKey: "onboarded") }
-        let d = UserDefaults.standard
-        // The sample khutbah never stays on: on Friday it would run instead of the imam.
-        d.removeObject(forKey: "demoMode")
-        d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
-        d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
-        _ = SpeechModel.all   // a download goes on by itself
-        _ = LockCard.shared      // takes away a card from before
-    }
-
     var body: some Scene {
-        WindowGroup {
-            RootTabs()
-                .environmentObject(session)
-                .overlay { if !screenshotDemo { SplashOverlay() } }
-                .fullScreenCover(isPresented: Binding(get: { !onboarded && !screenshotDemo },
-                                                      set: { _ in })) {
-                    OnboardingView { onboarded = true }
-                }
-                .task { await Updates.shared.check() }
-                .task(id: onboarded) {
-                    if screenshotDemo { session.loadDemoInstantly(); return }
-                    #if DEBUG
-                    if UserDefaults.standard.string(forKey: "speechBench") != nil { await SpeechBench.run(); return }
-                    #endif
-                    if onboarded { Analytics.appOpened(); await session.start() }
-                    #if DEBUG
-                    if let state = UserDefaults.standard.string(forKey: "showState") { session.show(state: state) }
-                    if onboarded { await AppTest.run(session) }
-                    #endif
-                }
-                .onChange(of: phase) {
-                    #if DEBUG
-                    // For the tests: a notification only shows once the app is away.
-                    if phase == .background, let kind = UserDefaults.standard.string(forKey: "showNotice").flatMap(Notices.Kind.init) {
-                        Notices.shared.show(kind)
-                    }
-                    #endif
-                    if phase == .active {
-                        LocationGate.shared.refresh()
-                        Notices.shared.withdrawShown()
-                        // Open again after iOS had closed it: the start screen says so.
-                        if !session.wantsToHost { Notices.shared.withdraw(.stopped) }
-                        Task { await Notices.shared.refresh() }
-                        Task { await Updates.shared.check() }
-                    }
-                    if phase == .active && onboarded && !screenshotDemo {
-                        Analytics.appOpened()
-                        Task { await session.foreground() }
-                    }
-                }
-        }
+        // Private test build (branch claude/project-thread-n72gom, never on main):
+        // only the khutbah on the phone, nothing of the app and no server.
+        WindowGroup { LocalKhutbahView() }
     }
 }
 

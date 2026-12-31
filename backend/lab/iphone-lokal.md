@@ -1,0 +1,57 @@
+# Whole khutbah on the iPhone: order for the Mac
+Branch `claude/project-thread-n72gom`, never merge into main. Test app `app.khutbalive.ios`
+only; `com.openkhutbah.app` stays untouched. Not while another test runs on this Mac.
+Small compile errors may be fixed on the spot; push the fix to this branch with `[skip ci]`.
+
+## 1. Files (network only, may run before)
+```
+mkdir -p ~/khutbah-lokal && cd ~/khutbah-lokal
+curl -fL --retry 5 -C - -o Hy-MT3-7B.i1-IQ4_XS.gguf https://huggingface.co/mradermacher/Hy-MT3-7B-i1-GGUF/resolve/9426810141f5ab1052a4e623bb12f4f30879c83d/Hy-MT3-7B.i1-IQ4_XS.gguf
+echo "217302865cf1af3aef334c039802a1a38e6e3311fb81d12c22797d2da6485912  Hy-MT3-7B.i1-IQ4_XS.gguf" | shasum -a 256 -c -
+mkdir -p speech; B=https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8
+for F in cohere-transcribe-2.0-nano-Q8_0.gguf mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf; do curl -fL --retry 5 -o speech/$F $B/$F; done
+shasum -a 256 speech/*    # f74c2d3a…c711b7 and 8d63b09a…1ef90c, see SpeechPackage in App/Sources/LocalSpeech.swift
+S=https://cdn.islamic.network/sermons/uae-awqaf/mp3
+i=0; for U in 2024-09-27-ar-Our_Prophet_Muhammad_and_Peace 2024-10-18-ar-The_Honest_Employee 2024-10-25-ar-The_Muslim_Leaves_What_Does_Not_Concern_Him; do i=$((i+1)); curl -fL -o $i.mp3 $S/$U.mp3; afconvert -f WAVE -d LEI16@16000 -c 1 $i.mp3 $i.wav; done
+python3 -c "
+import wave
+o=wave.open('bench.wav','wb'); o.setparams((1,2,16000,0,'NONE','')); [o.writeframes(wave.open(f'{i}.wav').readframes(10**9)) for i in (1,2,3)]; print(o.getnframes()/16000,'s')"    # about 1930 s
+```
+The sermons belong to others: only on this Mac and this iPhone, delete afterwards.
+
+## 2. Build and install
+```
+swift test --package-path Packages/KhutbaCore
+xcodegen generate
+xcodebuild -project KhutbaLive.xcodeproj -scheme KhutbaLive -configuration Release -destination "id=$PHONE" -allowProvisioningUpdates DEVELOPMENT_TEAM=$TEAM build
+```
+Install with `xcrun devicectl device install app`, as for the last measurements. Then copy (data stays when the app is installed again):
+```
+C="xcrun devicectl device copy to --device $PHONE --domain-type appDataContainer --domain-identifier app.khutbalive.ios"
+$C --source ~/khutbah-lokal/Hy-MT3-7B.i1-IQ4_XS.gguf --destination Documents/Hy-MT3-7B.i1-IQ4_XS.gguf
+$C --source ~/khutbah-lokal/bench.wav --destination Documents/bench.wav
+$C --source ~/khutbah-lokal/speech --destination "Library/Application Support/speech"    # not needed when the files are there already
+```
+
+## 3. Measure (about 36 minutes, screen on, app in front, nobody touches the phone)
+```
+xcrun devicectl device process launch --console --terminate-existing --device $PHONE app.khutbalive.ios -localBench YES
+```
+Lines begin with `BENCH`, the last one with `BENCH END`. Also in `Documents/localbench.txt`.
+Start with a cool phone. If the app is closed by iOS or says that a model does not load: keep
+the reason (`JetsamEvent` in the crash logs), then build once more with more memory, which is
+allowed for this test app only, and measure again:
+```
+xcodegen generate --spec project-memory.yml
+```
+If it does work without, leave it out.
+
+## 4. As in the mosque
+Cable off, flight mode on, tap the icon "Khutbah lokal", "Khutbah starten", allow the microphone,
+play a few minutes of `bench.wav` from the Mac's speaker, "Beenden", open the share sheet.
+Also check until when the provisioning profile is valid (at least 2 Jan 2027).
+
+## 5. Report
+All `BENCH` lines (they hold no sermon text besides one test sentence), with or without more
+memory, and the commit that was measured. Copy `Documents/localbench.txt` and
+`Documents/Khutbahs/` from the phone to `~/khutbah-lokal/ergebnis/`; the texts stay off GitHub.

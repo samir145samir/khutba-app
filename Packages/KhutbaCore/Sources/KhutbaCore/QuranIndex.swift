@@ -20,11 +20,11 @@ public final class QuranIndex: @unchecked Sendable {
     public let verses: [QuranVerse]
     public let sourceNote: String
     /// Every word of the Quran in order, its skeleton, and the number of its verse.
-    private let raw: [String]
+    let raw: [String]
     private let bare: [String]
-    private let verseOf: [Int]
+    let verseOf: [Int]
     /// First word of each verse, and one after the last.
-    private let begins: [Int]
+    let begins: [Int]
     private let pairs: [Pair: [Int]]
     private let often: [String: Int]
     /// "In the name of Allah": 1:1, and in the middle of 27:30.
@@ -272,9 +272,19 @@ public final class QuranIndex: @unchecked Sendable {
     ///   - flagged: the translator says the text is recitation.
     func find(_ text: String, before: String = "", last: End? = nil, flagged: Bool = false)
         -> (verses: [QuranVerse], share: Double, end: End?) {
+        let r = search(text, before: before, last: last, flagged: flagged)
+        return (r.verses, r.share, r.end)
+    }
+
+    /// Words a..<b of the text are words p..<q of the Quran.
+    struct Span { let a, b, p, q: Int }
+
+    /// Like `find`, and where in the text the verses are.
+    func search(_ text: String, before: String = "", last: End? = nil, flagged: Bool = false)
+        -> (verses: [QuranVerse], share: Double, end: End?, spans: [Span]) {
         let said = ArabicNormalizer.split(text), w = said.map(ArabicNormalizer.skeleton), n = w.count
         let pre = ArabicNormalizer.split(before)
-        var found = Set<Int>(), covered = 0, i = 0
+        var found = Set<Int>(), covered = 0, i = 0, spans: [Span] = []
         var lastQ = last?.q ?? -99, lastEnd = last.map { -$0.ago } ?? -99
         func bare(_ x: String) -> Substring { x.first == "و" || x.first == "ف" ? x.dropFirst() : x[...] }
         while i + 1 < n {
@@ -326,9 +336,10 @@ public final class QuranIndex: @unchecked Sendable {
                 if min(r.q, y) - max(r.p, x) >= min(3, y - x) { found.insert(k); any = true }
             }
             if !any { found.insert(verseOf[r.p]) }
+            spans.append(Span(a: r.a, b: r.b, p: r.p, q: r.q))
             covered += r.b - max(r.a, lastEnd); lastQ = r.q; lastEnd = r.b
         }
         return (found.sorted().map { verses[$0] }, n > 0 ? Double(covered) / Double(n) : 0,
-                lastQ < 0 ? nil : End(q: lastQ, ago: n - lastEnd))
+                lastQ < 0 ? nil : End(q: lastQ, ago: n - lastEnd), spans)
     }
 }
