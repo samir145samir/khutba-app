@@ -34,6 +34,9 @@ struct KhutbaLiveApp: App {
                 .task { await Updates.shared.check() }
                 .task(id: onboarded) {
                     if screenshotDemo { session.loadDemoInstantly(); return }
+                    #if DEBUG
+                    if UserDefaults.standard.string(forKey: "speechBench") != nil { await SpeechBench.run(); return }
+                    #endif
                     if onboarded { Analytics.appOpened(); await session.start() }
                     #if DEBUG
                     if let state = UserDefaults.standard.string(forKey: "showState") { session.show(state: state) }
