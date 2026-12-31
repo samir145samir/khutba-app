@@ -21,6 +21,7 @@ test("telegram: the numbers as text", () => {
   assert.equal(answer("/woche@open_khutbah_bot", data()), "Seit Montag: 1.300 Leser in 1 Moschee\nWoche davor: 80 Leser\nLetzte 7 Tage: 7 Khutbas · 70 Min. übersetzt\nSprachen: Deutsch, Türkisch\nKosten: 1,50 $");
   assert.equal(answer("Kosten", data()), "Heute: 0,50 $ von 5,00 $\n7 Tage: 1,50 $\n30 Tage: 3,50 $");
   assert.match(answer("/stand", data()), /ist an\.\nOffen: an allen Tagen\nGerade live: 1\nOffene Meldungen: 1$/);
+  assert.match(answer("/stand", { ...data(), openai: "credit" }), /ist an\.\n🚨 Das OpenAI-Guthaben ist leer\.\nOffen/);
   assert.match(answer("/start", data()), /\/heute/);
 });
 

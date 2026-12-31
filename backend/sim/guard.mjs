@@ -13,14 +13,16 @@ const errors = [], check = (ok, what) => { if (!ok) errors.push(what); };
 let calls = 0, slow = 0, broken = false;
 http.createServer(async (q, s) => {
   const parts = []; for await (const c of q) parts.push(c);
+  if (q.method === "GET") return s.end("{}");
   if (broken) { s.statusCode = 429; return s.end(JSON.stringify({ error: { message: "Secret sentence.", code: "insufficient_quota" } })); }
-  const user = JSON.parse(JSON.parse(Buffer.concat(parts)).messages[1].content); calls++;
+  const asked = JSON.parse(Buffer.concat(parts)); if (!asked.messages[1]) return s.end("{}"); // only: is there credit?
+  const user = JSON.parse(asked.messages[1].content); calls++;
   if (slow) await sleep(slow);
   s.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ segments: [{ arabic: user.pending, english: "Secret sentence.", isQuran: false }], remainder: "" }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
 }).listen(AI, "127.0.0.1");
 
 const dir = mkdtempSync(join(tmpdir(), "khutba-guard-")), file = join(dir, "vars");
-writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", APP_STORE_URL: "https://testflight.apple.com/join/x", CARE_KEY: "care-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, IP_REPORTS_PER_HOUR: "6", READER_GONE_MS: "3000" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+writeFileSync(file, Object.entries({ OPEN_ALWAYS: "1", ADMIN_KEY: "test-key", APP_STORE_URL: "https://testflight.apple.com/join/x", CARE_KEY: "care-key", STT_API_KEY: "x", TRANSLATE_API_KEY: "x", TRANSLATE_BASE_URL: `http://127.0.0.1:${AI}`, TRANSLATE_MODEL: "m", IP_REPORTS_PER_HOUR: "6", READER_GONE_MS: "3000" }).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
 const server = spawn("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--inspector-port", "9338", "--ip", "127.0.0.1", "--env-file", file, "--persist-to", dir, "--log-level", "error"],
   { cwd: join(fileURLToPath(import.meta.url), "../.."), stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 for (let i = 0; i < 90; i++) { try { if ((await fetch(`${BASE}/health`)).ok) break; } catch { /* not yet */ } await sleep(700); }
@@ -83,14 +85,18 @@ try {
   // The error log names the reason, never what was said.
   broken = true;
   check((await post("/v1/summarize", { lang: "en", segments: Array(4).fill({ arabic: "ا", english: "Secret sentence." }) }, { "x-device-id": "old" })).status === 502, "a failed summary is no error");
+  // No credit at OpenAI: the check of every 15 minutes notices, and when it is over.
+  const checkNow = async () => { await fetch(`${BASE}/cdn-cgi/handler/scheduled`); return (await (await care("care-key")).json()).openai; };
+  check(await checkNow() === "credit", "an empty credit is not noticed");
   broken = false;
+  check(await checkNow() === "ok", "the credit is back, but not noticed");
   const { faults } = await (await care("care-key")).json();
   check(faults.length === 1 && faults[0].what === "summary" && faults[0].why === "429 insufficient_quota" && !JSON.stringify(faults).includes("Secret"), `error log: ${JSON.stringify(faults)}`);
   // The old test bench is gone.
   check((await post("/v1/lab/translate", { engine: "openai", ar: "x" }, { "x-lab-key": "x" })).status === 404, "the test bench answers");
 
   for (const h of [{ "x-admin-key": "care-key" }, { "x-care-key": "care-key" }]) check((await post("/v1/admin/stop", { on: true }, h)).status === 401, "the care key can stop everything");
-  check((await post("/telegram", { message: { text: "/stand", chat: { id: 1407461590, type: "private" } } })).status === 401, "a stranger can speak as Telegram");
+  check((await post("/telegram", { message: { text: "/guthaben 20", chat: { id: 1407461590, type: "private" } } })).status === 401, "a stranger can speak as Telegram");
   let refused = 0; for (let i = 0; i < 8; i++) if ((await post("/v1/report", { session, reason: "other" }, { "x-device-id": `r${i}` })).status === 429) refused++;
   check(refused > 0, "one connection can send any number of reports");
 

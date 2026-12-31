@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { json, type Env } from "./providers";
 import { distanceMeters, JOIN_RADIUS_M } from "./directory";
 import { notify, sendHeld, dashboardURL } from "./notify";
+import { creditLeft, dollars, levelOf, refusedFor, type Credit, type Refused } from "./credit";
 import { addFault, keepFaults, type Fault } from "./faults";
 
 /** Counted under errors, but nothing is broken. */
@@ -21,6 +22,9 @@ const NO_FAULT = new Set(["stt_fallback", "bad_sound", "sound_ok", "unclear_soun
  *    reports a rough category (new / last week / ...).
  *  - Mosques with fewer than MIN_READERS readers are not shown individually.
  */
+
+const TOP_UP = "https://platform.openai.com/settings/organization/billing/overview";
+const LIMITS = "https://platform.openai.com/settings/organization/limits";
 
 export const MIN_READERS = 5;
 const MOSQUE_KEEP_DAYS = 400;
@@ -106,6 +110,7 @@ export class Stats extends DurableObject<Env> {
       case "trace-get": return json(await this.getTrace(url.searchParams.get("code") ?? ""));
       case "summary": return json(await this.daySummary(Number(url.searchParams.get("usd")) || 0));
       case "check": return this.checked(body);
+      case "credit": return this.credit(body);
       case "held": await sendHeld(this.env, this.ctx.storage); return json({ ok: true });
       case "mosque-of": {
         const m = await this.ctx.storage.get<{ m: string }>(`sm:${url.searchParams.get("session") ?? ""}`);
@@ -346,6 +351,8 @@ export class Stats extends DurableObject<Env> {
     const what = clean(b?.what, 20) || "other";
     await this.day((a) => bump(a.err, what));
     if (what === "stt_fallback" || !NO_FAULT.has(what)) await this.fault(what, b?.why);
+    const refused = refusedFor(b?.why);
+    if (refused) { await this.refused(refused); if (what !== "stt_fallback") return json({ ok: true }); }
     if (what === "control_off") {
       await notify(this.env, this.ctx.storage, {
         key: `control_off:${dayKey()}`, cooldownMin: Infinity, priority: 4, tags: ["warning"],
@@ -531,6 +538,43 @@ export class Stats extends DurableObject<Env> {
       });
     }
     return json({ ok: true });
+  }
+
+  /** The credit at OpenAI (credit.ts): what the owner told, what was spent
+   *  since, and whether requests are refused. Warns once per level. */
+  private async credit(b: any): Promise<Response> {
+    const app = Number(b?.app) || 0, org = typeof b?.org === "number" ? b.org : null;
+    if (typeof b?.set === "number") await this.ctx.storage.put("credit", { usd: b.set, at: Date.now(), day: String(b.day), app0: app, org0: org } satisfies Credit);
+    if (b?.refused === "no") await this.refused(null); else if (b?.refused === "credit" || b?.refused === "limit") await this.refused(b.refused);
+    const c = (await this.ctx.storage.get<Credit>("credit")) ?? null, left = c && b?.app !== undefined ? creditLeft(c, app, org) : null;
+    const level = c && left !== null ? levelOf(c, left) : null;
+    if (c && level !== null) {
+      await notify(this.env, this.ctx.storage, {
+        key: `credit:${c.at}:${level}`, cooldownMin: Infinity, priority: 4, tags: ["money_with_wings"], title: "OpenAI-Guthaben fast leer",
+        message: `Noch etwa ${dollars(Math.max(0, left!))}. Ist es leer, wird nichts mehr übersetzt. Nach dem Aufladen schick mir den neuen Stand, zum Beispiel: /guthaben 20`, click: TOP_UP,
+      });
+    }
+    return json({ credit: c, left, refused: (await this.ctx.storage.get<{ for: Refused }>("refused"))?.for ?? null });
+  }
+
+  /** OpenAI refuses every request (no credit, or a limit for the month): at
+   *  once, again every 3 hours, and when it is over. */
+  private async refused(why: Refused | null) {
+    const was = await this.ctx.storage.get<{ for: Refused; at: number }>("refused");
+    if (why) {
+      const now = was?.for === why ? was : { for: why, at: Date.now() }, credit = why === "credit";
+      if (now !== was) await this.ctx.storage.put("refused", now);
+      await notify(this.env, this.ctx.storage, {
+        key: `refused:${now.at}`, cooldownMin: 180, priority: 5, tags: ["rotating_light"], title: credit ? "OpenAI-Guthaben leer" : "OpenAI-Monatslimit erreicht",
+        message: `Es wird gerade nichts übersetzt. ${credit ? "Bitte aufladen" : "Bitte das Limit bei OpenAI erhöhen"}, danach geht es von selbst weiter.`, click: credit ? TOP_UP : LIMITS,
+      });
+    } else if (was) {
+      await this.ctx.storage.delete("refused");
+      await notify(this.env, this.ctx.storage, {
+        key: `refused-over:${was.at}`, cooldownMin: Infinity, priority: 4, tags: ["white_check_mark"], title: "OpenAI antwortet wieder",
+        message: "Es wird wieder übersetzt." + (was.for === "credit" ? " Schick mir bitte den neuen Stand, zum Beispiel: /guthaben 20" : ""), click: dashboardURL(this.env),
+      });
+    }
   }
 
   // MARK: Reading

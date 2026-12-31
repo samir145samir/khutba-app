@@ -1,6 +1,6 @@
 /**
  * The owner asks the bot: /heute, /woche, /kosten, /stand. It only answers with
- * counts and can change nothing.
+ * counts and can change nothing but the credit it was told ("/guthaben 20").
  *
  * Telegram sends every message here (webhook, set on deploy) with a secret that
  * is made from the bot token. Only the chat TELEGRAM_CHAT_ID gets an answer.
@@ -13,7 +13,7 @@ export async function webhookSecret(token: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const HELP = "Das kann ich dir zeigen:\n/heute – Leser, Khutbas, Fehler, Kosten\n/woche – die letzten 7 Tage\n/kosten – heute, 7 und 30 Tage\n/stand – läuft alles?";
+const HELP = "Das kann ich dir zeigen:\n/heute – Leser, Khutbas, Fehler, Kosten\n/woche – die letzten 7 Tage\n/kosten – heute, 7 und 30 Tage\n/stand – läuft alles?\n/guthaben – was bei OpenAI noch da ist";
 
 const nf = (n: number) => new Intl.NumberFormat("de-DE").format(n || 0);
 const usd = (n: number) => `${(n || 0).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
@@ -56,6 +56,7 @@ export function answer(text: string, d: any): string {
     const g = d.guard;
     return [
       g.stopped ? "⛔️ Du hast die Übersetzung gestoppt." : "✅ Die Übersetzung ist an.",
+      ...(d.openai === "credit" ? ["🚨 Das OpenAI-Guthaben ist leer."] : d.openai === "limit" ? ["🚨 Das Monatslimit bei OpenAI ist erreicht."] : []),
       g.everyDay ? "Offen: an allen Tagen" : "Offen: freitags und an einzelnen Tagen",
       d.liveNow ? `Gerade live: ${nf(d.liveNow)}` : "Gerade läuft keine Khutba.",
       `Offene Meldungen: ${nf(g.reports.length)}`,
@@ -71,13 +72,13 @@ function same(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function onTelegram(request: Request, env: TelegramEnv, data: () => Promise<any>): Promise<Response> {
+export async function onTelegram(request: Request, env: TelegramEnv, data: () => Promise<any>, credit?: (text: string) => Promise<string>): Promise<Response> {
   const token = env.TELEGRAM_BOT_TOKEN, ok = () => new Response("{}", { headers: { "content-type": "application/json" } });
   if (!token || !env.TELEGRAM_CHAT_ID || !same(request.headers.get("x-telegram-bot-api-secret-token") ?? "", await webhookSecret(token))) return new Response("{}", { status: 401 });
   const m = ((await request.json().catch(() => null)) as any)?.message;
   if (typeof m?.text !== "string" || m.chat?.type !== "private" || String(m.chat.id) !== env.TELEGRAM_CHAT_ID) return ok();
   let text: string;
-  try { text = answer(m.text, await data()); } catch { text = "Ich komme gerade nicht an die Zahlen. Versuch es gleich noch einmal."; }
+  try { text = credit && /^\s*\/?guthaben/i.test(m.text) ? await credit(m.text) : answer(m.text, await data()); } catch { text = "Ich komme gerade nicht an die Zahlen. Versuch es gleich noch einmal."; }
   // Always "ok" to Telegram: it would send the same question again and again.
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(8_000),
