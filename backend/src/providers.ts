@@ -41,8 +41,9 @@ export interface Env {
 export interface ContextPair { arabic: string; english: string }
 /** `also`: a second language to answer in at the same time. */
 export interface TranslateRequest { pending: string; context: ContextPair[]; target: string; flush: boolean; source?: string; also?: string }
-/** `other`: the sentence in the language asked for with `also`. */
-export interface Segment { arabic: string; english: string; isQuran: boolean; other?: string }
+/** `other`: the sentence in the language asked for with `also`.
+ *  `verse`: "94:1-8", known from the start: the text is the verified one. */
+export interface Segment { arabic: string; english: string; isQuran: boolean; other?: string; verse?: string }
 export interface TranslateResponse { segments: Segment[]; remainder: string }
 
 const GROQ = "https://api.groq.com/openai/v1";

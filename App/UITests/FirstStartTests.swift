@@ -52,7 +52,7 @@ final class FirstStartTests: XCTestCase {
         // Nothing is chosen for the person; the button then names what it loads.
         XCTAssertFalse(app.buttons["Laden"].firstMatch.isEnabled, "something can be loaded before a language is chosen")
         press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Türkisch'")).firstMatch)
-        XCTAssertTrue(app.buttons["Türkisch laden (33 MB)"].firstMatch.waitForExistence(timeout: 5), "the button does not say what it loads")
+        XCTAssertTrue(app.buttons["Türkisch laden (506 MB)"].firstMatch.waitForExistence(timeout: 5), "the button does not say what it loads")
         sleep(1)
         picture("4a-language-turkish")
         press(app.buttons["Nicht jetzt"].firstMatch)

@@ -5,7 +5,7 @@ Open Khutbah translates the Friday sermon in a mosque. One phone listens and wri
 **Days:** the service works on every day during the review. There is a daily cost limit. At other times we may open it on Fridays only, because every translation costs us money; the start screen then says so. Everything can be seen on any day with the sample khutbah.
 
 **How to test without a mosque**
-1. Continue on the first screen and allow or refuse location. The app then asks for the language of the khutbah and names the size of its speech recognition (Arabic 473 MB, Turkish 33 MB, data only, no code, from Hugging Face). Choose one and tap Load. Settings › Khutbah language can stop and delete each. Then it asks about notifications.
+1. Continue on the first screen and allow or refuse location. The app then asks for the language of the khutbah and names the size of its speech recognition (Arabic 473 MB, Turkish 506 MB with Arabic for the verses of the Quran, data only, no code, from Hugging Face). Choose one and tap Load. Settings › Khutbah language can stop and delete each. Then it asks about notifications.
 2. For a sample open Settings (gear) › Help › Play a sample khutbah. It plays without microphone and server.
 3. For the real function: wait for the download (Settings › Khutbah language shows it), open the app again, tap Translate, agree, and play any speech in that language next to the phone. Turkish is the smaller download. iPhone 13 or later. Or without a download: Settings › Khutbah language › Other languages › English, tap Translate, agree, and speak. The first text takes 15 to 30 seconds.
 

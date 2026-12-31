@@ -4,6 +4,8 @@
 // The real server code runs behind it, with a fake AI that counts what it gets.
 //
 //   node local-test.mjs <simulator UDID> <folder with the model> <16 kHz wav> <folder with the Turkish model>
+//   ONLY=verses        only the verses in a Turkish khutbah
+//   RECITED=<16 kHz wav> EXPECT=94:1,94:2   a real recording too (never one in this repository)
 //
 // Prints numbers only, never what was said.
 import http from "node:http";
@@ -70,7 +72,7 @@ async function startServer() {
 const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
 /** Plays a recording once, stops after 60 s and waits for the last text. */
-async function listen(name, args, sound = wav, stopAt = 60) {
+async function listen(name, args, sound = wav, stopAt = 60, more = 15) {
   heardSound = 0; sent.audio = 0; sent.text = 0;
   const warned = { unclear: false, stopped: false };
   const sid = `local-${name}-${Date.now()}`, segments = [];
@@ -89,7 +91,7 @@ async function listen(name, args, sound = wav, stopAt = 60) {
   await sleep(30_000);
   try { simctl("io", udid, "screenshot", `screenshots/40-local-${name}.png`); } catch { /* optional */ }
   // After listening up to 20 s until the last piece is written.
-  const until = Date.now() + (stopAt + 15) * 1000;
+  const until = Date.now() + (stopAt + more) * 1000;
   while (Date.now() < until && !(segments.length && !pending && Date.now() > until - 25_000)) await sleep(500);
   clearInterval(beat); ws.close();
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
@@ -119,8 +121,46 @@ function checkTestRun() {
   for (const step of ["start", "level", "cut", "written", "sent", "shown"]) check(count[step], `test run: no "${step}" in the log`);
   check(steps.every(([t, , d]) => t >= 0 && d !== "{}" && JSON.parse(d)), "test run: a line of the log is broken");
 }
+function silence(out, seconds) { const h = Buffer.alloc(44 + seconds * 32000); h.write("RIFF", 0); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.write("data", 36); h.writeUInt32LE(seconds * 32000, 40); fs.writeFileSync(out, h); }
+/** 16 bit samples of wav files one after another, with half a second between. */
+function join(out, files) {
+  const data = files.flatMap((f) => { const b = fs.readFileSync(f); let at = 12; while (b.toString("latin1", at, at + 4) !== "data") at += 8 + b.readUInt32LE(at + 4); return [b.subarray(at + 8, at + 8 + b.readUInt32LE(at + 4)), Buffer.alloc(16000)]; });
+  const pcm = Buffer.concat(data), h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(16000, 24); h.writeUInt32LE(32000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  fs.writeFileSync(out, Buffer.concat([h, pcm])); return pcm.length / 32000;
+}
+const verseList = (r) => r.segments.flatMap((s) => { const m = /^(\d+):(\d+)(?:-(\d+))?$/.exec(s.verse ?? ""); return m ? Array.from({ length: (m[3] ?? m[2]) - m[2] + 1 }, (_, i) => `${m[1]}:${+m[2] + i}`) : []; });
+
+/** Both recognisers together: a verse in the middle of a Turkish khutbah. */
+async function recited() {
+  const say = (voice, name, text) => { const f = path.join(tmp, name); execFileSync("say", ["-v", voice, "-o", f, "--file-format=WAVE", "--data-format=LEI16@16000", text]); return f; };
+  const before = say("Yelda", "v1.wav", "Aziz müminler. Yüce dinimiz İslam, insanlar arasında kardeşliği ve yardımlaşmayı emreder. Yüce Rabbimiz Kur'an-ı Kerim'de şöyle buyuruyor.");
+  const verse = say("Majed", "v2.wav", "إِنَّ اللَّهَ يَأْمُرُ بِالْعَدْلِ وَالْإِحْسَانِ وَإِيتَاءِ ذِي الْقُرْبَىٰ وَيَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ وَالْبَغْيِ يَعِظُكُمْ لَعَلَّكُمْ تَذَكَّرُونَ");
+  const after = say("Yelda", "v3.wav", "Değerli kardeşlerim. Anne ve babamıza iyi davranalım, onların duasını alalım. Hastalarımızı ziyaret edelim, yetimlerin başını okşayalım.");
+  // The simulator is slow: time to write everything before the end.
+  const quiet = path.join(tmp, "quiet.wav"); silence(quiet, 50);
+  const mixed = path.join(tmp, "verses.wav"), both = ["-sourceLang", "tr", "-localModelDir", models, "-localModelDirTr", turkish, "-testRun", "YES", "-secondEarSlow", "YES"];
+  const v = await listen("turkish-verses", both, mixed, Math.ceil(join(mixed, [before, verse, after, quiet])), 30);
+  const at = v.segments.findIndex((s) => s.verse === "16:90"), found = verseList(v);
+  console.log(`verses: ${found.join(" ") || "none"}, ${JSON.stringify(earSteps())}`);
+  check(at > 0 && turkishWords(v.segments.slice(0, at).map((s) => s.arabic).join(" ")).includes("kardeşliği"), "the verse is missing or not after what was said before it");
+  check(at >= 0 && turkishWords(v.segments.slice(at + 1).map((s) => s.arabic).join(" ")).includes("ziyaret"), "the Turkish after the verse is missing");
+  check(found.every((x) => x === "16:90"), "a verse nobody recited");
+  check(v.audio === 0 && v.heardSound === 0, "verses: sound left the phone");
+  if (!process.env.RECITED) return;
+  const whole = path.join(tmp, "recording.wav"), r = await listen("recording", both, whole, Math.ceil(join(whole, [process.env.RECITED, quiet])), 30), got = verseList(r), want = (process.env.EXPECT ?? "").split(",").filter(Boolean);
+  console.log(`recording: ${got.join(" ") || "none"}, ${JSON.stringify(earSteps())}`);
+  check(want.every((x) => got.includes(x)) && got.every((x) => want.includes(x)), `recording: expected ${want.join(" ")}`);
+}
+/** What the Arabic recogniser did, from the log of the test run (no words). */
+function earSteps() {
+  const dir = path.join(simctl("get_app_container", udid, BID, "data").trim(), "Documents/testruns"), log = fs.readdirSync(dir).filter((f) => f.endsWith(".txt")).sort().at(-1);
+  return fs.readFileSync(path.join(dir, log), "utf8").trim().split("\n").map((l) => l.split("\t")).filter(([, step]) => step === "arabic").map(([, , d]) => { const { text, ...o } = JSON.parse(d); return o; });
+}
 const stop = await startServer();
 try {
+  await recited();
+  if (process.env.ONLY !== "verses") {
   const a = await listen("phone", ["-localModelDir", models, "-testRun", "YES"]);
   checkTestRun();
   check(a.text >= 2, "the phone sent no texts");
@@ -152,6 +192,7 @@ try {
   const d = await listen("turkish-dome", ["-sourceLang", "tr", "-localModelDirTr", turkish], echo, 130);
   check(d.unclear || d.stopped, "Turkish: no warning in a dome with far too much echo");
   check(d.audio === 0 && d.heardSound === 0, "Turkish: sound left the phone in the dome");
+  }
 } finally { stop(); }
 for (const e of errors) console.log(`✗ ${e}`);
 console.log(errors.length ? "FAILED" : "OK: the phone writes the text itself");
