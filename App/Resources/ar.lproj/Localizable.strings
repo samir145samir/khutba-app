@@ -49,7 +49,6 @@
 
 /* Redesign: Live and Archive */
 "Archive" = "الأرشيف";
-"Change" = "تغيير";
 "Looking for the khutbah near you" = "جارٍ البحث عن الخطبة بالقرب منك";
 "The khutbah is running" = "الخطبة جارية الآن";
 "The text appears here as soon as the imam speaks." = "يظهر النص هنا بمجرد أن يتكلم الإمام.";
@@ -64,7 +63,6 @@
 
 "Listening…" = "يستمع…";
 "The microphone is in use, for example by a call. Listening continues afterwards." = "الميكروفون قيد الاستخدام، مثلًا بسبب مكالمة. سيُستأنف الاستماع تلقائيًا بعد ذلك.";
-"The sound is not clear enough to translate. Please move the phone closer to a loudspeaker." = "الصوت غير واضح بما يكفي للترجمة. يرجى تقريب الهاتف من مكبر الصوت.";
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Enter the code from the TV" = "أدخل الرمز الظاهر على الشاشة";
@@ -79,7 +77,6 @@
 "You left the mosque, so your phone stopped listening." = "غادرت المسجد، لذلك توقف هاتفك عن الاستماع.";
 "Microphone in use" = "الميكروفون مشغول";
 "Paused" = "متوقفة مؤقتًا";
-"The sound is not clear enough to translate right now." = "الصوت غير واضح بما يكفي للترجمة الآن.";
 "Back to the live text" = "العودة إلى النص المباشر";
 "No internet. Your phone keeps listening and sends everything as soon as it can." = "لا يوجد اتصال بالإنترنت. يواصل هاتفك الاستماع ويرسل كل شيء فور عودة الاتصال.";
 "No internet. The text goes on as soon as you are connected." = "لا يوجد اتصال بالإنترنت. سيتابع النص فور عودة الاتصال.";
@@ -138,8 +135,6 @@
 "%lld phones" = "%lld هاتفًا";
 "We need your location." = "نحتاج إلى موقعك.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "ليشترك كل من في مسجدك في ترجمة واحدة. هكذا يبقى التطبيق مجانيًا.";
-"Load once to translate" = "نزّل مرة واحدة للترجمة";
-"You need this to translate khutbahs. 473 MB, once." = "تحتاج إلى هذا لترجمة الخطب. 473 ميغابايت مرة واحدة.";
 "Only while you use the app." = "فقط أثناء استخدامك للتطبيق.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[الخصوصية](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[سياسة الخصوصية](https://openkhutbah.com/privacy)";
@@ -162,17 +157,10 @@
 "Readers" = "القرّاء";
 
 /* The phone writes the text itself; shorter settings */
-"Arabic khutbahs" = "الخطب بالعربية";
 "Your phone writes the text" = "هاتفك يكتب النص";
-"%lld of 473 MB" = "%lld من 473 ميغابايت";
-"Your phone was too slow in the test. You can try again." = "كان هاتفك بطيئًا جدًا في الاختبار. يمكنك المحاولة مرة أخرى.";
 "Waiting for internet" = "في انتظار الإنترنت";
 "Checking…" = "جارٍ التحقق…";
-"Ready" = "جاهز";
-"Not enough space. Please free up %@." = "المساحة غير كافية. يُرجى إخلاء %@.";
 "The download did not work." = "لم يكتمل التنزيل.";
-"Delete download (473 MB)" = "حذف التنزيل (473 ميغابايت)";
-"Waiting for Wi-Fi (473 MB)" = "في انتظار Wi-Fi (473 ميغابايت)";
 "Use mobile data" = "استخدام بيانات الهاتف";
 "Play a sample khutbah" = "تشغيل خطبة تجريبية";
 "Listening · sound is being sent" = "يستمع · يُرسَل الصوت";
@@ -180,15 +168,11 @@
 "Your phone is too hot. The text goes on when it has cooled down." = "هاتفك ساخن جدًا. سيتابع النص عندما يبرد.";
 "Your phone needs more time. The text comes later." = "يحتاج هاتفك إلى وقت أطول. سيتأخر النص.";
 "Your phone cannot write the text right now. It keeps trying." = "لا يستطيع هاتفك كتابة النص الآن، ويواصل المحاولة.";
-"Sound sent" = "الصوت المُرسَل";
 "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated." = "يبقى الصوت على هاتفك. يُرسَل النص فقط عبر خادمنا إلى OpenAI في الولايات المتحدة لترجمته.";
 "Everyone in the mosque can read the text." = "يمكن لكل من في المسجد قراءة النص.";
 "Shows the translation in large text. Set it up once in the mosque." = "تعرض الترجمة بخط كبير. اضبطها مرة واحدة وأنت في المسجد.";
 "Counts phones, languages, cities and the mosques where a khutbah starts. No name, nothing of what you read. If off, we count neither your phone nor your mosque when you start a khutbah." = "تُحصي الهواتف واللغات والمدن والمساجد التي تبدأ فيها الخطب. لا اسم ولا شيء مما تقرؤه. عند إيقافها لا يُحصى هاتفك ولا المسجد الذي تبدأ فيه خطبة.";
-"None" = "لا شيء";
 "No server is set up yet. Play the sample khutbah in Settings to try the app." = "لم يُضبط أي خادم بعد. شغّل الخطبة التجريبية من الإعدادات لتجربة التطبيق.";
-"The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "الصوت غير واضح، وقد يحتوي النص على أخطاء. يرجى تقريب الهاتف من مكبر الصوت.";
-"The sound is unclear, so the text may contain mistakes." = "الصوت غير واضح، وقد يحتوي النص على أخطاء.";
 "Khutbahs are translated on Fridays" = "تُترجَم الخطب يوم الجمعة";
 "Reading along works without it." = "المتابعة ممكنة بدونه.";
 "The download is running." = "التنزيل جارٍ.";
@@ -199,24 +183,15 @@
 "Your phone was too slow." = "كان هاتفك بطيئًا جدًا.";
 "Close other apps and try again. Reading along always works." = "أغلق التطبيقات الأخرى وحاول مجددًا. المتابعة ممكنة دائمًا.";
 "Download" = "تنزيل";
-"Open the app once more after the download." = "افتح التطبيق مرة أخرى بعد التنزيل.";
 "After 90 minutes your phone stopped listening." = "توقف هاتفك عن الاستماع بعد 90 دقيقة.";
 "Khutbah language" = "لغة الخطبة";
 "We do not store the sound. Everyone in the mosque can read the text." = "لا نحتفظ بالصوت، ويمكن لكل من في المسجد قراءة النص.";
 "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text." = "ينتقل الصوت عبر خادمنا إلى OpenAI في الولايات المتحدة وإلى Cloudflare، وهناك يُكتب النص ويُترجم.";
-"This is for Arabic. For a khutbah in another language, choose it in Settings." = "هذا للعربية. إذا كانت الخطبة بلغة أخرى فاخترها في الإعدادات.";
-"Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "كتابة الخطب العربية تلقائيًا تتطلب iPhone 13 أو أحدث. وعندما يترجم شخص آخر في المسجد يظهر النص هنا تلقائيًا.";
-"The khutbah language only matters when your phone listens." = "لغة الخطبة مهمة فقط عندما يستمع هاتفك.";
-"This needs an iPhone 13 or later. Reading along works as always." = "هذا يتطلب iPhone 13 أو أحدث. المتابعة ممكنة كالعادة.";
-"Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "ضروري لترجمة الخطب العربية بهذا الهاتف: تنزيل واحد بحجم 473 ميغابايت. المتابعة ممكنة بدونه.";
-"The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "صوت الخطب العربية لا يغادر هاتفك أبدًا. وإذا سخن كثيرًا أو أصبح بطيئًا يتوقف النص أو يتأخر.";
 "The download is waiting for Wi-Fi." = "التنزيل في انتظار Wi-Fi.";
 "The download is waiting for internet." = "التنزيل في انتظار الإنترنت.";
 "Your phone is being checked." = "جارٍ فحص هاتفك.";
 "Please keep the app open for a moment." = "يُرجى إبقاء التطبيق مفتوحًا للحظات.";
-"Delete the download?" = "هل تريد حذف التنزيل؟";
 "Delete" = "حذف";
-"To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "لترجمة الخطب العربية بهذا الهاتف ستحتاج إلى تنزيل 473 ميغابايت مرة أخرى.";
 "Copied" = "تم النسخ";
 
 /* Reports, consent, sources */
@@ -289,3 +264,41 @@
 "Close" = "إغلاق";
 "Translation is running" = "الترجمة جارية";
 "Open the app to see whether it is still running." = "افتح Open Khutbah لترى هل ما زالت مستمرة.";
+
+/* A download for each language; notices as cards */
+"In which language is your khutbah?" = "بأي لغة خطبتك؟";
+"You need no download to read along." = "للقراءة لا تحتاج إلى تنزيل أي شيء.";
+"Arabic" = "العربية";
+"Turkish" = "التركية";
+"Another language" = "لغة أخرى";
+"Load" = "تنزيل";
+"Load Arabic (%lld MB)" = "تنزيل العربية (%lld ميغابايت)";
+"Load Turkish (%lld MB)" = "تنزيل التركية (%lld ميغابايت)";
+"Load Arabic once" = "نزّل العربية مرة واحدة";
+"Load Turkish once" = "نزّل التركية مرة واحدة";
+"You need this to translate Arabic khutbahs. %lld MB, once." = "تحتاج إلى هذا لترجمة الخطب العربية. %lld ميغابايت، مرة واحدة.";
+"You need this to translate Turkish khutbahs. %lld MB, once." = "تحتاج إلى هذا لترجمة الخطب التركية. %lld ميغابايت، مرة واحدة.";
+"Delete the download for Arabic" = "حذف تنزيل العربية";
+"Delete the download for Turkish" = "حذف تنزيل التركية";
+"Delete the download for Arabic?" = "حذف تنزيل العربية؟";
+"Delete the download for Turkish?" = "حذف تنزيل التركية؟";
+"After that this phone cannot translate Arabic khutbahs until you load it again. This frees %lld MB. Reading along still works." = "بعد ذلك لن يستطيع هذا الهاتف ترجمة الخطب العربية حتى تنزّلها من جديد. سيتوفر %lld ميغابايت. وتبقى القراءة ممكنة.";
+"After that this phone cannot translate Turkish khutbahs until you load it again. This frees %lld MB. Reading along still works." = "بعد ذلك لن يستطيع هذا الهاتف ترجمة الخطب التركية حتى تنزّلها من جديد. سيتوفر %lld ميغابايت. وتبقى القراءة ممكنة.";
+"Selected" = "محددة";
+"Loaded, %lld MB" = "تم التنزيل، %lld ميغابايت";
+"Not loaded, %lld MB" = "غير منزّلة، %lld ميغابايت";
+"Needs an iPhone 13 or later" = "يتطلب iPhone 13 أو أحدث";
+"Too slow on this iPhone" = "بطيء جدًا على هذا الآيفون";
+"For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone. You need no download to read along." = "للعربية والتركية يحتاج هاتفك إلى تنزيل خاص بكل لغة. عندها يبقى الصوت على هاتفك. للقراءة لا تحتاج إلى تنزيل أي شيء.";
+"%lld of %lld MB" = "%lld من %lld ميغابايت";
+"%lld MB" = "%lld ميغابايت";
+"Waiting for Wi-Fi (%lld MB)" = "بانتظار الواي فاي (%lld ميغابايت)";
+"Is the khutbah in another language? Choose it in Settings." = "هل الخطبة بلغة أخرى؟ اخترها في الإعدادات.";
+"Writing khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "كتابة الخطبة على الهاتف نفسه تتطلب iPhone 13 أو أحدث. وإذا ترجم شخص آخر في المسجد يظهر النص هنا تلقائيًا.";
+"Translation paused" = "الترجمة متوقفة";
+"The sound is too unclear to translate. Please move the phone closer to a loudspeaker." = "الصوت غير واضح بما يكفي للترجمة. يرجى تقريب الهاتف من مكبر الصوت.";
+"The sound is too unclear to translate right now." = "الصوت الآن غير واضح بما يكفي للترجمة.";
+"The sound is bad." = "الصوت سيئ.";
+"There will probably be many mistakes now. Please move the phone closer to a loudspeaker." = "ستكثر الأخطاء الآن على الأرجح. يرجى تقريب الهاتف من مكبر الصوت.";
+"There will probably be many mistakes now." = "ستكثر الأخطاء الآن على الأرجح.";
+"Not enough space. Please free up %@." = "المساحة غير كافية. يُرجى إخلاء %@.";

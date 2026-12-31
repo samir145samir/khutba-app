@@ -45,6 +45,12 @@ struct SourcesView: View {
                         two("Speech recognition", Text(verbatim: "llama.cpp · The ggml authors · MIT"))
                     }
                     Link(destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!) {
+                        two("Speech recognition", Text(verbatim: "TinyASR (Türkçe) · dkaraush, Telegram · Apache 2.0"))
+                    }
+                    Link(destination: URL(string: "https://opensource.org/license/mit")!) {
+                        two("Speech model", Text(verbatim: "Silero VAD (Türkçe) · Silero Team · MIT"))
+                    }
+                    Link(destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!) {
                         two("Speech model", Text(verbatim: "Cohere Transcribe 2.0 Nano · Cohere Labs, ggml-org · Apache 2.0"))
                     }
                     NavigationLink { LicenceText(name: "Amiri Quran", file: "AmiriQuran-OFL") } label: {

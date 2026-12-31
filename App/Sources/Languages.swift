@@ -57,7 +57,7 @@ enum Languages {
     }
 
     /// Languages a khutbah can be given in (set by the phone that records).
-    /// The phone writes Arabic itself; the sound of the others goes to OpenAI.
+    /// The phone writes some itself (SpeechPackage); the sound of the others goes to OpenAI.
     static let sources: [AppLanguage] = [
         .init(code: "ar", name: "العربية", english: "Arabic"),
         .init(code: "tr", name: "Türkçe", english: "Turkish"),

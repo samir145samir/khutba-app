@@ -504,11 +504,13 @@ export class Session extends DurableObject<Env> {
     if (!host || (lost && (!here || others.length))) {
       const gone = lost ? host : null;
       const previous = await this.ctx.storage.get<string>("lastUploader");
+      // A phone set to another language would write nonsense from here on.
+      const src = previous ? await this.ctx.storage.get<string>("src") : undefined;
       const candidates = sockets
         .map((w) => this.att(w))
         .filter((a): a is Attachment => !!a && a.canHost && !a.barred && awake(a) && a.device !== gone)
         // The phone that recorded before comes first when it is back.
-        .sort((a, b) => Number(b.device === previous) - Number(a.device === previous) || b.level - a.level || a.joined - b.joined);
+        .sort((a, b) => Number(b.device === previous) - Number(a.device === previous) || Number(b.src === src) - Number(a.src === src) || b.level - a.level || a.joined - b.joined);
       host = candidates[0]?.device ?? null;
       if (host) {
         await this.ctx.storage.put("host", host);
@@ -597,10 +599,21 @@ export class Session extends DurableObject<Env> {
     if (!plainWav(wav)) return json({ error: "not a 16 kHz mono wav" }, 400);
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
-    if ((src === "ar" || src === "auto") && (this.env as any).SOUND_ON !== "all") return json({ error: "Please update the app.", code: "update" }, 410);
+    // An old app. It would try again and again, and nobody else could translate here.
+    if ((src === "ar" || src === "auto") && (this.env as any).SOUND_ON !== "all") {
+      await this.dismiss(request);
+      return json({ error: "Please update the app.", code: "update" }, 410);
+    }
     const spoken = this.arrived(request);
     const sec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
     return this.inOrder(() => this.takeIn(request, { wav, sec, spoken }));
+  }
+
+  /** This phone cannot translate: another one that waits takes over. */
+  private async dismiss(request: Request) {
+    for (const w of this.openSockets()) { const a = this.att(w); if (a?.device === request.headers.get("x-device-id")) { a.canHost = false; w.serializeAttachment(a); } }
+    await this.ctx.storage.delete("host");
+    await this.electHost();
   }
 
   /** The phone recognized the speech itself: the same way as audio(), only
@@ -636,9 +649,7 @@ export class Session extends DurableObject<Env> {
     const why = (await this.overTime(spoken - audioSec * 1000, before)) ? "time" : await this.overBudget("wav" in piece, request.headers.get("x-device-id") ?? "");
     // The khutbah goes on with another phone.
     if (why === "banned") {
-      for (const w of this.openSockets()) { const a = this.att(w); if (a?.device === request.headers.get("x-device-id")) { a.canHost = false; w.serializeAttachment(a); } }
-      await this.ctx.storage.delete("host");
-      await this.electHost();
+      await this.dismiss(request);
       return json({ error: "This phone cannot translate.", code: "closed" }, 503);
     }
     if (why) {
@@ -682,7 +693,7 @@ export class Session extends DurableObject<Env> {
       if (poor) trace.poor = true;
       if (unclear) trace.unclear = true;
       const st = await this.state();
-      await this.setSound(st, judgePhone(st.heard ?? [], !!st.badSound, text, audioSec, poor));
+      await this.setSound(st, judgePhone(st.heard ?? [], !!st.badSound, text, audioSec, poor, !!piece.stop));
     } else if (!meter.sttFallback && needsControl((await this.state()).heard ?? [], !!(await this.state()).badSound, ++this.pieces)) this.ctx.waitUntil(this.checkSound(piece.wav, src, text));
     trace.heard = text;
     if ((await this.state()).badSound) {

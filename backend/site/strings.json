@@ -135,9 +135,9 @@
   "Şimdiden dene."
  ],
  "beta1": [
-  "Open Khutbah ist noch nicht im App Store, aber die Beta ist offen. Du lädst sie kostenlos über TestFlight, Apples App für Testversionen. Mitlesen geht auf jedem iPhone ab iOS 17, eine arabische Khutba übersetzen ab iPhone 13.",
-  "Open Khutbah is not in the App Store yet, but the beta is open. You get it free through TestFlight, Apple’s app for test versions. Reading along works on any iPhone with iOS 17 or later, translating an Arabic khutbah from iPhone 13 on.",
-  "Open Khutbah henüz App Store’da değil, ama beta sürümü herkese açık. Apple’ın deneme sürümleri için uygulaması TestFlight üzerinden ücretsiz indirebilirsin. iOS 17 ve üstü her iPhone’da okuyabilirsin; Arapça hutbeyi çevirmek için iPhone 13 veya üstü gerekir."
+  "Open Khutbah ist noch nicht im App Store, aber die Beta ist offen. Du lädst sie kostenlos über TestFlight, Apples App für Testversionen. Mitlesen geht auf jedem iPhone ab iOS 17, eine arabische oder türkische Khutba übersetzen ab iPhone 13.",
+  "Open Khutbah is not in the App Store yet, but the beta is open. You get it free through TestFlight, Apple’s app for test versions. Reading along works on any iPhone with iOS 17 or later, translating an Arabic or Turkish khutbah from iPhone 13 on.",
+  "Open Khutbah henüz App Store’da değil, ama beta sürümü herkese açık. Apple’ın deneme sürümleri için uygulaması TestFlight üzerinden ücretsiz indirebilirsin. iOS 17 ve üstü her iPhone’da okuyabilirsin; Arapça veya Türkçe hutbeyi çevirmek için iPhone 13 veya üstü gerekir."
  ],
  "beta2": [
   "Eine Beta kann noch Fehler haben. Mit Android liest du im Browser mit, über den QR-Code auf dem Fernseher in der Moschee.",
@@ -255,9 +255,9 @@
   "Henüz bir sunucuda"
  ],
  "w1": [
-  "Arabisch mitschreiben",
-  "Writing down Arabic",
-  "Arapçayı yazıya dökmek"
+  "Arabisch und Türkisch mitschreiben",
+  "Writing down Arabic and Turkish",
+  "Arapça ve Türkçeyi yazıya dökmek"
  ],
  "w1t": [
   "Ab iPhone 13 macht dein Handy den Ton selbst zu Text. Der Ton verlässt dein Handy nicht.",
@@ -270,9 +270,9 @@
   "Diğer hutbe dillerini yazıya dökmek"
  ],
  "w2t": [
-  "Spricht der Imam zum Beispiel Türkisch oder Deutsch, geht der Ton über unseren Server an OpenAI und Cloudflare. Die App fragt dich vorher.",
-  "If the imam speaks Turkish or German, for example, the sound goes through our server to OpenAI and Cloudflare. The app asks you first.",
-  "İmam örneğin Türkçe veya Almanca konuşuyorsa ses, sunucumuz üzerinden OpenAI ve Cloudflare’a gider. Uygulama önce sana sorar."
+  "Spricht der Imam zum Beispiel Deutsch oder Englisch, geht der Ton über unseren Server an OpenAI und Cloudflare. Die App fragt dich vorher.",
+  "If the imam speaks German or English, for example, the sound goes through our server to OpenAI and Cloudflare. The app asks you first.",
+  "İmam örneğin Almanca veya İngilizce konuşuyorsa ses, sunucumuz üzerinden OpenAI ve Cloudflare’a gider. Uygulama önce sana sorar."
  ],
  "w3": [
   "Übersetzen",
@@ -365,9 +365,9 @@
   "Neye ihtiyacın var"
  ],
  "n1": [
-  "Ein iPhone ab iOS 17, das zuhört. Für Arabisch ab iPhone 13",
-  "One iPhone with iOS 17 or later that listens. For Arabic: iPhone 13 or later",
-  "Dinleyecek bir iPhone (iOS 17 veya üstü). Arapça için iPhone 13 veya üstü"
+  "Ein iPhone ab iOS 17, das zuhört. Für Arabisch und Türkisch ab iPhone 13",
+  "One iPhone with iOS 17 or later that listens. For Arabic and Turkish: iPhone 13 or later",
+  "Dinleyecek bir iPhone (iOS 17 veya üstü). Arapça ve Türkçe için iPhone 13 veya üstü"
  ],
  "n2": [
   "Internet in der Moschee",

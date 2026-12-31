@@ -16,9 +16,6 @@ struct LiveView: View {
     @State private var showDownload = false
     /// Asked once, after the first start: may the phone load its speech recognition?
     @AppStorage("onboarded") private var onboarded = false
-    @AppStorage("sourceLang") private var sourceLang = "ar"
-    private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
-    @ObservedObject private var speech = SpeechModel.shared
     @ObservedObject private var updates = Updates.shared
     @State private var showCode = false
     @State private var showTextSize = false
@@ -132,10 +129,10 @@ struct LiveView: View {
             ReportView(session: session.sessionID ?? "", lang: targetLang, sentences: session.lastSentences,
                        hide: session.wantsToHost ? nil : { session.hide() })
         }
-        .fullScreenCover(isPresented: $showDownload) { DownloadView { showDownload = false } }
+        .fullScreenCover(isPresented: $showDownload) { DownloadView(SpeechModel.current?.package ?? .arabic) { showDownload = false } }
         .fullScreenCover(isPresented: $showConsent) {
-            ConsentView(sendsSound: !isArabic, agree: {
-                agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: speech.consentNeeded)
+            ConsentView(sendsSound: SpeechModel.sendsSound, agree: {
+                agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: SpeechModel.consentNeeded)
                 showConsent = false
                 Task { await session.startRecording() }
             }, notNow: {
@@ -289,8 +286,8 @@ struct LiveView: View {
     /// sends the audio, the others keep a backup and take over if it stops.
     private var bigButton: some View {
         Button {
-            if !speech.canTranslate { if session.isRunning { session.readAlong() } else { showDownload = true } }
-            else if SendConsent.mustAsk(given: agreedLevel, needed: speech.consentNeeded) { showConsent = true }
+            if !SpeechModel.canTranslate { if session.isRunning { session.readAlong() } else { showDownload = true } }
+            else if SendConsent.mustAsk(given: agreedLevel, needed: SpeechModel.consentNeeded) { showConsent = true }
             else { Task { await session.startRecording() } }
         } label: {
             VStack(spacing: 8) {
@@ -312,12 +309,12 @@ struct LiveView: View {
         VStack(spacing: 0) {
             readingHeader
             if let code = session.testCode { testRunBar(code).padding(.horizontal, 16).padding(.bottom, 6) }
-            if let text = warning { warningBar(text) }
             Rectangle().fill(Theme.hairline).frame(height: 0.5)
+            if let warning { NoticeCard(notice: warning).transition(.opacity) }
             transcript
         }
         // VoiceOver says a new warning at once; nobody has to find it.
-        .onChange(of: warning.map { String(localized: $0) }) { _, text in
+        .onChange(of: warning?.spoken) { _, text in
             if let text { AccessibilityNotification.Announcement(text).post() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
@@ -434,40 +431,30 @@ struct LiveView: View {
             .contentShape(Rectangle())
     }
 
-    private var warning: LocalizedStringResource? {
+    private var warning: Notice? {
+        let mine = session.wantsToHost
         if session.soundTooPoor {
-            return session.wantsToHost
-                ? "The sound is not clear enough to translate. Please move the phone closer to a loudspeaker."
-                : "The sound is not clear enough to translate right now."
+            return Notice(symbol: "pause.fill", title: "Translation paused", text: mine
+                ? "The sound is too unclear to translate. Please move the phone closer to a loudspeaker."
+                : "The sound is too unclear to translate right now.")
         }
-        if let text = session.problem?.text(recording: session.wantsToHost) ?? phoneWarning { return text }
+        if let p = session.problem { return Notice(symbol: p.symbol, text: p.text(recording: mine)) }
+        if let phoneWarning { return phoneWarning }
         guard session.soundUnclear else { return nil }
-        return session.wantsToHost
-            ? "The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker."
-            : "The sound is unclear, so the text may contain mistakes."
+        return Notice(symbol: "waveform", title: "The sound is bad.", text: mine
+            ? "There will probably be many mistakes now. Please move the phone closer to a loudspeaker."
+            : "There will probably be many mistakes now.")
     }
 
     /// Only when no sound may be sent: then the text pauses or comes late.
-    private var phoneWarning: LocalizedStringResource? {
+    private var phoneWarning: Notice? {
         guard session.isHost, session.wantsToHost else { return nil }
         switch session.onPhone {
-        case .hot: return "Your phone is too hot. The text goes on when it has cooled down."
-        case .slow: return "Your phone needs more time. The text comes later."
-        case .failing: return "Your phone cannot write the text right now. It keeps trying."
+        case .hot: return Notice(symbol: "thermometer.high", text: "Your phone is too hot. The text goes on when it has cooled down.")
+        case .slow: return Notice(symbol: "hourglass", text: "Your phone needs more time. The text comes later.")
+        case .failing: return Notice(symbol: "exclamationmark.triangle.fill", text: "Your phone cannot write the text right now. It keeps trying.")
         case .off, .writing, .sending, .back: return nil
         }
-    }
-
-    private func warningBar(_ text: LocalizedStringResource) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Theme.text)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .background(Theme.warning)
-            .accessibilityAddTraits(.updatesFrequently)
     }
 
     /// The lines of the list. Before each block stands an empty one to scroll to.

@@ -18,8 +18,11 @@ enum Theme {
     static let tertiary = dynamic(light: 0x5C6F65, dark: 0x98989F)
     /// Text and symbols on the accent colour.
     static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x000000)
-    /// Behind warnings at the top of the khutbah.
+    /// The circle on a notice, and the symbol in it.
     static let warning = dynamic(light: 0xF6E3B8, dark: 0x3D2F0B)
+    static let warningSymbol = dynamic(light: 0x7A5200, dark: 0xF2C14E)
+    /// The row that is chosen.
+    static let chosen = dynamic(light: 0xDDEDE4, dark: 0x1E3327)
     static let hairline = dynamic(light: 0xD3DDD7, dark: 0x38383A)
     static let accent = dynamic(light: 0x0A7A4B, dark: 0x30D158)
     /// Soft accent tint behind Quran verses and the selected tab.
@@ -33,6 +36,8 @@ enum Theme {
     static let end = dynamic(light: 0xC4241B, dark: 0xD9281E)
     /// Cards that lie over the page, and the quiet button on them.
     static let sheet = dynamic(light: 0xF4F7F5, dark: 0x1C1C1E)
+    /// A small button in a row, with green text (4.5:1).
+    static let smallButton = dynamic(light: 0xE8EEEA, dark: 0x38383A)
     static let quietButton = dynamic(light: 0xDCE5E0, dark: 0x38383A)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {

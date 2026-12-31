@@ -1,43 +1,78 @@
 import Foundation
 
+/// How sure a recogniser must be. Each one counts differently: the numbers of
+/// one say nothing about the other.
+public struct SpeechLimits: Equatable, Sendable {
+    /// Mean log-probability of the tokens below which the text is a guess.
+    public let minSure: Float
+    /// Nobody speaks faster than this; more is invented.
+    public let maxTokensPerSecond: Double
+    /// From here on it is fast speech. With echo its words run into each other
+    /// and are wrong sooner, so the recogniser has to be surer.
+    public let fastTokensPerSecond: Double
+    public let minSureFast: Float
+    /// SoundWatch: many mistakes from here on, and clear again above that.
+    public let unclearBelow: Float
+    public let clearAbove: Float
+    /// SoundWatch: hardly a sentence is right any more. nil: only poor pieces stop the text.
+    public let hopelessBelow: Float?
+    public let hopefulAbove: Float
+    /// Said many times on purpose, spelled as `SpeechTrust.words` writes them.
+    let dhikr: Set<String>
+    let latin: Bool
+
+    /// Cohere Transcribe 2.0 Nano. Measured with sermons in simulated halls and
+    /// with noise (Dec 2026): real pieces are above -0.16, invented text on
+    /// noise was below -0.43. A calm sermon has 5 to 7 tokens a second, a fast
+    /// imam 9 to 12: with a limit of 8 his words were thrown away for minutes
+    /// although nearly all were right (7 to 10 % wrong).
+    public static let arabic = SpeechLimits(
+        minSure: -0.30, maxTokensPerSecond: 16, fastTokensPerSecond: 8, minSureFast: -0.20,
+        unclearBelow: -0.09, clearAbove: -0.07, hopelessBelow: nil, hopefulAbove: 0,
+        dhikr: ["الله", "اكبر", "لا", "اله", "الا"], latin: false)
+
+    /// TinyASR. Measured with 10 sermons in 12 simulated rooms (31 Dec 2026,
+    /// 2458 pieces): pieces below -0.60 are mostly wrong. Below -0.22 fewer than
+    /// 93 of 100 statements of the translation are right; every sermon with more
+    /// than a fifth of the words wrong was warned about. Below -0.42 are domes and
+    /// loud murmur. At most 6 tokens a second.
+    public static let turkish = SpeechLimits(
+        minSure: -0.60, maxTokensPerSecond: 14, fastTokensPerSecond: 8, minSureFast: -0.42,
+        unclearBelow: -0.22, clearAbove: -0.176, hopelessBelow: -0.42, hopefulAbove: -0.336,
+        dhikr: ["allahu", "ekber", "la", "ilahe", "illallah", "amin"], latin: true)
+}
+
 /// Can the text the phone wrote be trusted? On an echoing or far away voice
 /// the recogniser invents sentences, and nobody could tell them from the imam's.
 public enum SpeechTrust {
 
     public enum Verdict: Equatable, Sendable { case good, poor }
 
-    // Measured with sermons in simulated halls and with noise (Dec 2026): real
-    // pieces are above -0.16, invented text on noise was below -0.43.
-    /// Mean log-probability of the tokens below which the text is a guess.
-    public static let minSure: Float = -0.30
-    /// Nobody speaks faster than this; more is invented. A calm sermon has 5 to
-    /// 7, a fast imam 9 to 12: with a limit of 8 his words were thrown away for
-    /// minutes although nearly all were right (Dec 2026, 7 to 10 % wrong).
-    public static let maxTokensPerSecond = 16.0
-    /// From here on it is fast speech. With echo its words run into each other
-    /// and are wrong sooner, so the recogniser has to be surer.
-    public static let fastTokensPerSecond = 8.0
-    public static let minSureFast: Float = -0.20
     /// The same words more often than this in a row: the recogniser is stuck.
     /// (speech.c stops long loops itself and then reports a `sure` of -99.)
     public static let maxRepeats = 5
-    /// Said many times on purpose: "Allahu akbar" (nine times at Eid) and
-    /// "la ilaha illa Allah". Spelled as ArabicNormalizer writes them.
-    static let dhikr: Set<String> = ["الله", "اكبر", "لا", "اله", "الا"]
 
     /// `sure`: mean log-probability (0 = certain); `seconds`: length of the sound.
-    public static func judge(text: String, sure: Float, tokens: Int, seconds: Double) -> Verdict {
+    public static func judge(text: String, sure: Float, tokens: Int, seconds: Double, limits: SpeechLimits = .arabic) -> Verdict {
         let words = text.split(whereSeparator: \.isWhitespace)
         // Nothing heard is an answer too: a pause, a cough, the prayer.
         guard tokens > 0, !words.isEmpty else { return .good }
-        if !(sure >= minSure) { return .poor }   // also when it is no number
+        if !(sure >= limits.minSure) { return .poor }   // also when it is no number
         let pace = Double(tokens) / max(seconds, 1)
-        if pace > maxTokensPerSecond || (pace > fastTokensPerSecond && sure < minSureFast) { return .poor }
-        return repeats(ArabicNormalizer.words(text)) > maxRepeats ? .poor : .good
+        if pace > limits.maxTokensPerSecond || (pace > limits.fastTokensPerSecond && sure < limits.minSureFast) { return .poor }
+        // Said many times on purpose: "Allahu akbar" (nine times at Eid) and "la ilaha illa Allah".
+        return repeats(self.words(text, limits), but: limits.dhikr) > maxRepeats ? .poor : .good
+    }
+
+    /// The words without anything that is written now one way, now another.
+    static func words(_ text: String, _ limits: SpeechLimits) -> [String] {
+        guard limits.latin else { return ArabicNormalizer.words(text) }
+        return text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "tr"))
+            .split { !$0.isLetter }.map(String.init)
     }
 
     /// How often the same one to eight words follow each other at most.
-    static func repeats(_ words: [String]) -> Int {
+    static func repeats(_ words: [String], but dhikr: Set<String> = SpeechLimits.arabic.dhikr) -> Int {
         var most = 1
         for length in 1...8 where words.count >= length * 2 {
             var same = 0
@@ -55,25 +90,30 @@ public enum SpeechTrust {
 /// it, the last five do. Measured in simulated rooms (Dec 2026): in every dome
 /// and in loud murmur (about a third of the words wrong) the warning comes after
 /// five to nine pieces, in 15 smaller rooms and the first real khutbah never.
+/// (That is Arabic; for Turkish see SpeechLimits.)
 public struct SoundWatch: Sendable {
-    public static let unclearBelow: Float = -0.09
-    public static let clearAbove: Float = -0.07
     static let window = 5, back = 3
 
     public private(set) var unclear = false
+    /// Hardly anything is understood: better no text than this one.
+    public private(set) var hopeless = false
+    private let limits: SpeechLimits
     private var last: [Float] = []
 
-    public init() {}
+    public init(_ limits: SpeechLimits = .arabic) { self.limits = limits }
 
     /// `sure`: how certain the recogniser was; `words`: how many it wrote.
     public mutating func heard(sure: Float, words: Int, poor: Bool) {
         // A pause or a single word says nothing about the sound.
         guard poor || words >= 3 else { return }
-        last.append(poor || !sure.isFinite ? min(sure.isFinite ? sure : -1, SpeechTrust.minSure) : sure)
+        last.append(poor || !sure.isFinite ? min(sure.isFinite ? sure : -1, limits.minSure) : sure)
         if last.count > Self.window { last.removeFirst() }
         func middle(_ n: Int) -> Float { let s = last.suffix(n).sorted(); return s[s.count / 2] }
-        if unclear { unclear = middle(Self.back) <= Self.clearAbove }
-        else { unclear = last.count >= Self.window && middle(Self.window) < Self.unclearBelow }
+        let full = last.count >= Self.window
+        if unclear { unclear = middle(Self.back) <= limits.clearAbove }
+        else { unclear = full && middle(Self.window) < limits.unclearBelow }
+        guard let end = limits.hopelessBelow else { return }
+        hopeless = hopeless ? middle(Self.back) <= limits.hopefulAbove : full && middle(Self.window) < end
     }
 }
 

@@ -18,7 +18,7 @@ struct KhutbaLiveApp: App {
         d.removeObject(forKey: "demoMode")
         d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
         d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
-        _ = SpeechModel.shared   // a download goes on by itself
+        _ = SpeechModel.all   // a download goes on by itself
         _ = LockCard.shared      // takes away a card from before
     }
 
@@ -85,12 +85,13 @@ struct RootTabs: View {
         .accessibilityHidden(router.question != nil || locked)
         .overlay {
             Group {
-                if let question = router.question {
+                if let question = router.question, question != .language {
                     ZStack(alignment: .bottom) {
                         Color.black.opacity(0.6).ignoresSafeArea().accessibilityHidden(true)
                         Group {
                             switch question {
-                            case .download: DownloadCard(load: { answer(true) }, notNow: { answer(false) })
+                            case .language: EmptyView()   // fills the screen, see below
+                            case .download: DownloadCard(speech: SpeechModel.current?.package ?? .arabic, load: { answer(true) }, notNow: { answer(false) })
                             case .notices: NoticesCard(next: askForNotices)
                             }
                         }
@@ -102,6 +103,9 @@ struct RootTabs: View {
             // While the card slides away, the tabs below it can be tapped already.
             .allowsHitTesting(router.question != nil)
         }
+        .overlay {
+            if router.question == .language { LanguageQuestion(answer: chose).transition(.move(edge: .bottom)) }
+        }
         .overlay { if locked { UpdateScreen().transition(.opacity) } }
         .animation(.easeOut(duration: 0.25), value: locked)
     }
@@ -110,12 +114,22 @@ struct RootTabs: View {
     /// not before a search has shown that there is none.
     private var locked: Bool { updates.must && session.mayLock }
 
-    private func answer(_ yes: Bool) {
+    private func answer(_ yes: Bool) { answered { SpeechModel.current?.answer(yes) } }
+
+    private func chose(_ language: String?) {
+        answered {
+            SpeechModel.answer(language: language)
+            // The server hears the language when this phone connects.
+            if language != nil { Task { await session.restart() } }
+        }
+    }
+
+    private func answered(_ act: @escaping @MainActor () -> Void) {
         withAnimation(.spring(duration: 0.35)) { router.question = nil }
         // Asking iOS for the free space can take a moment: the card goes first.
         Task {
             try? await Task.sleep(for: .milliseconds(450))
-            SpeechModel.shared.answer(yes)
+            act()
             // The khutbah comes first; the question comes again at the next start.
             guard !session.following, !session.wantsToHost, !session.isDemo, let next = Router.nextQuestion else { return }
             withAnimation(.spring(duration: 0.45)) { router.question = next }

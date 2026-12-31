@@ -1,8 +1,9 @@
 // The phone writes the text itself: the real app in the iPhone simulator, with
-// the real speech model, listens to the khutbah recording of the website.
+// the real speech model, listens to the khutbah recording of the website, and
+// for Turkish to a computer voice (clear, and in a dome with far too much echo).
 // The real server code runs behind it, with a fake AI that counts what it gets.
 //
-//   node local-test.mjs <simulator UDID> <folder with the model> <16 kHz wav>
+//   node local-test.mjs <simulator UDID> <folder with the model> <16 kHz wav> <folder with the Turkish model>
 //
 // Prints numbers only, never what was said.
 import http from "node:http";
@@ -12,13 +13,15 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { dome } from "./dome.mjs";
 
 const BID = "app.khutbalive.ios", WORKER = 8907, AI = 8908, FRONT = 8909;
-const [udid, models, wav] = process.argv.slice(2);
+const [udid, models, wav, turkish] = process.argv.slice(2);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(tmpdir(), "khutba-local-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const words = (t) => t.match(/[\u0621-\u064a]{2,}/g) ?? [];
+const turkishWords = (t) => t.toLocaleLowerCase("tr").match(/\p{L}{2,}/gu) ?? [];
 
 // MARK: Fake AI
 
@@ -66,31 +69,33 @@ async function startServer() {
 
 const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
-/** Plays the recording once, stops after 60 s and waits for the last text. */
-async function listen(name, dir, ...args) {
+/** Plays a recording once, stops after 60 s and waits for the last text. */
+async function listen(name, args, sound = wav, stopAt = 60) {
   heardSound = 0; sent.audio = 0; sent.text = 0;
+  const warned = { unclear: false, stopped: false };
   const sid = `local-${name}-${Date.now()}`, segments = [];
   let pending = "";
   const ws = new WebSocket(`ws://127.0.0.1:${WORKER}/v1/session/${sid}/ws?device=reader-${sid}&lang=en&canHost=0`);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "segments" || m.type === "backlog") segments.push(...m.segments);
+    if (m.type === "sound") { warned.unclear ||= !!m.unclear; warned.stopped ||= m.ok === false; }
     if (m.type === "pending" || m.type === "backlog") pending = m.arabic ?? m.pending ?? "";
   };
   const beat = setInterval(() => { try { ws.send('{"type":"heartbeat","level":0.1}'); } catch { /* closed */ } }, 5000);
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
   simctl("launch", udid, BID, "-skipOnboarding", "-statsAsked", "YES", "-backendURL", `http://127.0.0.1:${FRONT}`, "-sessionID", sid,
-    "-testAudio", wav, "-testSpeed", "1", "-testStopAt", "60", "-phoneWrites", "YES", "-localModelDir", dir, ...args);
+    "-testAudio", sound, "-testSpeed", "1", "-testStopAt", String(stopAt), "-phoneWrites", "YES", ...args);
   await sleep(30_000);
   try { simctl("io", udid, "screenshot", `screenshots/40-local-${name}.png`); } catch { /* optional */ }
-  // 60 s of listening, then up to 20 s until the last piece is written.
-  const until = Date.now() + 75_000;
+  // After listening up to 20 s until the last piece is written.
+  const until = Date.now() + (stopAt + 15) * 1000;
   while (Date.now() < until && !(segments.length && !pending && Date.now() > until - 25_000)) await sleep(500);
   clearInterval(beat); ws.close();
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
   const arabic = segments.map((s) => s.arabic).join(" ");
-  console.log(`${name}: ${sent.text} texts and ${sent.audio} sounds sent, AI heard ${heardSound}, ${segments.length} sentences, ${words(arabic).length} Arabic words`);
-  return { arabic, segments, ...sent, heardSound };
+  console.log(`${name}: ${sent.text} texts and ${sent.audio} sounds sent, AI heard ${heardSound}, ${segments.length} sentences, ${words(arabic).length} Arabic words, ${turkishWords(arabic).length} words${warned.unclear ? ", warned" : ""}${warned.stopped ? ", stopped" : ""}`);
+  return { arabic, segments, ...sent, heardSound, ...warned };
 }
 
 const errors = [];
@@ -116,7 +121,7 @@ function checkTestRun() {
 }
 const stop = await startServer();
 try {
-  const a = await listen("phone", models, "-testRun", "YES");
+  const a = await listen("phone", ["-localModelDir", models, "-testRun", "YES"]);
   checkTestRun();
   check(a.text >= 2, "the phone sent no texts");
   check(a.audio === 0, "sound left the phone although it must not");
@@ -127,9 +132,26 @@ try {
   // The recogniser cannot start: no text, and still no sound leaves the phone.
   const broken = path.join(tmp, "broken"); fs.mkdirSync(broken);
   for (const f of fs.readdirSync(models).filter((f) => f.endsWith(".gguf"))) fs.writeFileSync(path.join(broken, f), "not a model");
-  const b = await listen("broken", broken);
+  const b = await listen("broken", ["-localModelDir", broken]);
   check(b.audio === 0 && b.heardSound === 0, "sound left the phone after an error");
   check(b.segments.length === 0, "a sentence nobody wrote");
+
+  // Turkish, written by its own small model.
+  const said = `Aziz müminler. Yüce dinimiz İslam, insanlar arasında kardeşliği ve yardımlaşmayı emreder. Komşusu açken tok yatan bizden değildir buyuran Peygamberimiz, bizlere paylaşmayı öğretmiştir. Değerli kardeşlerim. Namaz müminin miracıdır, onu vaktinde ve huşu içinde kılmaya özen gösterelim. Anne ve babamıza iyi davranalım, onların duasını alalım. Çocuklarımıza güzel ahlakı öğretelim, onlara örnek olalım. Yalandan, gıybetten ve israftan uzak duralım. Hastalarımızı ziyaret edelim, yetimlerin başını okşayalım. Bugün cuma günüdür. Bu mübarek günde birbirimize dua edelim ve küs olanları barıştıralım. Sözlerimizi güzel bir dua ile bitirelim. Allah hepimizi affetsin ve bizleri doğru yoldan ayırmasın.`;
+  const clear = path.join(tmp, "tr.wav"), echo = path.join(tmp, "tr-dome.wav"), long = path.join(tmp, "tr-long.wav");
+  execFileSync("say", ["-v", "Yelda", "-o", clear, "--file-format=WAVE", "--data-format=LEI16@16000", said]);
+  execFileSync("say", ["-v", "Yelda", "-o", long, "--file-format=WAVE", "--data-format=LEI16@16000", `${said} ${said} ${said}`]);
+  fs.writeFileSync(echo, dome(fs.readFileSync(long)));
+  const t = await listen("turkish", ["-sourceLang", "tr", "-localModelDirTr", turkish], clear);
+  const heard = new Set(turkishWords(t.arabic)), meant = [...new Set(turkishWords(said))], right = meant.filter((w) => heard.has(w)).length / meant.length;
+  console.log(`turkish: ${Math.round(right * 100)} % of the different words are there`);
+  check(t.text >= 2 && t.segments.length >= 1, "Turkish: no text came");
+  check(t.audio === 0 && t.heardSound === 0, "Turkish: sound left the phone");
+  check(right > 0.7, "Turkish: too many words are wrong or missing");
+  check(!t.unclear && !t.stopped, "Turkish: a warning although the sound is clear");
+  const d = await listen("turkish-dome", ["-sourceLang", "tr", "-localModelDirTr", turkish], echo, 130);
+  check(d.unclear || d.stopped, "Turkish: no warning in a dome with far too much echo");
+  check(d.audio === 0 && d.heardSound === 0, "Turkish: sound left the phone in the dome");
 } finally { stop(); }
 for (const e of errors) console.log(`✗ ${e}`);
 console.log(errors.length ? "FAILED" : "OK: the phone writes the text itself");
