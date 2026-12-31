@@ -52,6 +52,12 @@ test("quran: hadiths and dhikr that share words with a verse stay what they are"
     assert.deepEqual(show([[t, true]]), ["ai-verse"], t);
   }
 });
+test("quran: \"In the name of Allah\" before a verse does not add 27:30 or 1:1", () => {
+  const start = "أعوذ بالله من الشيطان الرجيم بسم الله الرحمن الرحيم ";
+  for (const v of index.verses) if (v.number) assert.ok(!ids(start + v.arabic).some((x: string) => x === "1:1" || (x === "27:30" && `${v.surah}:${v.ayah}` !== x)), `${v.surah}:${v.ayah}`);
+  assert.deepEqual(ids(start + "ولا تقف ما ليس لك به علم إن السمع والبصر والفؤاد كل أولئك كان عنه مسؤولا"), ["17:36"]);
+  assert.deepEqual(ids("إنه من سليمان وإنه بسم الله الرحمن الرحيم"), ["27:30"]);
+});
 test("quran: a part of a long verse is still found", () => {
   assert.deepEqual(ids("ولقد وصينا الذين أوتوا الكتاب من قبلكم وإياكم أن اتقوا الله"), ["4:131"]);
   assert.deepEqual(ids("إن أكرمكم عند الله أتقاكم إن الله عليم خبير"), ["49:13"]);
@@ -70,4 +76,11 @@ test("quran: a quote after \"Allah says\" is found from few words, words in seve
 test("quran: the browser and the app answer the same", () => {
   const cases = JSON.parse(fs.readFileSync(new URL("../../Packages/KhutbaCore/Tests/KhutbaCoreTests/search-cases.json", import.meta.url), "utf8"));
   for (const c of cases) { const r = index.find(c.text, c.before, c.last === undefined ? null : { q: c.last, ago: 1 }, c.flagged); assert.deepEqual([r.verses.map((v: any) => `${v.surah}:${v.ayah}`), Math.round(r.share * 100)], [c.verses, c.share], c.text); }
+});
+test("quran: verses with their number need no search", () => {
+  const a = new K.Assembler(index), at = (seg: any) => a.add(seg).map((x: any) => (x.type === "verses" ? x.verses.map((v: any) => `${v.surah}:${v.ayah}`).join() : x.type));
+  assert.deepEqual(at({ arabic: "x", english: "y", isQuran: true, verse: "26:161" }), ["26:161"]);
+  assert.deepEqual(at({ arabic: "x", english: "y", isQuran: true, verse: "26:161-163" }), ["26:162,26:163"]);
+  assert.deepEqual(at({ arabic: "Aziz", english: "Dear", isQuran: false }), ["speech"]);
+  assert.deepEqual(new K.Assembler(null).add({ arabic: "x", english: "y", isQuran: true, verse: "2:1" })[0].type, "ai-verse");
 });

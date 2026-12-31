@@ -46,6 +46,8 @@ struct GuideScreen<Picture: View, Details: View>: View {
     /// For a question that must be read first: with very large text there is
     /// no empty picture, and the buttons come after the last sentence.
     var readFirst = false
+    /// Something has to be chosen before.
+    var enabled = true
     @ViewBuilder var picture: () -> Picture
     @ViewBuilder var details: () -> Details
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -97,6 +99,8 @@ struct GuideScreen<Picture: View, Details: View>: View {
     private var buttons: some View {
         VStack(spacing: 4) {
             Button(action: action) { Text(button) }.buttonStyle(MainButton())
+                .disabled(!enabled)
+                .opacity(enabled ? 1 : 0.4)
             if let second {
                 Button(action: secondAction) {
                     Text(second).font(.body.weight(.medium)).foregroundStyle(Theme.text)
@@ -115,7 +119,7 @@ struct GuideScreen<Picture: View, Details: View>: View {
 
 /// Asked once, before the microphone is ever used. Nothing is sent before.
 struct ConsentView: View {
-    /// The phone writes only Arabic itself.
+    /// The phone does not write this language itself.
     let sendsSound: Bool
     let agree: () -> Void
     let notNow: () -> Void
@@ -148,7 +152,12 @@ struct ConsentView: View {
 /// Whoever wants to translate needs the speech recognition on the phone.
 struct DownloadView: View {
     let close: () -> Void
-    @ObservedObject private var speech = SpeechModel.shared
+    @ObservedObject private var speech: SpeechModel
+
+    init(_ package: SpeechPackage, close: @escaping () -> Void) {
+        self.close = close
+        _speech = ObservedObject(wrappedValue: SpeechModel.of(package.language) ?? .arabic)
+    }
 
     var body: some View {
         ZStack {
@@ -159,15 +168,13 @@ struct DownloadView: View {
             } details: {
                 Text(words).font(.title3).foregroundStyle(Theme.text)
                 if case .loading(let mb) = speech.state {
-                    ProgressView(value: Double(min(mb, SpeechModel.megabytes)), total: Double(SpeechModel.megabytes)).tint(Theme.accent)
+                    ProgressView(value: Double(min(mb, speech.megabytes)), total: Double(speech.megabytes)).tint(Theme.accent)
                 }
                 if let line = speech.stateLine {
                     line.monospacedDigit().foregroundStyle(Theme.secondary)
-                } else if speech.state == .off {
-                    Text("Reading along works without it.").foregroundStyle(Theme.secondary)
                 }
                 if [.off, .tooOld].contains(speech.state) {
-                    Text("This is for Arabic. For a khutbah in another language, choose it in Settings.").foregroundStyle(Theme.secondary)
+                    Text("Is the khutbah in another language? Choose it in Settings.").foregroundStyle(Theme.secondary)
                 }
             }
         }
@@ -176,7 +183,7 @@ struct DownloadView: View {
     /// For the prayer beads. Nil before the download has begun.
     private var loaded: Double? {
         switch speech.state {
-        case .loading(let mb): return min(0.99, Double(mb) / Double(SpeechModel.megabytes))
+        case .loading(let mb): return min(0.99, Double(mb) / Double(speech.megabytes))
         case .checking, .ready: return 1
         case .off: return nil
         default: return 0
@@ -193,7 +200,7 @@ struct DownloadView: View {
         case .checking: return "Your phone is being checked."
         case .ready: return "Your phone is ready."
         case .tooOld: return cannot ? "This iPhone can read along." : "Your phone was too slow."
-        default: return "Load once to translate"
+        default: return speech.package.loadTitle
         }
     }
 
@@ -202,9 +209,9 @@ struct DownloadView: View {
         case .checking: return "Please keep the app open for a moment."
         case .loading, .waitingForWiFi, .waitingForInternet: return "You can close the app. Open it once more before the khutbah."
         case .ready: return "It writes the khutbah itself. The sound never leaves it."
-        case .tooOld: return cannot ? "Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself."
+        case .tooOld: return cannot ? "Writing khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself."
                                   : "Close other apps and try again. Reading along always works."
-        default: return "You need this to translate khutbahs. 473 MB, once."
+        default: return speech.package.loadText
         }
     }
 
@@ -243,8 +250,8 @@ extension SpeechModel {
     var stateLine: Text? {
         switch state {
         case .off, .tooOld, .ready: return nil
-        case .loading(let mb): return Text("\(mb) of 473 MB")
-        case .waitingForWiFi: return Text("Waiting for Wi-Fi (473 MB)")
+        case .loading(let mb): return Text("\(mb) of \(megabytes) MB")
+        case .waitingForWiFi: return Text("Waiting for Wi-Fi (\(megabytes) MB)")
         case .waitingForInternet: return Text("Waiting for internet")
         case .checking: return Text("Checking…")
         case .noSpace(let bytes): return Text("Not enough space. Please free up \(bytes.formatted(.byteCount(style: .file))).")
@@ -619,11 +626,15 @@ final class Router: ObservableObject {
     @Published var tab: AppTab = UserDefaults.standard.string(forKey: "initialTab") == "library" ? .library : .live
     @Published var manuscript: String?
     /// Questions after the first start, one after the other. They lie over the tab bar too.
-    enum Question { case download, notices }
+    enum Question { case language, download, notices }
     @Published var question: Question?
 
     @MainActor static var nextQuestion: Question? {
-        SpeechModel.shared.shouldAsk ? .download : Notices.shared.shouldAsk ? .notices : nil
+        switch SpeechModel.ask {
+        case .language: return .language
+        case .download: return .download
+        case nil: return Notices.shared.shouldAsk ? .notices : nil
+        }
     }
 
     func open(manuscript id: String) { manuscript = id; tab = .library }

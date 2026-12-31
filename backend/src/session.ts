@@ -3,6 +3,7 @@ import { transcribe, controlTranscript, translate, translateBatch, usesArabicScr
 import { judgeSound, judgePhone, needsControl, RESUME_WINDOW, type Heard } from "./quality";
 import { adhan } from "./adhan";
 import { reason } from "./faults";
+import { covers, ranges, verseSegment, verseText } from "./verses";
 import { MAX_KHUTBAH_MS } from "./days";
 import { LANGS } from "./web";
 import { firstPiece, firstSentence, readPhonePiece, MAX_TEXT_BODY, type PhonePiece } from "./pieces";
@@ -56,6 +57,8 @@ interface State {
   /** Which khutbah this is: a later one at the same place gets a new id, so
    *  phones keep both in the archive. */
   khutbah?: string;
+  /** Verses the phone found, shown as soon as the text before them is translated. */
+  recited?: string[];
   /** The AI returned nothing for the waiting text (tried again once). */
   empty?: boolean;
   /** How often the AI answered this waiting text with something unusable. */
@@ -504,11 +507,13 @@ export class Session extends DurableObject<Env> {
     if (!host || (lost && (!here || others.length))) {
       const gone = lost ? host : null;
       const previous = await this.ctx.storage.get<string>("lastUploader");
+      // A phone set to another language would write nonsense from here on.
+      const src = previous ? await this.ctx.storage.get<string>("src") : undefined;
       const candidates = sockets
         .map((w) => this.att(w))
         .filter((a): a is Attachment => !!a && a.canHost && !a.barred && awake(a) && a.device !== gone)
         // The phone that recorded before comes first when it is back.
-        .sort((a, b) => Number(b.device === previous) - Number(a.device === previous) || b.level - a.level || a.joined - b.joined);
+        .sort((a, b) => Number(b.device === previous) - Number(a.device === previous) || Number(b.src === src) - Number(a.src === src) || b.level - a.level || a.joined - b.joined);
       host = candidates[0]?.device ?? null;
       if (host) {
         await this.ctx.storage.put("host", host);
@@ -597,10 +602,21 @@ export class Session extends DurableObject<Env> {
     if (!plainWav(wav)) return json({ error: "not a 16 kHz mono wav" }, 400);
     if (wav.byteLength > 3_000_000) return json({ error: "audio too long" }, 413);
     const src = (await this.ctx.storage.get<string>("src")) ?? "auto";
-    if ((src === "ar" || src === "auto") && (this.env as any).SOUND_ON !== "all") return json({ error: "Please update the app.", code: "update" }, 410);
+    // An old app. It would try again and again, and nobody else could translate here.
+    if ((src === "ar" || src === "auto") && (this.env as any).SOUND_ON !== "all") {
+      await this.dismiss(request);
+      return json({ error: "Please update the app.", code: "update" }, 410);
+    }
     const spoken = this.arrived(request);
     const sec = Math.max(0, wav.byteLength - 44) / 32000; // 16 kHz mono 16 bit
     return this.inOrder(() => this.takeIn(request, { wav, sec, spoken }));
+  }
+
+  /** This phone cannot translate: another one that waits takes over. */
+  private async dismiss(request: Request) {
+    for (const w of this.openSockets()) { const a = this.att(w); if (a?.device === request.headers.get("x-device-id")) { a.canHost = false; w.serializeAttachment(a); } }
+    await this.ctx.storage.delete("host");
+    await this.electHost();
   }
 
   /** The phone recognized the speech itself: the same way as audio(), only
@@ -626,6 +642,7 @@ export class Session extends DurableObject<Env> {
   /** The one way into the khutbah for sound and text. Only through inOrder(). */
   private async takeIn(request: Request, piece: Piece): Promise<Response> {
     const { sec: audioSec, spoken } = piece, poor = "poor" in piece && piece.poor;
+    let verses = ("verses" in piece && piece.verses) || [];
     const id = request.headers.get("x-chunk-id")?.slice(0, 64), chunk = id && poor ? `poor:${id}` : id;
     const known = (await this.state()).chunks ?? [];
     if (id && chunk && (known.includes(id) || known.includes(chunk))) return json({ text: "", segments: [], duplicate: true });
@@ -636,9 +653,7 @@ export class Session extends DurableObject<Env> {
     const why = (await this.overTime(spoken - audioSec * 1000, before)) ? "time" : await this.overBudget("wav" in piece, request.headers.get("x-device-id") ?? "");
     // The khutbah goes on with another phone.
     if (why === "banned") {
-      for (const w of this.openSockets()) { const a = this.att(w); if (a?.device === request.headers.get("x-device-id")) { a.canHost = false; w.serializeAttachment(a); } }
-      await this.ctx.storage.delete("host");
-      await this.electHost();
+      await this.dismiss(request);
       return json({ error: "This phone cannot translate.", code: "closed" }, 503);
     }
     if (why) {
@@ -662,9 +677,9 @@ export class Session extends DurableObject<Env> {
       if (clientTrace) await this.trace({ ...trace, sttMs: Date.now() - started, error: `speech: ${String(e).slice(0, 200)}` });
       return json({ error: "speech recognition failed" }, 502);
     }
-    const sttMs = Date.now() - started;
-    if ((text || poor) && before && spoken - audioSec * 1000 - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS)) await this.newKhutbah(meter);
-    if ((text || poor) && !(await this.ctx.storage.get("began"))) await this.ctx.storage.put("began", Date.now());
+    const sttMs = Date.now() - started, spoke = !!text || poor || verses.length > 0;
+    if (spoke && before && spoken - audioSec * 1000 - before > this.ms("NEW_KHUTBAH_MS", NEW_KHUTBAH_MS)) await this.newKhutbah(meter);
+    if (spoke && !(await this.ctx.storage.get("began"))) await this.ctx.storage.put("began", Date.now());
     // When the last words that arrived were spoken (failed attempts don't count).
     await this.ctx.storage.put("coveredAt", Math.max(before, spoken)); // late pieces never turn it back
     if (meter.sttFallback) await this.count("error", { what: "stt_fallback", why: meter.sttWhy });
@@ -679,12 +694,14 @@ export class Session extends DurableObject<Env> {
       if (unclear) await this.count("error", { what: "unclear_sound" });
     }
     if ("text" in piece) {
+      if (piece.noVerses) await this.count("error", { what: "no_verses", why: piece.noVerses });
       if (poor) trace.poor = true;
       if (unclear) trace.unclear = true;
       const st = await this.state();
-      await this.setSound(st, judgePhone(st.heard ?? [], !!st.badSound, text, audioSec, poor));
+      await this.setSound(st, judgePhone(st.heard ?? [], !!st.badSound, text, audioSec, poor, !!piece.stop));
     } else if (!meter.sttFallback && needsControl((await this.state()).heard ?? [], !!(await this.state()).badSound, ++this.pieces)) this.ctx.waitUntil(this.checkSound(piece.wav, src, text));
     trace.heard = text;
+    if (verses.length) trace.verses = verses.join(" ");
     if ((await this.state()).badSound) {
       if (!poor) await this.ctx.storage.put("lastUploader", request.headers.get("x-device-id") ?? "");
       await this.addPending("", chunk);
@@ -701,13 +718,14 @@ export class Session extends DurableObject<Env> {
       const cut = removeOverlap(tail, text);
       if (cut !== text) trace.overlapRemoved = text.length - cut.length;
       text = cut;
+      verses = verses.filter((v) => !st.recited?.includes(v) && !st.history.slice(-15).some((s) => s.verse && covers(s.verse, v)));
       trace.hostChange = true;
       if (!(await this.ctx.storage.get("guarded"))) await this.ctx.storage.put("mixed", true);
     }
     // Nothing understood: the next words of this phone can still repeat.
     if (!poor) await this.ctx.storage.put("lastUploader", device);
     // From here on the words are safe, whatever happens to the translation.
-    await this.addPending(text, chunk);
+    await this.addPending(text, chunk, verses);
     if (!(await this.hostDevice())) await this.finishSoon();
     try {
       const t1 = Date.now();
@@ -809,26 +827,85 @@ export class Session extends DurableObject<Env> {
   }
 
   /** Keeps newly recognized words until they form complete sentences. */
-  private async addPending(text: string, chunk?: string) {
+  private async addPending(text: string, chunk?: string, verses: string[] = []) {
     const st = await this.state();
     const t = text.trim();
     if (t) {
       st.pending = st.pending ? `${st.pending} ${t}` : t;
       if (!st.pendingSince) st.pendingSince = Date.now();
     }
+    if (verses.length) st.recited = [...(st.recited ?? []), ...verses];
     if (chunk) st.chunks = [...(st.chunks ?? []), chunk].slice(-40);
     await this.save(st);
   }
 
   /** Translates whatever forms complete sentences (`final`: everything).
+   *  Before a verse everything is, so that it stands in its place.
    *  Only called through inOrder(). */
   private async process(final: boolean, meter: Meter = newMeter()): Promise<Segment[]> {
-    const added: Segment[] = [];
+    const added: Segment[] = [], verses = !!(await this.state()).recited?.length;
     for (let i = 0; i < 40; i++) {
-      const more = await this.step(final, meter, added);
+      const more = await this.step(final || verses, meter, added);
       if (!more) break;
     }
+    if (verses) await this.recite(added);
     return added;
+  }
+
+  /** Shows the verses the phone found, without any AI. */
+  private async recite(added: Segment[]): Promise<void> {
+    const st = await this.state();
+    const refs = (st.recited ?? []).filter((v) => { const l = st.history.at(-1)?.verse; return !l || !covers(l, v); });
+    const langs = this.readerLanguages();
+    let segments: Segment[] = [], results: string[][] = [];
+    try {
+      segments = (await Promise.all(ranges(refs).map((r) => verseSegment(this.env, r)))).filter((s) => s !== null);
+      results = await Promise.all(langs.map((lang) => Promise.all(segments.map((s) => verseText(this.env, s.verse!, lang)))));
+    } catch (e) {
+      await this.count("error", { what: "verses", why: reason(e) });
+      return;   // they come with the next piece
+    }
+    if (this.gone) return;
+    st.recited = [];
+    this.keep(st, segments, langs, results);
+    st.updated = Date.now();
+    const saved = this.save(st);
+    const waiting = this.show(st, segments.length, langs);
+    await saved;
+    for (const [w, lang] of waiting) this.ctx.waitUntil(this.sendBacklog(w, lang));
+    added.push(...segments);
+  }
+
+  /** New sentences at the end of the khutbah, with their translations. */
+  private keep(st: State, segments: Segment[], langs: string[], results: string[][]) {
+    const start = st.history.length;
+    st.history.push(...segments);
+    const tr = (st.tr ??= {});
+    langs.forEach((lang, i) => {
+      const arr = (tr[lang] ??= []);
+      while (arr.length < start) arr.push(""); // gaps are filled on demand
+      results[i].forEach((t, j) => (arr[start + j] = t));
+    });
+    if (st.history.length > MAX_HISTORY) {
+      const cut = st.history.length - MAX_HISTORY;
+      st.history.splice(0, cut);
+      st.trimmed = (st.trimmed ?? 0) + cut;
+      for (const k of Object.keys(tr)) tr[k].splice(0, cut);
+    }
+  }
+
+  /** Sends the last `count` sentences to everyone. Returns who joined or
+   *  changed language while they were being translated. */
+  private show(st: State, count: number, langs: string[]): [WebSocket, string][] {
+    const waiting: [WebSocket, string][] = [];
+    if (!count) return waiting;
+    const from = st.history.length - count;
+    for (const w of this.openSockets()) {
+      const lang = this.att(w)?.lang ?? "en";
+      this.safeSend(w, { type: "segments", segments: this.segmentsIn(st, lang).slice(from) });
+      if (lang !== "en" && !langs.includes(lang)) waiting.push([w, lang]);
+    }
+    return waiting;
   }
 
   /** One request to the AI. True: there is more waiting text to do now. */
@@ -894,34 +971,12 @@ export class Session extends DurableObject<Env> {
 
     if (this.gone) return false;   // taken down while the AI was writing
     // No waiting from here to the broadcast: everyone sees the same text.
-    const start = st.history.length;
-    st.history.push(...res.segments);
-    const tr = (st.tr ??= {});
-    langs.forEach((lang, i) => {
-      const arr = (tr[lang] ??= []);
-      while (arr.length < start) arr.push(""); // gaps are filled on demand
-      results[i].forEach((t, j) => (arr[start + j] = t));
-    });
-    if (st.history.length > MAX_HISTORY) {
-      const cut = st.history.length - MAX_HISTORY;
-      st.history.splice(0, cut);
-      st.trimmed = (st.trimmed ?? 0) + cut;
-      for (const k of Object.keys(tr)) tr[k].splice(0, cut);
-    }
+    this.keep(st, res.segments, langs, results);
     st.pending = remainder;
     st.pendingSince = rest ? st.pendingSince : remainder ? now : 0;
     st.updated = now;
     const saved = this.save(st);
-    const waiting: [WebSocket, string][] = [];
-    if (res.segments.length) {
-      const from = st.history.length - res.segments.length;
-      for (const w of this.openSockets()) {
-        const lang = this.att(w)?.lang ?? "en";
-        this.safeSend(w, { type: "segments", segments: this.segmentsIn(st, lang).slice(from) });
-        // Joined or changed language while we were translating.
-        if (lang !== "en" && !langs.includes(lang)) waiting.push([w, lang]);
-      }
-    }
+    const waiting = this.show(st, res.segments.length, langs);
     this.broadcast({ type: "pending", arabic: st.pending });
     await saved;
     for (const [w, lang] of waiting) this.ctx.waitUntil(this.sendBacklog(w, lang));
@@ -983,7 +1038,10 @@ export class Session extends DurableObject<Env> {
       const base = st.trimmed ?? 0;
       const m = newMeter();
       try {
-        const out = await translateBatch(this.env, idx.map((k) => st.history[k]), lang, m);
+        // Verses have their own verified text, only the rest is translated.
+        const todo = idx.map((k) => st.history[k]), speech = todo.filter((s) => !s.verse);
+        const said = speech.length ? await translateBatch(this.env, speech, lang, m) : [];
+        const out = await Promise.all(todo.map((s) => (s.verse ? verseText(this.env, s.verse, lang) : said.shift()!)));
         const moved = (st.trimmed ?? 0) - base;
         idx.forEach((k, j) => { if (k - moved >= 0) arr[k - moved] = out[j]; });
       } catch { await this.report(m); break; }
@@ -1070,7 +1128,7 @@ export class Session extends DurableObject<Env> {
       return;
     }
     let again = false;
-    if ((await this.state()).pending && !(await this.overBudget())) {
+    if (((await this.state()).pending || (await this.state()).recited?.length) && !(await this.overBudget())) {
       await this.inOrder(async () => {
         const m = newMeter();
         try { await this.process(true, m); } catch { again = true; }

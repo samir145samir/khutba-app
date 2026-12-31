@@ -33,13 +33,13 @@ const post = async (path, body, headers = {}) => { const r = await fetch(BASE + 
 let place = 0;
 // 10 s of sound.
 const WAV = Buffer.alloc(44 + 320_000); WAV.write("RIFF", 0); WAV.writeUInt32LE(36 + 320_000, 4); WAV.write("WAVEfmt ", 8); WAV.writeUInt32LE(16, 16); WAV.writeUInt16LE(1, 20); WAV.writeUInt16LE(1, 22); WAV.writeUInt32LE(16000, 24); WAV.writeUInt32LE(32000, 28); WAV.writeUInt16LE(2, 32); WAV.writeUInt16LE(16, 34); WAV.write("data", 36); WAV.writeUInt32LE(320_000, 40);
-async function phone(src = "ar") {
-  const id = `p${++place}`, at = await post("/v1/locate", { lat: 10 + place, lon: 10, create: true, stats: false }, { "x-device-id": id });
+async function phone(src = "ar", place0) {
+  const id = `p${++place}`, at = place0 ?? await post("/v1/locate", { lat: 10 + place, lon: 10, create: true, stats: false }, { "x-device-id": id });
   if (!at.session) return { at };
-  const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${at.session}/ws?device=${id}&canHost=1&lang=en&src=${src}`), notices = [];
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "notice") notices.push(m.code); };
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${at.session}/ws?device=${id}&canHost=1&lang=en&src=${src}`), notices = [], sounds = [], hosts = [];
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "sound") sounds.push(m.ok); if (m.type === "role") hosts.push(m.role); if (m.type === "notice") notices.push(m.code); };
   await new Promise((ok) => (ws.onopen = ok)); await sleep(200);
-  return { at, notices, close: () => ws.close(), say: (text = "اتقوا الله عباد الله") => post(`/v1/session/${at.session}/text`, { text, sec: 10, poor: false }, { "x-device-id": id }),
+  return { at, notices, sounds, hosts, piece: (o) => post(`/v1/session/${at.session}/text`, { sec: 10, ...o }, { "x-device-id": id }), close: () => ws.close(), say: (text = "اتقوا الله عباد الله") => post(`/v1/session/${at.session}/text`, { text, sec: 10, poor: false }, { "x-device-id": id }),
            sound: async () => { const r = await fetch(`${BASE}/v1/session/${at.session}/audio`, { method: "POST", headers: { "x-device-id": id }, body: WAV }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; } };
 }
 const zones = ["Pacific/Kiritimati", "Pacific/Niue", "Europe/Berlin", "America/New_York", "Asia/Tokyo"], now = Date.now();
@@ -89,6 +89,29 @@ try {
   tokens = 200_000; await c.say(); tokens = 10;
   check((await c.say()).code === "limit", "more than the day's money is spent");
   a.close(); c.close(); d.close();
+} finally { await stop(); }
+// Turkish written by the phone, an old app that sends sound, and who takes over.
+stop = await server({ OPEN_ALWAYS: "1", DAILY_BUDGET_USD: "100", SESSION_BUDGET_USD: "100" });
+try {
+  tokens = 10; calls = 0;
+  const t = await phone("tr");
+  check((await t.piece({ text: "Aziz kardeşlerim, Allah'tan korkun.", poor: false, unclear: true })).status === 200, "Turkish text from the phone is refused");
+  await sleep(1500); check(calls > 0, "Turkish text is not translated");
+  check(!t.sounds.includes(false), "only a warning, but the text stops");
+  await t.piece({ text: "", poor: true, unclear: true, stop: true }); await sleep(300);
+  check(t.sounds.at(-1) === false, "the phone says stop, but the text goes on");
+  await t.piece({ text: "Aziz kardeşlerim, namazı kılın ve zekatı verin.", poor: false }); await sleep(300);
+  check(t.sounds.at(-1) === true, "clear speech does not start the text again");
+  t.close();
+  const old = await phone("auto"), reader = await phone("ar", old.at), turk = await phone("tr", old.at);
+  check(old.hosts.at(-1) === "host" && reader.hosts.at(-1) === "reader", "the first phone does not translate");
+  check((await old.sound()).status === 410, "an old app may send Arabic sound"); await sleep(300);
+  check(old.hosts.at(-1) === "reader" && reader.hosts.at(-1) === "host", `nobody takes over from an old app: ${old.hosts} / ${reader.hosts}`);
+  check((await reader.say()).status === 200, "the phone that took over cannot translate");
+  // Of those who wait, one with the same language goes first, not the one that came first.
+  const late = await phone("ar", old.at); reader.close(); await sleep(35_000);
+  check(late.hosts.at(-1) === "host" && turk.hosts.at(-1) === "reader", `a phone for another language takes over: ${late.hosts} / ${turk.hosts}`);
+  old.close(); turk.close(); late.close();
 } finally { await stop(); }
 // Sound has its own limit; Arabic text goes on when it is reached.
 stop = await server({ OPEN_ALWAYS: "1", PRICE_STT_PER_MIN: "6", DAILY_BUDGET_USD: "100", SESSION_BUDGET_USD: "100" });

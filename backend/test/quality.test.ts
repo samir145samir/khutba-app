@@ -47,6 +47,14 @@ test("the phone's own verdict: stops after the same good minute, starts again as
   assert.equal(phone("p" + " ".repeat(20)).bad, false);
 });
 
+test("the phone says stop: at once, and clear speech starts it again", () => {
+  const { last } = phone("ggggg"), s = judgePhone(last, false, "", 15, true, true);
+  assert.equal(s.bad, true);
+  assert.equal(phone("p", true, s.last).bad, true);
+  assert.equal(phone("ggg", true, s.last).bad, false);
+  assert.equal(judgePhone(last, false, words(0, 20), 15, false, true).bad, false);
+});
+
 test("the phone's verdict and the second recognizer count together", () => {
   const three = phone("ppp"), other = (n: number, p: string): [string, string][] => Array.from({ length: n }, (_, i) => [words(i * 9, 30), words(i * 9, 30, p)]);
   assert.equal(play(other(3, "z"), false, three.last).bad, false);

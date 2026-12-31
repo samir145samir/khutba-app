@@ -49,7 +49,6 @@
 
 /* Redesign: Live and Archive */
 "Archive" = "Archiwum";
-"Change" = "zmień";
 "Looking for the khutbah near you" = "Szukam chutby w pobliżu";
 "The khutbah is running" = "Chutba trwa";
 "The text appears here as soon as the imam speaks." = "Tekst pojawi się tutaj, gdy tylko imam zacznie mówić.";
@@ -64,7 +63,6 @@
 
 "Listening…" = "Słucham…";
 "The microphone is in use, for example by a call. Listening continues afterwards." = "Mikrofon jest teraz zajęty, na przykład przez rozmowę. Potem telefon znów zacznie słuchać.";
-"The sound is not clear enough to translate. Please move the phone closer to a loudspeaker." = "Dźwięk jest zbyt niewyraźny, żeby go tłumaczyć. Połóż telefon bliżej głośnika.";
 
 /* Guided through the khutbah: consent, hints, states, end */
 "Enter the code from the TV" = "Wpisz kod z telewizora";
@@ -79,7 +77,6 @@
 "You left the mosque, so your phone stopped listening." = "Nie jesteś już w meczecie, więc telefon przestał słuchać.";
 "Microphone in use" = "Mikrofon zajęty";
 "Paused" = "Wstrzymano";
-"The sound is not clear enough to translate right now." = "Dźwięk jest teraz zbyt niewyraźny, żeby go tłumaczyć.";
 "Back to the live text" = "Wróć do tekstu na żywo";
 "No internet. Your phone keeps listening and sends everything as soon as it can." = "Brak internetu. Telefon słucha dalej i wyśle wszystko, gdy tylko będzie to możliwe.";
 "No internet. The text goes on as soon as you are connected." = "Brak internetu. Dalszy tekst pojawi się, gdy wróci połączenie.";
@@ -138,8 +135,6 @@
 "%lld phones" = "%lld tel.";
 "We need your location." = "Potrzebujemy Twojej lokalizacji.";
 "So everyone in your mosque can share one translation. That keeps the app free." = "Dzięki temu wszyscy w Twoim meczecie korzystają z jednego tłumaczenia, a aplikacja może być bezpłatna.";
-"Load once to translate" = "Pobierz raz, żeby tłumaczyć";
-"You need this to translate khutbahs. 473 MB, once." = "Potrzebne do tłumaczenia chutb. 473 MB, raz.";
 "Only while you use the app." = "Tylko gdy używasz aplikacji.";
 "[Privacy](https://openkhutbah.com/privacy)" = "[Prywatność](https://openkhutbah.com/privacy)";
 "[Privacy policy](https://openkhutbah.com/privacy)" = "[Polityka prywatności](https://openkhutbah.com/privacy)";
@@ -162,17 +157,10 @@
 "Readers" = "Liczba czytających";
 
 /* The phone writes the text itself; shorter settings */
-"Arabic khutbahs" = "Chutby po arabsku";
 "Your phone writes the text" = "Telefon sam zapisuje tekst";
-"%lld of 473 MB" = "%lld z 473 MB";
-"Your phone was too slow in the test. You can try again." = "Telefon był w teście zbyt wolny. Możesz spróbować ponownie.";
 "Waiting for internet" = "Oczekiwanie na internet";
 "Checking…" = "Sprawdzanie…";
-"Ready" = "Gotowe";
-"Not enough space. Please free up %@." = "Za mało miejsca. Zwolnij %@.";
 "The download did not work." = "Pobieranie się nie udało.";
-"Delete download (473 MB)" = "Usuń pobrane dane (473 MB)";
-"Waiting for Wi-Fi (473 MB)" = "Oczekiwanie na Wi-Fi (473 MB)";
 "Use mobile data" = "Użyj danych komórkowych";
 "Play a sample khutbah" = "Odtwórz przykładową chutbę";
 "Listening · sound is being sent" = "Słucham · dźwięk jest wysyłany";
@@ -180,17 +168,12 @@
 "Your phone is too hot. The text goes on when it has cooled down." = "Telefon jest zbyt gorący. Dalszy tekst pojawi się, gdy ostygnie.";
 "Your phone needs more time. The text comes later." = "Telefon potrzebuje więcej czasu. Tekst pojawi się później.";
 "Your phone cannot write the text right now. It keeps trying." = "Telefon nie może teraz zapisywać tekstu. Próbuje dalej.";
-"Sound sent" = "Wysłany dźwięk";
 "The sound stays on your phone. Only the text goes through our server to OpenAI in the USA to be translated." = "Dźwięk zostaje na Twoim telefonie. Tylko tekst trafia przez nasz serwer do OpenAI w USA, gdzie jest tłumaczony.";
 "Everyone in the mosque can read the text." = "Tekst mogą czytać wszyscy w meczecie.";
 "Shows the translation in large text. Set it up once in the mosque." = "Pokazuje tłumaczenie dużym tekstem. Wystarczy ustawić raz w meczecie.";
 "Counts phones, languages, cities and the mosques where a khutbah starts. No name, nothing of what you read. If off, we count neither your phone nor your mosque when you start a khutbah." = "Liczy telefony, języki, miasta i meczety, w których zaczyna się chutba. Bez imion i bez niczego z tego, co czytasz. Gdy ta opcja jest wyłączona, nie liczymy ani Twojego telefonu, ani meczetu, w którym zaczynasz chutbę.";
-"None" = "Nic";
 "No server is set up yet. Play the sample khutbah in Settings to try the app." = "Serwer nie jest jeszcze ustawiony. Odtwórz w Ustawieniach przykładową chutbę, żeby wypróbować aplikację.";
-"The sound is unclear, so the text may contain mistakes. Please move the phone closer to a loudspeaker." = "Dźwięk jest niewyraźny, więc w tekście mogą być błędy. Połóż telefon bliżej głośnika.";
-"The sound is unclear, so the text may contain mistakes." = "Dźwięk jest niewyraźny, więc w tekście mogą być błędy.";
 "Khutbahs are translated on Fridays" = "Chutby tłumaczymy w piątki";
-"Reading along works without it." = "Czytać możesz także bez tego.";
 "The download is running." = "Trwa pobieranie.";
 "You can close the app. Open it once more before the khutbah." = "Możesz zamknąć aplikację. Otwórz ją jeszcze raz przed chutbą.";
 "Your phone is ready." = "Telefon jest gotowy.";
@@ -199,24 +182,15 @@
 "Your phone was too slow." = "Telefon był zbyt wolny.";
 "Close other apps and try again. Reading along always works." = "Zamknij inne aplikacje i spróbuj ponownie. Czytać możesz zawsze.";
 "Download" = "Pobierz";
-"Open the app once more after the download." = "Po pobraniu otwórz aplikację jeszcze raz.";
 "After 90 minutes your phone stopped listening." = "Po 90 minutach telefon przestał słuchać.";
 "Khutbah language" = "Język chutby";
 "We do not store the sound. Everyone in the mosque can read the text." = "Nie przechowujemy dźwięku. Tekst mogą czytać wszyscy w meczecie.";
 "The sound goes through our server to OpenAI in the USA and to Cloudflare. They write and translate the text." = "Dźwięk trafia przez nasz serwer do OpenAI w USA i do Cloudflare. Tam powstaje przetłumaczony tekst.";
-"This is for Arabic. For a khutbah in another language, choose it in Settings." = "To dotyczy arabskiego. Jeśli chutba jest w innym języku, wybierz go w Ustawieniach.";
-"Writing Arabic khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "Samodzielne zapisywanie chutby po arabsku działa od iPhone’a 13. Gdy tłumaczy ktoś inny w meczecie, tekst sam pojawi się tutaj.";
-"The khutbah language only matters when your phone listens." = "Język chutby ma znaczenie tylko wtedy, gdy słucha Twój telefon.";
-"This needs an iPhone 13 or later. Reading along works as always." = "To działa od iPhone’a 13. Czytać możesz jak zawsze.";
-"Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." = "Potrzebne do tłumaczenia chutb po arabsku na tym telefonie: jednorazowe pobranie 473 MB. Czytać możesz także bez tego.";
-"The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later." = "Dźwięk chutb po arabsku nigdy nie opuszcza Twojego telefonu. Gdy telefon jest zbyt gorący albo zbyt wolny, tekst się zatrzymuje lub pojawia się później.";
 "The download is waiting for Wi-Fi." = "Pobieranie czeka na Wi-Fi.";
 "The download is waiting for internet." = "Pobieranie czeka na internet.";
 "Your phone is being checked." = "Trwa sprawdzanie telefonu.";
 "Please keep the app open for a moment." = "Nie zamykaj jeszcze aplikacji.";
-"Delete the download?" = "Usunąć pobrane dane?";
 "Delete" = "Usuń";
-"To translate Arabic khutbahs with this phone, you would have to load 473 MB again." = "Żeby znów tłumaczyć chutby po arabsku na tym telefonie, trzeba będzie jeszcze raz pobrać 473 MB.";
 "Copied" = "Skopiowano";
 
 /* Reports, consent, sources */
@@ -289,3 +263,41 @@
 "Then you can go straight on." = "Potem możesz od razu kontynuować.";
 "Your archive stays." = "Twoje archiwum pozostanie.";
 "Close" = "Zamknij";
+
+/* A download for each language; notices as cards */
+"In which language is your khutbah?" = "W jakim języku jest twoja chutba?";
+"Arabic" = "Arabski";
+"Turkish" = "Turecki";
+"Another language" = "Inny język";
+"Load" = "Pobierz";
+"Load Arabic (%lld MB)" = "Pobierz arabski (%lld MB)";
+"Load Turkish (%lld MB)" = "Pobierz turecki (%lld MB)";
+"Load Arabic once" = "Pobierz raz arabski";
+"Load Turkish once" = "Pobierz raz turecki";
+"You need this to translate Arabic khutbahs. %lld MB, once." = "Potrzebujesz tego, aby tłumaczyć chutby po arabsku. Raz %lld MB.";
+"You need this to translate Turkish khutbahs. %lld MB, once." = "Potrzebujesz tego, aby tłumaczyć chutby po turecku. Raz %lld MB.";
+"Delete the download for Arabic" = "Usuń pobrany arabski";
+"Delete the download for Turkish" = "Usuń pobrany turecki";
+"Delete the download for Arabic?" = "Usunąć pobrany arabski?";
+"Delete the download for Turkish?" = "Usunąć pobrany turecki?";
+"After that this phone cannot translate Arabic khutbahs until you load it again. This frees %lld MB. Reading along still works." = "Potem ten telefon nie przetłumaczy chutb po arabsku, dopóki nie pobierzesz go ponownie. Zwolni się %lld MB. Czytanie nadal działa.";
+"After that this phone cannot translate Turkish khutbahs until you load it again. This frees %lld MB. Reading along still works." = "Potem ten telefon nie przetłumaczy chutb po turecku, dopóki nie pobierzesz go ponownie. Zwolni się %lld MB. Czytanie nadal działa.";
+"Selected" = "Wybrany";
+"Loaded, %lld MB" = "Pobrany, %lld MB";
+"Not loaded, %lld MB" = "Niepobrany, %lld MB";
+"Needs an iPhone 13 or later" = "Wymaga iPhone’a 13 lub nowszego";
+"Too slow on this iPhone" = "Za wolno na tym iPhonie";
+"Load Arabic too, so that verses of the Quran appear in Turkish khutbahs." = "Pobierz też arabski, aby w tureckich chutbach pojawiały się wersety Koranu.";
+"For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone." = "Dla arabskiego i tureckiego telefon potrzebuje osobnego pobrania. Dźwięk zostaje wtedy na telefonie.";
+"%lld of %lld MB" = "%lld z %lld MB";
+"%lld MB" = "%lld MB";
+"Waiting for Wi-Fi (%lld MB)" = "Czekam na Wi-Fi (%lld MB)";
+"Is the khutbah in another language? Choose it in Settings." = "Chutba jest w innym języku? Wybierz go w ustawieniach.";
+"Writing khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself." = "Samodzielne zapisywanie wymaga iPhone’a 13 lub nowszego. Gdy ktoś inny w meczecie tłumaczy, tekst pojawi się tu sam.";
+"Translation paused" = "Tłumaczenie wstrzymane";
+"The sound is too unclear to translate. Please move the phone closer to a loudspeaker." = "Dźwięk jest zbyt niewyraźny, aby tłumaczyć. Połóż telefon bliżej głośnika.";
+"The sound is too unclear to translate right now." = "Dźwięk jest teraz zbyt niewyraźny, aby tłumaczyć.";
+"The sound is bad." = "Dźwięk jest słaby.";
+"There will probably be many mistakes now. Please move the phone closer to a loudspeaker." = "Teraz będzie prawdopodobnie dużo błędów. Połóż telefon bliżej głośnika.";
+"There will probably be many mistakes now." = "Teraz będzie prawdopodobnie dużo błędów.";
+"Not enough space. Please free up %@." = "Za mało miejsca. Zwolnij %@.";

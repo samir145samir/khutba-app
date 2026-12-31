@@ -1,15 +1,16 @@
 # Open Khutbah
 
-Native iOS app (SwiftUI) that translates Arabic Friday khutbahs live into English, sentence by sentence. Quran verses are recognized on the phone and shown with their verified translation.
+Native iOS app (SwiftUI) that translates Arabic and Turkish Friday khutbahs live into English, sentence by sentence. Quran verses are recognized on the phone and shown with their verified translation.
 
 ## How it works
 
-1. **Phone:** records the microphone, cuts it at pauses into 10–22 s pieces and turns them into text itself (Cohere Transcribe 2.0 Nano through
-   llama.cpp, Arabic only, one download of 473 MB from Hugging Face). Arabic sound never leaves the phone (iPhone 13 or later).
+1. **Phone:** records the microphone, cuts it at pauses into 10–22 s pieces and turns them into text itself (Arabic: Cohere Transcribe 2.0 Nano through
+   llama.cpp, 473 MB; Turkish: [TinyASR](https://github.com/dkaraush/tinyasr), 33 MB; one download each from Hugging Face). Arabic and Turkish sound never leaves the phone (iPhone 13 or later).
+   TinyASR is built by `small-engine.yml`, with a small patch that tells how sure it was.
    Khutbahs in other languages go to the server as sound, after the person has agreed.
 2. **Server** (`backend/`, Cloudflare Worker): takes the text (or turns the sound of other languages into text with gpt-transcribe) and lets a language model (GPT-6 Luna) translate it into complete sentences. API keys live only here.
    It works every day, or on Fridays and single days only (the owner switches this in the dashboard), 90 minutes per khutbah, up to `DAILY_BUDGET_USD` per day (`days.ts`, `directory.ts`,
-   tested by `npm run limits`). It refuses Arabic sound (`SOUND_ON = "all"` in tests only); sound for other languages has its own limit, `SOUND_BUDGET_USD`.
+   tested by `npm run limits`). It refuses Arabic sound (`SOUND_ON = "all"` in tests only) and still takes Turkish sound from older apps; sound for other languages has its own limit, `SOUND_BUDGET_USD`.
 3. **Phone:** checks every sentence against the Quran database stored on the phone (`Packages/KhutbaCore`). If it finds a verse, it shows the Arabic text, the Saheeh International translation and the surah and ayah.
 
 Rough running costs: about 0.18 $ for 30 minutes in English and German. Without a server address the app runs in demo mode.
@@ -48,7 +49,7 @@ Not covered: the real microphone, a locked screen, battery and heat.
 - No sound and no text is sent before the person agreed (`ConsentView`).
 - Whoever only reads sends a cell of about 1 km, not the position; the phone picks the khutbah itself (`Directory.find`). Whoever
   records sends the exact place. Servers from before 25 Dec 2026 do not know cells: only then the app falls back to the position.
-- The server gets no Arabic sound and keeps no sound at all. The text of a khutbah stays until nobody has spoken for 90 minutes (test runs: 7 days). OpenAI can keep
+- The server gets no Arabic sound (Turkish only from older apps) and keeps no sound at all. The text of a khutbah stays until nobody has spoken for 90 minutes (test runs: 7 days). OpenAI can keep
   the text sent for translation for up to 30 days.
 - Privacy and help pages: `backend/src/legal.ts`.
 - Test settings (server address, test run) appear after five taps on the version number in Settings.

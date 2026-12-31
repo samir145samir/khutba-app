@@ -15,6 +15,7 @@ struct LanguageRow: View {
     var minHeight: CGFloat = 50
     /// Left and right of the text; part of the row, so it can be tapped too.
     static let margin: CGFloat = 20
+    var leading: CGFloat = LanguageRow.margin
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -27,7 +28,8 @@ struct LanguageRow: View {
             }
         }
         .padding(.vertical, 8)
-        .padding(.horizontal, Self.margin)
+        .padding(.leading, leading)
+        .padding(.trailing, Self.margin)
         .frame(minHeight: minHeight)
         .accessibilityHidden(true)   // the button speaks for the row
         .overlay { LanguageMenu(title: title, name: name, languages: languages, selection: $selection) }

@@ -13,5 +13,10 @@ for (let i = 0; i < 400; i++) {
   const b = before[i % 5] || "", f = i % 6 === 0, t = w.join(" "), last = i % 8 === 4 ? { q: at, ago: 1 } : null, r = ix.find(t, b, last, f);
   out.push({ text: t, before: b, flagged: f, ...(last && { last: last.q }), verses: r.verses.map((v) => `${v.surah}:${v.ayah}`), share: Math.round(r.share * 100) });
 }
+// A verse after "In the name of Allah", as every recitation begins.
+for (let i = 0; i < 60; i++) {
+  const v = ix.verses[(i * 1777 + 11) % ix.verses.length], t = "أعوذ بالله من الشيطان الرجيم بسم الله الرحمن الرحيم " + ix.raw.slice(ix.begins[v.number], ix.begins[v.number + 1]).slice(0, 25).join(" "), r = ix.find(t, "", null, false);
+  out.push({ text: t, before: "", flagged: false, verses: r.verses.map((v) => `${v.surah}:${v.ayah}`), share: Math.round(r.share * 100) });
+}
 fs.writeFileSync(new URL("../../Packages/KhutbaCore/Tests/KhutbaCoreTests/search-cases.json", import.meta.url), "[\n" + out.map((x) => JSON.stringify(x)).join(",\n") + "\n]\n");
 console.log(out.length, "cases,", out.filter((x) => x.verses.length).length, "with verses");

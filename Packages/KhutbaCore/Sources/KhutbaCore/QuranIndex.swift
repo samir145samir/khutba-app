@@ -27,6 +27,8 @@ public final class QuranIndex: @unchecked Sendable {
     private let begins: [Int]
     private let pairs: [Pair: [Int]]
     private let often: [String: Int]
+    /// "In the name of Allah": 1:1, and in the middle of 27:30.
+    private let basmala: [Int]
 
     private struct Pair: Hashable { let a: String; let b: String }
 
@@ -75,6 +77,7 @@ public final class QuranIndex: @unchecked Sendable {
         }
         self.raw = raw; self.bare = bare; verseOf = of; self.begins = begins
         self.pairs = pairs; self.often = often
+        basmala = bare.count < 4 ? [] : (pairs[Pair(a: bare[0], b: bare[1])] ?? []).filter { $0 + 4 <= bare.count && bare[$0..<$0 + 4] == bare[0..<4] }
     }
 
     /// The source writes the open tanween with signs that only its own font
@@ -167,6 +170,15 @@ public final class QuranIndex: @unchecked Sendable {
         verses.first { $0.surah == surah && $0.ayah == ayah }
     }
 
+    /// "94:1-8" or "16:90". Empty: there are no such verses.
+    func verses(in range: String) -> [QuranVerse] {
+        let n = range.split(whereSeparator: { $0 == ":" || $0 == "-" }).compactMap { Int($0) }
+        guard n.count == 2 || n.count == 3 else { return [] }
+        return verses.filter { $0.surah == n[0] && $0.ayah >= n[1] && $0.ayah <= (n.count == 3 ? n[2] : n[1]) }
+    }
+
+    func end(of verse: QuranVerse) -> End { End(q: begins[verse.number + 1], ago: 0) }
+
     /// Returns the verses recited in `text`, in Quran order. Empty when the
     /// text is ordinary speech.
     public func match(_ text: String) -> [QuranVerse] { find(text).verses }
@@ -178,7 +190,7 @@ public final class QuranIndex: @unchecked Sendable {
 
     // Limits, in bits: how rare the words are together. Set on 27 khutbahs and
     // 82 written ones, checked on 20 others. Rather no verse than a wrong one.
-    private static let strong = 42.0, cued = 22.0, hadith = 70.0, whole = 30.0, same = 3.0, slip = 4.0
+    private static let strong = 42.0, cued = 22.0, hadith = 70.0, whole = 30.0, same = 3.0, slip = 4.0, twin = 0.85
 
     private static let titles = "تعالي|سبحانه|علاه|شانه|جلاله|تنزيله|كتابه"
     private static let said = "قال|يقول|قوله|بقوله|لقوله"
@@ -215,7 +227,12 @@ public final class QuranIndex: @unchecked Sendable {
     }
 
     /// Words a..<b of the text are words p..<q of the Quran.
-    private struct Run { let a, b, p, q: Int; let score: Double }
+    private struct Run {
+        let a, b, p, q: Int
+        let score: Double
+        /// How many of them also agree with their long vowels.
+        let exactly: Int
+    }
 
     /// The longest run of Quran words from word i of the text on, for every
     /// place it could be from; best first. A slip is one word misheard, left
@@ -224,14 +241,15 @@ public final class QuranIndex: @unchecked Sendable {
         let n = w.count, all = bare.count
         var got: [Run] = []
         for s in pairs[Pair(a: w[i], b: w[i + 1])] ?? [] {
-            var a = i, p = s, hits = 0.0, slips = 0, score = 0.0, ea = i, ep = s, slipped = false
+            var a = i, p = s, hits = 0.0, slips = 0, score = 0.0, ea = i, ep = s, exactly = 0, slipped = false
             let surah = verses[verseOf[s]].surah
             func ok(_ x: Int, _ y: Int) -> Bool {
                 x < n && y < all && w[x] == bare[y] && (x + 1 >= n || (y + 1 < all && w[x + 1] == bare[y + 1]))
             }
             while a < n && p < all && verses[verseOf[p]].surah == surah {
-                let same = w[a] == bare[p]
-                if same || Self.near(said[a], raw[p]) {
+                let same = w[a] == bare[p], close = Self.near(said[a], raw[p])
+                if same || close {
+                    if close { exactly += 1 }
                     let part = same ? 1 : 0.5
                     hits += part; score += part * log2(Double(all) / Double(often[bare[p]] ?? 1))
                     a += 1; p += 1; ea = a; ep = p; slipped = false
@@ -241,9 +259,9 @@ public final class QuranIndex: @unchecked Sendable {
                 if ok(a + 1, p + 1) { a += 1; p += 1 } else if ok(a, p + 1) { p += 1 } else if ok(a + 1, p) { a += 1 } else { break }
                 slips += 1; slipped = true
             }
-            got.append(Run(a: i, b: ea, p: s, q: ep, score: score - Double(slips) * Self.slip))
+            got.append(Run(a: i, b: ea, p: s, q: ep, score: score - Double(slips) * Self.slip, exactly: exactly))
         }
-        return got.sorted { $0.score != $1.score ? $0.score > $1.score : $0.p < $1.p }
+        return got.sorted { $0.score != $1.score ? $0.score > $1.score : $0.exactly != $1.exactly ? $0.exactly > $1.exactly : $0.p < $1.p }
     }
 
     /// The verses and how much of the text they explain (0...1).
@@ -267,6 +285,13 @@ public final class QuranIndex: @unchecked Sendable {
             guard let best = got.first else { i += 1; continue }
             let from = i, like = got.filter { $0.p == best.p || ($0.score >= best.score - Self.same && $0.b >= best.b - 1) }
             i = max(i + 1, best.b - (best.b - best.a > 2 ? 0 : 1))
+            // Said before every recitation: what follows is searched on its own, or
+            // its first words would count as 1:2 or 27:31.
+            if let name = basmala.first(where: { best.p >= $0 && best.p < $0 + 4 && best.q > $0 + 4 }),
+               !(best.p - lastQ >= -1 && best.p - lastQ <= 4 && from - lastEnd <= 4) {
+                i = max(from + 1, best.b - (best.q - name - 4))
+                continue
+            }
             let lead = (pre.suffix(12) + said[..<from]).suffix(12).joined(separator: " ")
             let cue = Self.has(Self.cue, lead) || (Self.has(Self.title, lead) && Self.has(Self.say, lead))
             let hadith = !cue && Self.has(Self.prophet, lead)
@@ -279,6 +304,11 @@ public final class QuranIndex: @unchecked Sendable {
             }
             let r = c ?? best, size = r.b - r.a
             let full = r.p <= begins[verseOf[r.p]] && r.q >= begins[verseOf[r.p] + 1]
+            // Nearly the same words in another verse: only what was heard as it is written.
+            if !follows, !(full && r.exactly == r.q - r.p) {
+                let here = begins[verseOf[r.p]]..<begins[verseOf[r.p] + 1]
+                if got.contains(where: { verseOf[$0.p] != verseOf[r.p] && $0.score >= r.score * Self.twin && $0.b - $0.a >= 4 && !here.contains($0.p) }) { continue }
+            }
             let trusted = flagged && 2 * size >= n, sure = trusted || cue || follows
             var known = Self.formulas.contains(self.bare[r.p..<r.q].joined(separator: " "))
             if !known {

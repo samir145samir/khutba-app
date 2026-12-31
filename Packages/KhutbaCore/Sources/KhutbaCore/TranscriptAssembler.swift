@@ -23,8 +23,10 @@ public struct TranslatedSegment: Codable, Hashable, Sendable {
     public let arabic: String
     public let english: String
     public let isQuran: Bool
-    public init(arabic: String, english: String, isQuran: Bool) {
-        self.arabic = arabic; self.english = english; self.isQuran = isQuran
+    /// "94:1-8": looked up by the phone that records, nothing to search for.
+    public let verse: String?
+    public init(arabic: String, english: String, isQuran: Bool, verse: String? = nil) {
+        self.arabic = arabic; self.english = english; self.isQuran = isQuran; self.verse = verse
     }
 }
 
@@ -134,6 +136,13 @@ public final class TranscriptAssembler {
     private var lastEnd: QuranIndex.End?
 
     func items(for seg: TranslatedSegment) -> [TranscriptItem] {
+        if let known = seg.verse.map(quran.verses(in:)), let last = known.last {
+            before = ArabicNormalizer.split(last.arabic).suffix(12).joined(separator: " ")
+            lastEnd = quran.end(of: last)
+            var new = known
+            if case .quran(_, let shown)? = items.last { new.removeAll { v in shown.contains { $0.number == v.number } } }
+            return new.isEmpty ? [] : [.quran(id: UUID(), verses: new)]
+        }
         var (verses, share, end) = quran.find(seg.arabic, before: before, last: lastEnd, flagged: seg.isQuran)
         before = ArabicNormalizer.split(before + " " + seg.arabic).suffix(12).joined(separator: " ")
         lastEnd = end

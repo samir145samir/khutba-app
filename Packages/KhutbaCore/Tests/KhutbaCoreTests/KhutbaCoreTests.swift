@@ -44,6 +44,14 @@ final class QuranMatchTests: XCTestCase {
         XCTAssertEqual(ids("يا أيها الذين آمنوا اتقوا الله حق تقاته ولا تموتن إلا وأنتم مسلمون"), ["3:102"])
     }
 
+    /// "In the name of Allah" before a verse does not add 27:30.
+    func testNameOfAllahBeforeAVerse() {
+        let start = "أعوذ بالله من الشيطان الرجيم بسم الله الرحمن الرحيم "
+        XCTAssertEqual(ids(start + "ولا تقف ما ليس لك به علم إن السمع والبصر والفؤاد كل أولئك كان عنه مسؤولا"), ["17:36"])
+        XCTAssertEqual(ids(start + "وإلى ربك فارغب"), [])
+        XCTAssertEqual(ids("إنه من سليمان وإنه بسم الله الرحمن الرحيم"), ["27:30"])
+    }
+
     func testSalawatVerse() {
         XCTAssertEqual(ids("إن الله وملائكته يصلون على النبي يا أيها الذين آمنوا صلوا عليه وسلموا تسليما"), ["33:56"])
     }

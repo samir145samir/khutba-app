@@ -60,6 +60,9 @@
       }
     });
     this.begins.push(this.raw.length);
+    // "In the name of Allah": 1:1, and in the middle of 27:30.
+    var name = this.bare.slice(0, 4).join(" ");
+    this.basmala = (this.pairs.get(this.bare[0] + " " + this.bare[1]) || []).filter(function (p) { return self.bare.slice(p, p + 4).join(" ") === name; });
   }
 
   /** One letter wrong, missing or too many, in words of four letters or more. */
@@ -74,7 +77,7 @@
 
   // Limits, in bits: how rare the words are together. Set on 27 khutbahs and
   // 82 written ones, checked on 20 others. Rather no verse than a wrong one.
-  var STRONG = 42, CUED = 22, HADITH = 70, WHOLE = 30, SAME = 3, SLIP = 4;
+  var STRONG = 42, CUED = 22, HADITH = 70, WHOLE = 30, SAME = 3, SLIP = 4, TWIN = 0.85;
   var TITLES = "تعالي|سبحانه|علاه|شانه|جلاله|تنزيله|كتابه", SAID = "قال|يقول|قوله|بقوله|لقوله";
   /** "Allah says", at the end of what was said just before. */
   var CUE = new RegExp("(?:" + SAID + "|القايل|القائل|قائلا|قول)(?: (?:الله|ربنا|ربكم|خالقنا|عز|وجل|سبحانه|وتعالي|تعالي|جل|وعلا|في|علاه|شانه|جلاله|من|القائل|قائل|اسمه|ذكره|ثناوه|الحق|المولي|تبارك|لنا|وهو|اصدق|القائلين|العزيز|كتابه|محكم|تنزيله|المبين|الكريم))+$");
@@ -90,17 +93,18 @@
   var SAYINGS = /يضر مع اسمه|بكلمات الله التامات|ترضون دينه|وحده لا شريك له له الملك|ما تقدم من ذنبه?ا?|لا حول ولا|من بالله وملايكته وكتبه ورسله واليوم الاخر وت/;
 
   /** The longest run of Quran words from word i of the text on, for every
-   *  place it could be from; best first. A slip is one word misheard, left
+   *  place it could be from; best first (exactly: words that also agree with
+   *  their long vowels). A slip is one word misheard, left
    *  out or put in; two right ones must follow. */
   Index.prototype.runs = function (raw, w, i) {
     var self = this, n = w.length, all = this.bare.length, got = [];
     (this.pairs.get(w[i] + " " + w[i + 1]) || []).forEach(function (s) {
-      var a = i, p = s, hits = 0, slips = 0, score = 0, ea = i, ep = s, slipped = false, surah = self.verses[self.of[s]].surah;
+      var a = i, p = s, hits = 0, slips = 0, score = 0, ea = i, ep = s, exactly = 0, slipped = false, surah = self.verses[self.of[s]].surah;
       function ok(x, y) { return x < n && y < all && w[x] === self.bare[y] && (x + 1 >= n || w[x + 1] === self.bare[y + 1]); }
       while (a < n && p < all && self.verses[self.of[p]].surah === surah) {
         var same = w[a] === self.bare[p];
         if (same || near(raw[a], self.raw[p])) {
-          var part = same ? 1 : 0.5;
+          var part = same ? 1 : 0.5; exactly += near(raw[a], self.raw[p]) ? 1 : 0;
           hits += part; score += part * Math.log2(all / self.often.get(self.bare[p]));
           a++; p++; ea = a; ep = p; slipped = false; continue;
         }
@@ -108,9 +112,9 @@
         if (ok(a + 1, p + 1)) { a++; p++; } else if (ok(a, p + 1)) p++; else if (ok(a + 1, p)) a++; else break;
         slips++; slipped = true;
       }
-      got.push({ a: i, b: ea, p: s, q: ep, score: score - slips * SLIP });
+      got.push({ a: i, b: ea, p: s, q: ep, score: score - slips * SLIP, exactly: exactly });
     });
-    return got.sort(function (x, y) { return y.score - x.score || x.p - y.p; });
+    return got.sort(function (x, y) { return y.score - x.score || y.exactly - x.exactly || x.p - y.p; });
   };
 
   /** {verses, share, end}: share = how much of the text the verses explain.
@@ -126,6 +130,10 @@
       if (!got.length) { i++; continue; }
       var best = got[0], from = i, like = got.filter(function (g) { return g === best || (g.score >= best.score - SAME && g.b >= best.b - 1); });
       i = Math.max(i + 1, best.b - (best.b - best.a > 2 ? 0 : 1));
+      // Said before every recitation: what follows is searched on its own, or
+      // its first words would count as 1:2 or 27:31.
+      var name = this.basmala.filter(function (p) { return best.p >= p && best.p < p + 4 && best.q > p + 4; })[0];
+      if (name !== undefined && !(best.p - lastQ >= -1 && best.p - lastQ <= 4 && from - lastEnd <= 4)) { i = Math.max(from + 1, best.b - (best.q - name - 4)); continue; }
       var lead = pre.slice(-12).concat(raw.slice(0, from)).slice(-12).join(" ");
       var cue = CUE.test(lead) || (TITLE.test(lead) && SAY.test(lead)), hadith = !cue && PROPHET.test(lead);
       function whole(g) { return g.p <= self.begins[self.of[g.p]] && g.q >= self.begins[self.of[g.p] + 1]; }
@@ -136,6 +144,8 @@
         if (!c && like.some(function (g) { return self.of[g.p] !== self.of[best.p]; })) continue;
       }
       c = c || best;
+      // Nearly the same words in another verse: only what was heard as it is written.
+      if (!follows && !(whole(c) && c.exactly === c.q - c.p) && got.some(function (g) { return self.of[g.p] !== self.of[c.p] && g.score >= c.score * TWIN && g.b - g.a >= 4 && !(g.p >= self.begins[self.of[c.p]] && g.p < self.begins[self.of[c.p] + 1]); })) continue;
       var size = c.b - c.a, full = whole(c), trusted = flagged && size >= n / 2, sure = trusted || cue || follows;
       var known = FORMULAS[this.bare.slice(c.p, c.q).join(" ")] || SAYINGS.test(pre.slice(-6).concat(raw.slice(0, Math.min(n, c.b + 3))).slice(-(size + 12)).join(" "));
       if (known && !cue && !follows && !(flagged && size >= n * MOSTLY)) continue;
@@ -157,11 +167,19 @@
   /** The verses replace a sentence that is (nearly) nothing else. */
   var MOSTLY = 0.8;
 
+  /** "94:1-8": verses that were already looked up. */
+  Index.prototype.range = function (text) {
+    var m = /^(\d+):(\d+)(?:-(\d+))?$/.exec(text);
+    return m ? this.verses.filter(function (v) { return v.surah === +m[1] && v.ayah >= +m[2] && v.ayah <= +(m[3] || m[2]); }) : [];
+  };
+
   /** Turns the server's sentences into what the screen shows. Without an
    *  index (still loading, or offline) verses stay marked as AI text. */
   function Assembler(index) { this.index = index || null; this.before = ""; this.end = null; this.lastShown = null; }
 
   Assembler.prototype.add = function (seg) {
+    var known = this.index && seg.verse ? this.index.range(seg.verse) : [];
+    if (known.length) return this.known(known);
     var speech = { type: "speech", arabic: seg.arabic, text: seg.english };
     var unverified = { type: "ai-verse", arabic: seg.arabic, text: seg.english };
     var out, n = Math.max(words(seg.arabic || "").length, 1), r = this.index ? this.index.find(seg.arabic || "", this.before, this.end, !!seg.isQuran) : { verses: [], share: 0, end: null }, found = r.verses;
@@ -177,6 +195,14 @@
     } else out = [seg.isQuran && (n <= 25 || !this.index) ? unverified : speech];
     if (out.length) { var l = out[out.length - 1]; this.lastShown = l.type === "verses" ? l.verses : null; }
     return out;
+  };
+
+  Assembler.prototype.known = function (found) {
+    var shown = this.lastShown || [], last = found[found.length - 1];
+    found = found.filter(function (v) { return !shown.some(function (x) { return x.number === v.number; }); });
+    this.before = split(last.arabic).slice(-12).join(" "); this.end = { q: this.index.begins[last.number + 1], ago: 0 };
+    if (found.length) this.lastShown = found;
+    return found.length ? [{ type: "verses", verses: found }] : [];
   };
 
   root.KhutbaQuran = { words: words, Index: Index, Assembler: Assembler };

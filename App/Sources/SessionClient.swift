@@ -468,7 +468,9 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
         // The server counts UTF-16 and takes 4000; 22 s of speech have about 400.
         var text = said.text
         while text.utf16.count > 4000 { text.removeLast() }
-        let o: [String: Any] = ["text": text, "sec": (min(max(seconds, 0), 60) * 10).rounded() / 10, "poor": said.poor, "unclear": said.unclear]
+        var o: [String: Any] = ["text": text, "sec": (min(max(seconds, 0), 60) * 10).rounded() / 10, "poor": said.poor, "unclear": said.unclear, "stop": said.stop]
+        if let why = said.noVerses { o["noVerses"] = why }
+        if !said.verses.isEmpty { o["verses"] = Array(said.verses.prefix(30)) }
         guard let body = try? JSONSerialization.data(withJSONObject: o) else { return .failed(.status(400)) }
         return await post("text", body: body, contentType: "application/json", trace: trace, chunkID: chunkID, spokenAt: spokenAt)
     }
