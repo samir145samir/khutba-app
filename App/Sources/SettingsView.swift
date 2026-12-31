@@ -15,8 +15,7 @@ struct SettingsView: View {
     @AppStorage("showTestSettings") private var showTests = TestRun.onAtFirst
     @State private var versionTaps = 0
     @State private var showTV = false
-    /// The download that is shown.
-    @State private var load: SpeechPackage?
+    @State private var showDownload = false
     /// How much may be sent (SendConsent); asked before the first khutbah.
     @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
     @State private var askToWithdraw = false
@@ -35,7 +34,7 @@ struct SettingsView: View {
                             .listRowInsets(EdgeInsets())   // the row has its own margins, so all of it can be tapped
                     }
                     .listRowBackground(Theme.card)
-                    KhutbahLanguageSection { load = $0 }
+                    KhutbahLanguageSection { showDownload = true }
                     Group {
                         reading
                         notifications
@@ -64,7 +63,7 @@ struct SettingsView: View {
                 .navigationDestination(isPresented: $showSources) { SourcesView() }
                 #endif
                 .sheet(isPresented: $showTV) { TVLinkSheet() }
-                .fullScreenCover(item: $load) { DownloadView($0) { load = nil } }
+                .fullScreenCover(isPresented: $showDownload) { DownloadView { showDownload = false } }
                 .background(Theme.background)
                 .tint(Theme.accent)
                 .navigationTitle("Settings")

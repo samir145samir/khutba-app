@@ -5,7 +5,7 @@ import KhutbaCore
 import Network
 import UIKit
 
-/// "Your phone writes the text": the download for one language and the check
+/// "Your phone writes the text": the files for one language and the check
 /// whether this phone is fast enough. Without it a phone can only read khutbahs
 /// in this language along: their sound never leaves the phone. The sound of
 /// languages without a download goes to OpenAI, after the person has agreed.
@@ -23,14 +23,6 @@ final class SpeechModel: ObservableObject {
 
     let package: SpeechPackage
     var megabytes: Int { package.megabytes }
-    /// What a khutbah in this language needs besides: Turkish ones quote the
-    /// Quran in Arabic. Without it only the verses are missing.
-    var besides: SpeechModel? {
-        guard package == .turkish, let arabic = Self.of("ar"), !arabic.wanted, !arabic.hasFiles, !arabic.tooOld else { return nil }
-        return arabic
-    }
-    /// All that is loaded when this one is.
-    var megabytesToLoad: Int { megabytes + (besides?.megabytes ?? 0) }
     /// Its files are whole. (Its speed test waits for a moment when nothing is recorded.)
     var canHear: Bool { wanted && hasFiles && [.ready, .checking].contains(state) }
     var lacksSpace: Bool { if case .noSpace = state { return true } else { return false } }
@@ -77,9 +69,9 @@ final class SpeechModel: ObservableObject {
         self.key = key
         wanted = UserDefaults.standard.bool(forKey: key.wanted)
         #if DEBUG
-        // One of the two is set: then nothing real happens with the other either.
+        // One of the two is set: the other one looks the same.
         if let picture = UserDefaults.standard.string(forKey: package.debugKey("speechState")) { freeze(picture); return }
-        if SpeechPackage.all.contains(where: { UserDefaults.standard.string(forKey: $0.debugKey("speechState")) != nil }) { freeze("off"); return }
+        if let picture = SpeechPackage.all.compactMap({ UserDefaults.standard.string(forKey: $0.debugKey("speechState")) }).first { freeze(picture); return }
         if SpeechPackage.all.contains(where: { UserDefaults.standard.string(forKey: $0.debugKey("localModelDir"))?.isEmpty == false }) {
             frozen = true
             state = package.files.allSatisfy { Self.size(whole($0)) > 0 } ? .ready : .off
@@ -146,21 +138,28 @@ final class SpeechModel: ObservableObject {
         all.forEach { $0.d.set(true, forKey: $0.key.asked) }
         guard let language else { return }
         UserDefaults.standard.set(language, forKey: "sourceLang")
-        current?.turn(true)
+        SpeechDownload.shared.turn(true)
     }
 
-    func answer(_ yes: Bool) {
-        d.set(true, forKey: key.asked)
-        if yes { turn(true) }
+    static func answer(_ yes: Bool) {
+        all.forEach { $0.d.set(true, forKey: $0.key.asked) }
+        if yes { SpeechDownload.shared.turn(true) }
     }
 
-    func turn(_ on: Bool) {
+    /// The other one is there and this one is not: it is loaded without a
+    /// question, but only over Wi-Fi.
+    fileprivate func loadQuietly() {
+        guard !frozen, !wanted, !tooOld else { return }
+        set(wanted: true)
+        broken = [:]
+        step()
+    }
+
+    fileprivate func turn(_ on: Bool) {
         guard !frozen, on != wanted else { return }
         if on && tooWeak { state = .tooOld; return }
         if on { d.removeObject(forKey: key.slow); d.set(0, forKey: key.tries) }
-        let besides = on ? self.besides : nil
         set(wanted: on)
-        defer { besides?.turn(true) }
         if on {
             // Whoever agrees now may load over mobile data too. Only downloads
             // from an older version still wait for the Wi-Fi they were promised.
@@ -174,8 +173,8 @@ final class SpeechModel: ObservableObject {
         }
     }
 
-    func useMobileData() {
-        guard !frozen else { return }
+    fileprivate func useMobileData() {
+        guard !frozen, wanted, !hasFiles else { return }
         d.set(true, forKey: key.mobile)
         // Begins anew: a stopped download remembers that it was for Wi-Fi only.
         for f in package.files { try? FileManager.default.removeItem(at: resume(f)) }
@@ -183,15 +182,15 @@ final class SpeechModel: ObservableObject {
         loader?.cancelAll { [weak self] in self?.step() }
     }
 
-    func tryAgain() {
-        guard !frozen else { return }
+    fileprivate func tryAgain() {
+        guard !frozen, state == .failed else { return }
         broken = [:]
         step()
     }
 
     /// Also in the middle of a download. This phone can then not translate
     /// khutbahs in this language any more.
-    func deleteFiles() {
+    fileprivate func deleteFiles() {
         guard !frozen, !recording else { return }
         set(wanted: false)
         stopLoading()
@@ -511,6 +510,61 @@ final class SpeechModel: ObservableObject {
         }
     }
     #endif
+}
+
+/// Arabic and Turkish are one download for the person: always both, whichever
+/// is chosen. Turkish khutbahs need Arabic for the verses of the Quran, and
+/// Turkish is small. A khutbah asks only for its own language (`SpeechModel`),
+/// so it can begin while the other one still loads.
+@MainActor
+final class SpeechDownload: ObservableObject {
+    static let shared = SpeechDownload()
+    typealias State = SpeechModel.State
+
+    private let all = SpeechModel.all
+    private var follow: Set<AnyCancellable> = []
+
+    private init() {
+        for one in all { one.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &follow) }
+        // Until Build 43 each language was loaded alone.
+        if all.contains(where: \.wanted) { all.forEach { $0.loadQuietly() } }
+    }
+
+    var megabytes: Int { all.reduce(0) { $0 + $1.megabytes } }
+    var tooWeak: Bool { all.allSatisfy(\.tooWeak) }
+    var hasFiles: Bool { all.contains(where: \.hasFiles) }
+    var recording: Bool { all.contains(where: \.recording) }
+    var canLoad: Bool {
+        switch state {
+        case .off, .failed, .tooOld, .noSpace: return true
+        default: return false
+        }
+    }
+
+    /// Ready only when both are.
+    var state: State {
+        // Too slow for one language: the other one counts, unless that one is chosen.
+        let able = all.filter { $0.state != .tooOld }
+        if able.isEmpty || SpeechModel.current?.state == .tooOld { return .tooOld }
+        let states = able.map(\.state)
+        if let full = able.first(where: \.lacksSpace) { return full.state }
+        if states.contains(.failed) { return .failed }
+        if able.contains(where: { $0.state == .off && !$0.wanted }) { return .off }
+        if states.contains(.waitingForInternet) { return .waitingForInternet }
+        if states.contains(.waitingForWiFi) { return .waitingForWiFi }
+        if states.allSatisfy({ $0 == .ready }) { return .ready }
+        if able.allSatisfy({ $0.hasFiles || $0.state == .checking }) { return .checking }
+        return .loading(able.reduce(megabytes - able.reduce(0) { $0 + $1.megabytes }) { sum, one in
+            if case .loading(let mb) = one.state { return sum + mb }
+            return sum + (one.hasFiles || one.state == .checking ? one.megabytes : 0)
+        })
+    }
+
+    /// Off is only offered while nothing is there yet. Later there is "delete".
+    func turn(_ on: Bool) { all.forEach { $0.turn(on) } }
+    func useMobileData() { all.forEach { $0.useMobileData() } }
+    func tryAgain() { all.forEach { $0.tryAgain() } }
+    func deleteFiles() { all.forEach { $0.deleteFiles() } }
 }
 
 extension SpeechPackage {

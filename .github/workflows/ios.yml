@@ -231,7 +231,6 @@ jobs:
           AR=(-AppleLanguages "(ar)" -targetLang ar); TR=(-AppleLanguages "(tr)" -AppleLocale tr_TR)
           P=("${L[@]}" -phoneWrites YES)
           shoot 41-settings-off-de dark "${L[@]}" -showSettings YES -speechState off "${DE[@]}"
-          shoot 41-settings-files-de dark "${L[@]}" -showSettings YES -speechState files "${DE[@]}"
           shoot 41-settings-old-de dark "${L[@]}" -showSettings YES -speechState old "${DE[@]}"
           shoot 41-settings-nospace-de dark "${L[@]}" -showSettings YES -speechState nospace "${DE[@]}"
           for S in loading wifi ready failed; do shoot "41-settings-$S-de" dark "${P[@]}" -showSettings YES -speechState $S "${DE[@]}"; done
@@ -241,11 +240,11 @@ jobs:
             shoot "42-settings-$S-ar" dark "${P[@]}" -showSettings YES -speechState $S "${AR[@]}"
             shoot "42-settings-$S-tr" light "${P[@]}" -showSettings YES -speechState $S "${TR[@]}"
           done
-          # Two languages, two downloads.
+          # Two languages, one download.
           shoot 44-settings-both-de dark "${L[@]}" -showSettings YES -speechState ready -speechStateTr ready -sourceLang tr "${DE[@]}"
           shoot 44-settings-both-light-de light "${L[@]}" -showSettings YES -speechState ready -speechStateTr loading "${DE[@]}"
           shoot 44-settings-both-tr dark "${L[@]}" -showSettings YES -speechState off -speechStateTr ready -sourceLang tr "${TR[@]}"
-          shoot 44-settings-both-ar light "${L[@]}" -showSettings YES -speechState ready -speechStateTr off "${AR[@]}"
+          shoot 44-settings-both-ar light "${L[@]}" -showSettings YES -speechState off "${AR[@]}"
           shoot 44-settings-both-pl dark "${L[@]}" -showSettings YES -speechState ready -speechStateTr ready -AppleLanguages "(pl)"
           shoot 44-download-turkish-de dark "${L[@]}" -showDownload YES -sourceLang tr -speechStateTr off "${DE[@]}"
           shoot 44-ready-turkish-de dark "${L[@]}" -sourceLang tr -speechStateTr ready "${DE[@]}"

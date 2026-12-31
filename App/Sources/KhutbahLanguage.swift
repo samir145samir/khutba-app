@@ -1,74 +1,66 @@
 import SwiftUI
 
-/// The languages this phone can write itself, each with its own download.
-/// Written out for each language: their endings change with it.
+/// The languages this phone can write itself, with one download for both.
 extension SpeechPackage {
-    private var isTurkish: Bool { self == .turkish }
-
-    var name: LocalizedStringKey { isTurkish ? "Turkish" : "Arabic" }
-    var loadTitle: LocalizedStringKey { isTurkish ? "Load Turkish once" : "Load Arabic once" }
-    /// With Arabic for the verses of the Quran, unless it is there already.
-    @MainActor var megabytesToLoad: Int { SpeechModel.of(language)?.megabytesToLoad ?? megabytes }
-    @MainActor var loadButton: LocalizedStringKey { isTurkish ? "Load Turkish (\(megabytesToLoad) MB)" : "Load Arabic (\(megabytes) MB)" }
-    @MainActor var loadText: LocalizedStringKey {
-        isTurkish ? "You need this to translate Turkish khutbahs. \(megabytesToLoad) MB, once."
-            : "You need this to translate Arabic khutbahs. \(megabytes) MB, once."
-    }
-    var deleteButton: LocalizedStringKey { isTurkish ? "Delete the download for Turkish" : "Delete the download for Arabic" }
-    var deleteTitle: LocalizedStringKey { isTurkish ? "Delete the download for Turkish?" : "Delete the download for Arabic?" }
-    var deleteText: LocalizedStringKey {
-        isTurkish ? "After that this phone cannot translate Turkish khutbahs until you load it again. This frees \(megabytes) MB. Reading along still works."
-            : "After that this phone cannot translate Arabic khutbahs until you load it again. This frees \(megabytes) MB. Reading along still works."
-    }
+    var name: LocalizedStringKey { self == .turkish ? "Turkish" : "Arabic" }
 }
 
 // MARK: - Settings
 
-/// One row for each language with a download, the others behind the last row.
+/// The language is only a choice. The download stands below it, once for both.
 struct KhutbahLanguageSection: View {
     /// Opens the screen with the download.
-    let load: (SpeechPackage) -> Void
-    @ObservedObject private var arabic = SpeechModel.of("ar") ?? .arabic
+    let load: () -> Void
+    @ObservedObject private var speech = SpeechDownload.shared
     @AppStorage("sourceLang") private var sourceLang = "ar"
 
     private static let others = Languages.sources.filter { SpeechPackage.of($0.code) == nil }
     private var chosen: String { Languages.source(sourceLang).code }
-    /// Turkish works, but the verses of the Quran are missing.
-    private var lacksVerses: Bool { chosen == "tr" && !arabic.wanted && !arabic.tooWeak && SpeechModel.of("tr")?.wanted == true }
     private var isOther: Bool { SpeechPackage.of(chosen) == nil }
 
     var body: some View {
         Section {
-            ForEach(SpeechModel.all, id: \.package.id) { speech in
-                let code = speech.package.language
-                PhoneLanguageRow(speech: speech, chosen: code == chosen) {
-                    sourceLang = code
-                    if [.off, .failed, .tooOld].contains(speech.state) || speech.lacksSpace { load(speech.package) }
-                } start: {
-                    // What is loaded now is meant to be used, unless another one works already.
-                    if SpeechModel.of(chosen)?.wanted == false { sourceLang = code }
-                    speech.turn(true)
+            ForEach(SpeechPackage.all) { p in
+                let on = p.language == chosen
+                Button {
+                    sourceLang = p.language
+                    if speech.canLoad, SpeechModel.of(p.language)?.state != .ready { load() }
+                } label: {
+                    HStack(spacing: 0) {
+                        ZStack(alignment: .leading) { if on { Tick() } }.frame(width: Tick.width, alignment: .leading)
+                        Text(p.name).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .listRowBackground(code == chosen ? Theme.chosen : Theme.card)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .listRowInsets(EdgeInsets(top: 4, leading: LanguageRow.margin, bottom: 4, trailing: 10))
+                .listRowBackground(on ? Theme.chosen : Theme.card)
             }
             LanguageRow(title: String(localized: "Other languages"), languages: Self.others,
-                        selection: Binding(get: { chosen }, set: { sourceLang = $0 }), leading: PhoneLanguageRow.indent)
+                        selection: Binding(get: { chosen }, set: { sourceLang = $0 }), leading: LanguageRow.margin + Tick.width)
                 .overlay(alignment: .leading) { if isOther { Tick().padding(.leading, LanguageRow.margin) } }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(isOther ? Theme.chosen : Theme.card)
         } header: {
             Text("Khutbah language")
         } footer: {
-            Text(isOther ? "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare."
-                 : lacksVerses ? "Load Arabic too, so that verses of the Quran appear in Turkish khutbahs."
-                 : "For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone.")
-                .foregroundStyle(Theme.secondary)
+            if isOther {
+                Text("In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare.")
+                    .foregroundStyle(Theme.secondary)
+            }
         }
         .listRowSeparatorTint(Theme.hairline)
+
+        Section { DownloadRow(speech: speech).listRowBackground(Theme.card) } footer: {
+            if !isOther { Text("The sound stays on your phone.").foregroundStyle(Theme.secondary) }
+        }
     }
 }
 
 private struct Tick: View {
+    static let width: CGFloat = 28
     var body: some View {
         Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // its column does not grow with the text
@@ -76,60 +68,47 @@ private struct Tick: View {
     }
 }
 
-/// A view of its own: every megabyte draws only this row anew.
-private struct PhoneLanguageRow: View {
-    @ObservedObject var speech: SpeechModel
-    let chosen: Bool
-    let choose: () -> Void
-    let start: () -> Void
+/// How far the download is, with the one button that fits.
+private struct DownloadRow: View {
+    @ObservedObject var speech: SpeechDownload
     @State private var askToDelete = false
     @Environment(\.dynamicTypeSize) private var typeSize
-
-    /// Where the names begin; the tick stands before them.
-    static let indent = LanguageRow.margin + tick
-    private static let tick: CGFloat = 28
 
     var body: some View {
         // Very large text: the button comes below the words.
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Button(action: choose) { words }.buttonStyle(.plain)
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-            controls.padding(.leading, typeSize.isAccessibilitySize ? Self.tick : 0)
+            words
+            controls
         }
         .listRowInsets(EdgeInsets(top: 8, leading: LanguageRow.margin, bottom: 8, trailing: 10))
-        .alert(speech.package.deleteTitle, isPresented: $askToDelete) {
+        .alert("Delete the language models?", isPresented: $askToDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { speech.deleteFiles() }
         } message: {
-            Text(speech.package.deleteText)
+            Text("After that this phone cannot translate khutbahs until you load them again. This frees \(speech.megabytes) MB. Reading along still works.")
         }
     }
 
     private var words: some View {
-        HStack(spacing: 0) {
-            ZStack(alignment: .leading) { if chosen { Tick() } }.frame(width: Self.tick, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(speech.package.name).foregroundStyle(Theme.text)
-                (chosen ? Text("Selected") + Text(verbatim: " · ") + line : line)
-                    .font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
-                if case .loading(let mb) = speech.state {
-                    ProgressView(value: Double(min(mb, speech.megabytes)), total: Double(speech.megabytes))
-                        .padding(.top, 4)
-                        .accessibilityHidden(true)
-                }
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Language models").foregroundStyle(Theme.text)
+            line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
+            if case .loading(let mb) = speech.state {
+                ProgressView(value: Double(min(mb, speech.megabytes)), total: Double(speech.megabytes))
+                    .padding(.top, 4)
+                    .accessibilityHidden(true)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private var line: Text {
         switch speech.state {
         case .ready: return Text("Loaded, \(speech.megabytes) MB")
-        case .off: return Text("Not loaded, \(speech.megabytesToLoad) MB")
+        case .off: return Text("Not loaded, \(speech.megabytes) MB")
         case .tooOld: return speech.tooWeak ? Text("Needs an iPhone 13 or later") : Text("Too slow on this iPhone")
         default: return speech.stateLine ?? Text(verbatim: "")
         }
@@ -137,16 +116,15 @@ private struct PhoneLanguageRow: View {
 
     @ViewBuilder private var controls: some View {
         switch speech.state {
-        case .ready: trash
-        case .off, .noSpace: small("Load", start)
-        case .loading, .waitingForInternet: small("Cancel") { speech.turn(false) }
+        case .off, .noSpace: small("Load") { speech.turn(true) }
+        case .loading, .waitingForInternet: if !speech.hasFiles { small("Cancel") { speech.turn(false) } }
         case .waitingForWiFi: small("Use mobile data") { speech.useMobileData() }
         case .failed: small("Try again") { speech.tryAgain() }
-        case .tooOld:
-            if !speech.tooWeak { small("Try again", start) }
-            if speech.hasFiles { trash }
-        case .checking: EmptyView()
+        case .tooOld: if !speech.tooWeak { small("Try again") { speech.turn(true) } }
+        case .checking, .ready: EmptyView()
         }
+        // One language can be there already while the other one loads.
+        if speech.hasFiles { trash }
     }
 
     private func small(_ title: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
@@ -159,7 +137,7 @@ private struct PhoneLanguageRow: View {
         }
         .buttonStyle(.plain)
         // "Load" alone does not say what.
-        .accessibilityLabel(Text(speech.package.name) + Text(verbatim: ", ") + Text(title))
+        .accessibilityLabel(Text("Language models") + Text(verbatim: ", ") + Text(title))
     }
 
     private var trash: some View {
@@ -169,13 +147,13 @@ private struct PhoneLanguageRow: View {
         }
         .buttonStyle(.plain)
         .disabled(speech.recording)   // it is being used
-        .accessibilityLabel(Text(speech.package.deleteButton))
+        .accessibilityLabel("Delete the language models")
     }
 }
 
 // MARK: - First start
 
-/// Which language is the khutbah in? With that it is clear what to load.
+/// Which language is the khutbah in? The download is the same for both.
 struct LanguageQuestion: View {
     /// nil: not now.
     let answer: (String?) -> Void
@@ -184,7 +162,7 @@ struct LanguageQuestion: View {
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            GuideScreen(title: "In which language is your khutbah?", button: chosen?.loadButton ?? "Load",
+            GuideScreen(title: "In which language is your khutbah?", button: "Load (\(SpeechDownload.shared.megabytes) MB)",
                         action: { if let chosen { answer(chosen.language) } }, second: "Not now", secondAction: { answer(nil) },
                         enabled: chosen != nil) {
                 PrayerRug(fades: true)
@@ -212,7 +190,6 @@ struct LanguageQuestion: View {
             HStack {
                 Text(p.name).fontWeight(.medium).foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
-                Text("\(p.megabytesToLoad) MB").monospacedDigit().foregroundStyle(Theme.secondary)
             }
             .font(.body)
             .padding(.horizontal, 18)
