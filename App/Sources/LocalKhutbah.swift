@@ -22,6 +22,8 @@ final class LocalTranslator: @unchecked Sendable {
         let text: String
         let promptTokens, tokens: Int
         let promptSeconds, seconds: Double
+        /// It stopped at the limit, the end is missing.
+        let cut: Bool
     }
 
     private let queue = DispatchQueue(label: "khutba.translate", qos: .userInitiated)
@@ -42,7 +44,7 @@ final class LocalTranslator: @unchecked Sendable {
                 let result = kt_translate(engine, request, 400, &out, Int32(out.count), &times)
                 guard result == 0 else { self.close(); cont.resume(returning: nil); return }   // the next one loads it anew
                 cont.resume(returning: Done(text: String(cString: out), promptTokens: Int(times.prompt_tokens), tokens: Int(times.tokens),
-                                            promptSeconds: times.prompt_seconds, seconds: times.seconds))
+                                            promptSeconds: times.prompt_seconds, seconds: times.seconds, cut: times.cut != 0))
             }
         }
     }
@@ -76,7 +78,12 @@ struct LocalRecord: Codable {
         /// The same text in its parts, for the screen: words or verses.
         var parts: [Part]?
     }
-    struct Part: Codable { var arabic = "", german = ""; var verses: [String] = [] }
+    struct Part: Codable {
+        var arabic = "", german = ""
+        var verses: [String] = []
+        /// Only a part of the verses was said, the card shows all of them.
+        var partly: Bool?
+    }
     struct Piece: Codable { var from, to: Double; var text: String; var sure: Float; var took: Double; var poor: Bool }
 
     var begun = Date()
@@ -93,7 +100,18 @@ struct LocalRecord: Codable {
         return "khutbah-" + format.string(from: begun)
     }
 
+    /// Heard, but not translated (yet).
+    var rest: [Piece] {
+        let done = lines.last?.to ?? -1
+        return pieces.filter { $0.to > done && ($0.poor || !$0.text.isEmpty) }
+    }
+
     var readable: String {
+        let open = rest.filter { !$0.poor }.map(\.text)
+        return translated + (open.isEmpty ? "" : "\n\n(noch nicht übersetzt)\n" + open.joined(separator: " "))
+    }
+
+    private var translated: String {
         lines.map { l in
             String(format: "[%d:%02d] nach %.0f s\n", Int(l.from) / 60, Int(l.from) % 60, l.germanAfter) + l.german + "\n" + l.arabic.joined(separator: " ")
         }.joined(separator: "\n\n")
@@ -110,6 +128,8 @@ final class LocalKhutbah: ObservableObject {
     @Published private(set) var saved: [URL] = []
     @Published private(set) var waiting = 0
     @Published private(set) var micPaused = false
+    /// The last thing that was said could not be understood.
+    @Published private(set) var unclear = false
 
     static let folder = URL.documentsDirectory.appendingPathComponent("Khutbahs", isDirectory: true)
 
@@ -126,6 +146,8 @@ final class LocalKhutbah: ObservableObject {
     private var units: AsyncStream<Unit>.Continuation?
     private var work: Task<Void, Never>?
     private var hearing: Task<Void, Never>?
+    /// Nobody goes on speaking: then what is open is translated.
+    private var pause: Task<Void, Never>?
 
     init() {
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -172,11 +194,10 @@ final class LocalKhutbah: ObservableObject {
         if file == nil {
             guard await AudioCapture.requestPermission() else { return fail("Das Mikrofon ist nicht erlaubt.") }
         }
-        if let why = await load() { return fail(why) }
 
         record = LocalRecord()
         record.phone = Self.machine; record.system = UIDevice.current.systemVersion
-        open = []; past = []; waiting = 0; micPaused = false
+        open = []; past = []; waiting = 0; micPaused = false; unclear = false
         cutter = VerseCutter(quran: .shared)
         begunAt = ProcessInfo.processInfo.systemUptime
         event("Start, Akku \(Int(UIDevice.current.batteryLevel * 100)) %, belegt \(SecondEar.used) MB, frei \(Self.free) MB")
@@ -186,6 +207,17 @@ final class LocalKhutbah: ObservableObject {
         self.units = units
         let ears = Ears { sound.yield(Sound(samples: $0, from: $1, to: $2)) } ended: { sound.finish() }
         self.ears = ears
+        // The microphone first: what is said while the models load waits in `pieces`.
+        if file == nil {
+            let capture = AudioCapture()
+            capture.onSamples = { ears.add($0) }
+            capture.onPause = { [weak self] in Task { @MainActor in self?.micPaused = true; self?.event("Mikrofon weg") } }
+            capture.onResume = { [weak self] in Task { @MainActor in self?.micPaused = false; self?.event("Mikrofon wieder da") } }
+            do { try capture.start() } catch { return fail("Das Mikrofon startet nicht.") }
+            self.capture = capture
+        }
+        if let why = await load() { return fail(why) }
+        event("Modelle geladen")
         hearing = Task {
             for await piece in pieces { await self.hear(piece) }
             self.close()
@@ -194,16 +226,7 @@ final class LocalKhutbah: ObservableObject {
         work = Task {
             for await unit in list { await self.translate(unit) }
         }
-        if let file {
-            guard ears.play(file) else { return fail("Die Tondatei lässt sich nicht lesen.") }
-        } else {
-            let capture = AudioCapture()
-            capture.onSamples = { ears.add($0) }
-            capture.onPause = { [weak self] in Task { @MainActor in self?.micPaused = true; self?.event("Mikrofon weg") } }
-            capture.onResume = { [weak self] in Task { @MainActor in self?.micPaused = false; self?.event("Mikrofon wieder da") } }
-            do { try capture.start() } catch { return fail("Das Mikrofon startet nicht.") }
-            self.capture = capture
-        }
+        if let file, !ears.play(file) { return fail("Die Tondatei lässt sich nicht lesen.") }
         state = .running
         save()
     }
@@ -235,6 +258,7 @@ final class LocalKhutbah: ObservableObject {
     }
 
     private func release() {
+        pause?.cancel(); pause = nil
         UIApplication.shared.isIdleTimerDisabled = false
         LocalSpeech.shared.end()
         LocalTranslator.shared.unload()
@@ -244,22 +268,38 @@ final class LocalKhutbah: ObservableObject {
 
     private func hear(_ sound: Sound) async {
         let seconds = sound.to - sound.from
-        guard let heard = await LocalSpeech.shared.transcribe(sound.samples, .arabic) else { event("Hören ging nicht"); return }
+        var result = await LocalSpeech.shared.transcribe(sound.samples, .arabic)
+        if result == nil {
+            event("Hören ging nicht, neuer Versuch")
+            LocalSpeech.shared.unload()   // one fresh start, as in the app
+            result = await LocalSpeech.shared.transcribe(sound.samples, .arabic)
+        }
+        guard let heard = result else {
+            event("Hören ging nicht")
+            record.pieces.append(.init(from: sound.from, to: sound.to, text: "", sure: 0, took: 0, poor: true))
+            unclear = true
+            save()
+            return
+        }
         let poor = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: seconds) == .poor
         record.pieces.append(.init(from: sound.from, to: sound.to, text: heard.text, sure: heard.sure, took: heard.took, poor: poor))
-        guard !poor, !heard.text.isEmpty else { save(); return }
+        unclear = poor
+        save()   // before it is translated: nothing heard is lost
+        guard !poor, !heard.text.isEmpty else { return }
         open.append(Said(text: heard.text, from: sound.from, to: sound.to, arabicAfter: now - sound.to, took: heard.took))
         // Two or three pieces together, as measured: more of the sentence is there.
         if open.count == 3 || open.reduce(0, { $0 + $1.to - $1.from }) >= 20 { close() } else {
-            let count = record.pieces.count
-            Task {
-                try? await Task.sleep(for: .seconds(26))   // nothing follows: a long pause
-                if self.record.pieces.count == count { self.close() }
+            // Only words count: noise without words does not hold the last sentence back.
+            pause?.cancel()
+            pause = Task {
+                try? await Task.sleep(for: .seconds(26))
+                if !Task.isCancelled { self.close() }
             }
         }
     }
 
     private func close() {
+        pause?.cancel(); pause = nil
         guard !open.isEmpty else { return }
         waiting += 1
         units?.yield(Unit(said: open, before: Array(past.suffix(2))))
@@ -275,10 +315,10 @@ final class LocalKhutbah: ObservableObject {
         var german: [String] = [], texts: [String] = [], shown: [LocalRecord.Part] = []
         for part in cutter.parts(arabic) {
             switch part {
-            case .verses(let verses):
-                german.append("„" + verses.map { QuranIndex.shared.translation(of: $0, in: "de").text }.joined(separator: " ") + "“ (Koran " + verses.map(\.id).joined(separator: ", ") + ")")
+            case .verses(let verses, let partly):
+                german.append("„" + verses.map { QuranIndex.shared.translation(of: $0, in: "de").text }.joined(separator: " ") + "“ (Koran " + verses.map(\.id).joined(separator: ", ") + (partly ? ", ganzer Vers, gesagt wurde nur ein Teil)" : ")"))
                 line.verses += verses.map(\.id)
-                shown.append(.init(verses: verses.map(\.id)))
+                shown.append(.init(verses: verses.map(\.id), partly: partly))
             case .text(let text):
                 let before = texts.isEmpty ? unit.before : unit.before + [texts.joined(separator: " ")]
                 texts.append(text)
@@ -287,13 +327,16 @@ final class LocalKhutbah: ObservableObject {
                     shown.append(.init(arabic: text, german: "(nicht übersetzt)"))
                     continue
                 }
-                german.append(PhonePrompt.clean(done.text))
-                shown.append(.init(arabic: text, german: PhonePrompt.clean(done.text)))
+                let clean = PhonePrompt.clean(done.text) + (done.cut ? " […]" : "")
+                if done.cut { event("Übersetzung zu lang, Ende fehlt") }
+                german.append(clean)
+                shown.append(.init(arabic: text, german: clean))
                 line.reading += done.promptSeconds; line.writing += done.seconds
                 line.readTokens += done.promptTokens; line.writtenTokens += done.tokens
             }
         }
-        line.german = german.joined(separator: " ")
+        // Nothing of its own: the rest of the verse shown just before.
+        line.german = german.isEmpty ? "(weiter im selben Vers)" : german.joined(separator: " ")
         line.parts = shown
         line.germanAfter = now - line.to
         line.usedMB = SecondEar.used; line.freeMB = Self.free

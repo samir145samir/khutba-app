@@ -671,6 +671,8 @@ struct ItemCard: View {
     let scale: Double
     /// nil in the archive, where nothing is new.
     var place: BlockPlace?
+    /// Private test build: a line above the verses.
+    var note: String?
     private var new: Bool { place?.new ?? false }
     @Environment(\.readingLanguage) private var lang
 
@@ -717,6 +719,7 @@ struct ItemCard: View {
             let arabicOnly = lang == "ar"
             quranBox(title: verses.count == 1 ? verses[0].reference : rangeTitle(verses),
                      label: arabicOnly ? "" : first.isRequestedLanguage ? first.translator : "\(first.translator) · English") {
+                if let note { Text(verbatim: note).font(.caption).foregroundStyle(Theme.secondary) }
                 ForEach(verses) { v in
                     let t = QuranIndex.shared.translation(of: v, in: lang)
                     VStack(alignment: .leading, spacing: 4) {

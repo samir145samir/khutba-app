@@ -7,7 +7,7 @@ final class LocalKhutbahTests: XCTestCase {
         parts.map { p in
             switch p {
             case .text(let t): return t
-            case .verses(let v): return v.map(\.id).joined(separator: ",")
+            case .verses(let v, let partly): return v.map(\.id).joined(separator: ",") + (partly ? " partly" : "")
             }
         }
     }
@@ -20,6 +20,23 @@ final class LocalKhutbahTests: XCTestCase {
                        ["وتأملوا رحمكم الله في فضل العلم قال تعالى وقل رب زدني علما", "20:114", "فاطلبوا العلم النافع"])
         XCTAssertEqual(show(c.parts("ونحن اليوم نتحدث عن حق الجار وعن الكلمة الطيبة في البيت")), ["ونحن اليوم نتحدث عن حق الجار وعن الكلمة الطيبة في البيت"])
         XCTAssertEqual(show(c.parts("")), [])
+    }
+
+    func testRepeatedVerseIsShownAgain() {
+        var c = VerseCutter(quran: .shared)
+        let verse = "يا أيها الذين آمنوا استعينوا بالصبر والصلاة إن الله مع الصابرين"
+        XCTAssertEqual(show(c.parts("قال تعالى " + verse)), ["قال تعالى", "2:153"])
+        XCTAssertEqual(show(c.parts("ثم قال مرة أخرى " + verse)), ["ثم قال مرة أخرى", "2:153"])
+    }
+
+    func testVerseInTwoHalvesIsShownOnce() {
+        var c = VerseCutter(quran: .shared)
+        let first = "قال تعالى يا أيها الذين آمنوا أطيعوا الله وأطيعوا الرسول وأولي الأمر منكم"
+        XCTAssertEqual(show(c.parts(first)), [first, "4:59 partly"])
+        XCTAssertEqual(show(c.parts("فإن تنازعتم في شيء فردوه إلى الله والرسول إن كنتم تؤمنون بالله واليوم الآخر ذلك خير وأحسن تأويلا")), [])
+        // A few words of it once more: they are translated, not hidden.
+        let again = "أيها الناس " + first + " فأطيعوا ربكم في السر والعلن"
+        XCTAssertEqual(show(c.parts(again)), [again])
     }
 
     func testRequestIsTheMeasuredOne() {

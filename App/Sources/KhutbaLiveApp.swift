@@ -3,6 +3,11 @@ import SwiftUI
 
 @main
 struct KhutbaLiveApp: App {
+    init() {
+        // The words of the app itself, from the second start on, on every iPhone in German.
+        UserDefaults.standard.set(["de"], forKey: "AppleLanguages")
+    }
+
     var body: some Scene {
         // Private test build (branch claude/project-thread-n72gom, never on main):
         // only the khutbah on the phone, nothing of the app and no server.

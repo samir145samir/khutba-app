@@ -26,6 +26,7 @@ struct LocalRoot: View {
             }
         }
         .environment(\.readingLanguage, "de")
+        .environment(\.locale, Locale(identifier: "de"))   // also on an iPhone set to English
         .onChange(of: k.state) { before, now in
             // Saved: there it can be shared.
             if before == .ending && now == .idle { tab = 1 }
@@ -45,6 +46,18 @@ enum LocalCards {
             let found = part.verses.compactMap { verses[$0] }
             return found.isEmpty ? nil : .quran(id: id(line.id, i), verses: found)
         }
+    }
+
+    /// Cards that show more than was said.
+    static func partly(_ line: LocalRecord.Line) -> Set<UUID> {
+        Set((line.parts ?? []).enumerated().compactMap { i, part in part.partly == true ? id(line.id, i) : nil })
+    }
+    static let note = "Ganzer Vers. Der Imam hat nur einen Teil davon gesagt."
+
+    /// What was heard, but has no translation (the app was closed too early).
+    static func rest(_ record: LocalRecord) -> [TranscriptItem] {
+        let text = record.rest.filter { !$0.poor }.map(\.text).joined(separator: " ")
+        return text.isEmpty ? [] : [.speech(id: id(record.lines.count, 255), arabic: text, english: "(nicht übersetzt)")]
     }
 
     /// Always the same for the same place, so the list keeps its rows.
@@ -109,7 +122,7 @@ struct LocalLiveView: View {
         return VStack(spacing: 0) {
             Spacer(minLength: 12)
             Group {
-                if loading { Text(verbatim: "Einen Moment, die App wird bereit") } else { Text("Tap when the khutbah begins") }
+                if loading { Text(verbatim: "Einen Moment, dein iPhone hört schon zu") } else { Text("Tap when the khutbah begins") }
             }
             .font(.title.weight(.semibold))
             .multilineTextAlignment(.center)
@@ -136,7 +149,7 @@ struct LocalLiveView: View {
             Spacer(minLength: 12)
             Group {
                 if case .failed(let why) = k.state { Text(verbatim: why).foregroundStyle(Theme.text) }
-                else if loading { Text(verbatim: "Das dauert etwa 20 Sekunden.") }
+                else if loading { Text(verbatim: "Die Übersetzung wird geladen, das dauert bis zu 20 Sekunden. Was jetzt gesagt wird, geht nicht verloren.") }
                 else { Text(verbatim: "Arabisch nach Deutsch, ganz auf diesem iPhone. Lass die App offen und den Bildschirm an.") }
             }
             .font(.subheadline)
@@ -224,6 +237,9 @@ struct LocalLiveView: View {
 
     private var notice: Notice? {
         if k.micPaused { return Notice(symbol: LiveSession.Problem.call.symbol, text: LiveSession.Problem.call.text(recording: true)) }
+        if k.unclear {
+            return Notice(symbol: "waveform", title: "Gerade nicht verstanden", text: "Leg das iPhone näher an einen Lautsprecher.")
+        }
         if k.waiting > 2 { return Notice(symbol: "hourglass", text: "Your phone needs more time. The text comes later.") }
         return nil
     }
@@ -264,8 +280,7 @@ struct LocalLiveView: View {
 
     /// Heard, but not translated yet.
     private var pending: String {
-        let done = k.record.lines.last?.to ?? -1
-        return k.record.pieces.filter { $0.to > done && !$0.poor }.map(\.text).joined(separator: " ")
+        k.record.rest.map { $0.poor ? "[…]" : $0.text }.joined(separator: " ")
     }
 
     private static func begin(_ line: Int) -> String { "block-\(line)" }
@@ -296,8 +311,11 @@ struct LocalLiveView: View {
         withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(Self.begin(lines[lines.count - 1].id), anchor: UnitPoint(x: 0, y: share)) }
     }
 
+    private var partly: Set<UUID> { k.record.lines.reduce(into: []) { $0.formUnion(LocalCards.partly($1)) } }
+
     private var transcript: some View {
-        ScrollViewReader { proxy in
+        let partly = self.partly
+        return ScrollViewReader { proxy in
             List {
                 Group {
                     if k.record.lines.isEmpty && pending.isEmpty { waitingText }
@@ -306,7 +324,7 @@ struct LocalLiveView: View {
                         case .begin:
                             Color.clear.frame(height: 0).accessibilityHidden(true)
                         case .item(let item, let place):
-                            ItemCard(item: item, showArabic: showArabic, scale: textScale, place: place)
+                            ItemCard(item: item, showArabic: showArabic, scale: textScale, place: place, note: partly.contains(item.id) ? LocalCards.note : nil)
                                 .environment(\.readingLanguage, "de")
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.of[row.id] = $0 }
                                 .transition(.opacity)
@@ -430,11 +448,12 @@ struct LocalSavedView: View {
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @State private var items: [TranscriptItem] = []
+    @State private var partly: Set<UUID> = []
 
     var body: some View {
         List {
             ForEach(items) { item in
-                ItemCard(item: item, showArabic: showArabic, scale: textScale)
+                ItemCard(item: item, showArabic: showArabic, scale: textScale, note: partly.contains(item.id) ? LocalCards.note : nil)
                     .environment(\.readingLanguage, "de")
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -456,7 +475,8 @@ struct LocalSavedView: View {
             decoder.dateDecodingStrategy = .iso8601
             decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
             guard let data = try? Data(contentsOf: url), let record = try? decoder.decode(LocalRecord.self, from: data) else { return }
-            items = record.lines.flatMap(LocalCards.items)
+            partly = record.lines.reduce(into: []) { $0.formUnion(LocalCards.partly($1)) }
+            items = record.lines.flatMap(LocalCards.items) + LocalCards.rest(record)
         }
     }
 }
