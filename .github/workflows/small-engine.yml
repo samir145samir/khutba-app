@@ -1,0 +1,33 @@
+name: Small speech engine
+
+# Builds TinyASR (Apache 2.0, Rust, no other packages) for iPhone and simulator:
+# it writes Turkish. One small change of ours (tinyasr-sure.patch) tells how
+# sure it was. Started by hand, once per version. The result is a release of
+# this repository; Packages/LocalSpeech pins it by checksum.
+on:
+  workflow_dispatch:
+    inputs:
+      commit: { description: Commit of dkaraush/tinyasr, default: c2e03f26442ab2e4b9e14c3919a85eede2f86d84 }
+      release: { description: Name of the release, default: small-engine-c2e03f2-1 }
+  # Shows on the branch that it still builds.
+  push:
+    paths: [".github/workflows/small-engine.yml", "Packages/LocalSpeech/tinyasr-sure.patch", ".github/scripts/small-engine.sh"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMMIT: ${{ inputs.commit || 'c2e03f26442ab2e4b9e14c3919a85eede2f86d84' }}
+      RELEASE: ${{ inputs.release || 'small-engine-c2e03f2-1' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: bash .github/scripts/small-engine.sh "$COMMIT" "$PWD/small-engine-ios.zip"
+      - run: |
+          if gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$RELEASE is there already"; exit 0; fi
+          gh release create "$RELEASE" small-engine-ios.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Small speech engine" --notes "TinyASR ${COMMIT:0:7} (Apache 2.0) for iPhone and simulator with tinyasr-sure.patch, built by the workflow Small speech engine." --latest=false

@@ -1,0 +1,86 @@
+#if DEBUG
+import AVFoundation
+import KhutbaCore
+import UIKit
+
+/// Measures the recognisers on a real iPhone, without server and microphone:
+///
+///   -speechBench tr     loads the language as the app does, then writes
+///                       Documents/bench-tr.wav (16 kHz, mono) piece by piece
+///
+/// The result is printed and lies in Documents/bench-tr.txt.
+@MainActor
+enum SpeechBench {
+    static func run() async {
+        guard let language = UserDefaults.standard.string(forKey: "speechBench"),
+              let package = SpeechPackage.of(language), let model = SpeechModel.of(language) else { return }
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        var lines: [String] = []
+        func note(_ line: String) {
+            lines.append(line)
+            print("BENCH", line)
+            try? lines.joined(separator: "\n").write(to: documents.appendingPathComponent("bench-\(language).txt"), atomically: true, encoding: .utf8)
+        }
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = false }
+        note("iOS \(UIDevice.current.systemVersion), memory \(footprint()) MB, heat \(heat)")
+
+        // The real way: download, checksum, speed test.
+        let begun = Date()
+        model.turn(true)
+        var last = ""
+        while Date().timeIntervalSince(begun) < 900 {
+            let state = "\(model.state)"
+            if state != last { last = state; note("\(Int(Date().timeIntervalSince(begun))) s: \(state)") }
+            if [.ready, .failed, .tooOld].contains(model.state) || model.lacksSpace { break }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        guard model.state == .ready else { note("END not ready"); return }
+
+        guard let samples = read(documents.appendingPathComponent("bench-\(language).wav")) else { note("END no sound"); return }
+        LocalSpeech.shared.begin()
+        defer { LocalSpeech.shared.end() }
+        let loading = Date()
+        LocalSpeech.shared.prepare(package)
+        _ = await LocalSpeech.shared.transcribe([Float](repeating: 0, count: 16_000), package)
+        note(String(format: "loaded in %.2f s, memory %d MB", Date().timeIntervalSince(loading), footprint()))
+        let size = 14 * 16_000
+        var sound = 0.0, work = 0.0, top = 0
+        for start in stride(from: 0, to: samples.count, by: size) {
+            let piece = Array(samples[start..<min(start + size, samples.count)])
+            guard piece.count > 16_000 else { break }
+            guard let heard = await LocalSpeech.shared.transcribe(piece, package) else { note("ERROR at \(start / 16_000) s"); continue }
+            let seconds = Double(piece.count) / 16_000
+            sound += seconds; work += heard.took; top = max(top, footprint())
+            note(String(format: "%.1f s in %.2f s, sure %.3f, tokens %d, memory %d MB, heat %@: ", seconds, heard.took, heard.sure, heard.tokens, footprint(), heat) + heard.text)
+        }
+        note(String(format: "END %.0f s of sound in %.1f s, most memory %d MB, heat %@", sound, work, top, heat))
+    }
+
+    private static var heat: String {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return "none"
+        case .fair: return "fair"
+        case .serious: return "serious"
+        default: return "critical"
+        }
+    }
+
+    private static func read(_ url: URL) -> [Float]? {
+        guard let file = try? AVAudioFile(forReading: url), file.processingFormat.sampleRate == 16_000,
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buffer)) != nil, let data = buffer.floatChannelData else { return nil }
+        return Array(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
+    }
+
+    /// Megabytes, counted as iOS does when it closes apps.
+    private static func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_000_000) : -1
+    }
+}
+#endif

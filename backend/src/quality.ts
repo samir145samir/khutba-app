@@ -38,11 +38,14 @@ export function judgeSound(last: Heard[], bad: boolean, main: string, control: s
 /** The same for a piece that the phone recognized itself. There is no second
  *  recognizer then, only the phone's own verdict: a piece it could not
  *  understand counts as all words wrong, one it trusts as all words right,
- *  each with about as many words as are spoken in that time. */
-export function judgePhone(last: Heard[], bad: boolean, text: string, sec: number, poor: boolean): { last: Heard[]; bad: boolean } {
+ *  each with about as many words as are spoken in that time. "stop": the phone
+ *  has looked at several pieces itself and hardly understands anything. What
+ *  was heard before does not count any more then. */
+export function judgePhone(last: Heard[], bad: boolean, text: string, sec: number, poor: boolean, stop = false): { last: Heard[]; bad: boolean } {
   if (!poor && normWords(text).length < 3) return { last, bad };
   const a: string[] = Array(Math.max(3, Math.round(sec * 2))).fill(poor ? "-" : "+");
-  return judge(last, bad, { a, b: poor ? [] : a, phone: true });
+  const now = judge(last, bad, { a, b: poor ? [] : a, phone: true });
+  return poor && stop ? { last: now.last.slice(-1), bad: true } : now;
 }
 
 function judge(last: Heard[], bad: boolean, heard: Heard): { last: Heard[]; bad: boolean } {

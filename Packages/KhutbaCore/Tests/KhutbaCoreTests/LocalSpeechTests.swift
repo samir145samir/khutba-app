@@ -11,7 +11,7 @@ final class LocalSpeechTests: XCTestCase {
         }
         XCTAssertEqual(j("إن الحمد لله نحمده ونستعينه ونستغفره"), .good)
         XCTAssertEqual(j("", 0, tokens: 0), .good, "silence is not poor sound")
-        XCTAssertEqual(j("إن الحمد لله", SpeechTrust.minSure - 0.01), .poor)
+        XCTAssertEqual(j("إن الحمد لله", SpeechLimits.arabic.minSure - 0.01), .poor)
         XCTAssertEqual(j("إن الحمد لله", .nan), .poor)
         // The khutbah of Eid begins with nine takbirs.
         XCTAssertEqual(j(Array(repeating: "الله أكبر", count: 9).joined(separator: " ")), .good)
@@ -134,9 +134,54 @@ final class LocalSpeechTests: XCTestCase {
         XCTAssertTrue(UploadPolicy.maySendUnsure(lastFailure: t, now: t.addingTimeInterval(120)))
     }
 
+    // MARK: Turkish
+
+    func testTurkishTrust() {
+        func j(_ t: String, _ sure: Float, tokens: Int = 60, sec: Double = 15) -> SpeechTrust.Verdict {
+            SpeechTrust.judge(text: t, sure: sure, tokens: tokens, seconds: sec, limits: .turkish)
+        }
+        let text = "Muhterem Müslümanlar, bugünkü hutbemiz komşuluk hakkındadır."
+        XCTAssertEqual(j(text, -0.12), .good)
+        XCTAssertEqual(j(text, -0.45), .good, "unsure, but one piece alone is no guess yet (for Arabic it would be)")
+        XCTAssertEqual(j(text, -0.61), .poor)
+        XCTAssertEqual(j(text, .nan), .poor)
+        XCTAssertEqual(j("", 0, tokens: 0), .good, "silence is not poor sound")
+        XCTAssertEqual(j(Array(repeating: "Allahu Ekber,", count: 9).joined(separator: " "), -0.1), .good, "Eid")
+        XCTAssertEqual(j(Array(repeating: "Lâ ilâhe illallah.", count: 9).joined(separator: " "), -0.1), .good)
+        XCTAssertEqual(j(Array(repeating: "Âmin.", count: 9).joined(separator: " "), -0.1), .good)
+        XCTAssertEqual(j(Array(repeating: "Ve şöyle", count: 7).joined(separator: " "), -0.1), .poor, "the recogniser is stuck")
+        XCTAssertEqual(j(text, -0.1, tokens: 300), .poor, "nobody speaks that fast")
+    }
+
+    func testTurkishWarningAndStop() {
+        func run(_ sure: [Float]) -> [(Bool, Bool)] {
+            var w = SoundWatch(.turkish)
+            return sure.map { w.heard(sure: $0, words: 12, poor: $0 < SpeechLimits.turkish.minSure); return (w.unclear, w.hopeless) }
+        }
+        // Clear sound, and what warns for Arabic, is no reason to warn here.
+        XCTAssertFalse(run([-0.05, -0.12, -0.18, -0.15, -0.2, -0.21, -0.19]).contains { $0.0 || $0.1 })
+        // A hall: a warning after three pieces, the text goes on.
+        let hall = run([-0.3, -0.25, -0.35, -0.28, -0.3, -0.33, -0.1, -0.12])
+        XCTAssertEqual(hall.map(\.0), [false, false, true, true, true, true, true, false])
+        XCTAssertFalse(hall.contains { $0.1 })
+        // A dome: no text any more, until three pieces are better again.
+        let dome = run([-0.5, -0.7, -0.6, -0.45, -0.55, -0.5, -0.3, -0.2, -0.1])
+        XCTAssertEqual(dome.map(\.1), [false, false, true, true, true, true, true, false, false])
+        XCTAssertEqual(dome.map(\.0), [false, false, true, true, true, true, true, true, true])
+        // Two bad pieces between good ones are none.
+        XCTAssertFalse(run([-0.3, -0.1, -0.35, -0.12, -0.1, -0.3, -0.15]).contains { $0.0 })
+    }
+
+    func testArabicNeverStopsByTheWatch() {
+        var w = SoundWatch()
+        for _ in 0..<20 { w.heard(sure: -0.29, words: 12, poor: false) }
+        XCTAssertTrue(w.unclear)
+        XCTAssertFalse(w.hopeless)
+    }
+
     private func warned(_ sure: [Float]) -> [Bool] {
         var w = SoundWatch()
-        return sure.map { w.heard(sure: $0, words: 12, poor: $0 < SpeechTrust.minSure); return w.unclear }
+        return sure.map { w.heard(sure: $0, words: 12, poor: $0 < SpeechLimits.arabic.minSure); return w.unclear }
     }
 
     func testUnclearSoundWarnsAndClearSoundNever() {

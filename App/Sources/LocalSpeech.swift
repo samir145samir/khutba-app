@@ -3,8 +3,9 @@ import Foundation
 import KhutbaCore
 import UIKit
 
-/// The recogniser on the phone (Packages/LocalSpeech). It takes about half a
-/// gigabyte of memory, so it is only there while a khutbah is recorded.
+/// The recognisers on the phone (Packages/LocalSpeech), one for each language.
+/// The Arabic one takes about half a gigabyte of memory, so it is only there
+/// while a khutbah is recorded, and never two of them at once.
 /// Everything runs on one queue of its own: the C code allows one call at a time.
 final class LocalSpeech: @unchecked Sendable {
     static let shared = LocalSpeech()
@@ -19,7 +20,7 @@ final class LocalSpeech: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "khutba.speech", qos: .userInitiated)
     // Both used on the queue only.
-    private var engine: OpaquePointer?
+    private var engine: (language: String, pointer: OpaquePointer)?
     private var users = 0
 
     /// One core is enough, and the phone stays coolest that way.
@@ -30,23 +31,23 @@ final class LocalSpeech: @unchecked Sendable {
     func end() { queue.async { self.users -= 1; if self.users <= 0 { self.users = 0; self.free() } } }
 
     /// Loads now, so the first sentence does not wait for it.
-    func prepare() { queue.async { _ = self.load() } }
+    func prepare(_ speech: SpeechPackage) { queue.async { _ = self.load(speech) } }
 
     /// Memory is short, or the recogniser failed: the next piece loads it anew.
     func unload() { queue.async { self.free() } }
 
     /// nil: it does not work. Takes seconds.
-    func transcribe(_ samples: [Float]) async -> Heard? {
+    func transcribe(_ samples: [Float], _ speech: SpeechPackage) async -> Heard? {
         await withCheckedContinuation { cont in
-            queue.async { cont.resume(returning: self.load() ? self.run(samples) : nil) }
+            queue.async { cont.resume(returning: self.load(speech) ? self.run(samples) : nil) }
         }
     }
 
     /// Seconds needed for this sound (without loading). nil: it does not work.
-    func time(_ samples: [Float]) async -> TimeInterval? {
+    func time(_ samples: [Float], _ speech: SpeechPackage) async -> TimeInterval? {
         await withCheckedContinuation { cont in
             queue.async {
-                guard self.load() else { cont.resume(returning: nil); return }
+                guard self.load(speech) else { cont.resume(returning: nil); return }
                 let start = ProcessInfo.processInfo.systemUptime
                 let worked = self.run(samples) != nil
                 cont.resume(returning: worked ? ProcessInfo.processInfo.systemUptime - start : nil)
@@ -56,16 +57,19 @@ final class LocalSpeech: @unchecked Sendable {
 
     // MARK: On the queue
 
-    private func load() -> Bool {
-        if engine != nil { return true }
-        let files = SpeechFiles.all.map { SpeechFiles.folder.appendingPathComponent($0.name).path }
+    private func load(_ speech: SpeechPackage) -> Bool {
+        if engine?.language == speech.language { return true }
+        free()
+        let files = speech.files.map { speech.folder.appendingPathComponent($0.name).path }
         var why = [CChar](repeating: 0, count: 128)
-        engine = ks_load(files[0], files[1], Self.threads, &why, Int32(why.count))
+        let pointer = speech == .arabic ? ks_load(files[0], files[1], Self.threads, &why, Int32(why.count))
+            : ks_small_load(files[0], files[1], Self.threads, &why, Int32(why.count))
+        engine = pointer.map { (speech.language, $0) }
         return engine != nil
     }
 
     private func free() {
-        if let engine { ks_free(engine) }
+        if let engine { if engine.language == SpeechPackage.arabic.language { ks_free(engine.pointer) } else { ks_small_free(engine.pointer) } }
         engine = nil
     }
 
@@ -75,37 +79,74 @@ final class LocalSpeech: @unchecked Sendable {
         var sure: Float = 0
         var tokens: Int32 = 0
         let start = ProcessInfo.processInfo.systemUptime
-        let result = ks_transcribe(engine, samples, Int32(samples.count), "ar", &out, Int32(out.count), &sure, &tokens)
+        let transcribe = engine.language == SpeechPackage.arabic.language ? ks_transcribe : ks_small_transcribe
+        let result = transcribe(engine.pointer, samples, Int32(samples.count), engine.language, &out, Int32(out.count), &sure, &tokens)
         guard result == 0 else { return nil }
         let text = out.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
         return Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens), took: ProcessInfo.processInfo.systemUptime - start)
     }
 }
 
-/// The two files of the speech model, always exactly this version.
-enum SpeechFiles {
-    struct File: Sendable { let name: String; let bytes: Int64; let sha256: String }
+/// A language the phone writes itself, and the files for it, always exactly
+/// this version. The sound of every other language goes to OpenAI.
+struct SpeechPackage: Identifiable, Equatable, Sendable {
+    struct File: Equatable, Sendable { let name: String; let bytes: Int64; let sha256: String }
 
-    static let version = "b136349f147af4160b079e667e00601eda37a4a8"
-    static let base = "https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/\(version)/"
-    /// First the language part, then the sound part (the order ks_load wants).
-    static let all = [
-        File(name: "cohere-transcribe-2.0-nano-Q8_0.gguf", bytes: 89_564_544,
-             sha256: "f74c2d3aad7fd4d21a35d4f073c52f773174f23f08e45714310defbc5ca711b7"),
-        File(name: "mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf", bytes: 383_457_888,
-             sha256: "8d63b09ac86cea21f190e35a3e7dabd0a1357499590fa9c7984c6e72c51ef90c"),
-    ]
+    let language: String
+    let version: String
+    /// The address, without the version and the names of the files.
+    private let source: String
+    private let path: String
+    /// In the order the recogniser wants them.
+    let files: [File]
+    private let folderName: String
+    let limits: SpeechLimits
 
-    static let folder: URL = {
+    var id: String { language }
+    var megabytes: Int { Int((Double(files.reduce(0) { $0 + $1.bytes }) / 1_000_000).rounded()) }
+    func url(_ f: File) -> URL? { URL(string: "https://huggingface.co/\(source)/resolve/\(version)/\(path)\(f.name)") }
+
+    /// Cohere Transcribe 2.0 Nano: first the language part, then the sound part.
+    static let arabic = SpeechPackage(
+        language: "ar", version: "b136349f147af4160b079e667e00601eda37a4a8", source: "ggml-org/cohere-transcribe-2.0-nano-GGUF", path: "",
+        files: [
+            File(name: "cohere-transcribe-2.0-nano-Q8_0.gguf", bytes: 89_564_544,
+                 sha256: "f74c2d3aad7fd4d21a35d4f073c52f773174f23f08e45714310defbc5ca711b7"),
+            File(name: "mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf", bytes: 383_457_888,
+                 sha256: "8d63b09ac86cea21f190e35a3e7dabd0a1357499590fa9c7984c6e72c51ef90c"),
+        ],
+        folderName: "speech", limits: .arabic)
+
+    /// TinyASR for Turkish: the recogniser, then what finds the pauses.
+    static let turkish = SpeechPackage(
+        language: "tr", version: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239", source: "TelegramMessenger/TinyASR", path: "models/",
+        files: [
+            File(name: "tr-az.tzf.gz", bytes: 31_313_496,
+                 sha256: "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78"),
+            File(name: "silero_vad.onnx.gz", bytes: 1_936_861,
+                 sha256: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"),
+        ],
+        folderName: "speech-tr", limits: .turkish)
+
+    static let all = [arabic, turkish]
+    static func of(_ language: String) -> SpeechPackage? { all.first { $0.language == language } }
+
+    /// A folder of its own for each language, so that one can be deleted alone.
+    var folder: URL {
         #if DEBUG
         // The test in the simulator brings the files along.
-        if let dir = UserDefaults.standard.string(forKey: "localModelDir"), !dir.isEmpty {
+        if let dir = UserDefaults.standard.string(forKey: debugKey("localModelDir")), !dir.isEmpty {
             return URL(fileURLWithPath: dir, isDirectory: true)
         }
         #endif
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("speech", isDirectory: true)
-    }()
+            .appendingPathComponent(folderName, isDirectory: true)
+    }
+
+    /// Arabic was there first and keeps the names it had.
+    func key(_ name: String) -> String { self == .arabic ? name : name + "." + language }
+    /// Launch arguments of the build's tests: -speechState, -speechStateTr.
+    func debugKey(_ name: String) -> String { self == .arabic ? name : name + language.capitalized }
 }
 
 /// Turns the pieces of one recording into text on the phone, in their order,
@@ -119,7 +160,7 @@ final class PhoneWriter {
     /// This phone records for everyone. A backup phone writes nothing and
     /// needs no recogniser in its memory.
     var active = false {
-        didSet { if active && !oldValue && policy.way != .server { LocalSpeech.shared.prepare() } }
+        didSet { if active && !oldValue && policy.way != .server { LocalSpeech.shared.prepare(speech) } }
     }
     /// The words of an unfinished piece so far, and of a finished one.
     var onEarly: ((String) -> Void)?
@@ -145,7 +186,12 @@ final class PhoneWriter {
     private var endedAt: TimeInterval?
     private var told: LocalSpeechPolicy.Trouble?
 
-    init(maySendSound: Bool) {
+    /// Fixed for this recording, whatever is chosen in Settings meanwhile.
+    private let speech: SpeechPackage
+
+    init(_ speech: SpeechPackage, maySendSound: Bool) {
+        self.speech = speech
+        watch = SoundWatch(speech.limits)
         policy = LocalSpeechPolicy(maySendSound: maySendSound)
         (pieces, out) = AsyncStream<TimedChunk>.makeStream(bufferingPolicy: .unbounded)
     }
@@ -210,7 +256,7 @@ final class PhoneWriter {
         hearsEarly = true
         Task {
             let seconds = Double(sound.count) / 16_000
-            let heard = await LocalSpeech.shared.transcribe(sound)
+            let heard = await LocalSpeech.shared.transcribe(sound, speech)
             hearsEarly = false
             guard let heard else { return }
             // The finished piece waits for this: a slow phone does without.
@@ -219,7 +265,7 @@ final class PhoneWriter {
             if slowEarly > 1 { noEarly = true }
             onEarlyTook?(seconds, heard.took)
             guard piece == finished, endedAt == nil, heard.text.split(separator: " ").count > 1,
-                  SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: seconds) == .good else { return }
+                  SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: seconds, limits: speech.limits) == .good, !watch.hopeless else { return }
             onEarly?(heard.text)
         }
     }
@@ -248,7 +294,7 @@ final class PhoneWriter {
     }
 
     /// Only a warning: bad sound never sends anything to the server.
-    private var watch = SoundWatch()
+    private var watch: SoundWatch
     /// When the sound of an unsure piece last did not get through: a connection
     /// too bad for sound still carries the texts.
     var soundFailed: Date?
@@ -287,10 +333,10 @@ final class PhoneWriter {
 
     private func write(_ chunk: TimedChunk) async -> TimedChunk? {
         let begun = now
-        var heard = await LocalSpeech.shared.transcribe(chunk.samples)
+        var heard = await LocalSpeech.shared.transcribe(chunk.samples, speech)
         if heard == nil && !maySendSound {
             LocalSpeech.shared.unload()   // one fresh start
-            heard = await LocalSpeech.shared.transcribe(chunk.samples)
+            heard = await LocalSpeech.shared.transcribe(chunk.samples, speech)
         }
         guard let heard else {
             LocalSpeech.shared.unload()
@@ -299,11 +345,16 @@ final class PhoneWriter {
         }
         policy.engineWorked()
         tell()
-        let trust = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: chunk.seconds)
+        let trust = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: chunk.seconds, limits: speech.limits)
         watch.heard(sure: heard.sure, words: heard.text.split(separator: " ").count, poor: trust == .poor)
         var done = chunk
         done.writeMs = Int((now - begun) * 1000)
         done.sure = heard.sure
+        // Hardly a word is right: the server says so to everyone, and stops.
+        if watch.hopeless, !maySendSound {
+            done.said = .init(text: "", poor: true, unclear: true, stop: true)
+            return done
+        }
         // One unsure piece in clear sound: the server listens to just this one,
         // if it may. In unclear sound that would be piece after piece.
         if trust == .poor, maySendSound, !watch.unclear { done.unsure = true; return done }

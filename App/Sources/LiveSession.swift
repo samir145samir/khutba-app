@@ -413,7 +413,7 @@ final class LiveSession: ObservableObject {
     /// The microphone listens from the first moment and keeps everything
     /// until the server is found, so no word waits for the network.
     func startRecording() async {
-        guard SpeechModel.shared.canTranslate else { return }
+        guard SpeechModel.canTranslate else { return }
         finished = nil
         problem = nil
         guard await AudioCapture.requestPermission() else {
@@ -962,7 +962,7 @@ final class LiveSession: ObservableObject {
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
                 var said = chunk.said
-                // Arabic sound never leaves the phone.
+                // Sound of a language the phone writes itself never leaves it.
                 if said == nil, !maySendSound { continue }
                 var unsure = chunk.unsure
                 if unsure, !UploadPolicy.maySendUnsure(lastFailure: phone?.soundFailed, now: Date()) {
@@ -1027,19 +1027,18 @@ final class LiveSession: ObservableObject {
         return true
     }
 
-    // MARK: The phone writes the text itself (Settings, only Arabic)
+    // MARK: The phone writes the text itself (SpeechPackage)
 
     /// nil when the option is off or cannot work now: then everything below is
     /// as if it did not exist.
     private func startWriter(_ sound: AsyncStream<TimedChunk>, uploading: Bool) -> PhoneWriter? {
-        let model = SpeechModel.shared
-        model.recording = true
-        guard model.phoneWrites else {   // another language: the sound goes to the server
+        SpeechModel.setRecording(true)
+        guard let speech = SpeechModel.writing else {   // another language: the sound goes to the server
             writer = nil
             onPhone = .off
             return nil
         }
-        let w = PhoneWriter(maySendSound: SpeechModel.sendsTestSound)
+        let w = PhoneWriter(speech, maySendSound: SpeechModel.sendsTestSound)
         writer = w
         onPhone = .writing
         w.onTrouble = { [weak self, weak w] trouble in
@@ -1155,7 +1154,7 @@ final class LiveSession: ObservableObject {
         early.stopped()
         showWaiting()
         onPhone = .off
-        SpeechModel.shared.recording = false
+        SpeechModel.setRecording(false)
         pipe?.finish()
         pipe = nil
         let run = testRun
@@ -1338,7 +1337,7 @@ struct TimedChunk: Sendable {
     /// The phone writes, but did not understand this one: its sound goes, if it gets through.
     var unsure = false
 
-    struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false }
+    struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false; var stop = false }
     var seconds: Double { Double(samples.count) / 16_000 }
 }
 

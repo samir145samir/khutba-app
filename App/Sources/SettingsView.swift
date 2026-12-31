@@ -8,7 +8,6 @@ struct SettingsView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("backendURL") private var backendURL = ""
     @AppStorage("targetLang") private var targetLang = Languages.currentTarget
-    @AppStorage("sourceLang") private var sourceLang = "ar"
     @AppStorage("statsEnabled") private var statsEnabled = false
     @AppStorage("statsAsked") private var statsAsked = false
     @AppStorage("testRun") private var testRun = TestRun.onAtFirst
@@ -16,6 +15,8 @@ struct SettingsView: View {
     @AppStorage("showTestSettings") private var showTests = TestRun.onAtFirst
     @State private var versionTaps = 0
     @State private var showTV = false
+    /// The download that is shown.
+    @State private var load: SpeechPackage?
     /// How much may be sent (SendConsent); asked before the first khutbah.
     @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
     @State private var askToWithdraw = false
@@ -29,9 +30,13 @@ struct SettingsView: View {
         NavigationStack {
             ScrollViewReader { pages in
                 Form {
+                    Section {
+                        LanguageRow(title: String(localized: "Translate into"), languages: Languages.targets, selection: $targetLang)
+                            .listRowInsets(EdgeInsets())   // the row has its own margins, so all of it can be tapped
+                    }
+                    .listRowBackground(Theme.card)
+                    KhutbahLanguageSection { load = $0 }
                     Group {
-                        languages
-                        PhoneWritesSection(isArabic: isArabic)
                         reading
                         notifications
                         tv
@@ -59,6 +64,7 @@ struct SettingsView: View {
                 .navigationDestination(isPresented: $showSources) { SourcesView() }
                 #endif
                 .sheet(isPresented: $showTV) { TVLinkSheet() }
+                .fullScreenCover(item: $load) { DownloadView($0) { load = nil } }
                 .background(Theme.background)
                 .tint(Theme.accent)
                 .navigationTitle("Settings")
@@ -69,24 +75,6 @@ struct SettingsView: View {
             }
         }
     }
-
-    // MARK: Languages
-
-    private var languages: some View {
-        Section {
-            Group {
-                LanguageRow(title: String(localized: "Translate into"), languages: Languages.targets, selection: $targetLang)
-                LanguageRow(title: String(localized: "Khutbah language"), languages: Languages.sources,
-                            selection: Binding(get: { Languages.source(sourceLang).code }, set: { sourceLang = $0 }))
-            }
-            .listRowInsets(EdgeInsets())   // the row has its own margins, so all of it can be tapped
-        } footer: {
-            footer(isArabic ? "The khutbah language only matters when your phone listens."
-                   : "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare.")
-        }
-    }
-
-    private var isArabic: Bool { Languages.source(sourceLang).code == "ar" }
 
     // MARK: Text, TV
 
@@ -224,60 +212,6 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.tertiary).accessibilityHidden(true)
         }
         .contentShape(Rectangle())
-    }
-}
-
-/// The phone writes the text itself. A view of its own: every megabyte of the
-/// download draws only this section anew, not all settings.
-private struct PhoneWritesSection: View {
-    let isArabic: Bool
-    @ObservedObject private var speech = SpeechModel.shared
-    @State private var askToDelete = false
-
-    var body: some View {
-        if isArabic || speech.wanted { section }
-    }
-
-    private var section: some View {
-        Section {
-            Toggle(isOn: Binding(get: { speech.wanted }, set: { speech.turn($0) })) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Your phone writes the text")
-                        .foregroundStyle(speech.state == .tooOld && speech.tooWeak ? Theme.tertiary : Theme.text)
-                    if let line = speech.state == .ready ? Text("Ready") : speech.stateLine {
-                        line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
-                    }
-                    if case .loading(let mb) = speech.state {
-                        ProgressView(value: Double(min(mb, SpeechModel.megabytes)), total: Double(SpeechModel.megabytes))
-                            .padding(.top, 4)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-            .disabled(speech.state == .tooOld && speech.tooWeak)
-            if speech.state == .waitingForWiFi { action("Use mobile data") { speech.useMobileData() } }
-            if speech.state == .failed { action("Try again") { speech.tryAgain() } }
-            if !speech.wanted && speech.hasFiles {
-                Button("Delete download (473 MB)", role: .destructive) { askToDelete = true }
-                    .confirmationDialog("Delete the download?", isPresented: $askToDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { speech.deleteFiles() }
-                    } message: {
-                        Text("To translate Arabic khutbahs with this phone, you would have to load 473 MB again.")
-                    }
-            }
-        } header: {
-            Text("Arabic khutbahs")
-        } footer: {
-            footer(phoneFooter)
-        }
-    }
-
-    private var phoneFooter: LocalizedStringKey {
-        if speech.state == .tooOld && !speech.tooWeak { return "Your phone was too slow in the test. You can try again." }
-        if speech.state == .tooOld { return "This needs an iPhone 13 or later. Reading along works as always." }
-        guard speech.wanted else { return "Needed to translate Arabic khutbahs with this phone: one download of 473 MB. Reading along works without it." }
-        guard speech.state == .ready else { return "Open the app once more after the download." }
-        return "The sound of Arabic khutbahs never leaves your phone. If it gets too hot or too slow, the text pauses or comes later."
     }
 }
 
