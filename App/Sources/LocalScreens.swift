@@ -75,6 +75,7 @@ struct LocalLiveView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("localPlain") private var plain = false
     @AppStorage("localWords") private var words = true
+    @AppStorage("localSound") private var sound = true
     @State private var showMenu = false
     @State private var askToEnd = false
     @State private var atEnd = true
@@ -154,7 +155,7 @@ struct LocalLiveView: View {
             Group {
                 if case .failed(let why) = k.state { Text(verbatim: why).foregroundStyle(Theme.text) }
                 else if loading { Text(verbatim: "Die Übersetzung wird geladen, das dauert bis zu 20 Sekunden. Was jetzt gesagt wird, geht nicht verloren.") }
-                else { Text(verbatim: "Arabisch nach Deutsch, ganz auf diesem iPhone. Lass die App offen und den Bildschirm an.") }
+                else { Text(verbatim: "Arabisch nach Deutsch, ganz auf diesem iPhone. Lass die App offen und den Bildschirm an." + (sound ? " Der Ton wird auf dem iPhone gespeichert." : "")) }
             }
             .font(.subheadline)
             .foregroundStyle(Theme.secondary)
@@ -183,6 +184,13 @@ struct LocalLiveView: View {
                     .tint(Theme.accent)
                     .padding(.horizontal, 20)
                     .frame(minHeight: 56)
+                if !reading {
+                    Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                    Toggle(isOn: $sound) { Text(verbatim: "Ton speichern") }
+                        .tint(Theme.accent)
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 56)
+                }
                 Rectangle().fill(Theme.hairline).frame(height: 0.5)
                 Toggle(isOn: $words) { Text(verbatim: "Wort für Wort") }
                     .tint(Theme.accent)
@@ -223,6 +231,7 @@ struct LocalLiveView: View {
                     Group {
                         if k.state == .ending { Text(verbatim: "Die letzten Sätze werden übersetzt") }
                         else if k.micPaused { Text("Microphone in use") }
+                        else if k.keepsSound { Text(verbatim: "Hört zu, Ton wird gespeichert") }
                         else { Text("Listening…") }
                     }
                     .font(.footnote)
@@ -490,6 +499,8 @@ struct LocalSavedView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @State private var items: [TranscriptItem] = []
     @State private var partly: Set<UUID> = []
+    @State private var askSound = false
+    @ObservedObject private var k = LocalKhutbah.shared   // the sound becomes small or goes
 
     var body: some View {
         List {
@@ -507,9 +518,20 @@ struct LocalSavedView: View {
         .navigationTitle(Text(verbatim: LocalArchive.title(url)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(items: [url.deletingPathExtension().appendingPathExtension("txt"), url]) { Image(systemName: "square.and.arrow.up") }
+            if !k.packing, LocalKhutbah.sound(url) != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { askSound = true } label: { Image(systemName: "waveform.slash") }
+                        .accessibilityLabel(Text(verbatim: "Nur den Ton löschen"))
+                }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                if k.packing { ProgressView() } else {
+                    ShareLink(items: LocalKhutbah.files(url)) { Image(systemName: "square.and.arrow.up") }
+                }
+            }
+        }
+        .confirmationDialog(Text(verbatim: "Nur den Ton löschen? Der Text bleibt."), isPresented: $askSound, titleVisibility: .visible) {
+            Button(role: .destructive) { k.deleteSound(url) } label: { Text(verbatim: "Ton löschen") }
         }
         .task {
             let decoder = JSONDecoder()

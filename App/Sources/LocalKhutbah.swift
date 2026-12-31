@@ -7,8 +7,8 @@ import SwiftUI
 import UIKit
 
 // Private test build, never for main: the whole khutbah on the phone, Arabic to
-// German. Microphone, recogniser and Hy-MT3-7B, without any server. No sound is
-// kept, only the texts and what the work took.
+// German. Microphone, recogniser and Hy-MT3-7B, without any server. The sound is
+// kept on the iPhone if wanted (LocalSound), nothing leaves it by itself.
 
 /// Hy-MT3-7B on the graphics chip. iOS allows that only while the app is open.
 final class LocalTranslator: @unchecked Sendable {
@@ -174,6 +174,12 @@ final class LocalKhutbah: ObservableObject {
     private struct Unit { var said: [Said]; let before: [String] }
 
     private var capture: AudioCapture?
+    private var tape: LocalSound?
+    /// The sound of this khutbah is being kept.
+    @Published private(set) var keepsSound = false
+    /// A recording is being made small: it cannot be shared for a moment.
+    @Published private(set) var packing = false
+    private var packed = Set<String>()
     private var ears: Ears?
     private var begunAt: TimeInterval = 0
     private var open: [Said] = []
@@ -188,6 +194,7 @@ final class LocalKhutbah: ObservableObject {
     init() {
         UIDevice.current.isBatteryMonitoringEnabled = true
         list()
+        pack()   // the app was closed in the middle of the last one
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.event("Speicherwarnung") }
         }
@@ -246,11 +253,21 @@ final class LocalKhutbah: ObservableObject {
         // The microphone first: what is said while the models load waits in `pieces`.
         if file == nil {
             let capture = AudioCapture()
-            capture.onSamples = { ears.add($0) }
+            if LocalSound.wanted {
+                try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+                tape = LocalSound(Self.folder.appendingPathComponent(record.name + ".wav")) { [weak self] in
+                    Task { @MainActor in self?.keepsSound = false; self?.event("Ton wird nicht mehr gespeichert") }
+                }
+                keepsSound = tape != nil
+                if tape == nil { event("Ton wird nicht gespeichert, kein Platz") }
+            }
+            let keeps = self.tape
+            capture.onSamples = { ears.add($0); keeps?.add($0) }
             capture.onPause = { [weak self] in Task { @MainActor in self?.micPaused = true; self?.event("Mikrofon weg") } }
             capture.onResume = { [weak self] in Task { @MainActor in self?.micPaused = false; self?.event("Mikrofon wieder da") } }
             do { try capture.start() } catch { return fail("Das Mikrofon startet nicht.") }
             self.capture = capture
+            save()   // the text belongs to the sound from the start
         }
         if let why = await load() { return fail(why) }
         event("Modelle geladen")
@@ -274,6 +291,8 @@ final class LocalKhutbah: ObservableObject {
         event("Stopp")
         capture?.stop(); capture = nil
         ears?.finish(); ears = nil
+        await tape?.finish()
+        tape = nil; keepsSound = false
         await hearing?.value
         await work?.value
         event("Fertig, Akku \(Int(UIDevice.current.batteryLevel * 100)) %")
@@ -281,6 +300,7 @@ final class LocalKhutbah: ObservableObject {
         release()
         state = .idle
         list()
+        pack()
     }
 
     /// Waits until a file has been played to its end.
@@ -290,7 +310,13 @@ final class LocalKhutbah: ObservableObject {
         capture?.stop(); capture = nil
         ears?.finish(); ears = nil
         release()
+        event(why)
         state = .failed(why)
+        guard let tape else { return }
+        // The sound is there, even if nothing could be translated.
+        self.tape = nil; keepsSound = false
+        save()
+        Task { await tape.finish(); self.list(); self.pack() }
     }
 
     private func release() {
@@ -441,7 +467,40 @@ final class LocalKhutbah: ObservableObject {
         saved = all.filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
+    /// Text, everything measured, and the sound if there is one.
+    static func files(_ url: URL) -> [URL] {
+        let bare = url.deletingPathExtension()
+        return [bare.appendingPathExtension("txt"), url] + (sound(url).map { [$0] } ?? [])
+    }
+
+    static func sound(_ url: URL) -> URL? {
+        ["m4a", "wav"].map { url.deletingPathExtension().appendingPathExtension($0) }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    func deleteSound(_ url: URL) {
+        while let sound = Self.sound(url), (try? FileManager.default.removeItem(at: sound)) != nil {}
+        list()
+    }
+
+    /// Makes the finished recordings small, one after the other.
+    private func pack() {
+        guard !packing else { return }
+        let now = tape == nil ? nil : record.name
+        let all = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? []
+        let big = all.filter { $0.pathExtension == "wav" && $0.deletingPathExtension().lastPathComponent != now && !packed.contains($0.lastPathComponent) }
+        guard !big.isEmpty else { return }
+        packing = true
+        packed.formUnion(big.map(\.lastPathComponent))   // once each: one that cannot be made small stays
+        Task {
+            await Task.detached(priority: .utility) { for wav in big { LocalSound.pack(wav) } }.value
+            self.packing = false
+            self.list()
+            self.pack()   // one that ended meanwhile
+        }
+    }
+
     func delete(_ url: URL) {
+        deleteSound(url)
         try? FileManager.default.removeItem(at: url)
         try? FileManager.default.removeItem(at: url.deletingPathExtension().appendingPathExtension("txt"))
         list()
@@ -649,7 +708,7 @@ struct LocalKhutbahView: View {
                 }
                 .disabled(k.state == .loading)
             } footer: {
-                Text("Arabisch nach Deutsch, ganz auf diesem iPhone und ohne Internet. Lass die App offen und den Bildschirm an, sonst wartet die Übersetzung. Gespeichert wird nur Text, kein Ton.")
+                Text("Arabisch nach Deutsch, ganz auf diesem iPhone und ohne Internet. Lass die App offen und den Bildschirm an, sonst wartet die Übersetzung. Text und Ton bleiben auf diesem iPhone, bis du sie teilst oder löschst.")
             }
             if !k.saved.isEmpty {
                 Section("Gespeichert") {
@@ -657,8 +716,9 @@ struct LocalKhutbahView: View {
                         HStack {
                             Text(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "khutbah-", with: ""))
                             Spacer()
-                            ShareLink(items: [url.deletingPathExtension().appendingPathExtension("txt"), url]) { Image(systemName: "square.and.arrow.up") }
+                            ShareLink(items: LocalKhutbah.files(url)) { Image(systemName: "square.and.arrow.up") }
                                 .buttonStyle(.borderless)
+                                .disabled(k.packing)
                         }
                     }
                     .onDelete { rows in for url in rows.map({ k.saved[$0] }) { k.delete(url) } }

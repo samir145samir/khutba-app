@@ -99,4 +99,11 @@ only shows the German word by word. If the second does not work, build the first
    b. stop the sound for 40 seconds in the middle of a khutbah: the last sentence must turn German;
    c. lock the phone for 30 seconds while German is being written, unlock: it has to go on;
    d. scroll back and to the live text, end, open it in the archive, share.
+   e. the sound: the head says "Ton wird gespeichert"; after the end the archive shares three
+      files (txt, json, m4a). Play the m4a: complete, as long as the khutbah.
+   f. start again, speak for a minute, swipe the app away in the middle, open it again: text
+      and sound of that minute are in the archive.
+   The sound is kept by `App/Sources/LocalSound.swift` (own commit after ba67f36), switch under
+   the Aa button on the start screen. The bench does not record. It never leaves the phone
+   unless the owner shares it, and never goes to GitHub.
 5. Delete `Documents/bench.wav`. Which app is used tomorrow is the owner's choice.
