@@ -64,7 +64,9 @@ struct KhutbahLanguageSection: View {
 
 private struct Tick: View {
     var body: some View {
-        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // its column does not grow with the text
+            .accessibilityHidden(true)
     }
 }
 
