@@ -231,7 +231,12 @@
 "When the translation stops" = "Wenn die Übersetzung stehen bleibt";
 "Fridays at %@" = "Freitags um %@ Uhr";
 "Notifications are off for Open Khutbah in the iPhone settings." = "Mitteilungen sind für Open Khutbah in den iPhone-Einstellungen aus.";
-"Both are on as soon as you allow notifications. They come from your phone, not from our server." = "Beides ist an, sobald du Mitteilungen erlaubst. Die Mitteilungen kommen von deinem Handy, nicht von unserem Server.";
+"The first two come from your phone. Important updates are sent by us. If you switch them off, we delete the push address." = "Die ersten beiden kommen von deinem Handy. Wichtige Updates schicken wir dir. Schaltest du sie aus, löschen wir die Push-Adresse.";
+"Important updates" = "Wichtige Updates";
+"Also for important updates?" = "Auch bei wichtigen Updates?";
+"Then we write to you when you need to load something before Friday. For this we store a push address of your iPhone." = "Dann schreiben wir dir, wenn du vor Freitag etwas laden musst. Dafür speichern wir eine Push-Adresse deines iPhones.";
+"Yes, write to me" = "Ja, schreibt mir";
+"No thanks" = "Nein danke";
 "Your translation has stopped" = "Deine Übersetzung steht";
 "Open the app and it goes on." = "Öffne Open Khutbah, dann geht es weiter.";
 "Jumu'a mubarak" = "Jumu'a mubarak";

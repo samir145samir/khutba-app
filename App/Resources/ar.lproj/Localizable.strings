@@ -231,7 +231,12 @@
 "When the translation stops" = "عند توقف الترجمة";
 "Fridays at %@" = "أيام الجمعة الساعة %@";
 "Notifications are off for Open Khutbah in the iPhone settings." = "الإشعارات متوقفة لتطبيق Open Khutbah في إعدادات iPhone.";
-"Both are on as soon as you allow notifications. They come from your phone, not from our server." = "يعمل الإشعاران فور سماحك بالإشعارات. وهي تأتي من هاتفك، لا من خادمنا.";
+"The first two come from your phone. Important updates are sent by us. If you switch them off, we delete the push address." = "الأول والثاني يأتيان من هاتفك. أما التحديثات المهمة فنرسلها نحن. وإذا أوقفتها حذفنا عنوان الإشعارات.";
+"Important updates" = "التحديثات المهمة";
+"Also for important updates?" = "وعند التحديثات المهمة أيضًا؟";
+"Then we write to you when you need to load something before Friday. For this we store a push address of your iPhone." = "نراسلك عندما تحتاج إلى تنزيل شيء قبل الجمعة. ولهذا نحفظ عنوان الإشعارات الخاص بجهاز iPhone لديك.";
+"Yes, write to me" = "نعم، راسلوني";
+"No thanks" = "لا، شكرًا";
 "Your translation has stopped" = "توقفت ترجمتك";
 "Open the app and it goes on." = "افتح Open Khutbah لتستمر.";
 "Jumu'a mubarak" = "جمعة مباركة";

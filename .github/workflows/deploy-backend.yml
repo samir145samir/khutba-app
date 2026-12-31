@@ -119,6 +119,9 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          APNS_KEY: ${{ secrets.APNS_KEY }}
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           npx wrangler deploy --var "VERSION:${GITHUB_SHA}" | tee deploy.log
           echo "live=true" >> "$GITHUB_OUTPUT"
@@ -132,6 +135,8 @@ jobs:
           if [ -n "$NTFY_TOPIC" ]; then printf '%s' "$NTFY_TOPIC" | npx wrangler secret put NTFY_TOPIC; fi
           if [ -n "$NTFY_TOKEN" ]; then printf '%s' "$NTFY_TOKEN" | npx wrangler secret put NTFY_TOKEN; fi
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN; fi
+          # Notifications to the phones (optional: without them the dashboard says so).
+          for n in APNS_KEY APNS_KEY_ID APPLE_TEAM_ID; do if [ -n "$APNS_KEY" ] && [ -n "${!n}" ]; then printf '%s' "${!n}" | npx wrangler secret put "$n"; fi; done
           echo "Deployed: https://openkhutbah.com (and the workers.dev address)" >> "$GITHUB_STEP_SUMMARY"
           # Only a success when the live server answers with this very version.
           for i in $(seq 1 24); do

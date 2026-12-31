@@ -13,6 +13,8 @@ routes = [
 #   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password),
 #   CARE_KEY (numbers and reports, only to read: /v1/care),
 #   NTFY_TOPIC (push messages to the owner, see src/notify.ts),
+#   APNS_KEY (text of the .p8 file), APNS_KEY_ID, APPLE_TEAM_ID (notifications
+#   to the phones, see src/push.ts),
 #   OPERATOR (imprint: "name|street|town")
 
 # Provider: OpenAI for now (Groq paid upgrades are paused). To switch back to
@@ -123,6 +125,14 @@ class_name = "Stats"
 tag = "v3"
 new_sqlite_classes = ["Stats"]
 
+# Notifications the owner sends from the dashboard (see src/push.ts).
+[[durable_objects.bindings]]
+name = "PUSH"
+class_name = "Push"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["Push"]
 
 # Local test server for CI: same as production, but without Workers AI
 # (that needs a Cloudflare login) - speech then goes to the STT_* provider.
@@ -151,7 +161,11 @@ class_name = "Directory"
 name = "STATS"
 class_name = "Stats"
 
+[[env.ci.durable_objects.bindings]]
+name = "PUSH"
+class_name = "Push"
+
 [[env.ci.migrations]]
 tag = "v1"
-new_sqlite_classes = ["Session", "Directory", "Stats"]
+new_sqlite_classes = ["Session", "Directory", "Stats", "Push"]
 

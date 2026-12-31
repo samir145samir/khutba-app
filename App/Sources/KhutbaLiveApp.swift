@@ -32,6 +32,7 @@ struct KhutbaLiveApp: App {
                     OnboardingView { onboarded = true }
                 }
                 .task { await Updates.shared.check() }
+                .onOpenURL { Push.shared.open($0) }
                 .task(id: onboarded) {
                     if screenshotDemo { session.loadDemoInstantly(); return }
                     #if DEBUG
@@ -55,7 +56,7 @@ struct KhutbaLiveApp: App {
                         Notices.shared.withdrawShown()
                         // Open again after iOS had closed it: the start screen says so.
                         if !session.wantsToHost { Notices.shared.withdraw(.stopped) }
-                        Task { await Notices.shared.refresh() }
+                        Task { await Notices.shared.refresh(); Push.shared.refresh() }
                         Task { await Updates.shared.check() }
                     }
                     if phase == .active && onboarded && !screenshotDemo {
@@ -96,6 +97,7 @@ struct RootTabs: View {
                             case .language: EmptyView()   // fills the screen, see below
                             case .download: DownloadCard(speech: SpeechModel.current?.package ?? .arabic, load: { answer(true) }, notNow: { answer(false) })
                             case .notices: NoticesCard(next: askForNotices)
+                            case .updates: UpdatesCard { yes in answered { Push.shared.answer(yes) } }
                             }
                         }
                         .transition(.move(edge: .bottom))
