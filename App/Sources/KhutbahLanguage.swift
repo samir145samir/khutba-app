@@ -55,7 +55,7 @@ struct KhutbahLanguageSection: View {
             Text("Khutbah language")
         } footer: {
             Text(isOther ? "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare."
-                 : "For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone. You need no download to read along.")
+                 : "For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone.")
                 .foregroundStyle(Theme.secondary)
         }
         .listRowSeparatorTint(Theme.hairline)
@@ -183,7 +183,6 @@ struct LanguageQuestion: View {
                         enabled: chosen != nil) {
                 PrayerRug(fades: true)
             } details: {
-                Text("You need no download to read along.").foregroundStyle(Theme.secondary)
                 VStack(spacing: 10) {
                     ForEach(SpeechPackage.all) { option($0) }
                     Menu {

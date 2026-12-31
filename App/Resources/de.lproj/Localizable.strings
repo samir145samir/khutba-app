@@ -267,7 +267,6 @@
 
 /* A download for each language; notices as cards */
 "In which language is your khutbah?" = "In welcher Sprache ist deine Khutba?";
-"You need no download to read along." = "Zum Mitlesen brauchst du nichts zu laden.";
 "Arabic" = "Arabisch";
 "Turkish" = "Türkisch";
 "Another language" = "Andere Sprache";
@@ -289,7 +288,7 @@
 "Not loaded, %lld MB" = "Nicht geladen, %lld MB";
 "Needs an iPhone 13 or later" = "Geht erst ab iPhone 13";
 "Too slow on this iPhone" = "Zu langsam auf diesem iPhone";
-"For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone. You need no download to read along." = "Für Arabisch und Türkisch braucht dein Handy je einen eigenen Download. Der Ton bleibt dann auf dem Handy. Zum Mitlesen brauchst du nichts zu laden.";
+"For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone." = "Für Arabisch und Türkisch braucht dein Handy je einen eigenen Download. Der Ton bleibt dann auf dem Handy.";
 "%lld of %lld MB" = "%lld von %lld MB";
 "%lld MB" = "%lld MB";
 "Waiting for Wi-Fi (%lld MB)" = "Warte auf WLAN (%lld MB)";
