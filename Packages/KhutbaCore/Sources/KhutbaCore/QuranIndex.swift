@@ -27,6 +27,8 @@ public final class QuranIndex: @unchecked Sendable {
     private let begins: [Int]
     private let pairs: [Pair: [Int]]
     private let often: [String: Int]
+    /// "In the name of Allah": 1:1, and in the middle of 27:30.
+    private let basmala: [Int]
 
     private struct Pair: Hashable { let a: String; let b: String }
 
@@ -75,6 +77,7 @@ public final class QuranIndex: @unchecked Sendable {
         }
         self.raw = raw; self.bare = bare; verseOf = of; self.begins = begins
         self.pairs = pairs; self.often = often
+        basmala = bare.count < 4 ? [] : (pairs[Pair(a: bare[0], b: bare[1])] ?? []).filter { $0 + 4 <= bare.count && bare[$0..<$0 + 4] == bare[0..<4] }
     }
 
     /// The source writes the open tanween with signs that only its own font
@@ -267,6 +270,13 @@ public final class QuranIndex: @unchecked Sendable {
             guard let best = got.first else { i += 1; continue }
             let from = i, like = got.filter { $0.p == best.p || ($0.score >= best.score - Self.same && $0.b >= best.b - 1) }
             i = max(i + 1, best.b - (best.b - best.a > 2 ? 0 : 1))
+            // Said before every recitation: what follows is searched on its own, or
+            // its first words would count as 1:2 or 27:31.
+            if let name = basmala.first(where: { best.p >= $0 && best.p < $0 + 4 && best.q > $0 + 4 }),
+               !(best.p - lastQ >= -1 && best.p - lastQ <= 4 && from - lastEnd <= 4) {
+                i = max(from + 1, best.b - (best.q - name - 4))
+                continue
+            }
             let lead = (pre.suffix(12) + said[..<from]).suffix(12).joined(separator: " ")
             let cue = Self.has(Self.cue, lead) || (Self.has(Self.title, lead) && Self.has(Self.say, lead))
             let hadith = !cue && Self.has(Self.prophet, lead)

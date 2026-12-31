@@ -60,6 +60,9 @@
       }
     });
     this.begins.push(this.raw.length);
+    // "In the name of Allah": 1:1, and in the middle of 27:30.
+    var name = this.bare.slice(0, 4).join(" ");
+    this.basmala = (this.pairs.get(this.bare[0] + " " + this.bare[1]) || []).filter(function (p) { return self.bare.slice(p, p + 4).join(" ") === name; });
   }
 
   /** One letter wrong, missing or too many, in words of four letters or more. */
@@ -126,6 +129,10 @@
       if (!got.length) { i++; continue; }
       var best = got[0], from = i, like = got.filter(function (g) { return g === best || (g.score >= best.score - SAME && g.b >= best.b - 1); });
       i = Math.max(i + 1, best.b - (best.b - best.a > 2 ? 0 : 1));
+      // Said before every recitation: what follows is searched on its own, or
+      // its first words would count as 1:2 or 27:31.
+      var name = this.basmala.filter(function (p) { return best.p >= p && best.p < p + 4 && best.q > p + 4; })[0];
+      if (name !== undefined && !(best.p - lastQ >= -1 && best.p - lastQ <= 4 && from - lastEnd <= 4)) { i = Math.max(from + 1, best.b - (best.q - name - 4)); continue; }
       var lead = pre.slice(-12).concat(raw.slice(0, from)).slice(-12).join(" ");
       var cue = CUE.test(lead) || (TITLE.test(lead) && SAY.test(lead)), hadith = !cue && PROPHET.test(lead);
       function whole(g) { return g.p <= self.begins[self.of[g.p]] && g.q >= self.begins[self.of[g.p] + 1]; }

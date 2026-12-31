@@ -52,6 +52,12 @@ test("quran: hadiths and dhikr that share words with a verse stay what they are"
     assert.deepEqual(show([[t, true]]), ["ai-verse"], t);
   }
 });
+test("quran: \"In the name of Allah\" before a verse does not add 27:30 or 1:1", () => {
+  const start = "أعوذ بالله من الشيطان الرجيم بسم الله الرحمن الرحيم ";
+  for (const v of index.verses) if (v.number) assert.ok(!ids(start + v.arabic).some((x: string) => x === "1:1" || (x === "27:30" && `${v.surah}:${v.ayah}` !== x)), `${v.surah}:${v.ayah}`);
+  assert.deepEqual(ids(start + "ولا تقف ما ليس لك به علم إن السمع والبصر والفؤاد كل أولئك كان عنه مسؤولا"), ["17:36"]);
+  assert.deepEqual(ids("إنه من سليمان وإنه بسم الله الرحمن الرحيم"), ["27:30"]);
+});
 test("quran: a part of a long verse is still found", () => {
   assert.deepEqual(ids("ولقد وصينا الذين أوتوا الكتاب من قبلكم وإياكم أن اتقوا الله"), ["4:131"]);
   assert.deepEqual(ids("إن أكرمكم عند الله أتقاكم إن الله عليم خبير"), ["49:13"]);
