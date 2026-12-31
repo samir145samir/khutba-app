@@ -1,0 +1,83 @@
+diff --git a/include/tinyasr.h b/include/tinyasr.h
+index 2e97db7..c6b4638 100644
+--- a/include/tinyasr.h
++++ b/include/tinyasr.h
+@@ -166,6 +166,8 @@ const char *tinyasr_file_lang(const tinyasr_file *f);
+ const char *tinyasr_file_next(tinyasr_file *f);
+ float tinyasr_file_progress(const tinyasr_file *f); /* 0..1 of audio pushed so far; -1 for NULL */
+ float tinyasr_file_position(const tinyasr_file *f); /* decoded position in seconds; -1 for NULL */
++/* mean log-probability of the tokens of all pieces given out so far (0: certain); tokens (may be NULL): how many */
++float tinyasr_file_sure(const tinyasr_file *f, uint32_t *tokens);
+ void tinyasr_file_free(tinyasr_file *f);
+ 
+ #ifdef __cplusplus
+diff --git a/src/ffi.rs b/src/ffi.rs
+index 4d4f8cc..1988339 100644
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -594,6 +594,17 @@ pub unsafe extern "C" fn tinyasr_file_position(f: *const CFile) -> f32 {
+     unsafe { f.as_ref() }.map_or(-1.0, |f| f.f.position())
+ }
+ 
++/// Mean log-probability of the tokens of all pieces given out so far (0: certain); their number goes to `tokens`.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_sure(f: *const CFile, tokens: *mut u32) -> f32 {
++    // SAFETY: f is null or came from tinyasr_file_new; tokens is null or writable.
++    let (sure, n) = unsafe { f.as_ref() }.map_or((0.0, 0), |f| f.f.sure());
++    if let Some(t) = unsafe { tokens.as_mut() } {
++        *t = n as u32;
++    }
++    sure
++}
++
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_file_free(f: *mut CFile) {
+     if !f.is_null() {
+diff --git a/src/file.rs b/src/file.rs
+index d761668..399a6c8 100644
+--- a/src/file.rs
++++ b/src/file.rs
+@@ -46,6 +46,7 @@ pub struct Transcription<'m> {
+     pending: alloc::collections::VecDeque<Vec<Word>>, // multi-piece lookahead (~4 pieces) when tinypar is bound
+     ctx_graph: Option<crate::context::ContextGraph>, // context biasing
+     eof: bool,
++    sure: (f64, usize), // log-probabilities of the tokens given out: their sum and number
+ }
+ 
+ impl<'m> Transcription<'m> {
+@@ -61,7 +62,7 @@ impl<'m> Transcription<'m> {
+             vad: VadState::new(), vad_in: false, vad_done: 0,
+             lang, beam: beam.max(1), open0: 0, ctx: 0, eou_tried_to: 0, ended: true, last_end: 0.0,
+             para: crate::tinypar::ParaState::new(), pending: alloc::collections::VecDeque::new(),
+-            ctx_graph: None, eof: false,
++            ctx_graph: None, eof: false, sure: (0.0, 0),
+         })
+     }
+ 
+@@ -195,6 +196,11 @@ impl<'m> Transcription<'m> {
+         padded as f32 / SR as f32
+     }
+ 
++    /// How sure the words given out so far are: the mean log-probability of their tokens (0: certain), and how many.
++    pub fn sure(&self) -> (f32, usize) {
++        (if self.sure.1 > 0 { (self.sure.0 / self.sure.1 as f64) as f32 } else { 0.0 }, self.sure.1)
++    }
++
+     /// Where the next piece starts (s): progress.
+     pub fn position(&self) -> f32 {
+         (self.open0 as i64 * FR) as f32 / SR as f32
+@@ -378,6 +384,14 @@ impl Transcription<'_> {
+             };
+             let next = next.max(self.open0 + 1);
+             ws.truncate(keep);
++            if let Some(last) = ws.last() {
++                let at = |t: &Token| t.frame as f64 * FR as f64 / SR as f64;
++                let end = last.te + 0.001;
++                for t in tk.iter().filter(|t| t.id != crate::text::EOU_TOKEN && at(t) >= o0 && at(t) <= end) {
++                    self.sure.0 += t.logp as f64;
++                    self.sure.1 += 1;
++                }
++            }
+             if ws.is_empty() {
+                 self.open0 = next;
+                 self.ctx = ctx;
