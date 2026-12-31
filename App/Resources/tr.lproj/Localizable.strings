@@ -174,7 +174,6 @@
 "Counts phones, languages, cities and the mosques where a khutbah starts. No name, nothing of what you read. If off, we count neither your phone nor your mosque when you start a khutbah." = "Telefonları, dilleri, şehirleri ve hutbenin başladığı camileri sayar. Ad yok, okuduklarından hiçbir şey yok. Kapalıyken ne telefonun ne de hutbe başlattığın cami sayılır.";
 "No server is set up yet. Play the sample khutbah in Settings to try the app." = "Henüz sunucu ayarlanmadı. Uygulamayı denemek için Ayarlar’da örnek hutbeyi oynat.";
 "Khutbahs are translated on Fridays" = "Hutbeler cuma günleri çevrilir";
-"Reading along works without it." = "Takip etmek için gerekmez.";
 "The download is running." = "İndirme sürüyor.";
 "You can close the app. Open it once more before the khutbah." = "Uygulamayı kapatabilirsin. Hutbeden önce bir kez daha aç.";
 "Your phone is ready." = "Telefonun hazır.";

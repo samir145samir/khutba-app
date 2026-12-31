@@ -172,8 +172,6 @@ struct DownloadView: View {
                 }
                 if let line = speech.stateLine {
                     line.monospacedDigit().foregroundStyle(Theme.secondary)
-                } else if speech.state == .off {
-                    Text("Reading along works without it.").foregroundStyle(Theme.secondary)
                 }
                 if [.off, .tooOld].contains(speech.state) {
                     Text("Is the khutbah in another language? Choose it in Settings.").foregroundStyle(Theme.secondary)
