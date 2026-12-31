@@ -49,10 +49,10 @@ final class FirstStartTests: XCTestCase {
         XCTAssertFalse(app.staticTexts[noticesTitle].exists, "two questions at once")
         sleep(1)
         picture("4a-language")
-        // Nothing is chosen for the person; the button then names what it loads.
-        XCTAssertFalse(app.buttons["Laden"].firstMatch.isEnabled, "something can be loaded before a language is chosen")
+        // Nothing is chosen for the person; the button names what it loads.
+        XCTAssertFalse(app.buttons["Laden (506 MB)"].firstMatch.isEnabled, "something can be loaded before a language is chosen")
         press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Türkisch'")).firstMatch)
-        XCTAssertTrue(app.buttons["Türkisch laden (506 MB)"].firstMatch.waitForExistence(timeout: 5), "the button does not say what it loads")
+        XCTAssertTrue(app.buttons["Laden (506 MB)"].firstMatch.isEnabled, "a language is chosen and nothing can be loaded")
         sleep(1)
         picture("4a-language-turkish")
         press(app.buttons["Nicht jetzt"].firstMatch)
@@ -70,7 +70,7 @@ final class FirstStartTests: XCTestCase {
         // The first khutbah: consent, Apple's question, Do Not Disturb.
         press(translate)
         // Arabic needs the speech recognition on the phone: without it the size comes first.
-        XCTAssertTrue(app.staticTexts["Arabisch einmal laden"].firstMatch.waitForExistence(timeout: 10), "the question about the download did not come")
+        XCTAssertTrue(app.staticTexts["Arabisch und Türkisch einmal laden"].firstMatch.waitForExistence(timeout: 10), "the question about the download did not come")
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked for the microphone before anything was explained")
         sleep(1)
         picture("4d-download")

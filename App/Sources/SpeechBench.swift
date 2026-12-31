@@ -32,7 +32,7 @@ enum SpeechBench {
         let second = UserDefaults.standard.string(forKey: "speechBenchBeside").flatMap { SpeechPackage.of($0) }
         for model in [model, second.flatMap { SpeechModel.of($0.language) }].compactMap({ $0 }) {
             let begun = Date()
-            model.turn(true)
+            SpeechDownload.shared.turn(true)
             var last = ""
             while Date().timeIntervalSince(begun) < 900 {
                 let state = "\(model.state)"
