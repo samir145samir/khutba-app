@@ -1338,7 +1338,7 @@ struct TimedChunk: Sendable {
     /// The phone writes, but did not understand this one: its sound goes, if it gets through.
     var unsure = false
 
-    struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false; var stop = false; var verses: [String] = [] }
+    struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false; var stop = false; var verses: [String] = []; var noVerses: String? }
     var seconds: Double { Double(samples.count) / 16_000 }
 }
 

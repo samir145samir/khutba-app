@@ -46,6 +46,8 @@ test("verses come by their numbers only", () => {
   assert.deepEqual(body({ text: "", sec: 12, poor: false, verses: ["16:90"] }), { text: "", sec: 12, poor: false, verses: ["16:90"] });
   assert.equal(body({ text: "a", sec: 12, poor: false, verses: [] })?.verses, undefined);
   for (const v of ["16:90", [5], ["16:90 x"], ["1:1", null], Array(31).fill("1:1")]) assert.equal(body({ text: "", sec: 5, verses: v }), null);
+  assert.equal(body({ text: "a", sec: 5, noVerses: "slow" })?.noVerses, "slow");
+  assert.equal(body({ text: "a", sec: 5, noVerses: "<b>" })?.noVerses, undefined);
   assert.deepEqual(ranges(["94:1", "94:2", "94:2", "94:3", "16:90", "94:5"]), ["94:1-3", "16:90", "94:5"]);
 });
 

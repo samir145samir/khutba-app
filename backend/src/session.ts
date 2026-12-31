@@ -694,6 +694,7 @@ export class Session extends DurableObject<Env> {
       if (unclear) await this.count("error", { what: "unclear_sound" });
     }
     if ("text" in piece) {
+      if (piece.noVerses) await this.count("error", { what: "no_verses", why: piece.noVerses });
       if (poor) trace.poor = true;
       if (unclear) trace.unclear = true;
       const st = await this.state();

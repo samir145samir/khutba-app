@@ -192,6 +192,8 @@ final class PhoneWriter {
     var onWritten: ((String) -> Void)?
     /// Hears again, in Arabic, where the Turkish recogniser found no words.
     var secondEar: SecondEar?
+    /// The server was told once why no verses are looked for (only the reason).
+    private var toldWhy = false
     /// Pieces that are done with; tells which piece early words belong to.
     private var finished = 0
     private var hearsEarly = false
@@ -388,16 +390,20 @@ final class PhoneWriter {
         // if it may. In unclear sound that would be piece after piece.
         if trust == .poor, maySendSound, !watch.unclear { done.unsure = true; return [done] }
         done.said = trust == .good ? .init(text: heard.text, poor: false, unclear: watch.unclear) : .init(text: "", poor: true, unclear: watch.unclear)
+        if !toldWhy, speech == .turkish, let why = secondEar == nil ? "notLoaded" : secondEar?.why {
+            toldWhy = true
+            done.said?.noVerses = why
+        }
         guard trust == .good, let ear = secondEar else { secondEar?.missed(); return [done] }
         // Turkish comes first: when it has to wait already, nothing is heard again.
         let parts = await ear.parts(of: chunk.samples, heard, behind: waiting.count > 1 || (endedAt != nil && !waiting.isEmpty))
         guard parts.contains(where: { !$0.verses.isEmpty }) else { return [done] }
         done.writeMs = Int((now - begun) * 1000)
         var from = 0
-        return parts.map { part in
+        return parts.enumerated().map { i, part in
             let to = part.to >= chunk.seconds ? chunk.samples.count : min(max(Int(part.to * 16_000), from), chunk.samples.count)
             var piece = TimedChunk(samples: Array(chunk.samples[from..<to]), at: chunk.at.addingTimeInterval(-Double(chunk.samples.count - to) / 16_000))
-            piece.said = .init(text: part.text, poor: false, unclear: watch.unclear, verses: part.verses)
+            piece.said = .init(text: part.text, poor: false, unclear: watch.unclear, verses: part.verses, noVerses: i == 0 ? done.said?.noVerses : nil)
             piece.writeMs = done.writeMs; piece.sure = done.sure
             from = to
             return piece

@@ -84,6 +84,7 @@ final class SpeechModel: ObservableObject {
             frozen = true
             state = package.files.allSatisfy { Self.size(whole($0)) > 0 } ? .ready : .off
             wanted = state == .ready
+            hasFiles = wanted
             return
         }
         #endif

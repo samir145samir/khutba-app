@@ -16,6 +16,8 @@ final class SecondEar {
 
     private let note: (String, [String: Any]) -> Void
     private var stopped = false
+    /// Why it stopped, one word.
+    private(set) var why: String?
     private var ready = false
     private var slow = 0
     private var clock: Task<Void, Never>?
@@ -81,6 +83,7 @@ final class SecondEar {
     func stop(_ why: String) {
         guard !stopped else { return }
         stopped = true
+        self.why = why
         clock?.cancel()
         note("arabic", state(["off": why]))
         LocalSpeech.shared.unload(.arabic)
