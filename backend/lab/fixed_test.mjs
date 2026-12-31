@@ -50,7 +50,7 @@ async function judge(s) {
     const user = { STATEMENTS: s.statements.map((t, i) => ({ n: i + 1, t })), ORIGINAL: s.ref, LIVE: s.live.map((x, i) => ({ n: i + 1, de: x.de })) };
     const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", signal: AbortSignal.timeout(240_000), headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json" },
       body: JSON.stringify({ model: JUDGE, reasoning_effort: "low", response_format: { type: "json_object" }, messages: [{ role: "system", content: RULES }, { role: "user", content: JSON.stringify(user) }] }) });
-    if (!r.ok) { console.log("judge", r.status); return; }
+    if (!r.ok) { const e = await r.json().catch(() => ({})); console.log("judge", r.status, e.error?.code, e.error?.type, r.headers.get("retry-after")); await wait(r.status === 429 && e.error?.code !== "insufficient_quota" ? 20000 : 0); return; }
     const o = await r.json(), usd = (o.usage.prompt_tokens * 2 + o.usage.completion_tokens * 10) / 1e6; spent += usd; cost.judge += usd;
     const v = JSON.parse(o.choices[0].message.content);
     if (new Set(v.s.map((x) => x.n)).size !== s.statements.length) { console.log("judge incomplete"); return; }
