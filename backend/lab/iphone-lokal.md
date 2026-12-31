@@ -106,4 +106,10 @@ only shows the German word by word. If the second does not work, build the first
    The sound is kept by `App/Sources/LocalSound.swift` (own commit after ba67f36), switch under
    the Aa button on the start screen. The bench does not record. It never leaves the phone
    unless the owner shares it, and never goes to GitHub.
+   g. the archive (after the rehearsal of 31 Dec): the head of a saved khutbah says how many
+      texts there are, "Ende" stands below the last one. Open the khutbah of 23:34: 10 texts.
+      Play the sound with the bar below and by a tap on a time; the ring switch on silent;
+      start a new khutbah right after playing: it still hears. A new recording is louder
+      than the one of 23:34 (made louder when it becomes an m4a, noted in the json).
+   h. while German is written, the last line is above "Khutba beenden" for a normal text.
 5. Delete `Documents/bench.wav`. Which app is used tomorrow is the owner's choice.

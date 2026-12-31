@@ -326,7 +326,7 @@ struct LocalLiveView: View {
             return
         }
         let before = LocalCards.items(lines[new - 1]).reduce(CGFloat(0)) { $0 + (heights.of[$1.id.uuidString] ?? heights.screen) }
-        let share = min(before / heights.screen, 0.62)
+        let share = min(before / heights.screen, 0.35)   // higher than in LiveView: the text below still grows
         withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(Self.begin(new), anchor: UnitPoint(x: 0, y: share)) }
     }
 
@@ -497,49 +497,93 @@ struct LocalSavedView: View {
     let url: URL
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
-    @State private var items: [TranscriptItem] = []
-    @State private var partly: Set<UUID> = []
+    @State private var record: LocalRecord?
+    @State private var unreadable = false
     @State private var askSound = false
     @ObservedObject private var k = LocalKhutbah.shared   // the sound becomes small or goes
 
+    private var sound: URL? { k.packing ? nil : LocalKhutbah.sound(url) }
+
     var body: some View {
-        List {
-            ForEach(items) { item in
-                ItemCard(item: item, showArabic: showArabic, scale: textScale, note: partly.contains(item.id) ? LocalCards.note : nil)
-                    .environment(\.readingLanguage, "de")
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+        let sound = self.sound
+        return List {
+            Group {
+                if let record {
+                    Text(verbatim: Self.summary(record)).font(.footnote).foregroundStyle(Theme.secondary)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                    ForEach(record.lines) { line in section(line, sound) }
+                    ForEach(LocalCards.rest(record)) { card($0, []) }
+                    Text(verbatim: "Ende").font(.footnote).foregroundStyle(Theme.tertiary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 20)
+                } else if unreadable {
+                    Text(verbatim: "Diese Khutba lässt sich nicht lesen. Du kannst die Dateien trotzdem teilen.")
+                        .foregroundStyle(Theme.text).padding(24)
+                }
             }
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Theme.background.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if sound != nil { LocalPlayerBar() }
+            else if k.packing { Text(verbatim: "Der Ton wird vorbereitet").font(.footnote).foregroundStyle(Theme.secondary).padding(12).frame(maxWidth: .infinity).background(Theme.card) }
+        }
         .navigationTitle(Text(verbatim: LocalArchive.title(url)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !k.packing, LocalKhutbah.sound(url) != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { askSound = true } label: { Image(systemName: "waveform.slash") }
-                        .accessibilityLabel(Text(verbatim: "Nur den Ton löschen"))
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 if k.packing { ProgressView() } else {
                     ShareLink(items: LocalKhutbah.files(url)) { Image(systemName: "square.and.arrow.up") }
                 }
             }
+            if sound != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) { askSound = true } label: { Label { Text(verbatim: "Nur den Ton löschen") } icon: { Image(systemName: "trash") } }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                        .accessibilityLabel(Text(verbatim: "Mehr"))
+                }
+            }
         }
         .confirmationDialog(Text(verbatim: "Nur den Ton löschen? Der Text bleibt."), isPresented: $askSound, titleVisibility: .visible) {
-            Button(role: .destructive) { k.deleteSound(url) } label: { Text(verbatim: "Ton löschen") }
+            Button(role: .destructive) { LocalPlayer.shared.close(); k.deleteSound(url) } label: { Text(verbatim: "Ton löschen") }
         }
+        .task(id: sound) { LocalPlayer.shared.open(sound) }
+        .onDisappear { LocalPlayer.shared.pause() }
         .task {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
-            guard let data = try? Data(contentsOf: url), let record = try? decoder.decode(LocalRecord.self, from: data) else { return }
-            partly = record.lines.reduce(into: []) { $0.formUnion(LocalCards.partly($1)) }
-            items = record.lines.flatMap(LocalCards.items) + LocalCards.rest(record)
+            record = LocalKhutbah.read(url)
+            unreadable = record == nil
         }
+    }
+
+    /// One text with its time. A tap on the time plays the sound from there.
+    @ViewBuilder private func section(_ line: LocalRecord.Line, _ sound: URL?) -> some View {
+        Button { LocalPlayer.shared.play(from: line.from) } label: {
+            HStack(spacing: 6) {
+                if sound != nil { Image(systemName: "play.fill").font(.caption2) }
+                Text(verbatim: LocalPlayerBar.time(line.from)).font(.caption.monospacedDigit().weight(.semibold))
+            }
+            .foregroundStyle(sound == nil ? Theme.tertiary : Theme.accent)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 44, alignment: .bottomLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(sound == nil)
+        let partly = LocalCards.partly(line)
+        ForEach(LocalCards.items(line)) { card($0, partly) }
+    }
+
+    private func card(_ item: TranscriptItem, _ partly: Set<UUID>) -> some View {
+        ItemCard(item: item, showArabic: showArabic, scale: textScale, note: partly.contains(item.id) ? LocalCards.note : nil)
+            .environment(\.readingLanguage, "de")
+    }
+
+    private static func summary(_ r: LocalRecord) -> String {
+        let end = r.pieces.last?.to ?? 0
+        return "\(r.lines.count) Abschnitte, " + LocalPlayerBar.time(end) + " Minuten"
     }
 }

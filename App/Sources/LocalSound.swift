@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 
 // Private test build, never for main: keeps what the microphone heard, on this iPhone
 // only, so that the same khutbah can be translated again and compared.
@@ -93,27 +94,44 @@ final class LocalSound: @unchecked Sendable {
 
     /// The same as .m4a, a fifth of the size, to be shared. The WAV goes only once
     /// the small file was read back and has its full length.
-    static func pack(_ wav: URL) {
+    /// Returns by how much it was made louder (dB): the microphone is set to a level
+    /// that suits the recogniser, and a khutbah can hardly be heard at it. nil: not made small.
+    static func pack(_ wav: URL) -> Double? {
         let small = FileManager.default.temporaryDirectory.appendingPathComponent(wav.deletingPathExtension().lastPathComponent + ".m4a")
         try? FileManager.default.removeItem(at: small)
-        guard let length = try? convert(wav, small), length > 0,
+        let gain = (try? louder(wav)) ?? 1
+        guard let length = try? convert(wav, small, gain), length > 0,
               let check = try? AVAudioFile(forReading: small), Double(check.length) / check.processingFormat.sampleRate >= Double(length) / Double(rate) - 1 else {
             try? FileManager.default.removeItem(at: small)
-            return   // the WAV stays and is shared as it is
+            return nil   // the WAV stays and is shared as it is
         }
         var to = wav.deletingPathExtension().appendingPathExtension("m4a")
         // Deleted meanwhile: then the small one goes too.
-        guard FileManager.default.fileExists(atPath: wav.path) else { try? FileManager.default.removeItem(at: small); return }
+        guard FileManager.default.fileExists(atPath: wav.path) else { try? FileManager.default.removeItem(at: small); return nil }
         try? FileManager.default.removeItem(at: to)
-        guard (try? FileManager.default.moveItem(at: small, to: to)) != nil else { return }
+        guard (try? FileManager.default.moveItem(at: small, to: to)) != nil else { return nil }
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? to.setResourceValues(values)
         try? FileManager.default.removeItem(at: wav)
+        return 20 * log10(Double(gain))
+    }
+
+    /// The loudest moment comes just below the limit, but never more than 30 dB louder.
+    private static func louder(_ wav: URL) throws -> Float {
+        let from = try AVAudioFile(forReading: wav)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: from.processingFormat, frameCapacity: 16_000) else { return 1 }
+        var peak: Float = 0
+        while from.framePosition < from.length {
+            try from.read(into: buffer)
+            guard buffer.frameLength > 0, let data = buffer.floatChannelData else { break }
+            for i in 0..<Int(buffer.frameLength) { peak = max(peak, abs(data[0][i])) }
+        }
+        return peak > 0 ? min(max(0.7 / peak, 1), 31) : 1
     }
 
     /// The written file is complete once this has returned.
-    private static func convert(_ wav: URL, _ small: URL) throws -> AVAudioFramePosition {
+    private static func convert(_ wav: URL, _ small: URL, _ gain: Float) throws -> AVAudioFramePosition {
         let from = try AVAudioFile(forReading: wav)
         let to = try AVAudioFile(forWriting: small, settings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 48_000,
@@ -121,9 +139,104 @@ final class LocalSound: @unchecked Sendable {
         guard let buffer = AVAudioPCMBuffer(pcmFormat: from.processingFormat, frameCapacity: 16_000) else { return 0 }
         while from.framePosition < from.length {
             try from.read(into: buffer)
-            if buffer.frameLength == 0 { break }
+            guard buffer.frameLength > 0, let data = buffer.floatChannelData else { break }
+            for i in 0..<Int(buffer.frameLength) { data[0][i] *= gain }
             try to.write(from: buffer)
         }
         return from.length
     }
+}
+
+/// Plays the sound of a saved khutbah in the archive, also with the ring switch on silent.
+@MainActor
+final class LocalPlayer: ObservableObject {
+    static let shared = LocalPlayer()
+    @Published private(set) var playing = false
+    @Published private(set) var length = 0.0
+    @Published private(set) var failed = false
+    @Published private(set) var at = 0.0
+
+    private var player: AVAudioPlayer?
+    private var clock: Task<Void, Never>?
+
+    func open(_ url: URL?) {
+        close()
+        guard let url else { return }
+        player = try? AVAudioPlayer(contentsOf: url)
+        length = player?.duration ?? 0
+        failed = player == nil || length == 0
+    }
+
+    func play(from second: Double? = nil) {
+        guard let player else { return }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch { failed = true; return }
+        if let second { player.currentTime = min(max(second, 0), length) }
+        guard player.play() else { failed = true; return }
+        failed = false; playing = true; at = player.currentTime
+        clock?.cancel()
+        clock = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled, let player = self.player else { return }
+                self.at = player.currentTime
+                if !player.isPlaying { self.playing = false; return }   // the end, or a call
+            }
+        }
+    }
+
+    func pause() {
+        clock?.cancel(); clock = nil
+        player?.pause()
+        playing = false
+    }
+
+    func seek(_ second: Double) {
+        at = second
+        player?.currentTime = second
+    }
+
+    /// Always before the microphone starts.
+    func close() {
+        let was = player != nil && playing
+        clock?.cancel(); clock = nil
+        player?.stop(); player = nil
+        playing = false; at = 0; length = 0; failed = false
+        if was { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    }
+}
+
+/// Play, pause, and where it is. At the bottom of a saved khutbah.
+struct LocalPlayerBar: View {
+    @ObservedObject private var player = LocalPlayer.shared
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if player.failed {
+                Text(verbatim: "Der Ton lässt sich nicht abspielen.").font(.subheadline).foregroundStyle(Theme.text)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            } else {
+                Button { if player.playing { player.pause() } else { player.play() } } label: {
+                    Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                        .font(.title2)
+                        .foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(Theme.button, in: Circle())
+                }
+                .accessibilityLabel(Text(verbatim: player.playing ? "Pause" : "Ton abspielen"))
+                Slider(value: Binding(get: { min(player.at, player.length) }, set: { player.seek($0) }), in: 0...max(player.length, 1))
+                    .tint(Theme.accent)
+                Text(verbatim: Self.time(player.at) + " / " + Self.time(player.length))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Theme.secondary)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Theme.card)
+    }
+
+    static func time(_ seconds: Double) -> String { String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) }
 }

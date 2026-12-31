@@ -233,6 +233,7 @@ final class LocalKhutbah: ObservableObject {
     func start(file: URL? = nil) async {
         guard state != .loading, state != .running, state != .ending else { return }
         state = .loading
+        LocalPlayer.shared.close()
         UIApplication.shared.isIdleTimerDisabled = true
         if file == nil {
             guard await AudioCapture.requestPermission() else { return fail("Das Mikrofon ist nicht erlaubt.") }
@@ -451,14 +452,25 @@ final class LocalKhutbah: ObservableObject {
         record.events.append(String(format: "%.0f s: ", now) + what)
     }
 
-    private func save() {
-        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+    private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        return encoder
+    }()
+
+    static func read(_ url: URL) -> LocalRecord? {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        return (try? Data(contentsOf: url)).flatMap { try? decoder.decode(LocalRecord.self, from: $0) }
+    }
+
+    private func save() {
+        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let url = Self.folder.appendingPathComponent(record.name)
-        try? encoder.encode(record).write(to: url.appendingPathExtension("json"), options: .atomic)
+        try? Self.encoder.encode(record).write(to: url.appendingPathExtension("json"), options: .atomic)
         try? record.readable.write(to: url.appendingPathExtension("txt"), atomically: true, encoding: .utf8)
     }
 
@@ -492,7 +504,14 @@ final class LocalKhutbah: ObservableObject {
         packing = true
         packed.formUnion(big.map(\.lastPathComponent))   // once each: one that cannot be made small stays
         Task {
-            await Task.detached(priority: .utility) { for wav in big { LocalSound.pack(wav) } }.value
+            for wav in big {
+                guard let louder = await Task.detached(priority: .utility, operation: { LocalSound.pack(wav) }).value else { continue }
+                // To run the same sound again exactly as it was heard.
+                let url = wav.deletingPathExtension().appendingPathExtension("json")
+                guard var old = Self.read(url) else { continue }
+                old.events.append(String(format: "Ton als m4a, %.1f dB lauter als gehört", louder))
+                try? Self.encoder.encode(old).write(to: url, options: .atomic)
+            }
             self.packing = false
             self.list()
             self.pack()   // one that ended meanwhile
