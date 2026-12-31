@@ -136,6 +136,13 @@ final class LocalSpeechTests: XCTestCase {
 
     // MARK: Turkish
 
+    func testRecitationInATurkishKhutbah() {
+        XCTAssertTrue(Recitation.maybe(turkish: "", seconds: 12))
+        XCTAssertTrue(Recitation.maybe(turkish: "Bismillahirrahmanirrahim.", seconds: 14))
+        XCTAssertFalse(Recitation.maybe(turkish: "", seconds: 2))   // a pause, a cough
+        XCTAssertFalse(Recitation.maybe(turkish: "Müslümanın Müslüman üzerinde hakkı vardır, selam vermek ve hastayı ziyaret etmek bunlardandır.", seconds: 7))
+    }
+
     func testTurkishTrust() {
         func j(_ t: String, _ sure: Float, tokens: Int = 60, sec: Double = 15) -> SpeechTrust.Verdict {
             SpeechTrust.judge(text: t, sure: sure, tokens: tokens, seconds: sec, limits: .turkish)

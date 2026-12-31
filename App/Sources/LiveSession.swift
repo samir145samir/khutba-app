@@ -1040,6 +1040,7 @@ final class LiveSession: ObservableObject {
         }
         let w = PhoneWriter(speech, maySendSound: SpeechModel.sendsTestSound)
         writer = w
+        w.secondEar = SecondEar(for: speech, run: testRun)
         onPhone = .writing
         w.onTrouble = { [weak self, weak w] trouble in
             guard let self, let w, w === self.writer else { return }

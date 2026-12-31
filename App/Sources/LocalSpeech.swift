@@ -5,7 +5,8 @@ import UIKit
 
 /// The recognisers on the phone (Packages/LocalSpeech), one for each language.
 /// The Arabic one takes about half a gigabyte of memory, so it is only there
-/// while a khutbah is recorded, and never two of them at once.
+/// while a khutbah is recorded. Two at once only where the second one is asked
+/// for by name (`beside`): the Arabic one next to the Turkish one (SecondEar).
 /// Everything runs on one queue of its own: the C code allows one call at a time.
 final class LocalSpeech: @unchecked Sendable {
     static let shared = LocalSpeech()
@@ -20,7 +21,7 @@ final class LocalSpeech: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "khutba.speech", qos: .userInitiated)
     // Both used on the queue only.
-    private var engine: (language: String, pointer: OpaquePointer)?
+    private var engines: [String: OpaquePointer] = [:]
     private var users = 0
 
     /// One core is enough, and the phone stays coolest that way.
@@ -35,11 +36,17 @@ final class LocalSpeech: @unchecked Sendable {
 
     /// Memory is short, or the recogniser failed: the next piece loads it anew.
     func unload() { queue.async { self.free() } }
+    /// Only this one goes; the other keeps writing.
+    func unload(_ speech: SpeechPackage) { queue.async { self.free(speech.language) } }
+    /// Loads it next to the one that is there. False: it does not work.
+    func add(_ speech: SpeechPackage) async -> Bool {
+        await withCheckedContinuation { cont in queue.async { cont.resume(returning: self.load(speech, beside: true)) } }
+    }
 
     /// nil: it does not work. Takes seconds.
-    func transcribe(_ samples: [Float], _ speech: SpeechPackage) async -> Heard? {
+    func transcribe(_ samples: [Float], _ speech: SpeechPackage, beside: Bool = false) async -> Heard? {
         await withCheckedContinuation { cont in
-            queue.async { cont.resume(returning: self.load(speech) ? self.run(samples) : nil) }
+            queue.async { cont.resume(returning: self.load(speech, beside: beside) ? self.run(samples, speech) : nil) }
         }
     }
 
@@ -49,7 +56,7 @@ final class LocalSpeech: @unchecked Sendable {
             queue.async {
                 guard self.load(speech) else { cont.resume(returning: nil); return }
                 let start = ProcessInfo.processInfo.systemUptime
-                let worked = self.run(samples) != nil
+                let worked = self.run(samples, speech) != nil
                 cont.resume(returning: worked ? ProcessInfo.processInfo.systemUptime - start : nil)
             }
         }
@@ -57,30 +64,32 @@ final class LocalSpeech: @unchecked Sendable {
 
     // MARK: On the queue
 
-    private func load(_ speech: SpeechPackage) -> Bool {
-        if engine?.language == speech.language { return true }
-        free()
+    private func load(_ speech: SpeechPackage, beside: Bool = false) -> Bool {
+        if engines[speech.language] != nil { return true }
+        if !beside { free() }
         let files = speech.files.map { speech.folder.appendingPathComponent($0.name).path }
         var why = [CChar](repeating: 0, count: 128)
         let pointer = speech == .arabic ? ks_load(files[0], files[1], Self.threads, &why, Int32(why.count))
             : ks_small_load(files[0], files[1], Self.threads, &why, Int32(why.count))
-        engine = pointer.map { (speech.language, $0) }
-        return engine != nil
+        engines[speech.language] = pointer
+        return pointer != nil
     }
 
-    private func free() {
-        if let engine { if engine.language == SpeechPackage.arabic.language { ks_free(engine.pointer) } else { ks_small_free(engine.pointer) } }
-        engine = nil
+    private func free() { for language in Array(engines.keys) { free(language) } }
+
+    private func free(_ language: String) {
+        guard let engine = engines.removeValue(forKey: language) else { return }
+        if language == SpeechPackage.arabic.language { ks_free(engine) } else { ks_small_free(engine) }
     }
 
-    private func run(_ samples: [Float]) -> Heard? {
-        guard let engine else { return nil }
+    private func run(_ samples: [Float], _ speech: SpeechPackage) -> Heard? {
+        guard let engine = engines[speech.language] else { return nil }
         var out = [CChar](repeating: 0, count: 8192)
         var sure: Float = 0
         var tokens: Int32 = 0
         let start = ProcessInfo.processInfo.systemUptime
-        let transcribe = engine.language == SpeechPackage.arabic.language ? ks_transcribe : ks_small_transcribe
-        let result = transcribe(engine.pointer, samples, Int32(samples.count), engine.language, &out, Int32(out.count), &sure, &tokens)
+        let transcribe = speech == .arabic ? ks_transcribe : ks_small_transcribe
+        let result = transcribe(engine, samples, Int32(samples.count), speech.language, &out, Int32(out.count), &sure, &tokens)
         guard result == 0 else { return nil }
         let text = out.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
         return Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens), took: ProcessInfo.processInfo.systemUptime - start)
@@ -160,7 +169,11 @@ final class PhoneWriter {
     /// This phone records for everyone. A backup phone writes nothing and
     /// needs no recogniser in its memory.
     var active = false {
-        didSet { if active && !oldValue && policy.way != .server { LocalSpeech.shared.prepare(speech) } }
+        didSet {
+            guard active, !oldValue, policy.way != .server else { return }
+            LocalSpeech.shared.prepare(speech)
+            if let secondEar { Task { await secondEar.start() } }   // after the one above
+        }
     }
     /// The words of an unfinished piece so far, and of a finished one.
     var onEarly: ((String) -> Void)?
@@ -169,6 +182,8 @@ final class PhoneWriter {
     /// For the test run: why it did not listen early.
     var onNoEarly: ((String) -> Void)?
     var onWritten: ((String) -> Void)?
+    /// Hears again, in Arabic, what the Turkish recogniser did not understand.
+    var secondEar: SecondEar?
     /// Pieces that are done with; tells which piece early words belong to.
     private var finished = 0
     private var hearsEarly = false
@@ -226,6 +241,7 @@ final class PhoneWriter {
             }
             clock.cancel()
             self.out.finish()
+            self.secondEar?.finish()
             LocalSpeech.shared.end()
         }
     }
@@ -240,6 +256,7 @@ final class PhoneWriter {
     /// iOS closes apps that keep too much now. If the server may help, it does.
     func lowMemory() {
         noEarly = true
+        secondEar?.stop("memoryWarning")
         LocalSpeech.shared.unload()
         if maySendSound { giveUp() }
     }
@@ -282,6 +299,7 @@ final class PhoneWriter {
         guard active else { return }
         let info = ProcessInfo.processInfo
         let hot = info.thermalState == .serious || info.thermalState == .critical
+        if hot { secondEar?.stop("hot") }
         let oldest = writingSince ?? waiting.first?.since
         policy.update(hot: hot, lowPower: info.isLowPowerModeEnabled, behind: oldest.map { now - $0 } ?? 0, now: now)
         tell()
@@ -321,6 +339,10 @@ final class PhoneWriter {
             let written = await write(next.chunk)
             writingSince = nil
             done(written)
+            // Turkish always goes first: with another piece waiting, it is left out.
+            if let secondEar, let text = written?.said?.text {
+                await secondEar.hear(next.chunk, turkish: text, behind: !waiting.isEmpty || endedAt != nil)
+            }
             // iOS closes an app in the background that uses 48 s of processor
             // time within 60 s.
             let rest = now + (now - begun) * 0.6
