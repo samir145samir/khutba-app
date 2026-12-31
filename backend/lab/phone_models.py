@@ -1,10 +1,10 @@
 """Phone-sized translators on a free CPU runner. in.json: requests; out.json: German per key.
    python3 phone_models.py hy|gemma SHARD SHARDS model.gguf llama-server in.json out.json"""
-import json, subprocess, sys, time, urllib.request
+import json, os, subprocess, sys, time, urllib.request
 kind, shard, shards, model, server, src, dst = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), *sys.argv[4:]
 jobs = json.load(open(src))[shard::shards]; out = {}
 log = open('server.log', 'w')
-p = subprocess.Popen([server, '--port', '8102', '--jinja', '-m', model, '-c', '4096', '-t', '4', '--parallel', '1'], stdout=log, stderr=log)
+p = subprocess.Popen([server, '--port', '8102', '--jinja', '-m', model, '-c', '4096', '-t', '4', '--parallel', '1', *os.environ.get('SERVER_ARGS', '').split()], stdout=log, stderr=log)
 try:
     for _ in range(300):
         if p.poll() is not None: sys.exit('server stopped: ' + open('server.log').read()[-600:])
