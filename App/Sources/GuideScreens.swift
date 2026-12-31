@@ -195,7 +195,7 @@ struct DownloadView: View {
         case .checking: return "Your phone is being checked."
         case .ready: return "Your phone is ready."
         case .tooOld: return cannot ? "This iPhone can read along." : "Your phone was too slow."
-        default: return "Load Arabic and Turkish once"
+        default: return "Load the language models once"
         }
     }
 
@@ -241,7 +241,7 @@ struct DownloadView: View {
 }
 
 extension SpeechDownload {
-    var loadText: LocalizedStringKey { "You need this to translate Arabic and Turkish khutbahs. \(megabytes) MB, once." }
+    var loadText: LocalizedStringKey { "You need them to translate khutbahs. \(megabytes) MB, once." }
     /// What the download does now, one sentence each.
     var stateLine: Text? {
         switch state {

@@ -70,7 +70,7 @@ final class FirstStartTests: XCTestCase {
         // The first khutbah: consent, Apple's question, Do Not Disturb.
         press(translate)
         // Arabic needs the speech recognition on the phone: without it the size comes first.
-        XCTAssertTrue(app.staticTexts["Arabisch und Türkisch einmal laden"].firstMatch.waitForExistence(timeout: 10), "the question about the download did not come")
+        XCTAssertTrue(app.staticTexts["Sprachmodelle einmal laden"].firstMatch.waitForExistence(timeout: 10), "the question about the download did not come")
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "Apple asked for the microphone before anything was explained")
         sleep(1)
         picture("4d-download")

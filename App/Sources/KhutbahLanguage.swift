@@ -82,17 +82,17 @@ private struct DownloadRow: View {
             controls
         }
         .listRowInsets(EdgeInsets(top: 8, leading: LanguageRow.margin, bottom: 8, trailing: 10))
-        .alert("Delete the download?", isPresented: $askToDelete) {
+        .alert("Delete the language models?", isPresented: $askToDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { speech.deleteFiles() }
         } message: {
-            Text("After that this phone cannot translate Arabic and Turkish khutbahs until you load it again. This frees \(speech.megabytes) MB. Reading along still works.")
+            Text("After that this phone cannot translate khutbahs until you load them again. This frees \(speech.megabytes) MB. Reading along still works.")
         }
     }
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("Arabic and Turkish").foregroundStyle(Theme.text)
+            Text("Language models").foregroundStyle(Theme.text)
             line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
             if case .loading(let mb) = speech.state {
                 ProgressView(value: Double(min(mb, speech.megabytes)), total: Double(speech.megabytes))
@@ -137,7 +137,7 @@ private struct DownloadRow: View {
         }
         .buttonStyle(.plain)
         // "Load" alone does not say what.
-        .accessibilityLabel(Text("Arabic and Turkish") + Text(verbatim: ", ") + Text(title))
+        .accessibilityLabel(Text("Language models") + Text(verbatim: ", ") + Text(title))
     }
 
     private var trash: some View {
@@ -147,7 +147,7 @@ private struct DownloadRow: View {
         }
         .buttonStyle(.plain)
         .disabled(speech.recording)   // it is being used
-        .accessibilityLabel("Delete the download")
+        .accessibilityLabel("Delete the language models")
     }
 }
 

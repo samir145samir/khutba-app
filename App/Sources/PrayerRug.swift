@@ -196,7 +196,7 @@ struct DownloadCard: View {
     let notNow: () -> Void
 
     var body: some View {
-        RugCard(title: "Load Arabic and Turkish once", text: SpeechDownload.shared.loadText) {
+        RugCard(title: "Load the language models once", text: SpeechDownload.shared.loadText) {
             PrayerRug()
         } answers: {
             Button(action: load) { Text("Download").lineLimit(1).minimumScaleFactor(0.6) }
