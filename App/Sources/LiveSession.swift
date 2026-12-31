@@ -957,7 +957,7 @@ final class LiveSession: ObservableObject {
                 var trace: String?
                 if let run {
                     run.note("written", ["sec": chunk.seconds, "writeMs": chunk.writeMs ?? 0, "sure": chunk.sure.flatMap { $0.isFinite ? Double($0) : nil } ?? 0,
-                                         "poor": chunk.said?.poor ?? false, "text": chunk.said?.text ?? ""])
+                                         "poor": chunk.said?.poor ?? false, "text": chunk.said?.text ?? "", "verses": chunk.said?.verses.joined(separator: " ") ?? ""])
                     trace = run.header(chunk: chunk.samples, queuedMs: Int(Date().timeIntervalSince(chunk.at) * 1000), writeMs: chunk.writeMs, sure: chunk.sure)
                     if let code = self?.shareLinks?.code { self?.testCode = code }
                 }
@@ -1338,7 +1338,7 @@ struct TimedChunk: Sendable {
     /// The phone writes, but did not understand this one: its sound goes, if it gets through.
     var unsure = false
 
-    struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false; var stop = false }
+    struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false; var stop = false; var verses: [String] = [] }
     var seconds: Double { Double(samples.count) / 16_000 }
 }
 

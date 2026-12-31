@@ -136,11 +136,59 @@ final class LocalSpeechTests: XCTestCase {
 
     // MARK: Turkish
 
-    func testRecitationInATurkishKhutbah() {
-        XCTAssertTrue(Recitation.maybe(turkish: "", seconds: 12))
-        XCTAssertTrue(Recitation.maybe(turkish: "Bismillahirrahmanirrahim.", seconds: 14))
-        XCTAssertFalse(Recitation.maybe(turkish: "", seconds: 2))   // a pause, a cough
-        XCTAssertFalse(Recitation.maybe(turkish: "Müslümanın Müslüman üzerinde hakkı vardır, selam vermek ve hastayı ziyaret etmek bunlardandır.", seconds: 7))
+    private func word(_ a: Double, _ b: Double, _ upto: Int) -> Recitation.Word { .init(start: a, end: b, upto: upto) }
+
+    func testGapsWithoutTurkish() {
+        let whole = Recitation.gaps([], seconds: 12)
+        XCTAssertEqual(whole, [.init(from: 0, to: 12, after: 0, first: true, last: true)])
+        XCTAssertEqual(Recitation.gaps([], seconds: 2.5), [])   // a cough
+        // "Bismillahirrahmanirrahim", then the verse; at the edge two seconds are enough.
+        let gaps = Recitation.gaps([word(2.1, 3.4, 25), word(6.3, 7, 30), word(10.1, 11, 40)], seconds: 13.5)
+        XCTAssertEqual(gaps.map(\.after), [0, 2, 3])
+        XCTAssertEqual(gaps[1].from, 6.8, accuracy: 0.001)
+        XCTAssertEqual(gaps[1].to, 10.3, accuracy: 0.001)
+        XCTAssertEqual(gaps.map(\.first), [true, false, false])
+        XCTAssertEqual(gaps.map(\.last), [false, false, true])
+    }
+
+    func testVersesStandWhereTheyWereRecited() {
+        let quran = QuranIndex.shared, verse = quran.verse(surah: 16, ayah: 90)!
+        let text = "Allah şöyle buyuruyor. Aziz kardeşlerim", a = "Allah şöyle buyuruyor.".utf8.count
+        let words = [word(0.2, 0.6, 5), word(0.7, 1, 12), word(1.1, 2, a), word(12, 12.4, a + 5), word(12.5, 13, text.utf8.count)]
+        let gap = Recitation.gaps(words, seconds: 14)[0]
+        let parts = Recitation.parts(text: text, words: words, seconds: 14, found: [(gap, [verse])])
+        XCTAssertEqual(parts.map(\.text), ["Allah şöyle buyuruyor.", "Aziz kardeşlerim"])
+        XCTAssertEqual(parts.map(\.verses), [["16:90"], []])
+        XCTAssertEqual(parts.last?.to, 14)
+        // Nothing found: the piece stays as it is.
+        XCTAssertEqual(Recitation.parts(text: text, words: words, seconds: 14, found: [(gap, [])]).map(\.text), [text])
+        XCTAssertEqual(Recitation.parts(text: "", words: [], seconds: 9, found: [(Recitation.gaps([], seconds: 9)[0], [verse])]).count, 1)
+    }
+
+    func testARecitationOverTwoPieces() {
+        var follower = Recitation.Follower(quran: .shared)
+        let gap = Recitation.gaps([], seconds: 14)[0]
+        func ids(_ v: [QuranVerse]) -> [String] { v.map { "\($0.surah):\($0.ayah)" } }
+        XCTAssertEqual(ids(follower.add("ألم نشرح لك صدرك ووضعنا عنك وزرك الذي أنقض ظهرك", gap)), ["94:1", "94:2", "94:3"])
+        XCTAssertEqual(ids(follower.add("ورفعنا لك ذكرك فإن مع العسر يسرا إن مع العسر يسرا", gap)), ["94:4", "94:5", "94:6"])
+        // A prayer is no verse.
+        follower.stop()
+        XCTAssertEqual(ids(follower.add("اللهم صل على محمد وعلى آل محمد كما صليت على إبراهيم", gap)), [])
+    }
+
+    func testNearlyTheSameVerse() {
+        let quran = QuranIndex.shared
+        XCTAssertEqual(quran.match("إذ قال لهم أخوهم لوط ألا تتقون").map(\.ayah), [161])
+        XCTAssertEqual(quran.match("إذ قال لهم أخوهم ملوك ألا تتقون"), [])   // Noah, Hud, Salih or Lot?
+    }
+
+    func testAVerseWithItsNumberNeedsNoSearch() {
+        let a = TranscriptAssembler(quran: .shared)
+        let items = a.ingest([.init(arabic: "x", english: "y", isQuran: true, verse: "94:1-3"), .init(arabic: "x", english: "y", isQuran: true, verse: "94:3-4"),
+                              .init(arabic: "x", english: "y", isQuran: false, verse: "200:1")])
+        guard items.count == 3, case .quran(_, let one) = items[0], case .quran(_, let two) = items[1], case .speech = items[2] else { return XCTFail("\(items)") }
+        XCTAssertEqual(one.map(\.ayah), [1, 2, 3])
+        XCTAssertEqual(two.map(\.ayah), [4])
     }
 
     func testTurkishTrust() {

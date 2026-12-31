@@ -2,11 +2,15 @@ import { cleanTranscript } from "./providers.ts";
 
 /** A piece of the khutbah that the phone recognized itself. `poor`: there was
  *  speech, but the phone could not understand it (then the text is empty).
- *  `unclear`: for some time the phone has not been sure of what it hears. */
-export interface PhonePiece { text: string; sec: number; poor: boolean; unclear?: true; stop?: true }
+ *  `unclear`: for some time the phone has not been sure of what it hears.
+ *  `verses`: recited after this text, looked up by the phone ("16:90"). */
+export interface PhonePiece { text: string; sec: number; poor: boolean; unclear?: true; stop?: true; verses?: string[] }
 
 /** 4000 characters, even when every one is written as \uXXXX. */
 export const MAX_TEXT_BODY = 32_000;
+
+/** In one piece of at most half a minute (the shortest surahs have three or four). */
+const MAX_VERSES = 30;
 
 /** Reads the body of POST /text; null: not what the app sends. The text gets
  *  the same cleaning as text recognized here, and loses characters that no
@@ -20,9 +24,10 @@ export function readPhonePiece(body: string): PhonePiece | null {
   if (o.poor !== undefined && typeof o.poor !== "boolean") return null;
   if (o.unclear !== undefined && typeof o.unclear !== "boolean") return null;
   if (o.stop !== undefined && typeof o.stop !== "boolean") return null;
+  if (o.verses !== undefined && !(Array.isArray(o.verses) && o.verses.length <= MAX_VERSES && o.verses.every((v: unknown) => typeof v === "string" && /^\d{1,3}:\d{1,3}$/.test(v)))) return null;
   const poor = o.poor === true;
   const text = o.text.replace(/\p{Cc}/gu, " ").replace(/[\p{Cs}\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu, "");
-  return { text: poor ? "" : cleanTranscript(text), sec: o.sec, poor, ...(o.unclear === true ? { unclear: true as const } : {}), ...(poor && o.stop === true ? { stop: true as const } : {}) };
+  return { text: poor ? "" : cleanTranscript(text), sec: o.sec, poor, ...(o.verses?.length ? { verses: o.verses as string[] } : {}), ...(o.unclear === true ? { unclear: true as const } : {}), ...(poor && o.stop === true ? { stop: true as const } : {}) };
 }
 
 /** Cuts long text after a sentence (or a word) so that one request stays

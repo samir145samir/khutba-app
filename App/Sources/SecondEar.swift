@@ -2,10 +2,10 @@ import Foundation
 import KhutbaCore
 import os
 
-/// The Arabic recogniser next to the Turkish one: it hears again the pieces in
-/// which hardly any Turkish was understood, where the imam may recite. For now
-/// it only measures, for the log of a test run: nothing it hears is shown or
-/// sent. Whatever goes wrong here ends only this, never the Turkish text.
+/// The Arabic recogniser next to the Turkish one: it hears again the places
+/// without a Turkish word, where the imam may recite. Only verses found in the
+/// Quran are passed on, as numbers. Whatever goes wrong here (heat, memory,
+/// too slow) ends only this, never the Turkish text.
 @MainActor
 final class SecondEar {
     /// Megabytes iOS must still allow the app before the Arabic one is loaded,
@@ -20,11 +20,13 @@ final class SecondEar {
     private var slow = 0
     private var clock: Task<Void, Never>?
 
-    /// nil unless this is a test run in Turkish and the Arabic files are there.
+    private var verses = Recitation.Follower(quran: .shared)
+
+    /// nil unless the khutbah is Turkish and Arabic is loaded too.
     init?(for speech: SpeechPackage, run: TestRun?) {
-        guard let run, speech == .turkish else { return nil }
-        guard SpeechModel.of("ar")?.state == .ready else { run.note("arabic", ["off": "notLoaded"]); return nil }
-        note = { run.note($0, $1) }
+        guard speech == .turkish else { return nil }
+        guard SpeechModel.of("ar")?.canHear == true else { run?.note("arabic", ["off": "notLoaded"]); return nil }
+        note = { run?.note($0, $1) }
     }
 
     func start() async {
@@ -48,17 +50,32 @@ final class SecondEar {
         }
     }
 
-    func hear(_ chunk: TimedChunk, turkish: String, behind: Bool) async {
-        guard ready, !stopped, Recitation.maybe(turkish: turkish, seconds: chunk.seconds) else { return }
-        guard !behind else { note("arabic", ["skipped": "behind", "sec": chunk.seconds]); return }
-        guard Self.free >= Self.toStay else { stop("littleMemory"); return }
-        guard let heard = await LocalSpeech.shared.transcribe(chunk.samples, .arabic, beside: true) else { stop("failed"); return }
-        guard !stopped else { LocalSpeech.shared.unload(.arabic); return }
-        note("arabic", state(["sec": chunk.seconds, "tookMs": Int(heard.took * 1000), "text": heard.text,
-                              "sure": heard.sure.isFinite ? Double(heard.sure) : -9]))
-        slow = heard.took > max(3, chunk.seconds * Self.tooSlow) ? slow + 1 : 0
-        if slow > 1 { stop("slow") }
+    /// The Turkish text of a piece with the verses that were recited in it.
+    func parts(of samples: [Float], _ turkish: LocalSpeech.Heard, behind: Bool) async -> [Recitation.Part] {
+        let seconds = Double(samples.count) / 16_000
+        let gaps = Recitation.gaps(turkish.words, seconds: seconds)
+        if gaps.first?.first != true { verses.stop() }
+        var found: [(gap: Recitation.Gap, verses: [QuranVerse])] = []
+        for gap in gaps {
+            guard ready, !stopped else { break }
+            guard !behind else { note("arabic", ["skipped": "behind", "sec": gap.to - gap.from]); verses.stop(); break }
+            guard Self.free >= Self.toStay else { stop("littleMemory"); break }
+            let sound = Array(samples[Int(gap.from * 16_000)..<min(Int(gap.to * 16_000), samples.count)])
+            guard let heard = await LocalSpeech.shared.transcribe(sound, .arabic, beside: true) else { stop("failed"); break }
+            // Stopped meanwhile: it was loaded anew for this.
+            guard !stopped else { LocalSpeech.shared.unload(.arabic); break }
+            let new = verses.add(heard.text, gap)
+            found.append((gap, new))
+            note("arabic", state(["sec": gap.to - gap.from, "tookMs": Int(heard.took * 1000), "text": heard.text,
+                                  "sure": heard.sure.isFinite ? Double(heard.sure) : -9, "verses": new.map { "\($0.surah):\($0.ayah)" }.joined(separator: " ")]))
+            slow = heard.took > max(3, (gap.to - gap.from) * Self.tooSlow) ? slow + 1 : 0
+            if slow > 1 { stop("slow") }
+        }
+        return Recitation.parts(text: turkish.text, words: turkish.words, seconds: seconds, found: found)
     }
+
+    /// A piece was not understood or given up: a recitation is not followed past it.
+    func missed() { verses.stop() }
 
     /// For the rest of this recording. The Turkish one stays.
     func stop(_ why: String) {

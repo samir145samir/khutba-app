@@ -287,6 +287,7 @@
 "Not loaded, %lld MB" = "غير منزّلة، %lld ميغابايت";
 "Needs an iPhone 13 or later" = "يتطلب iPhone 13 أو أحدث";
 "Too slow on this iPhone" = "بطيء جدًا على هذا الآيفون";
+"Load Arabic too, so that verses of the Quran appear in Turkish khutbahs." = "نزّل العربية أيضًا لتظهر آيات القرآن في الخطب التركية.";
 "For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone." = "للعربية والتركية يحتاج هاتفك إلى تنزيل خاص بكل لغة. عندها يبقى الصوت على هاتفك.";
 "%lld of %lld MB" = "%lld من %lld ميغابايت";
 "%lld MB" = "%lld ميغابايت";

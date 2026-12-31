@@ -17,6 +17,8 @@ final class LocalSpeech: @unchecked Sendable {
         let tokens: Int
         /// Seconds of work, without loading the model or waiting for it.
         let took: TimeInterval
+        /// When each word was said. Only from the Turkish one.
+        var words: [Recitation.Word] = []
     }
 
     private let queue = DispatchQueue(label: "khutba.speech", qos: .userInitiated)
@@ -92,7 +94,13 @@ final class LocalSpeech: @unchecked Sendable {
         let result = transcribe(engine, samples, Int32(samples.count), speech.language, &out, Int32(out.count), &sure, &tokens)
         guard result == 0 else { return nil }
         let text = out.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-        return Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens), took: ProcessInfo.processInfo.systemUptime - start)
+        var heard = Heard(text: text.trimmingCharacters(in: .whitespacesAndNewlines), sure: sure, tokens: Int(tokens), took: ProcessInfo.processInfo.systemUptime - start)
+        if speech != .arabic {
+            var list: UnsafePointer<ks_word>?
+            let count = Int(ks_small_words(engine, &list))
+            if let list { heard.words = (0..<count).map { .init(start: Double(list[$0].start), end: Double(list[$0].end), upto: Int(list[$0].upto)) } }
+        }
+        return heard
     }
 }
 
@@ -182,7 +190,7 @@ final class PhoneWriter {
     /// For the test run: why it did not listen early.
     var onNoEarly: ((String) -> Void)?
     var onWritten: ((String) -> Void)?
-    /// Hears again, in Arabic, what the Turkish recogniser did not understand.
+    /// Hears again, in Arabic, where the Turkish recogniser found no words.
     var secondEar: SecondEar?
     /// Pieces that are done with; tells which piece early words belong to.
     private var finished = 0
@@ -288,11 +296,13 @@ final class PhoneWriter {
     }
 
     /// The next piece leaves the queue, with or without a text.
-    private func done(_ piece: TimedChunk?) {
+    private func done(_ parts: [TimedChunk]) {
         finished += 1
-        guard let piece else { onEarly?(""); return }   // given up: nothing of it is sent
-        onWritten?(piece.said?.text ?? "")
-        out.yield(piece)
+        guard !parts.isEmpty else { onEarly?(""); return }   // given up: nothing of it is sent
+        for part in parts {
+            onWritten?(part.said?.text ?? "")
+            out.yield(part)
+        }
     }
 
     private func check() {
@@ -322,15 +332,15 @@ final class PhoneWriter {
             check()
             if next.chunk.handOver { waiting.removeFirst(); out.yield(next.chunk); continue }
             // Too hot and a call came: the backup phone takes over at once.
-            if policy.way == .wait, waiting.contains(where: { $0.chunk.handOver }) { waiting.removeFirst(); done(nil); continue }
+            if policy.way == .wait, waiting.contains(where: { $0.chunk.handOver }) { waiting.removeFirst(); done([]); continue }
             // Stopped: the phone may finish, but nobody waits long for it.
             let sinceEnd = endedAt.map { now - $0 } ?? 0
             if maySendSound {
                 if policy.way == .server || sinceEnd > LocalSpeechPolicy.afterStop {
-                    waiting.removeFirst(); done(next.chunk); continue
+                    waiting.removeFirst(); done([next.chunk]); continue
                 }
             } else {
-                if now - next.since > LocalSpeechPolicy.dropAfter || sinceEnd > 15 { waiting.removeFirst(); done(nil); continue }
+                if now - next.since > LocalSpeechPolicy.dropAfter || sinceEnd > 15 { waiting.removeFirst(); done([]); continue }
                 if policy.way == .wait && endedAt == nil { return }   // the bell rings again
             }
             waiting.removeFirst()
@@ -339,10 +349,6 @@ final class PhoneWriter {
             let written = await write(next.chunk)
             writingSince = nil
             done(written)
-            // Turkish always goes first: with another piece waiting, it is left out.
-            if let secondEar, let text = written?.said?.text {
-                await secondEar.hear(next.chunk, turkish: text, behind: !waiting.isEmpty || endedAt != nil)
-            }
             // iOS closes an app in the background that uses 48 s of processor
             // time within 60 s.
             let rest = now + (now - begun) * 0.6
@@ -353,7 +359,8 @@ final class PhoneWriter {
         }
     }
 
-    private func write(_ chunk: TimedChunk) async -> TimedChunk? {
+    /// Empty: given up. More than one: verses were recited in it.
+    private func write(_ chunk: TimedChunk) async -> [TimedChunk] {
         let begun = now
         var heard = await LocalSpeech.shared.transcribe(chunk.samples, speech)
         if heard == nil && !maySendSound {
@@ -363,7 +370,7 @@ final class PhoneWriter {
         guard let heard else {
             LocalSpeech.shared.unload()
             giveUp()
-            return maySendSound ? chunk : nil
+            return maySendSound ? [chunk] : []
         }
         policy.engineWorked()
         tell()
@@ -375,12 +382,25 @@ final class PhoneWriter {
         // Hardly a word is right: the server says so to everyone, and stops.
         if watch.hopeless, !maySendSound {
             done.said = .init(text: "", poor: true, unclear: true, stop: true)
-            return done
+            return [done]
         }
         // One unsure piece in clear sound: the server listens to just this one,
         // if it may. In unclear sound that would be piece after piece.
-        if trust == .poor, maySendSound, !watch.unclear { done.unsure = true; return done }
+        if trust == .poor, maySendSound, !watch.unclear { done.unsure = true; return [done] }
         done.said = trust == .good ? .init(text: heard.text, poor: false, unclear: watch.unclear) : .init(text: "", poor: true, unclear: watch.unclear)
-        return done
+        guard trust == .good, let secondEar else { secondEar?.missed(); return [done] }
+        // Turkish comes first: when it has to wait already, nothing is heard again.
+        let parts = await secondEar.parts(of: chunk.samples, heard, behind: waiting.count > 1 || (endedAt != nil && !waiting.isEmpty))
+        guard parts.contains(where: { !$0.verses.isEmpty }) else { return [done] }
+        done.writeMs = Int((now - begun) * 1000)
+        var from = 0
+        return parts.map { part in
+            let to = part.to >= chunk.seconds ? chunk.samples.count : min(max(Int(part.to * 16_000), from), chunk.samples.count)
+            var piece = TimedChunk(samples: Array(chunk.samples[from..<to]), at: chunk.at.addingTimeInterval(-Double(chunk.samples.count - to) / 16_000))
+            piece.said = .init(text: part.text, poor: false, unclear: watch.unclear, verses: part.verses)
+            piece.writeMs = done.writeMs; piece.sure = done.sure
+            from = to
+            return piece
+        }
     }
 }

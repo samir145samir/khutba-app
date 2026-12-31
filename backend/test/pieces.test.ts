@@ -1,3 +1,4 @@
+import { ranges } from "../src/verses.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { firstPiece, firstSentence, readPhonePiece } from "../src/pieces.ts";
@@ -39,6 +40,13 @@ test("stop only counts with a piece the phone did not understand", () => {
 test("invisible characters are removed, vowel signs and the joiner stay", () => {
   assert.equal(body({ text: "الله\u0000\u202E أكبر\u2028كبيرا\u200B\uFEFF\uD800", sec: 5, poor: false })?.text, "الله أكبر كبيرا");
   assert.equal(body({ text: "بِسْمِ اللَّهِ می\u200Cخواهم", sec: 5, poor: false })?.text, "بِسْمِ اللَّهِ می\u200Cخواهم");
+});
+
+test("verses come by their numbers only", () => {
+  assert.deepEqual(body({ text: "", sec: 12, poor: false, verses: ["16:90"] }), { text: "", sec: 12, poor: false, verses: ["16:90"] });
+  assert.equal(body({ text: "a", sec: 12, poor: false, verses: [] })?.verses, undefined);
+  for (const v of ["16:90", [5], ["16:90 x"], ["1:1", null], Array(31).fill("1:1")]) assert.equal(body({ text: "", sec: 5, verses: v }), null);
+  assert.deepEqual(ranges(["94:1", "94:2", "94:2", "94:3", "16:90", "94:5"]), ["94:1-3", "16:90", "94:5"]);
 });
 
 test("everything else is refused", () => {
