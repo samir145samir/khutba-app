@@ -458,7 +458,7 @@ final class SpeechModel: ObservableObject {
     /// Size and checksum, read bit by bit, away from the main thread.
     private func check(_ f: SpeechPackage.File) async -> Bool {
         let part = self.part(f)
-        await withCheckedContinuation { cont in
+        return await withCheckedContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
                 guard Self.size(part) == f.bytes, let file = try? FileHandle(forReadingFrom: part) else { cont.resume(returning: false); return }
                 defer { try? file.close() }
