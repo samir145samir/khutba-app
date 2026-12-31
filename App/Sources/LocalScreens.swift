@@ -484,12 +484,12 @@ struct LocalArchive: View {
     }
 
     /// From "khutbah-2027-01-01-123000".
-    static func title(_ url: URL) -> String {
+    static func title(_ url: URL, short: Bool = false) -> String {
         let read = DateFormatter()
         read.locale = Locale(identifier: "en_US_POSIX")
         read.dateFormat = "'khutbah-'yyyy-MM-dd-HHmmss"
         guard let date = read.date(from: url.deletingPathExtension().lastPathComponent) else { return url.lastPathComponent }
-        return date.formatted(date: .long, time: .shortened)
+        return short ? date.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(Locale(identifier: "de"))) : date.formatted(date: .long, time: .shortened)
     }
 }
 
@@ -531,7 +531,7 @@ struct LocalSavedView: View {
             if sound != nil { LocalPlayerBar() }
             else if k.packing { Text(verbatim: "Der Ton wird vorbereitet").font(.footnote).foregroundStyle(Theme.secondary).padding(12).frame(maxWidth: .infinity).background(Theme.card) }
         }
-        .navigationTitle(Text(verbatim: LocalArchive.title(url)))
+        .navigationTitle(Text(verbatim: LocalArchive.title(url, short: true)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
