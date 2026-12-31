@@ -388,9 +388,9 @@ final class PhoneWriter {
         // if it may. In unclear sound that would be piece after piece.
         if trust == .poor, maySendSound, !watch.unclear { done.unsure = true; return [done] }
         done.said = trust == .good ? .init(text: heard.text, poor: false, unclear: watch.unclear) : .init(text: "", poor: true, unclear: watch.unclear)
-        guard trust == .good, let secondEar else { secondEar?.missed(); return [done] }
+        guard trust == .good, let ear = secondEar else { secondEar?.missed(); return [done] }
         // Turkish comes first: when it has to wait already, nothing is heard again.
-        let parts = await secondEar.parts(of: chunk.samples, heard, behind: waiting.count > 1 || (endedAt != nil && !waiting.isEmpty))
+        let parts = await ear.parts(of: chunk.samples, heard, behind: waiting.count > 1 || (endedAt != nil && !waiting.isEmpty))
         guard parts.contains(where: { !$0.verses.isEmpty }) else { return [done] }
         done.writeMs = Int((now - begun) * 1000)
         var from = 0
