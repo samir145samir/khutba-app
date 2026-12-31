@@ -1,0 +1,5 @@
+translated, 0.0000 $
+judge 429 credit_balance_exhausted insufficient_quota null
+judge 429 credit_balance_exhausted insufficient_quota null
+1 translated, 0 judged of 1
+spent 0.0000 $ of 0.1 $ (Luna 0.0000, judge 0.0000)
