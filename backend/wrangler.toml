@@ -12,6 +12,7 @@ routes = [
 # Secrets (set with `npx wrangler secret put NAME`):
 #   APP_TOKEN, STT_API_KEY, TRANSLATE_API_KEY, ADMIN_KEY (dashboard password),
 #   CARE_KEY (numbers and reports, only to read: /v1/care),
+#   OPENAI_COSTS_KEY (admin key that may only read the costs: src/credit.ts),
 #   NTFY_TOPIC (push messages to the owner, see src/notify.ts),
 #   APNS_KEY (text of the .p8 file), APNS_KEY_ID, APPLE_TEAM_ID (notifications
 #   to the phones, see src/push.ts),

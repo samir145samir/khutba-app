@@ -292,6 +292,7 @@
 "Not loaded, %lld MB" = "İndirilmedi, %lld MB";
 "Needs an iPhone 13 or later" = "iPhone 13 veya daha yenisi gerekir";
 "Too slow on this iPhone" = "Bu iPhone’da çok yavaş";
+"Load Arabic too, so that verses of the Quran appear in Turkish khutbahs." = "Türkçe hutbelerde Kur'an ayetlerinin görünmesi için Arapçayı da indir.";
 "For Arabic and Turkish your phone needs one download each. Then the sound stays on your phone." = "Arapça ve Türkçe için telefonunun ayrı birer indirmeye ihtiyacı var. O zaman ses telefonunda kalır.";
 "%lld of %lld MB" = "%lld / %lld MB";
 "%lld MB" = "%lld MB";

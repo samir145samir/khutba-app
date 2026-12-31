@@ -24,6 +24,16 @@ final class SpeechModel: ObservableObject {
 
     let package: SpeechPackage
     var megabytes: Int { package.megabytes }
+    /// What a khutbah in this language needs besides: Turkish ones quote the
+    /// Quran in Arabic. Without it only the verses are missing.
+    var besides: SpeechModel? {
+        guard package == .turkish, let arabic = Self.of("ar"), !arabic.wanted, !arabic.hasFiles, !arabic.tooOld else { return nil }
+        return arabic
+    }
+    /// All that is loaded when this one is.
+    var megabytesToLoad: Int { megabytes + (besides?.megabytes ?? 0) }
+    /// Its files are whole. (Its speed test waits for a moment when nothing is recorded.)
+    var canHear: Bool { wanted && hasFiles && [.ready, .checking].contains(state) }
     var lacksSpace: Bool { if case .noSpace = state { return true } else { return false } }
 
     enum State: Equatable {
@@ -75,6 +85,7 @@ final class SpeechModel: ObservableObject {
             frozen = true
             state = package.files.allSatisfy { Self.size(whole($0)) > 0 } ? .ready : .off
             wanted = state == .ready
+            hasFiles = wanted
             return
         }
         #endif
@@ -151,7 +162,9 @@ final class SpeechModel: ObservableObject {
         guard !frozen, on != wanted else { return }
         if on && tooWeak { state = .tooOld; return }
         if on { d.removeObject(forKey: key.slow); d.set(0, forKey: key.tries) }
+        let besides = on ? self.besides : nil
         set(wanted: on)
+        defer { besides?.turn(true) }
         if on {
             // Whoever agrees now may load over mobile data too. Only downloads
             // from an older version still wait for the Wi-Fi they were promised.

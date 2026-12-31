@@ -116,6 +116,7 @@ jobs:
           AI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           CARE_KEY: ${{ secrets.CARE_KEY }}
+          OPENAI_COSTS_KEY: ${{ secrets.OPENAI_COSTS_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -131,6 +132,8 @@ jobs:
           if [ -n "$ADMIN_KEY" ]; then printf '%s' "$ADMIN_KEY" | npx wrangler secret put ADMIN_KEY; fi
           # Numbers and reports, only to read (optional: without it /v1/care stays off).
           if [ -n "$CARE_KEY" ]; then printf '%s' "$CARE_KEY" | npx wrangler secret put CARE_KEY; fi
+          # What the whole OpenAI account spends (optional, src/credit.ts).
+          if [ -n "$OPENAI_COSTS_KEY" ]; then printf '%s' "$OPENAI_COSTS_KEY" | npx wrangler secret put OPENAI_COSTS_KEY; fi
           # Push messages to the owner (optional).
           if [ -n "$NTFY_TOPIC" ]; then printf '%s' "$NTFY_TOPIC" | npx wrangler secret put NTFY_TOPIC; fi
           if [ -n "$NTFY_TOKEN" ]; then printf '%s' "$NTFY_TOKEN" | npx wrangler secret put NTFY_TOKEN; fi
@@ -162,7 +165,7 @@ jobs:
           curl -fsS "$api/setWebhook" -H 'content-type: application/json' \
             -d "{\"url\":\"https://openkhutbah.com/telegram\",\"secret_token\":\"$secret\",\"allowed_updates\":[\"message\"]}" > /dev/null
           curl -fsS "$api/setMyCommands" -H 'content-type: application/json' \
-            -d '{"commands":[{"command":"heute","description":"Leser, Khutbas, Fehler, Kosten"},{"command":"woche","description":"Die letzten 7 Tage"},{"command":"kosten","description":"Heute, 7 und 30 Tage"},{"command":"stand","description":"Läuft alles?"}]}' > /dev/null
+            -d '{"commands":[{"command":"heute","description":"Leser, Khutbas, Fehler, Kosten"},{"command":"woche","description":"Die letzten 7 Tage"},{"command":"kosten","description":"Heute, 7 und 30 Tage"},{"command":"stand","description":"Läuft alles?"},{"command":"guthaben","description":"Was bei OpenAI noch da ist"}]}' > /dev/null
 
       - name: Tell the owner if the deploy failed
         if: failure()

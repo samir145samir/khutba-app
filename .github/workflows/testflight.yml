@@ -60,6 +60,7 @@ jobs:
           codesign -f -s - "$APP"/PlugIns/*.appex   # the lock screen card, without entitlements
           codesign -f -s - --entitlements App/KhutbaLive.entitlements "$APP"
           codesign -d --entitlements - "$APP" 2>&1 | grep time-sensitive
+          codesign -d --entitlements - "$APP" 2>&1 | grep aps-environment
 
       - name: Sign and upload
         env:

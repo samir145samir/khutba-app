@@ -32,6 +32,8 @@ export interface Env {
   /** Unset: the STT_* provider first, Whisper on Cloudflare (AI) as reserve;
    *  "cf": only Whisper on Cloudflare. */
   STT_ENGINE?: string;
+  /** Admin key at OpenAI that may only read the costs (credit.ts). */
+  OPENAI_COSTS_KEY?: string;
   /** Password for the owner's dashboard (/admin). Unset: dashboard off. */
   ADMIN_KEY?: string;
   /** Who runs this, for the imprint: "name|street|town". Unset: no imprint. */
@@ -41,8 +43,9 @@ export interface Env {
 export interface ContextPair { arabic: string; english: string }
 /** `also`: a second language to answer in at the same time. */
 export interface TranslateRequest { pending: string; context: ContextPair[]; target: string; flush: boolean; source?: string; also?: string }
-/** `other`: the sentence in the language asked for with `also`. */
-export interface Segment { arabic: string; english: string; isQuran: boolean; other?: string }
+/** `other`: the sentence in the language asked for with `also`.
+ *  `verse`: "94:1-8", known from the start: the text is the verified one. */
+export interface Segment { arabic: string; english: string; isQuran: boolean; other?: string; verse?: string }
 export interface TranslateResponse { segments: Segment[]; remainder: string }
 
 const GROQ = "https://api.groq.com/openai/v1";

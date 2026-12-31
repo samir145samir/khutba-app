@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PORT = 8885, AI = 8886, APPLE = 8887, BASE = `http://127.0.0.1:${PORT}`, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PORT = 8885, AI = 8886, APPLE = 8889, BASE = `http://127.0.0.1:${PORT}`, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [], check = (ok, what) => { if (!ok) errors.push(what); };
 const listen = (port, act) => http.createServer(async (q, s) => { const parts = []; for await (const c of q) parts.push(c); act(q, s, Buffer.concat(parts).toString()); }).listen(port, "127.0.0.1");
 
