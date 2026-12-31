@@ -72,3 +72,31 @@ Way back without the Mac: Aa button, "Einfache Ansicht". Way back with it: build
    to the live text again, switch to "Einfache Ansicht" and back while it runs, end, share from
    the archive.
 5. Delete `Documents/bench.wav` on the phone.
+
+# Third round: a second app, "Khutbah neu", beside the tested one
+The tested app "Khutbah lokal" (899a80f, `app.khutbalive.ios`) is what the owner relies on
+tomorrow. It is not built, installed, opened or changed here. The new one has its own
+identifier `app.khutbalive.ios.neu`, so both stay on the phone. Never TestFlight, never main.
+
+Two commits: the first one (60bbbb3) holds the verses, pauses and saving; the second one
+only shows the German word by word. If the second does not work, build the first.
+
+1. `swift test --package-path Packages/KhutbaCore`, then
+   `xcodegen generate --spec project-neu.yml`, then build and install as in step 2 above. The
+   new identifier is registered by `-allowProvisioningUpdates`. The spec writes
+   `KhutbaLive.xcodeproj` anew: check `PRODUCT_BUNDLE_IDENTIFIER` in the build settings BEFORE
+   installing. It has to end in `.neu`.
+2. Free space first: the models need 4.7 GB once more. Copy them as in step 2 above with
+   `--domain-identifier app.khutbalive.ios.neu` (Hy-MT3-7B to Documents, speech to
+   Library/Application Support/speech), and `bench10.wav` to `Documents/bench.wav`.
+3. Close "Khutbah lokal" on the phone (both at once do not fit in the memory). Cool phone, no
+   charger, `-localBench YES` with the new identifier, about 12 minutes. Compare with 899a80f:
+   German after 9.6 s (minutes 0 to 4), 10.0 s (4 to 8), 12.5 s (8 to 10), heat at most 1, 24
+   texts, 9 verses, 0 failed. New in the lines: "first words after", expected 2 to 4 s.
+   Two or three pictures while German is being written.
+4. By hand, 5 minutes, flight mode, microphone, an Arabic sermon from a loudspeaker:
+   a. the sound runs already when the round button is tapped: the first words have to be there;
+   b. stop the sound for 40 seconds in the middle of a khutbah: the last sentence must turn German;
+   c. lock the phone for 30 seconds while German is being written, unlock: it has to go on;
+   d. scroll back and to the live text, end, open it in the archive, share.
+5. Delete `Documents/bench.wav`. Which app is used tomorrow is the owner's choice.

@@ -35,13 +35,37 @@ final class LocalTranslator: @unchecked Sendable {
     }
     func unload() { queue.async { self.close() } }
 
-    func translate(_ request: String) async -> Done? {
+    /// Passes on what is written so far, about three times a second.
+    private final class Listener {
+        let tell: @Sendable (String) -> Void
+        var last = 0.0
+        init(_ tell: @escaping @Sendable (String) -> Void) { self.tell = tell }
+        func got(_ text: UnsafePointer<CChar>) {
+            let now = ProcessInfo.processInfo.systemUptime
+            // nil: it ends in the middle of a letter. The next word brings the rest.
+            guard now - last > 0.35, let words = String(validatingUTF8: text) else { return }
+            last = now
+            tell(words)
+        }
+    }
+
+    private static let pass: @convention(c) (UnsafePointer<CChar>?, UnsafeMutableRawPointer?) -> Void = { text, who in
+        guard let text, let who else { return }
+        Unmanaged<Listener>.fromOpaque(who).takeUnretainedValue().got(text)
+    }
+
+    func translate(_ request: String, soFar: (@Sendable (String) -> Void)? = nil) async -> Done? {
         await withCheckedContinuation { cont in
             queue.async {
                 guard self.open() == nil, let engine = self.engine else { cont.resume(returning: nil); return }
                 var out = [CChar](repeating: 0, count: 8192)
                 var times = kt_times()
-                let result = kt_translate(engine, request, 400, &out, Int32(out.count), &times)
+                let listener = soFar.map(Listener.init)
+                let result = withExtendedLifetime(listener) {
+                    kt_translate(engine, request, 400, &out, Int32(out.count), &times,
+                                 listener == nil ? nil : Self.pass,
+                                 listener.map { Unmanaged.passUnretained($0).toOpaque() })
+                }
                 guard result == 0 else { self.close(); cont.resume(returning: nil); return }   // the next one loads it anew
                 cont.resume(returning: Done(text: String(cString: out), promptTokens: Int(times.prompt_tokens), tokens: Int(times.tokens),
                                             promptSeconds: times.prompt_seconds, seconds: times.seconds, cut: times.cut != 0))
@@ -75,6 +99,8 @@ struct LocalRecord: Codable {
         var usedMB = 0, freeMB = 0, heat = 0
         var battery: Float = 0
         var failed = false
+        /// Seconds from the end of the words until the first German words were there.
+        var firstAfter: Double?
         /// The same text in its parts, for the screen: words or verses.
         var parts: [Part]?
     }
@@ -118,6 +144,14 @@ struct LocalRecord: Codable {
     }
 }
 
+/// The German that is being written. On its own, so that only its card is drawn anew.
+@MainActor
+final class LocalWriting: ObservableObject {
+    static let shared = LocalWriting()
+    static var wanted: Bool { UserDefaults.standard.object(forKey: "localWords") as? Bool ?? true }
+    @Published fileprivate(set) var parts: [LocalRecord.Part] = []
+}
+
 @MainActor
 final class LocalKhutbah: ObservableObject {
     static let shared = LocalKhutbah()
@@ -130,6 +164,8 @@ final class LocalKhutbah: ObservableObject {
     @Published private(set) var micPaused = false
     /// The last thing that was said could not be understood.
     @Published private(set) var unclear = false
+    /// Its German is being written: where these words end (seconds). See LocalWriting.
+    @Published private(set) var writing: Double?
 
     static let folder = URL.documentsDirectory.appendingPathComponent("Khutbahs", isDirectory: true)
 
@@ -197,7 +233,7 @@ final class LocalKhutbah: ObservableObject {
 
         record = LocalRecord()
         record.phone = Self.machine; record.system = UIDevice.current.systemVersion
-        open = []; past = []; waiting = 0; micPaused = false; unclear = false
+        open = []; past = []; waiting = 0; firstWords = nil; micPaused = false; unclear = false
         cutter = VerseCutter(quran: .shared)
         begunAt = ProcessInfo.processInfo.systemUptime
         event("Start, Akku \(Int(UIDevice.current.batteryLevel * 100)) %, belegt \(SecondEar.used) MB, frei \(Self.free) MB")
@@ -258,6 +294,7 @@ final class LocalKhutbah: ObservableObject {
     }
 
     private func release() {
+        writing = nil; LocalWriting.shared.parts = []
         pause?.cancel(); pause = nil
         UIApplication.shared.isIdleTimerDisabled = false
         LocalSpeech.shared.end()
@@ -313,16 +350,23 @@ final class LocalKhutbah: ObservableObject {
         line.arabicAfter = unit.said[unit.said.count - 1].arabicAfter
         line.hearing = unit.said.reduce(0) { $0 + $1.took }
         var german: [String] = [], texts: [String] = [], shown: [LocalRecord.Part] = []
+        let live = LocalWriting.wanted
+        if live { LocalWriting.shared.parts = []; writing = line.to }
         for part in cutter.parts(arabic) {
             switch part {
             case .verses(let verses, let partly):
                 german.append("„" + verses.map { QuranIndex.shared.translation(of: $0, in: "de").text }.joined(separator: " ") + "“ (Koran " + verses.map(\.id).joined(separator: ", ") + (partly ? ", ganzer Vers, gesagt wurde nur ein Teil)" : ")"))
                 line.verses += verses.map(\.id)
                 shown.append(.init(verses: verses.map(\.id), partly: partly))
+                if live { LocalWriting.shared.parts = shown }
             case .text(let text):
                 let before = texts.isEmpty ? unit.before : unit.before + [texts.joined(separator: " ")]
                 texts.append(text)
-                guard let done = await run(PhonePrompt.german(text, before: before)) else {
+                if live { LocalWriting.shared.parts = shown + [.init(arabic: text)] }
+                let place = shown.count, end = line.to
+                var soFar: (@Sendable (String) -> Void)?
+                if live { soFar = { words in Task { @MainActor in self.wrote(words, place, of: end) } } }
+                guard let done = await run(PhonePrompt.german(text, before: before), soFar) else {
                     line.failed = true
                     shown.append(.init(arabic: text, german: "(nicht übersetzt)"))
                     continue
@@ -331,6 +375,7 @@ final class LocalKhutbah: ObservableObject {
                 if done.cut { event("Übersetzung zu lang, Ende fehlt") }
                 german.append(clean)
                 shown.append(.init(arabic: text, german: clean))
+                if live { LocalWriting.shared.parts = shown }
                 line.reading += done.promptSeconds; line.writing += done.seconds
                 line.readTokens += done.promptTokens; line.writtenTokens += done.tokens
             }
@@ -342,17 +387,31 @@ final class LocalKhutbah: ObservableObject {
         line.usedMB = SecondEar.used; line.freeMB = Self.free
         line.heat = ProcessInfo.processInfo.thermalState.rawValue
         line.battery = UIDevice.current.batteryLevel
+        line.firstAfter = firstWords
+        firstWords = nil
         record.lines.append(line)
+        writing = nil; LocalWriting.shared.parts = []
         waiting -= 1
         save()
     }
 
+    private var firstWords: Double?
+
+    /// Late news from a text that is finished already is dropped.
+    private func wrote(_ words: String, _ place: Int, of end: Double) {
+        guard writing == end, LocalWriting.shared.parts.count == place + 1, LocalWriting.shared.parts[place].verses.isEmpty else { return }
+        let german = PhonePrompt.soFar(words)
+        guard !german.isEmpty else { return }
+        if firstWords == nil { firstWords = now - end }
+        LocalWriting.shared.parts[place].german = german
+    }
+
     /// Not while the app is away: the graphics chip is locked then. What was
     /// heard meanwhile is translated when it is open again.
-    private func run(_ request: String) async -> LocalTranslator.Done? {
+    private func run(_ request: String, _ soFar: (@Sendable (String) -> Void)?) async -> LocalTranslator.Done? {
         for _ in 0..<3 {
             while UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(300)) }
-            if let done = await LocalTranslator.shared.translate(request) { return done }
+            if let done = await LocalTranslator.shared.translate(request, soFar: soFar) { return done }
             event("Übersetzen ging nicht, neuer Versuch")
             try? await Task.sleep(for: .seconds(1))
         }
@@ -477,6 +536,7 @@ enum LocalBench {
 
     private static func tell(_ l: LocalRecord.Line, waiting: Int) {
         var t = "\(l.id): \(f(l.from, 0)) to \(f(l.to, 0)) s, German after \(f(l.germanAfter)) s"
+        if let first = l.firstAfter { t += ", first words after \(f(first)) s" }
         t += ", read \(l.readTokens) in \(f(l.reading)) s, wrote \(l.writtenTokens) in \(f(l.writing)) s = " + rate(l.writtenTokens, l.writing)
         t += ", hearing \(f(l.hearing)) s, waiting \(waiting), used \(l.usedMB), free \(l.freeMB), heat \(l.heat), battery \(Int(l.battery * 100))"
         note(t + (l.failed ? ", FAILED" : ""))

@@ -72,10 +72,20 @@ public enum PhonePrompt {
         return p + "Please translate the following text into German, taking the provided background information into consideration.\n\n[Source Text]\n\(text)"
     }
 
+    private static let echo = "Unter Berücksichtigung der bereitgestellten"
+
+    /// The answer while it is still being written. Empty as long as it could
+    /// be the repeated request (see `clean`).
+    public static func soFar(_ answer: String) -> String {
+        let t = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.count < echo.count { return echo.hasPrefix(t) ? "" : t }
+        return t.hasPrefix(echo) && !t.contains(":\n\n") ? "" : clean(t)
+    }
+
     /// Now and then the model repeats the request before it answers.
     public static func clean(_ answer: String) -> String {
         let t = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard t.hasPrefix("Unter Berücksichtigung der bereitgestellten"), let cut = t.range(of: ":\n\n") else { return t }
+        guard t.hasPrefix(echo), let cut = t.range(of: ":\n\n") else { return t }
         return String(t[cut.upperBound...])
     }
 }

@@ -39,6 +39,13 @@ final class LocalKhutbahTests: XCTestCase {
         XCTAssertEqual(show(c.parts(again)), [again])
     }
 
+    func testUnfinishedAnswer() {
+        XCTAssertEqual(PhonePrompt.soFar("Un"), "")
+        XCTAssertEqual(PhonePrompt.soFar("Unser Pro"), "Unser Pro")
+        XCTAssertEqual(PhonePrompt.soFar("Unter Berücksichtigung der bereitgestellten Hintergrundinformationen:"), "")
+        XCTAssertEqual(PhonePrompt.soFar("Unter Berücksichtigung der bereitgestellten Hintergrundinformationen:\n\nUnd sp"), "Und sp")
+    }
+
     func testRequestIsTheMeasuredOne() {
         XCTAssertEqual(PhonePrompt.german("فاحرصوا رحمكم الله على حسن الخلق وبالصبر والتقوى، أما بعد", before: ["أيها الناس"]),
                        "[Background Information]\nأيها الناس\n\nReference the following translations:\nرحمكم الله translates to möge Allah sich eurer erbarmen\nحسن الخلق translates to guter Charakter\nأما بعد translates to Nun denn\nوالتقوى translates to Gottesfurcht\nوبالصبر translates to Geduld\n\nPlease translate the following text into German, taking the provided background information into consideration.\n\n[Source Text]\nفاحرصوا رحمكم الله على حسن الخلق وبالصبر والتقوى، أما بعد")

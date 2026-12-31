@@ -81,7 +81,7 @@ static bool read_tokens(kt_engine *e, const llama_token *t, int n, llama_pos *pa
     return true;
 }
 
-int kt_translate(kt_engine *e, const char *content, int max_tokens, char *out, int outlen, kt_times *times) {
+int kt_translate(kt_engine *e, const char *content, int max_tokens, char *out, int outlen, kt_times *times, kt_so_far so_far, void *who) {
     if (times) memset(times, 0, sizeof *times);
     if (!e || !content || !out || outlen < 8) return -1;
     out[0] = 0;
@@ -116,6 +116,7 @@ int kt_translate(kt_engine *e, const char *content, int max_tokens, char *out, i
         if (k > 0) {
             if (used + k >= outlen) break;
             memcpy(out + used, piece, (size_t)k); used += k; out[used] = 0;
+            if (so_far) so_far(out, who);
         }
         if (!read_tokens(e, &next, 1, &past)) { rc = -5; break; }
     }

@@ -40,11 +40,14 @@ enum LocalCards {
     private static let verses = Dictionary(QuranIndex.shared.verses.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
     static func items(_ line: LocalRecord.Line) -> [TranscriptItem] {
-        let parts = line.parts ?? [.init(arabic: line.arabic.joined(separator: " "), german: line.german)]
-        return parts.enumerated().compactMap { i, part in
-            guard !part.verses.isEmpty else { return .speech(id: id(line.id, i), arabic: part.arabic, english: part.german) }
+        items(line.parts ?? [.init(arabic: line.arabic.joined(separator: " "), german: line.german)], of: line.id)
+    }
+
+    static func items(_ parts: [LocalRecord.Part], of line: Int) -> [TranscriptItem] {
+        parts.enumerated().compactMap { i, part in
+            guard !part.verses.isEmpty else { return .speech(id: id(line, i), arabic: part.arabic, english: part.german) }
             let found = part.verses.compactMap { verses[$0] }
-            return found.isEmpty ? nil : .quran(id: id(line.id, i), verses: found)
+            return found.isEmpty ? nil : .quran(id: id(line, i), verses: found)
         }
     }
 
@@ -71,6 +74,7 @@ struct LocalLiveView: View {
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("localPlain") private var plain = false
+    @AppStorage("localWords") private var words = true
     @State private var showMenu = false
     @State private var askToEnd = false
     @State private var atEnd = true
@@ -180,6 +184,11 @@ struct LocalLiveView: View {
                     .padding(.horizontal, 20)
                     .frame(minHeight: 56)
                 Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                Toggle(isOn: $words) { Text(verbatim: "Wort für Wort") }
+                    .tint(Theme.accent)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 56)
+                Rectangle().fill(Theme.hairline).frame(height: 0.5)
                 Button {
                     showMenu = false
                     // The menu has to be gone before the screen below it goes.
@@ -280,7 +289,7 @@ struct LocalLiveView: View {
 
     /// Heard, but not translated yet.
     private var pending: String {
-        k.record.rest.map { $0.poor ? "[…]" : $0.text }.joined(separator: " ")
+        k.record.rest.filter { $0.to > k.writing ?? -1 }.map { $0.poor ? "[…]" : $0.text }.joined(separator: " ")
     }
 
     private static func begin(_ line: Int) -> String { "block-\(line)" }
@@ -300,15 +309,16 @@ struct LocalLiveView: View {
     }
 
     /// As in LiveView: the block before moves up and stays readable.
-    private func showNewest(_ proxy: ScrollViewProxy) {
-        let lines = k.record.lines
-        guard lines.count > 1, heights.screen > 0 else {
+    /// writing: the newest block is the one whose German is just coming.
+    private func showNewest(_ proxy: ScrollViewProxy, writing: Bool = false) {
+        let lines = k.record.lines, new = writing ? lines.count : lines.count - 1
+        guard new > 0, heights.screen > 0 else {
             withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
             return
         }
-        let before = LocalCards.items(lines[lines.count - 2]).reduce(CGFloat(0)) { $0 + (heights.of[$1.id.uuidString] ?? heights.screen) }
+        let before = LocalCards.items(lines[new - 1]).reduce(CGFloat(0)) { $0 + (heights.of[$1.id.uuidString] ?? heights.screen) }
         let share = min(before / heights.screen, 0.62)
-        withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(Self.begin(lines[lines.count - 1].id), anchor: UnitPoint(x: 0, y: share)) }
+        withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(Self.begin(new), anchor: UnitPoint(x: 0, y: share)) }
     }
 
     private var partly: Set<UUID> { k.record.lines.reduce(into: []) { $0.formUnion(LocalCards.partly($1)) } }
@@ -318,7 +328,7 @@ struct LocalLiveView: View {
         return ScrollViewReader { proxy in
             List {
                 Group {
-                    if k.record.lines.isEmpty && pending.isEmpty { waitingText }
+                    if k.record.lines.isEmpty && pending.isEmpty && k.writing == nil { waitingText }
                     ForEach(rows) { row in
                         switch row.kind {
                         case .begin:
@@ -329,6 +339,10 @@ struct LocalLiveView: View {
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.of[row.id] = $0 }
                                 .transition(.opacity)
                         }
+                    }
+                    if k.writing != nil {
+                        Color.clear.frame(height: 0).id(Self.begin(k.record.lines.count)).accessibilityHidden(true)
+                        LocalWritingCards(line: k.record.lines.count, showArabic: showArabic, scale: textScale)
                     }
                     if !pending.isEmpty { pendingRow }
                     Color.clear.frame(height: 24).id("bottom")
@@ -347,6 +361,7 @@ struct LocalLiveView: View {
                 if g.translation.height > 24 { scrolledBack = true }
             })
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
+            .onChange(of: k.writing) { if k.writing != nil, !scrolledBack || atEnd { showNewest(proxy, writing: true) } }
             .onChange(of: k.record.lines.count) { if !scrolledBack || atEnd { showNewest(proxy) } }
             .onChange(of: pending) { if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) } }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
@@ -402,6 +417,32 @@ struct LocalLiveView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
+    }
+}
+
+/// The block whose German is being written. Draws itself anew, not the whole list.
+private struct LocalWritingCards: View {
+    let line: Int
+    let showArabic: Bool
+    let scale: Double
+    @ObservedObject private var writing = LocalWriting.shared
+
+    var body: some View {
+        let parts = writing.parts.map { $0.verses.isEmpty && $0.german.isEmpty ? LocalRecord.Part(arabic: $0.arabic, german: "…") : $0 }
+        let items = LocalCards.items(parts, of: line)
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                ItemCard(item: item, showArabic: showArabic, scale: scale, place: BlockPlace(first: i == 0, last: i == items.count - 1, new: true),
+                         note: note(item, parts))
+            }
+        }
+        .environment(\.readingLanguage, "de")
+    }
+
+    private func note(_ item: TranscriptItem, _ parts: [LocalRecord.Part]) -> String? {
+        guard case .quran(_, let verses) = item else { return nil }
+        let ids = verses.map(\.id)
+        return parts.contains { $0.partly == true && $0.verses == ids } ? LocalCards.note : nil
     }
 }
 
