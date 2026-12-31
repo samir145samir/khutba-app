@@ -17,6 +17,9 @@ public struct SpeechLimits: Equatable, Sendable {
     /// SoundWatch: hardly a sentence is right any more. nil: only poor pieces stop the text.
     public let hopelessBelow: Float?
     public let hopefulAbove: Float
+    /// Three bad pieces are enough at the beginning; otherwise five must be
+    /// there first. (After that it is the same: three of the last five.)
+    let warnsEarly: Bool
     /// Said many times on purpose, spelled as `SpeechTrust.words` writes them.
     let dhikr: Set<String>
     let latin: Bool
@@ -28,7 +31,7 @@ public struct SpeechLimits: Equatable, Sendable {
     /// although nearly all were right (7 to 10 % wrong).
     public static let arabic = SpeechLimits(
         minSure: -0.30, maxTokensPerSecond: 16, fastTokensPerSecond: 8, minSureFast: -0.20,
-        unclearBelow: -0.09, clearAbove: -0.07, hopelessBelow: nil, hopefulAbove: 0,
+        unclearBelow: -0.09, clearAbove: -0.07, hopelessBelow: nil, hopefulAbove: 0, warnsEarly: false,
         dhikr: ["الله", "اكبر", "لا", "اله", "الا"], latin: false)
 
     /// TinyASR. Measured with 10 sermons in 12 simulated rooms (31 Dec 2026,
@@ -38,7 +41,7 @@ public struct SpeechLimits: Equatable, Sendable {
     /// loud murmur. At most 6 tokens a second.
     public static let turkish = SpeechLimits(
         minSure: -0.60, maxTokensPerSecond: 14, fastTokensPerSecond: 8, minSureFast: -0.42,
-        unclearBelow: -0.22, clearAbove: -0.176, hopelessBelow: -0.42, hopefulAbove: -0.336,
+        unclearBelow: -0.22, clearAbove: -0.176, hopelessBelow: -0.42, hopefulAbove: -0.336, warnsEarly: true,
         dhikr: ["allahu", "ekber", "la", "ilahe", "illallah", "amin"], latin: true)
 }
 
@@ -109,11 +112,12 @@ public struct SoundWatch: Sendable {
         last.append(poor || !sure.isFinite ? min(sure.isFinite ? sure : -1, limits.minSure) : sure)
         if last.count > Self.window { last.removeFirst() }
         func middle(_ n: Int) -> Float { let s = last.suffix(n).sorted(); return s[s.count / 2] }
-        let full = last.count >= Self.window
+        let enough = limits.warnsEarly || last.count >= Self.window
+        func mostly(below limit: Float) -> Bool { enough && last.filter { $0 < limit }.count > Self.window / 2 }
         if unclear { unclear = middle(Self.back) <= limits.clearAbove }
-        else { unclear = full && middle(Self.window) < limits.unclearBelow }
+        else { unclear = mostly(below: limits.unclearBelow) }
         guard let end = limits.hopelessBelow else { return }
-        hopeless = hopeless ? middle(Self.back) <= limits.hopefulAbove : full && middle(Self.window) < end
+        hopeless = hopeless ? middle(Self.back) <= limits.hopefulAbove : mostly(below: end)
     }
 }
 

@@ -160,14 +160,16 @@ final class LocalSpeechTests: XCTestCase {
         }
         // Clear sound, and what warns for Arabic, is no reason to warn here.
         XCTAssertFalse(run([-0.05, -0.12, -0.18, -0.15, -0.2, -0.21, -0.19]).contains { $0.0 || $0.1 })
-        // A hall: a warning after five pieces, the text goes on.
+        // A hall: a warning after three pieces, the text goes on.
         let hall = run([-0.3, -0.25, -0.35, -0.28, -0.3, -0.33, -0.1, -0.12])
-        XCTAssertEqual(hall.map(\.0), [false, false, false, false, true, true, true, false])
+        XCTAssertEqual(hall.map(\.0), [false, false, true, true, true, true, true, false])
         XCTAssertFalse(hall.contains { $0.1 })
         // A dome: no text any more, until three pieces are better again.
         let dome = run([-0.5, -0.7, -0.6, -0.45, -0.55, -0.5, -0.3, -0.2, -0.1])
-        XCTAssertEqual(dome.map(\.1), [false, false, false, false, true, true, true, false, false])
-        XCTAssertEqual(dome.map(\.0), [false, false, false, false, true, true, true, true, true])
+        XCTAssertEqual(dome.map(\.1), [false, false, true, true, true, true, true, false, false])
+        XCTAssertEqual(dome.map(\.0), [false, false, true, true, true, true, true, true, true])
+        // Two bad pieces between good ones are none.
+        XCTAssertFalse(run([-0.3, -0.1, -0.35, -0.12, -0.1, -0.3, -0.15]).contains { $0.0 })
     }
 
     func testArabicNeverStopsByTheWatch() {
