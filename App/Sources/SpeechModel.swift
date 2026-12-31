@@ -523,12 +523,11 @@ final class SpeechDownload: ObservableObject {
 
     private let all = SpeechModel.all
     private var follow: Set<AnyCancellable> = []
-    private static let cancelled = "speechCancelled"
 
     private init() {
         for one in all { one.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &follow) }
-        // Until Build 43 each language was loaded alone. Whoever stops this stays without.
-        if all.contains(where: \.wanted), !UserDefaults.standard.bool(forKey: Self.cancelled) { all.forEach { $0.loadQuietly() } }
+        // Until Build 43 each language was loaded alone.
+        if all.contains(where: \.wanted) { all.forEach { $0.loadQuietly() } }
     }
 
     var megabytes: Int { all.reduce(0) { $0 + $1.megabytes } }
@@ -561,11 +560,8 @@ final class SpeechDownload: ObservableObject {
         })
     }
 
-    /// Off stops what still loads. What is there stays.
-    func turn(_ on: Bool) {
-        UserDefaults.standard.set(!on, forKey: Self.cancelled)
-        for one in all where on || !one.hasFiles { one.turn(on) }
-    }
+    /// Off is only offered while nothing is there yet. Later there is "delete".
+    func turn(_ on: Bool) { all.forEach { $0.turn(on) } }
     func useMobileData() { all.forEach { $0.useMobileData() } }
     func tryAgain() { all.forEach { $0.tryAgain() } }
     func deleteFiles() { all.forEach { $0.deleteFiles() } }

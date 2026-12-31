@@ -24,7 +24,7 @@ struct KhutbahLanguageSection: View {
                 let on = p.language == chosen
                 Button {
                     sourceLang = p.language
-                    if speech.canLoad { load() }
+                    if speech.canLoad, SpeechModel.of(p.language)?.state != .ready { load() }
                 } label: {
                     HStack(spacing: 0) {
                         ZStack(alignment: .leading) { if on { Tick() } }.frame(width: Tick.width, alignment: .leading)
@@ -116,16 +116,15 @@ private struct DownloadRow: View {
 
     @ViewBuilder private var controls: some View {
         switch speech.state {
-        case .ready: trash
         case .off, .noSpace: small("Load") { speech.turn(true) }
-        case .loading, .waitingForInternet: small("Cancel") { speech.turn(false) }
+        case .loading, .waitingForInternet: if !speech.hasFiles { small("Cancel") { speech.turn(false) } }
         case .waitingForWiFi: small("Use mobile data") { speech.useMobileData() }
         case .failed: small("Try again") { speech.tryAgain() }
-        case .tooOld:
-            if !speech.tooWeak { small("Try again") { speech.turn(true) } }
-            if speech.hasFiles { trash }
-        case .checking: EmptyView()
+        case .tooOld: if !speech.tooWeak { small("Try again") { speech.turn(true) } }
+        case .checking, .ready: EmptyView()
         }
+        // One language can be there already while the other one loads.
+        if speech.hasFiles { trash }
     }
 
     private func small(_ title: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
