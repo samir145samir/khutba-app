@@ -8,6 +8,8 @@ import UIKit
 ///   -speechBench tr     loads the language as the app does, then writes
 ///                       Documents/bench-tr.wav (16 kHz, mono) piece by piece
 ///   -speechBenchBeside ar   with this one next to it, which hears every piece again
+///   -speechBenchVerses 6    instead: the sound six times without a break, and the
+///                           verses in it are looked for as in a khutbah (SecondEar)
 ///
 /// The result is printed and lies in Documents/bench-tr.txt.
 @MainActor
@@ -48,12 +50,38 @@ enum SpeechBench {
         LocalSpeech.shared.prepare(package)
         _ = await LocalSpeech.shared.transcribe([Float](repeating: 0, count: 16_000), package)
         note(String(format: "loaded in %.2f s, memory %d MB", Date().timeIntervalSince(loading), footprint()))
-        if let second {
+        if let second, UserDefaults.standard.integer(forKey: "speechBenchVerses") == 0 {
             let adding = Date()
             guard await LocalSpeech.shared.add(second) else { note("END second one does not load"); return }
             note(String(format: "second one loaded in %.2f s, memory %d MB", Date().timeIntervalSince(adding), footprint()))
         }
         let size = 14 * 16_000
+        let times = UserDefaults.standard.integer(forKey: "speechBenchVerses")
+        if times > 0 {
+            let begun = Date()
+            var most = 0
+            let ear = SecondEar { step, what in
+                note("   \(step) " + what.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
+            }
+            await ear.start()
+            defer { ear.finish() }
+            for time in 1...times {
+                ear.missed()   // the same verses count anew
+                var found: [String] = []
+                for start in stride(from: 0, to: samples.count, by: size) {
+                    let piece = Array(samples[start..<min(start + size, samples.count)])
+                    guard piece.count > 16_000 else { break }
+                    guard let heard = await LocalSpeech.shared.transcribe(piece, package) else { note("ERROR at \(start / 16_000) s"); continue }
+                    let parts = await ear.parts(of: piece, heard, behind: false)
+                    found += parts.flatMap(\.verses)
+                    most = max(most, footprint())
+                    if time == 1 { note(String(format: "%d s, written in %.2f s: ", start / 16_000, heard.took) + parts.map { $0.text + ($0.verses.isEmpty ? "" : " [\($0.verses.joined(separator: " "))]") }.joined(separator: " | ")) }
+                }
+                note("ROUND \(time): \(found.joined(separator: " ")), \(Int(Date().timeIntervalSince(begun))) s, memory \(footprint()) MB, heat \(heat), off: \(ear.why ?? "no")")
+            }
+            note("END \(times) rounds, most memory \(most) MB, heat \(heat)")
+            return
+        }
         var sound = 0.0, work = 0.0, workBeside = 0.0, top = 0
         for start in stride(from: 0, to: samples.count, by: size) {
             let piece = Array(samples[start..<min(start + size, samples.count)])

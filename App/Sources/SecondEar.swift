@@ -31,6 +31,21 @@ final class SecondEar {
         note = { run?.note($0, $1) }
     }
 
+    #if DEBUG
+    /// For SpeechBench: the same without a recording.
+    init(note: @escaping (String, [String: Any]) -> Void) { self.note = note }
+    #endif
+
+    /// The simulator writes about as fast as people speak, far slower than any
+    /// iPhone of the last years. Its test asks to go on all the same.
+    private static var mayBeSlow: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        return UserDefaults.standard.bool(forKey: "secondEarSlow")
+        #else
+        return false
+        #endif
+    }
+
     func start() async {
         guard !stopped, !ready else { return }
         let free = Self.free
@@ -71,7 +86,7 @@ final class SecondEar {
             note("arabic", state(["sec": gap.to - gap.from, "tookMs": Int(heard.took * 1000), "text": heard.text,
                                   "sure": heard.sure.isFinite ? Double(heard.sure) : -9, "verses": new.map { "\($0.surah):\($0.ayah)" }.joined(separator: " ")]))
             slow = heard.took > max(3, (gap.to - gap.from) * Self.tooSlow) ? slow + 1 : 0
-            if slow > 1 { stop("slow") }
+            if slow > 1, !Self.mayBeSlow { stop("slow") }
         }
         return Recitation.parts(text: turkish.text, words: turkish.words, seconds: seconds, found: found)
     }
