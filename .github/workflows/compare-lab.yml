@@ -28,7 +28,7 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     if: github.ref_name != 'main'
     env:
       BRANCH: ${{ github.ref_name }}

@@ -58,9 +58,9 @@ async function judge(s) {
   } catch (e) { console.log("judge", e.name); } finally { spent -= RESERVE; }
 }
 try {
-  let q = jobs.filter((s) => !s.live); await Promise.all(Array.from({ length: 10 }, async () => { for (let s; (s = q.shift()); ) await live(s); }));
+  let q = jobs.filter((s) => !s.live); await Promise.all(Array.from({ length: 24 }, async () => { for (let s; (s = q.shift()); ) await live(s); }));
   console.log(`translated, ${spent.toFixed(4)} $`);
-  for (let i = 0; i < 2; i++) { q = jobs.filter((s) => !s.verdict); await Promise.all(Array.from({ length: 8 }, async () => { for (let s; (s = q.shift()); ) await judge(s); })); }
+  for (let i = 0; i < 2; i++) { q = jobs.filter((s) => !s.verdict); await Promise.all(Array.from({ length: 12 }, async () => { for (let s; (s = q.shift()); ) await judge(s); })); }
   console.log(`${jobs.filter((s) => s.live).length} translated, ${jobs.filter((s) => s.verdict).length} judged of ${jobs.length}`);
 } catch (e) { console.log("STOPPED:", String(e.message).slice(0, 80)); process.exitCode = 1; }
 finally { fs.writeFileSync(output, JSON.stringify(jobs)); console.log(`spent ${spent.toFixed(4)} $ of ${LIMIT} $ (Luna ${cost.luna.toFixed(4)}, judge ${cost.judge.toFixed(4)})`); }
