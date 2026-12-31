@@ -161,7 +161,7 @@ async function ownerData(stats: any, directory: any): Promise<any> {
   const [s, g, d, c] = await Promise.all([
     stats.fetch("https://stats/admin").then(get), directory.fetch("https://directory/guard").then(get), directory.fetch("https://directory/stats?days=91").then(get), stats.fetch("https://stats/credit").then(get),
   ]);
-  return { stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g, openai: c.refused ?? "ok" };
+  return { stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g, openai: c.refused ?? "ok", openaiAnswered: c.answered };
 }
 
 async function route(request: Request, env: Env): Promise<Response> {

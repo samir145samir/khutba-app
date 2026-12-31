@@ -86,10 +86,10 @@ try {
   broken = true;
   check((await post("/v1/summarize", { lang: "en", segments: Array(4).fill({ arabic: "ا", english: "Secret sentence." }) }, { "x-device-id": "old" })).status === 502, "a failed summary is no error");
   // No credit at OpenAI: the check of every 15 minutes notices, and when it is over.
-  const checkNow = async () => { await fetch(`${BASE}/cdn-cgi/handler/scheduled`); return (await (await care("care-key")).json()).openai; };
-  check(await checkNow() === "credit", "an empty credit is not noticed");
+  const checkNow = async () => { await fetch(`${BASE}/cdn-cgi/handler/scheduled`); return (await (await care("care-key")).json()); };
+  const none = await checkNow(); check(none.openai === "credit" && !none.openaiAnswered, "an empty credit is not noticed");
   broken = false;
-  check(await checkNow() === "ok", "the credit is back, but not noticed");
+  const again_ = await checkNow(); check(again_.openai === "ok" && Date.now() - Date.parse(again_.openaiAnswered) < 60_000, "the credit is back, but not noticed");
   const { faults } = await (await care("care-key")).json();
   check(faults.length === 1 && faults[0].what === "summary" && faults[0].why === "429 insufficient_quota" && !JSON.stringify(faults).includes("Secret"), `error log: ${JSON.stringify(faults)}`);
   // The old test bench is gone.

@@ -545,7 +545,7 @@ export class Stats extends DurableObject<Env> {
   private async credit(b: any): Promise<Response> {
     const app = Number(b?.app) || 0, org = typeof b?.org === "number" ? b.org : null;
     if (typeof b?.set === "number") await this.ctx.storage.put("credit", { usd: b.set, at: Date.now(), day: String(b.day), app0: app, org0: org } satisfies Credit);
-    if (b?.refused === "no") await this.refused(null); else if (b?.refused === "credit" || b?.refused === "limit") await this.refused(b.refused);
+    if (b?.refused === "no") { await this.refused(null); await this.ctx.storage.put("answered", Date.now()); } else if (b?.refused === "credit" || b?.refused === "limit") await this.refused(b.refused);
     const c = (await this.ctx.storage.get<Credit>("credit")) ?? null, left = c && b?.app !== undefined ? creditLeft(c, app, org) : null;
     const level = c && left !== null ? levelOf(c, left) : null;
     if (c && level !== null) {
@@ -554,7 +554,7 @@ export class Stats extends DurableObject<Env> {
         message: `Noch etwa ${dollars(Math.max(0, left!))}. Ist es leer, wird nichts mehr übersetzt. Nach dem Aufladen schick mir den neuen Stand, zum Beispiel: /guthaben 20`, click: TOP_UP,
       });
     }
-    return json({ credit: c, left, refused: (await this.ctx.storage.get<{ for: Refused }>("refused"))?.for ?? null });
+    return json({ credit: c, left, refused: (await this.ctx.storage.get<{ for: Refused }>("refused"))?.for ?? null, answered: (await this.ctx.storage.get<number>("answered")) ?? 0 });
   }
 
   /** OpenAI refuses every request (no credit, or a limit for the month): at
