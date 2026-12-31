@@ -73,7 +73,10 @@ struct LocalRecord: Codable {
         var usedMB = 0, freeMB = 0, heat = 0
         var battery: Float = 0
         var failed = false
+        /// The same text in its parts, for the screen: words or verses.
+        var parts: [Part]?
     }
+    struct Part: Codable { var arabic = "", german = ""; var verses: [String] = [] }
     struct Piece: Codable { var from, to: Double; var text: String; var sure: Float; var took: Double; var poor: Bool }
 
     var begun = Date()
@@ -269,22 +272,29 @@ final class LocalKhutbah: ObservableObject {
         var line = LocalRecord.Line(id: record.lines.count, from: unit.said[0].from, to: unit.said[unit.said.count - 1].to, arabic: unit.said.map(\.text))
         line.arabicAfter = unit.said[unit.said.count - 1].arabicAfter
         line.hearing = unit.said.reduce(0) { $0 + $1.took }
-        var german: [String] = [], texts: [String] = []
+        var german: [String] = [], texts: [String] = [], shown: [LocalRecord.Part] = []
         for part in cutter.parts(arabic) {
             switch part {
             case .verses(let verses):
                 german.append("„" + verses.map { QuranIndex.shared.translation(of: $0, in: "de").text }.joined(separator: " ") + "“ (Koran " + verses.map(\.id).joined(separator: ", ") + ")")
                 line.verses += verses.map(\.id)
+                shown.append(.init(verses: verses.map(\.id)))
             case .text(let text):
                 let before = texts.isEmpty ? unit.before : unit.before + [texts.joined(separator: " ")]
                 texts.append(text)
-                guard let done = await run(PhonePrompt.german(text, before: before)) else { line.failed = true; continue }
+                guard let done = await run(PhonePrompt.german(text, before: before)) else {
+                    line.failed = true
+                    shown.append(.init(arabic: text, german: "(nicht übersetzt)"))
+                    continue
+                }
                 german.append(PhonePrompt.clean(done.text))
+                shown.append(.init(arabic: text, german: PhonePrompt.clean(done.text)))
                 line.reading += done.promptSeconds; line.writing += done.seconds
                 line.readTokens += done.promptTokens; line.writtenTokens += done.tokens
             }
         }
         line.german = german.joined(separator: " ")
+        line.parts = shown
         line.germanAfter = now - line.to
         line.usedMB = SecondEar.used; line.freeMB = Self.free
         line.heat = ProcessInfo.processInfo.thermalState.rawValue
@@ -496,6 +506,7 @@ struct LocalKhutbahView: View {
     @ObservedObject private var k = LocalKhutbah.shared
     @AppStorage("localArabic") private var arabic = false
     @AppStorage("localSize") private var size = 20.0
+    @AppStorage("localPlain") private var plain = false
     @State private var askStop = false
 
     var body: some View {
@@ -514,12 +525,12 @@ struct LocalKhutbahView: View {
                         Toggle("Arabisch zeigen", isOn: $arabic)
                         Button("Größer", systemImage: "textformat.size.larger") { size = min(size + 3, 38) }
                         Button("Kleiner", systemImage: "textformat.size.smaller") { size = max(size - 3, 14) }
+                        Button("Normales Design", systemImage: "sparkles") { plain = false }
                     } label: { Image(systemName: "textformat.size") }
                 }
             }
         }
         .preferredColorScheme(.dark)
-        .task { if LocalBench.asked { await LocalBench.run() } }
     }
 
     private var start: some View {

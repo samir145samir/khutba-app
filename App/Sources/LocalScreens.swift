@@ -1,0 +1,462 @@
+import KhutbaCore
+import SwiftUI
+
+// Private test build, never for main: the khutbah on the phone (LocalKhutbah) in the
+// look of the app. Built from the same parts as LiveView, but without LiveSession,
+// so nothing here knows a server. No moving pictures: the graphics chip translates.
+
+struct LocalRoot: View {
+    /// The simple screen that was measured first. Stays as a way back.
+    @AppStorage("localPlain") private var plain = false
+    @ObservedObject private var k = LocalKhutbah.shared
+    @State private var tab = 0
+
+    var body: some View {
+        Group {
+            if plain { LocalKhutbahView() } else {
+                TabView(selection: $tab) {
+                    LocalLiveView()
+                        .tabItem { Label("Live", systemImage: "dot.radiowaves.left.and.right") }
+                        .tag(0)
+                    LocalArchive()
+                        .tabItem { Label("Archive", systemImage: "books.vertical") }
+                        .tag(1)
+                }
+                .tint(Theme.accent)
+            }
+        }
+        .environment(\.readingLanguage, "de")
+        .onChange(of: k.state) { before, now in
+            // Saved: there it can be shared.
+            if before == .ending && now == .idle { tab = 1 }
+        }
+        .task { if LocalBench.asked { await LocalBench.run() } }
+    }
+}
+
+/// The saved lines as the cards of the app show them.
+enum LocalCards {
+    private static let verses = Dictionary(QuranIndex.shared.verses.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+
+    static func items(_ line: LocalRecord.Line) -> [TranscriptItem] {
+        let parts = line.parts ?? [.init(arabic: line.arabic.joined(separator: " "), german: line.german)]
+        return parts.enumerated().compactMap { i, part in
+            guard !part.verses.isEmpty else { return .speech(id: id(line.id, i), arabic: part.arabic, english: part.german) }
+            let found = part.verses.compactMap { verses[$0] }
+            return found.isEmpty ? nil : .quran(id: id(line.id, i), verses: found)
+        }
+    }
+
+    /// Always the same for the same place, so the list keeps its rows.
+    private static func id(_ line: Int, _ part: Int) -> UUID {
+        UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(line >> 8 & 255), UInt8(line & 255), 0, UInt8(part & 255)))
+    }
+}
+
+struct LocalLiveView: View {
+    @ObservedObject private var k = LocalKhutbah.shared
+    @AppStorage("showArabic") private var showArabic = true
+    @AppStorage("textScale") private var textScale = 1.0
+    @AppStorage("localPlain") private var plain = false
+    @State private var showMenu = false
+    @State private var askToEnd = false
+    @State private var atEnd = true
+    @State private var scrolledBack = false
+    @State private var heights = RowHeights()
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var reading: Bool { k.state == .running || k.state == .ending }
+
+    var body: some View {
+        ZStack {
+            Theme.background.ignoresSafeArea()
+            GlowLight(raised: reading)
+            if reading { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
+        }
+        .animation(.spring(duration: 0.6), value: reading)
+        .toolbar(reading ? .hidden : .visible, for: .tabBar)
+        .overlay { endCard.allowsHitTesting(askToEnd) }
+        .onChange(of: reading) { askToEnd = false; scrolledBack = false; atEnd = true }
+    }
+
+    // MARK: Before the khutbah
+
+    private var readyScreen: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+                Spacer()
+                menuButton
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+
+            GeometryReader { geo in
+                ScrollView {
+                    readyContent.frame(maxWidth: .infinity, minHeight: geo.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled(!typeSize.isAccessibilitySize)
+            }
+        }
+    }
+
+    private var readyContent: some View {
+        let loading = k.state == .loading
+        return VStack(spacing: 0) {
+            Spacer(minLength: 12)
+            Group {
+                if loading { Text(verbatim: "Einen Moment, die App wird bereit") } else { Text("Tap when the khutbah begins") }
+            }
+            .font(.title.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 28)
+
+            Button { Task { await k.start() } } label: {
+                VStack(spacing: 8) {
+                    if loading { ProgressView().controlSize(.large) } else {
+                        Image(systemName: "translate")
+                            .font(.system(size: 34, weight: .regular))
+                            .symbolRenderingMode(.hierarchical)
+                        Text("Translate").font(.headline).lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 12)
+                    }
+                }
+                .foregroundStyle(Theme.text)
+                .frame(width: 164, height: 164)
+                .glassCircle(clear: true, interactive: true)
+            }
+            .buttonStyle(PressScale())
+            .disabled(loading)
+            .padding(.top, 36)
+
+            Spacer(minLength: 12)
+            Group {
+                if case .failed(let why) = k.state { Text(verbatim: why).foregroundStyle(Theme.text) }
+                else if loading { Text(verbatim: "Das dauert etwa 20 Sekunden.") }
+                else { Text(verbatim: "Arabisch nach Deutsch, ganz auf diesem iPhone. Lass die App offen und den Bildschirm an.") }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Theme.secondary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 32)
+            Spacer(minLength: 12)
+        }
+    }
+
+    private var menuButton: some View {
+        Button { showMenu = true } label: {
+            Image(systemName: "textformat.size")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.text)
+                .frame(width: 36, height: 36)
+                .glassCircle()
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(verbatim: "Textgröße und Ansicht"))
+        .popover(isPresented: $showMenu) {
+            VStack(spacing: 0) {
+                TextSizeSlider(scale: $textScale)
+                Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                Toggle(isOn: $showArabic) { Text(verbatim: "Arabisch zeigen") }
+                    .tint(Theme.accent)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 56)
+                Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                Button {
+                    showMenu = false
+                    // The menu has to be gone before the screen below it goes.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { plain = true }
+                } label: {
+                    HStack {
+                        Text(verbatim: "Einfache Ansicht")
+                        Spacer()
+                        Image(systemName: "text.alignleft")
+                    }
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+            }
+            .foregroundStyle(Theme.text)
+            .frame(width: 290)
+            .presentationCompactAdaptation(.popover)
+            .presentationBackground(Theme.sheet)
+        }
+    }
+
+    // MARK: During the khutbah
+
+    private var readingScreen: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Circle().fill(k.micPaused || k.state == .ending ? Theme.tertiary : Theme.accent).frame(width: 9, height: 9)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Khutbah").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Group {
+                        if k.state == .ending { Text(verbatim: "Die letzten Sätze werden übersetzt") }
+                        else if k.micPaused { Text("Microphone in use") }
+                        else { Text("Listening…") }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondary)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                menuButton
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 12)
+            .padding(.vertical, 6)
+            Rectangle().fill(Theme.hairline).frame(height: 0.5)
+            if let notice { NoticeCard(notice: notice).transition(.opacity) }
+            transcript
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
+        .animation(.easeOut(duration: 0.25), value: notice)
+    }
+
+    private var notice: Notice? {
+        if k.micPaused { return Notice(symbol: LiveSession.Problem.call.symbol, text: LiveSession.Problem.call.text(recording: true)) }
+        if k.waiting > 2 { return Notice(symbol: "hourglass", text: "Your phone needs more time. The text comes later.") }
+        return nil
+    }
+
+    private var endButton: some View {
+        Button { withAnimation(.spring(duration: 0.4)) { askToEnd = true } } label: { Text("End khutbah").padding(.horizontal, 16) }
+            .buttonStyle(MainButton(color: Theme.end))
+            .disabled(k.state == .ending)
+            .opacity(k.state == .ending ? 0.35 : 1)
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: typeSize.isAccessibilitySize)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+            .background {
+                LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
+                                       .init(color: Theme.background, location: 0.35)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+            }
+    }
+
+    @ViewBuilder private var endCard: some View {
+        if askToEnd {
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(0.6).ignoresSafeArea()
+                    .onTapGesture { stay() }
+                    .accessibilityHidden(true)
+                EndCard(message: "The translation stops on your phone. The text stays saved.",
+                        end: { askToEnd = false; Task { await k.stop() } }, stay: stay)
+                    .transition(.move(edge: .bottom))
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func stay() { withAnimation(.spring(duration: 0.35)) { askToEnd = false } }
+
+    /// Heard, but not translated yet.
+    private var pending: String {
+        let done = k.record.lines.last?.to ?? -1
+        return k.record.pieces.filter { $0.to > done && !$0.poor }.map(\.text).joined(separator: " ")
+    }
+
+    private static func begin(_ line: Int) -> String { "block-\(line)" }
+
+    private var rows: [TranscriptRow] {
+        var out: [TranscriptRow] = []
+        let newest = k.record.lines.last?.id
+        for line in k.record.lines {
+            let items = LocalCards.items(line)
+            out.append(TranscriptRow(id: Self.begin(line.id), kind: .begin))
+            for (i, item) in items.enumerated() {
+                out.append(TranscriptRow(id: item.id.uuidString,
+                                         kind: .item(item, BlockPlace(first: i == 0, last: i == items.count - 1, new: line.id == newest))))
+            }
+        }
+        return out
+    }
+
+    /// As in LiveView: the block before moves up and stays readable.
+    private func showNewest(_ proxy: ScrollViewProxy) {
+        let lines = k.record.lines
+        guard lines.count > 1, heights.screen > 0 else {
+            withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+            return
+        }
+        let before = LocalCards.items(lines[lines.count - 2]).reduce(CGFloat(0)) { $0 + (heights.of[$1.id.uuidString] ?? heights.screen) }
+        let share = min(before / heights.screen, 0.62)
+        withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(Self.begin(lines[lines.count - 1].id), anchor: UnitPoint(x: 0, y: share)) }
+    }
+
+    private var transcript: some View {
+        ScrollViewReader { proxy in
+            List {
+                Group {
+                    if k.record.lines.isEmpty && pending.isEmpty { waitingText }
+                    ForEach(rows) { row in
+                        switch row.kind {
+                        case .begin:
+                            Color.clear.frame(height: 0).accessibilityHidden(true)
+                        case .item(let item, let place):
+                            ItemCard(item: item, showArabic: showArabic, scale: textScale, place: place)
+                                .environment(\.readingLanguage, "de")
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.of[row.id] = $0 }
+                                .transition(.opacity)
+                        }
+                    }
+                    if !pending.isEmpty { pendingRow }
+                    Color.clear.frame(height: 24).id("bottom")
+                        .onAppear { atEnd = true; scrolledBack = false }
+                        .onDisappear { atEnd = false }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
+            .listStyle(.plain)
+            .listRowSpacing(0)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 0)
+            .simultaneousGesture(DragGesture().onChanged { g in
+                if g.translation.height > 24 { scrolledBack = true }
+            })
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
+            .onChange(of: k.record.lines.count) { if !scrolledBack || atEnd { showNewest(proxy) } }
+            .onChange(of: pending) { if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) } }
+            .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+            .overlay(alignment: .bottom) {
+                if scrolledBack && !atEnd {
+                    Button {
+                        scrolledBack = false
+                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                    } label: {
+                        Text("Back to the live text")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 44)
+                            .glassCapsule()
+                    }
+                    .buttonStyle(PressScale())
+                    .padding(.bottom, 14)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: scrolledBack && !atEnd)
+        }
+    }
+
+    /// Not WaitingText: that one says the phone can be locked. Here it cannot.
+    private var waitingText: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Your phone is listening.").font(.title.weight(.bold)).tracking(-0.3).foregroundStyle(Theme.text)
+            Text(verbatim: "Der erste deutsche Text kommt nach etwa 45 Sekunden.").font(.title3).foregroundStyle(Theme.text)
+            Text(verbatim: "Lege das iPhone mit dem Bildschirm nach oben hin, Richtung Lautsprecher. Sperre es nicht, sonst wartet die Übersetzung.")
+                .foregroundStyle(Theme.secondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+        .padding(.top, 56)
+    }
+
+    /// PendingRow without the moving dots.
+    private var pendingRow: some View {
+        HStack(alignment: .top, spacing: 10) {
+            HStack(spacing: 4) {
+                ForEach(0..<3) { i in Circle().fill(Theme.accent).frame(width: 6, height: 6).opacity(0.4 + 0.3 * Double(i)) }
+            }
+            .padding(.top, 6)
+            Text(verbatim: pending)
+                .font(.system(size: 16 * textScale))
+                .foregroundStyle(Theme.tertiary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, .rightToLeft)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+    }
+}
+
+// MARK: - Archive
+
+struct LocalArchive: View {
+    @ObservedObject private var k = LocalKhutbah.shared
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Theme.background.ignoresSafeArea()
+                if k.saved.isEmpty {
+                    Text(verbatim: "Hier stehen deine gespeicherten Khutbahs.").foregroundStyle(Theme.secondary)
+                } else {
+                    List {
+                        ForEach(k.saved, id: \.self) { url in
+                            NavigationLink { LocalSavedView(url: url) } label: {
+                                Text(verbatim: Self.title(url)).foregroundStyle(Theme.text).frame(minHeight: 44)
+                            }
+                            .listRowBackground(Theme.card)
+                        }
+                        .onDelete { rows in for url in rows.map({ k.saved[$0] }) { k.delete(url) } }
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .navigationTitle(Text("Archive"))
+        }
+    }
+
+    /// From "khutbah-2027-01-01-123000".
+    static func title(_ url: URL) -> String {
+        let read = DateFormatter()
+        read.locale = Locale(identifier: "en_US_POSIX")
+        read.dateFormat = "'khutbah-'yyyy-MM-dd-HHmmss"
+        guard let date = read.date(from: url.deletingPathExtension().lastPathComponent) else { return url.lastPathComponent }
+        return date.formatted(date: .long, time: .shortened)
+    }
+}
+
+struct LocalSavedView: View {
+    let url: URL
+    @AppStorage("showArabic") private var showArabic = true
+    @AppStorage("textScale") private var textScale = 1.0
+    @State private var items: [TranscriptItem] = []
+
+    var body: some View {
+        List {
+            ForEach(items) { item in
+                ItemCard(item: item, showArabic: showArabic, scale: textScale)
+                    .environment(\.readingLanguage, "de")
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background.ignoresSafeArea())
+        .navigationTitle(Text(verbatim: LocalArchive.title(url)))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(items: [url.deletingPathExtension().appendingPathExtension("txt"), url]) { Image(systemName: "square.and.arrow.up") }
+            }
+        }
+        .task {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+            guard let data = try? Data(contentsOf: url), let record = try? decoder.decode(LocalRecord.self, from: data) else { return }
+            items = record.lines.flatMap(LocalCards.items)
+        }
+    }
+}

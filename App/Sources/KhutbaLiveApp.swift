@@ -6,7 +6,7 @@ struct KhutbaLiveApp: App {
     var body: some Scene {
         // Private test build (branch claude/project-thread-n72gom, never on main):
         // only the khutbah on the phone, nothing of the app and no server.
-        WindowGroup { LocalKhutbahView() }
+        WindowGroup { LocalRoot() }
     }
 }
 

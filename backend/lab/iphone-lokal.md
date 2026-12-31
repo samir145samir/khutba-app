@@ -55,3 +55,20 @@ Also check until when the provisioning profile is valid (at least 2 Jan 2027).
 All `BENCH` lines (they hold no sermon text besides one test sentence), with or without more
 memory, and the commit that was measured. Copy `Documents/localbench.txt` and
 `Documents/Khutbahs/` from the phone to `~/khutbah-lokal/ergebnis/`; the texts stay off GitHub.
+
+# Second round: the same app in the look of Open Khutbah
+Only the screen is new (`App/Sources/LocalScreens.swift`); listening, translating and saving are
+those of b19b9e8. Do not delete the app on the phone, or the models are gone: install over it.
+Way back without the Mac: Aa button, "Einfache Ansicht". Way back with it: build b19b9e8.
+
+1. `swift test --package-path Packages/KhutbaCore`, `xcodegen generate`, build, install as in step 2.
+2. Ten minutes instead of 32: `cd ~/khutbah-lokal && cp 1.wav bench10.wav`, copy it to
+   `Documents/bench.wav`, start a cool phone with `-localBench YES`. Compare with the first ten
+   minutes of b19b9e8: German after about 9.4 s (minutes 0 to 4), 11.2 s (4 to 8), 13.4 s
+   (8 to 12), and heat 2 not much before 370 s. Without the charger if possible.
+3. Pictures of the phone: start screen, before the first text, text with a green verse box, end
+   card, archive, one saved khutbah. They show sermon text: only for the owner, never GitHub.
+4. Cable off, flight mode, tap the icon, "Übersetzen", speak or play two minutes, scroll back and
+   to the live text again, switch to "Einfache Ansicht" and back while it runs, end, share from
+   the archive.
+5. Delete `Documents/bench.wav` on the phone.
