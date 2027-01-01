@@ -1,4 +1,6 @@
+import os
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
 /// Whether the live text follows the imam or stays where somebody reads.
 /// Only the reader's own finger decides that: once it moves the text, the text
@@ -9,9 +11,9 @@ import SwiftUI
 /// A List keeps that line alive a good way below the screen, so somebody who had
 /// scrolled back a little was still taken for a reader at the end.
 ///
-/// The UIScrollView behind the List is asked, not onScrollPhaseChange: that one
-/// is silent before iOS 18, and it can tell of the end of the app's own movement
-/// while a finger already holds the text.
+/// The finger itself is watched (FingerWatcher), not what iOS tells about the
+/// scrolling: onScrollPhaseChange and the scroll view's own gesture both missed
+/// a finger now and then while the app was moving the text (iOS 26.5, 27.2).
 @MainActor @Observable
 final class ReadingPlace {
     /// Only this draws something: the button that leads back.
@@ -21,66 +23,94 @@ final class ReadingPlace {
     @ObservationIgnored private var byHand = false
     /// Something came while the finger only lay on the text.
     @ObservationIgnored private var missed = false
-    /// The end was reached in this movement; the place and height seen last.
+
+    @ObservationIgnored private var touching = false
+    /// How far the finger is from where it came down; positive is back in the text.
+    @ObservationIgnored private var travel: CGFloat = 0
+    /// Which way it went last.
+    @ObservationIgnored private var towardsEnd = false
+    /// It brought the text to the end, even if a new sentence has moved that since.
     @ObservationIgnored private var reached = false
-    @ObservationIgnored private var seen: (y: CGFloat, height: CGFloat)?
+    @ObservationIgnored private var heightBefore: CGFloat?
+
     @ObservationIgnored private var resting: Task<Void, Never>?
     @ObservationIgnored fileprivate weak var scroll: UIScrollView?
     @ObservationIgnored fileprivate var catchUp: () -> Void = {}
 
     /// Something new was written: may the text move there? Never under a finger.
     func mayFollow() -> Bool {
-        guard follows else { return false }
-        guard let scroll, scroll.isTracking else { return true }
-        missed = true
-        waitForRest()
-        return false
+        if follows && touching { missed = true }
+        return follows && !touching
     }
 
     /// The button, or a new khutbah.
     func follow() {
+        note("follow")
         follows = true; byHand = false; missed = false
         offer(false)
     }
 
-    /// The finger begins to move the text.
-    fileprivate func stay() {
-        follows = false; byHand = true; reached = false
+    // MARK: The finger
+
+    fileprivate func fingerDown() {
+        touching = true; travel = 0; towardsEnd = false; reached = false
+        // The app's own movement ends here, as when iOS moves a list.
+        if follows, let scroll, !scroll.isDecelerating { scroll.setContentOffset(scroll.contentOffset, animated: false) }
+        note("down")
         waitForRest()
     }
 
-    /// Until the finger is gone and the text has run out.
+    fileprivate func fingerMoved(travel: CGFloat, step: CGFloat) {
+        self.travel = travel
+        if step != 0 { towardsEnd = step < 0 }
+        if !towardsEnd { reached = false }
+        if abs(travel) > 10, !byHand { follows = false; byHand = true; note("stay") }
+    }
+
+    fileprivate func fingerUp() {
+        touching = false
+        note("up")
+    }
+
+    // MARK: Coming to rest
+
+    /// Until the finger is gone and the text has run out. Between the two the
+    /// scroll view can look idle for a moment.
     private func waitForRest() {
         guard resting == nil else { return }
-        reached = false
-        seen = scroll.map { ($0.contentOffset.y, $0.contentSize.height) }
+        heightBefore = nil
         resting = Task { [weak self] in
-            while let scroll = self?.scroll, scroll.isTracking || scroll.isDecelerating {
-                self?.look(scroll)
+            var quiet = 0
+            while quiet < 3, let self {
+                self.look()
+                let moves = self.touching || self.scroll.map { $0.isDragging || $0.isDecelerating } ?? false
+                quiet = moves ? 0 : quiet + 1
                 try? await Task.sleep(for: .milliseconds(20))
             }
             self?.rests()
         }
     }
 
-    /// Somebody may come to the end just before a new sentence moves it further
-    /// down. That counts, unless the finger goes back up afterwards.
-    private func look(_ scroll: UIScrollView) {
-        let y = scroll.contentOffset.y, height = scroll.contentSize.height
-        let before = seen ?? (y, height)
-        if y > before.y, left(scroll, height: min(height, before.height)) < 40 { reached = true }
-        else if y < before.y - 1, scroll.isTracking { reached = false }
-        seen = (y, height)
+    private func look() {
+        guard let scroll else { return }
+        let height = scroll.contentSize.height
+        if byHand, towardsEnd, left(scroll, height: min(height, heightBefore ?? height)) < 40 { reached = true }
+        heightBefore = height
     }
 
     private func rests() {
         resting = nil
         if byHand {
-            let atEnd = scroll.map { left($0, height: $0.contentSize.height) < 40 } ?? true
-            follows = atEnd || reached
+            let toEnd = scroll.map { left($0, height: $0.contentSize.height) } ?? 0
+            let fits = scroll.map { $0.contentSize.height + $0.adjustedContentInset.top + $0.adjustedContentInset.bottom <= $0.bounds.height } ?? true
+            // Pulled back on purpose, but the app was just moving the text to the end.
+            let away = !towardsEnd && travel > 24
+            follows = fits || reached || (toEnd < 40 && !away)
             offer(!follows)
-            if follows && !atEnd { catchUp() }
+            note("rest")
+            if follows && toEnd >= 40 { catchUp() }
         } else if follows && missed {
+            note("catch up")
             catchUp()
         }
         byHand = false; missed = false
@@ -92,6 +122,18 @@ final class ReadingPlace {
     }
 
     private func offer(_ way: Bool) { if way != offersWayBack { offersWayBack = way } }
+
+    /// For the tests on the Mac: log show --predicate 'subsystem == "reading"'
+    fileprivate func note(_ what: String) {
+        #if DEBUG
+        let s = scroll
+        let text = "\(what): follows \(follows) byHand \(byHand) missed \(missed) reached \(reached) travel \(Int(travel)) towardsEnd \(towardsEnd) toEnd \(s.map { Int(left($0, height: $0.contentSize.height)) } ?? -1) y \(Int(s?.contentOffset.y ?? -1)) tracking \(s?.isTracking ?? false) dragging \(s?.isDragging ?? false) decelerating \(s?.isDecelerating ?? false) window \(s?.window != nil) moving \(s?.layer.animationKeys() ?? [])"
+        Self.logger.notice("\(text, privacy: .public)")
+        #endif
+    }
+    #if DEBUG
+    private static let logger = Logger(subsystem: "reading", category: "place")
+    #endif
 }
 
 extension View {
@@ -115,9 +157,11 @@ private struct ScrollFinder: UIViewRepresentable {
     final class Finder: UIView {
         private let place: ReadingPlace
         private weak var found: UIScrollView?
+        private let watcher: FingerWatcher
 
         init(place: ReadingPlace) {
             self.place = place
+            watcher = FingerWatcher(place: place)
             super.init(frame: .zero)
             isUserInteractionEnabled = false
         }
@@ -132,10 +176,11 @@ private struct ScrollFinder: UIViewRepresentable {
             var around = bounds.isEmpty ? nil : superview
             while let view = around {
                 if let scroll = list(in: view) {
-                    found?.panGestureRecognizer.removeTarget(self, action: nil)
                     found = scroll
                     place.scroll = scroll
-                    scroll.panGestureRecognizer.addTarget(self, action: #selector(pan))
+                    watcher.view?.removeGestureRecognizer(watcher)
+                    scroll.addGestureRecognizer(watcher)
+                    place.note("found")
                     return
                 }
                 around = view.superview
@@ -156,10 +201,51 @@ private struct ScrollFinder: UIViewRepresentable {
             for sub in view.subviews { if let found = list(in: sub) { return found } }
             return nil
         }
+    }
+}
 
-        @objc private func pan(_ g: UIPanGestureRecognizer) {
-            if g.state == .began { place.stay() }
-        }
+/// Only looks on: it never recognises anything and takes no touch from others.
+private final class FingerWatcher: UIGestureRecognizer {
+    private let place: ReadingPlace
+    private weak var finger: UITouch?
+    private var begin: CGFloat = 0, last: CGFloat = 0
+
+    init(place: ReadingPlace) {
+        self.place = place
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesEnded = false
+    }
+
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard finger == nil, let touch = touches.first else { return }
+        finger = touch
+        begin = touch.location(in: nil).y; last = begin
+        place.fingerDown()
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        let y = finger.location(in: nil).y
+        place.fingerMoved(travel: y - begin, step: y - last)
+        last = y
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches) }
+
+    private func ends(_ touches: Set<UITouch>) {
+        if finger.map(touches.contains) ?? true { state = .failed }
+    }
+
+    /// iOS calls this after every touch, also one that ended in another way.
+    override func reset() {
+        super.reset()
+        finger = nil
+        place.fingerUp()
     }
 }
 
