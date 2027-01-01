@@ -379,6 +379,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     // Generous: a full mosque shares one address.
     if (m[2] === "ws" && env.CODE_LIMITER) { const { success } = await env.CODE_LIMITER.limit({ key: "ws:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
+    // A summary costs money. Anyone who knows the public code could ask for it
+    // in every language again and again, so it is slowed per internet address.
+    if (m[2] === "summary" && env.EVENT_LIMITER) { const { success } = await env.EVENT_LIMITER.limit({ key: "sum:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
     // Arabic is written by the phone itself; sound is only for the other
     // languages (which one it is, the session checks).
     if (m[2] === "audio" && !(env as any).SOUND_ON) return json({ error: "Please update the app.", code: "update" }, 410);
