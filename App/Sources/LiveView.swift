@@ -519,7 +519,6 @@ struct LiveView: View {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                        .endOfLiveText(place)
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
