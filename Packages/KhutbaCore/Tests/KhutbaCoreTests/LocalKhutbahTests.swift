@@ -39,6 +39,13 @@ final class LocalKhutbahTests: XCTestCase {
         XCTAssertEqual(show(c.parts(again)), [again])
     }
 
+    func testTwoWordsOfTheNextVerseAreNoSentence() {
+        var c = VerseCutter(quran: .shared)
+        XCTAssertEqual(show(c.parts("قال تعالى وجعلني مباركا أين ما كنت وأوصاني بالصلاة والزكاة ما دمت حيا وبرا بوالدتي")), ["قال تعالى", "19:31"])
+        // The imam goes on: now the verse is shown.
+        XCTAssertEqual(show(c.parts("ولم يجعلني جبارا شقيا")), ["19:32"])
+    }
+
     func testUnfinishedAnswer() {
         XCTAssertEqual(PhonePrompt.soFar("Un"), "")
         XCTAssertEqual(PhonePrompt.soFar("Unser Pro"), "Unser Pro")
@@ -86,8 +93,8 @@ final class LocalKhutbahTests: XCTestCase {
     // MARK: Known hadiths. Expected values: the same rules in Python.
 
     /// "§number§Arabic§[marked German]", else the text itself.
-    private func hadiths(_ text: String) -> [String] {
-        HadithCutter.shared.parts(text).map { p in
+    private func hadiths(_ text: String, before: String = "") -> [String] {
+        HadithCutter.shared.parts(text, before: before).map { p in
             switch p {
             case .text(let t): return t
             case .hadith(let h, let arabic, let said):
@@ -117,5 +124,28 @@ final class LocalKhutbahTests: XCTestCase {
         for text in ["اللهم إني أعوذ بك من شر ما عملت", "أشهد أن لا إله إلا الله وأشهد أن محمدا عبده ورسوله", "اتقوا الله عباد الله وصلوا أرحامكم وأحسنوا إلى جيرانكم", "قال رسول الله صلى الله عليه وسلم", "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"] {
             XCTAssertEqual(hadiths(text), [text])
         }
+    }
+
+    /// Praying is not fasting: a hadith without a German text here must not appear as its neighbour.
+    func testTheNeighbourOfAHadithIsNotShown() {
+        XCTAssertEqual(hadiths("قال رسول الله صلى الله عليه وسلم من صام رمضان إيمانا واحتسابا غفر له ما تقدم من ذنبه"), ["قال رسول الله صلى الله عليه وسلم", "§4196§من صام رمضان إيمانا واحتسابا غفر له ما تقدم من ذنبه§"])
+        XCTAssertEqual(hadiths("قال رسول الله صلى الله عليه وسلم من قام ليلة القدر إيمانا واحتسابا غفر له ما تقدم من ذنبه"), ["قال رسول الله صلى الله عليه وسلم", "§4202§من قام ليلة القدر إيمانا واحتسابا غفر له ما تقدم من ذنبه§"])
+        for text in ["قال رسول الله صلى الله عليه وسلم من قام رمضان إيمانا واحتسابا غفر له ما تقدم من ذنبه", "من قامها إيمانا واحتسابا غفر له ما تقدم من ذنبه", "قام رمضان إيمانا واحتسابا غفر له ما تقدم من ذنبه", "قال رسول الله صلى الله عليه وسلم يصبح على كل سلامى من أحدكم صدقة فكل تسبيحة صدقة وكل تحميدة صدقة وكل تهليلة صدقة وكل تكبيرة صدقة وأمر بالمعروف صدقة ونهي عن المنكر صدقة"] {
+            XCTAssertEqual(hadiths(text), [text])
+        }
+        // The words before tell which one it is.
+        XCTAssertEqual(hadiths("ولو يعلمون ما في العتمة والصبح لأتوهما ولو حبوا", before: "قال رسول الله صلى الله عليه وسلم لو يعلم الناس ما في النداء والصف الأول ثم لم يجدوا إلا أن يستهموا عليه لاستهموا ولو يعلمون ما في التهجير لاستبقوا إليه"), ["ولو يعلمون ما في العتمة والصبح لأتوهما ولو حبوا"])
+    }
+
+    func testAFewWordsOfTheImamAreNoHadith() {
+        for text in ["خير أمة أخرجت للناس تأمر بالمعروف وتنهى عن المنكر", "اللهم استرنا بسترك في الدنيا والآخرة", "ونتذكر أن كل معروف صدقة", "إن الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله من شرور أنفسنا"] {
+            XCTAssertEqual(hadiths(text), [text])
+        }
+    }
+
+    /// These stand without quotation marks in the collection and were never found.
+    func testWhatIsToldAboutTheProphetIsFound() {
+        XCTAssertEqual(hadiths("كان رسول الله صلى الله عليه وسلم أجود الناس وكان أجود ما يكون في رمضان"), ["§6179§كان رسول الله صلى الله عليه وسلم أجود الناس وكان أجود ما يكون في رمضان§[Der Gesandte Allahs - Allahs Segen und Frieden auf ihm - war der großzügigste aller Menschen, und am großzügigsten war er im Ramadan, wenn er Jibril traf]"])
+        XCTAssertEqual(hadiths("قال رسول الله صلى الله عليه وسلم كل معروف صدقة فلا تحقروا منه شيئا"), ["قال رسول الله صلى الله عليه وسلم", "§5346§كل معروف صدقة§", "فلا تحقروا منه شيئا"])
     }
 }
