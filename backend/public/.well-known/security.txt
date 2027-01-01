@@ -1,0 +1,4 @@
+Contact: mailto:info@openkhutbah.com
+Expires: 2028-01-01T00:00:00.000Z
+Preferred-Languages: de, en
+Canonical: https://openkhutbah.com/.well-known/security.txt

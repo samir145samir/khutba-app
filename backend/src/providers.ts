@@ -30,6 +30,8 @@ export interface Env {
   /** Unset: the STT_* provider first, Whisper on Cloudflare (AI) as reserve;
    *  "cf": only Whisper on Cloudflare. */
   STT_ENGINE?: string;
+  /** Admin key at OpenAI that may only read the costs (credit.ts). */
+  OPENAI_COSTS_KEY?: string;
   /** Password for the owner's dashboard (/admin). Unset: dashboard off. */
   ADMIN_KEY?: string;
   /** Who runs this, for the imprint: "name|street|town". Unset: no imprint. */

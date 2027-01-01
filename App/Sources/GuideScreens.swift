@@ -152,12 +152,7 @@ struct ConsentView: View {
 /// Whoever wants to translate needs the speech recognition on the phone.
 struct DownloadView: View {
     let close: () -> Void
-    @ObservedObject private var speech: SpeechModel
-
-    init(_ package: SpeechPackage, close: @escaping () -> Void) {
-        self.close = close
-        _speech = ObservedObject(wrappedValue: SpeechModel.of(package.language) ?? .arabic)
-    }
+    @ObservedObject private var speech = SpeechDownload.shared
 
     var body: some View {
         ZStack {
@@ -200,7 +195,7 @@ struct DownloadView: View {
         case .checking: return "Your phone is being checked."
         case .ready: return "Your phone is ready."
         case .tooOld: return cannot ? "This iPhone can read along." : "Your phone was too slow."
-        default: return speech.package.loadTitle
+        default: return "Load the language models once"
         }
     }
 
@@ -211,7 +206,7 @@ struct DownloadView: View {
         case .ready: return "It writes the khutbah itself. The sound never leaves it."
         case .tooOld: return cannot ? "Writing khutbahs itself needs an iPhone 13 or later. When someone else in the mosque translates, the text appears here by itself."
                                   : "Close other apps and try again. Reading along always works."
-        default: return speech.package.loadText
+        default: return speech.loadText
         }
     }
 
@@ -245,7 +240,8 @@ struct DownloadView: View {
     private func secondAct() { if speech.state == .waitingForWiFi { speech.useMobileData() } else { close() } }
 }
 
-extension SpeechModel {
+extension SpeechDownload {
+    var loadText: LocalizedStringKey { "You need them to translate khutbahs. \(megabytes) MB, once." }
     /// What the download does now, one sentence each.
     var stateLine: Text? {
         switch state {

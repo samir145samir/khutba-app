@@ -3,15 +3,67 @@ import SwiftUI
 
 @main
 struct KhutbaLiveApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var session = LiveSession()
+    @AppStorage("onboarded") private var onboarded = false
+    @Environment(\.scenePhase) private var phase
+
+    private let screenshotDemo = ProcessInfo.processInfo.arguments.contains("-screenshotDemo")
+
     init() {
-        // The words of the app itself, from the second start on, on every iPhone in German.
-        UserDefaults.standard.set(["de"], forKey: "AppleLanguages")
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-skipOnboarding") { UserDefaults.standard.set(true, forKey: "onboarded") }
+        let d = UserDefaults.standard
+        // The sample khutbah never stays on: on Friday it would run instead of the imam.
+        d.removeObject(forKey: "demoMode")
+        d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
+        d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
+        _ = SpeechDownload.shared   // a download goes on by itself
+        _ = LockCard.shared      // takes away a card from before
     }
 
     var body: some Scene {
-        // Private test build (branch claude/project-thread-n72gom, never on main):
-        // only the khutbah on the phone, nothing of the app and no server.
-        WindowGroup { LocalRoot() }
+        WindowGroup {
+            RootTabs()
+                .environmentObject(session)
+                .overlay { if !screenshotDemo { SplashOverlay() } }
+                .fullScreenCover(isPresented: Binding(get: { !onboarded && !screenshotDemo },
+                                                      set: { _ in })) {
+                    OnboardingView { onboarded = true }
+                }
+                .task { await Updates.shared.check() }
+                .task(id: onboarded) {
+                    if screenshotDemo { session.loadDemoInstantly(); return }
+                    #if DEBUG
+                    if UserDefaults.standard.string(forKey: "speechBench") != nil { await SpeechBench.run(); return }
+                    #endif
+                    if onboarded { Analytics.appOpened(); await session.start() }
+                    #if DEBUG
+                    if let state = UserDefaults.standard.string(forKey: "showState") { session.show(state: state) }
+                    if onboarded { await AppTest.run(session) }
+                    #endif
+                }
+                .onChange(of: phase) {
+                    #if DEBUG
+                    // For the tests: a notification only shows once the app is away.
+                    if phase == .background, let kind = UserDefaults.standard.string(forKey: "showNotice").flatMap(Notices.Kind.init) {
+                        Notices.shared.show(kind)
+                    }
+                    #endif
+                    if phase == .active {
+                        LocationGate.shared.refresh()
+                        Notices.shared.withdrawShown()
+                        // Open again after iOS had closed it: the start screen says so.
+                        if !session.wantsToHost { Notices.shared.withdraw(.stopped) }
+                        Task { await Notices.shared.refresh() }
+                        Task { await Updates.shared.check() }
+                    }
+                    if phase == .active && onboarded && !screenshotDemo {
+                        Analytics.appOpened()
+                        Task { await session.foreground() }
+                    }
+                }
+        }
     }
 }
 
@@ -42,7 +94,7 @@ struct RootTabs: View {
                         Group {
                             switch question {
                             case .language: EmptyView()   // fills the screen, see below
-                            case .download: DownloadCard(speech: SpeechModel.current?.package ?? .arabic, load: { answer(true) }, notNow: { answer(false) })
+                            case .download: DownloadCard(load: { answer(true) }, notNow: { answer(false) })
                             case .notices: NoticesCard(next: askForNotices)
                             }
                         }
@@ -65,7 +117,7 @@ struct RootTabs: View {
     /// not before a search has shown that there is none.
     private var locked: Bool { updates.must && session.mayLock }
 
-    private func answer(_ yes: Bool) { answered { SpeechModel.current?.answer(yes) } }
+    private func answer(_ yes: Bool) { answered { SpeechModel.answer(yes) } }
 
     private func chose(_ language: String?) {
         answered {

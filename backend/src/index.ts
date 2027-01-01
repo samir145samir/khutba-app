@@ -37,6 +37,7 @@ import { reason } from "./faults";
 import { notify, berlinHour, dashboardURL } from "./notify";
 import { onTelegram } from "./telegram";
 import { careData } from "./care";
+import { accountCosts, amountIn, askOpenAI, creditText, type Credit } from "./credit";
 import { validBuild } from "./updates";
 import { imprintPage, privacyPage, sourcesPage, supportPage, termsPage } from "./legal";
 
@@ -64,9 +65,11 @@ export default {
   /** Every 15 minutes (wrangler.toml): does everything work? In the morning
    *  the messages of the night, in the evening the day's numbers. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
-    await selfCheck(env);
-    if (!env.STATS || !env.DIRECTORY) return;
+    const checked = selfCheck(env);
+    if (!env.STATS || !env.DIRECTORY) return checked;
     const stats = env.STATS.get(env.STATS.idFromName("global")), directory = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
+    await checked;
+    try { await creditCheck(env, stats, directory); } catch { /* the next run tries again */ }
     await Promise.all([stats.fetch("https://stats/held"), directory.fetch("https://directory/held")]);
     if (berlinHour() !== 20) return;
     const { usdToday } = (await (await directory.fetch("https://directory/stats?days=1")).json()) as { usdToday: number };
@@ -129,13 +132,36 @@ async function selfCheck(env: Env): Promise<void> {
   });
 }
 
+/** Is there credit left at OpenAI, and how much (credit.ts)? */
+async function creditCheck(env: Env, stats: any, directory: any): Promise<void> {
+  const [refused, spent] = await Promise.all([askOpenAI(env.TRANSLATE_BASE_URL, env.TRANSLATE_API_KEY, env.TRANSLATE_MODEL, env.TRANSLATE_EFFORT), creditSpent(env, stats, directory)]);
+  await stats.fetch("https://stats/credit", { method: "POST", body: JSON.stringify({ refused, ...spent }) });
+}
+
+/** Spent since the day the owner told the credit (or since `day`). */
+async function creditSpent(env: Env, stats: any, directory: any, day?: string): Promise<{ app: number; org: number | null }> {
+  const from = day ?? ((await (await stats.fetch("https://stats/credit")).json()) as { credit: Credit | null }).credit?.day;
+  if (!from) return { app: 0, org: null };
+  const [org, d] = await Promise.all([accountCosts(env.OPENAI_COSTS_KEY, from), directory.fetch("https://directory/stats?days=91").then((r: Response) => r.json() as any)]);
+  return { org, app: d.days.filter((x: any) => x.day >= from).reduce((s: number, x: any) => s + x.usd, 0) };
+}
+
+/** The bot: "/guthaben" tells what is left, "/guthaben 20" what is there now. */
+async function creditAnswer(text: string, env: Env, stats: any, directory: any): Promise<string> {
+  const set = amountIn(text), day = new Date().toISOString().slice(0, 10);
+  const spent = await creditSpent(env, stats, directory, set === null ? undefined : day);
+  const body = set === null ? spent : { ...spent, set, day };
+  const r = (await (await stats.fetch("https://stats/credit", { method: "POST", body: JSON.stringify(body) })).json()) as any;
+  return creditText(r.credit, r.left, r.refused, spent.org !== null && r.credit?.org0 !== null);
+}
+
 /** Everything the owner may see (dashboard, Telegram, care). */
 async function ownerData(stats: any, directory: any): Promise<any> {
   const get = (r: Response) => r.json() as Promise<any>;
-  const [s, g, d] = await Promise.all([
-    stats.fetch("https://stats/admin").then(get), directory.fetch("https://directory/guard").then(get), directory.fetch("https://directory/stats?days=91").then(get),
+  const [s, g, d, c] = await Promise.all([
+    stats.fetch("https://stats/admin").then(get), directory.fetch("https://directory/guard").then(get), directory.fetch("https://directory/stats?days=91").then(get), stats.fetch("https://stats/credit").then(get),
   ]);
-  return { stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g };
+  return { stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g, openai: c.refused ?? "ok", openaiAnswered: c.answered };
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
@@ -160,7 +186,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     // The owner asks the bot for the numbers.
     if (url.pathname === "/telegram" && request.method === "POST" && stats && directory) {
-      return onTelegram(request, env as any, () => ownerData(stats, directory));
+      return onTelegram(request, env as any, () => ownerData(stats, directory), (text) => creditAnswer(text, env, stats, directory));
     }
 
     // Statistics pages and their data.
@@ -353,6 +379,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     // Generous: a full mosque shares one address.
     if (m[2] === "ws" && env.CODE_LIMITER) { const { success } = await env.CODE_LIMITER.limit({ key: "ws:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
+    // A summary costs money. Anyone who knows the public code could ask for it
+    // in every language again and again, so it is slowed per internet address.
+    if (m[2] === "summary" && env.EVENT_LIMITER) { const { success } = await env.EVENT_LIMITER.limit({ key: "sum:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
     // Arabic is written by the phone itself; sound is only for the other
     // languages (which one it is, the session checks).
     if (m[2] === "audio" && !(env as any).SOUND_ON) return json({ error: "Please update the app.", code: "update" }, 410);

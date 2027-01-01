@@ -192,12 +192,11 @@ struct PrayerRug: View {
 /// Asked once after the first start, over the start screen: may the phone load
 /// its speech recognition? The size stands there before anything is loaded.
 struct DownloadCard: View {
-    let speech: SpeechPackage
     let load: () -> Void
     let notNow: () -> Void
 
     var body: some View {
-        RugCard(title: speech.loadTitle, text: speech.loadText) {
+        RugCard(title: "Load the language models once", text: SpeechDownload.shared.loadText) {
             PrayerRug()
         } answers: {
             Button(action: load) { Text("Download").lineLimit(1).minimumScaleFactor(0.6) }

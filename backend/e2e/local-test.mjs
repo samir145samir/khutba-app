@@ -72,7 +72,7 @@ async function startServer() {
 const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
 /** Plays a recording once, stops after 60 s and waits for the last text. */
-async function listen(name, args, sound = wav, stopAt = 60) {
+async function listen(name, args, sound = wav, stopAt = 60, more = 15) {
   heardSound = 0; sent.audio = 0; sent.text = 0;
   const warned = { unclear: false, stopped: false };
   const sid = `local-${name}-${Date.now()}`, segments = [];
@@ -91,7 +91,7 @@ async function listen(name, args, sound = wav, stopAt = 60) {
   await sleep(30_000);
   try { simctl("io", udid, "screenshot", `screenshots/40-local-${name}.png`); } catch { /* optional */ }
   // After listening up to 20 s until the last piece is written.
-  const until = Date.now() + (stopAt + 15) * 1000;
+  const until = Date.now() + (stopAt + more) * 1000;
   while (Date.now() < until && !(segments.length && !pending && Date.now() > until - 25_000)) await sleep(500);
   clearInterval(beat); ws.close();
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
@@ -121,6 +121,7 @@ function checkTestRun() {
   for (const step of ["start", "level", "cut", "written", "sent", "shown"]) check(count[step], `test run: no "${step}" in the log`);
   check(steps.every(([t, , d]) => t >= 0 && d !== "{}" && JSON.parse(d)), "test run: a line of the log is broken");
 }
+function silence(out, seconds) { const h = Buffer.alloc(44 + seconds * 32000); h.write("RIFF", 0); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.write("data", 36); h.writeUInt32LE(seconds * 32000, 40); fs.writeFileSync(out, h); }
 /** 16 bit samples of wav files one after another, with half a second between. */
 function join(out, files) {
   const data = files.flatMap((f) => { const b = fs.readFileSync(f); let at = 12; while (b.toString("latin1", at, at + 4) !== "data") at += 8 + b.readUInt32LE(at + 4); return [b.subarray(at + 8, at + 8 + b.readUInt32LE(at + 4)), Buffer.alloc(16000)]; });
@@ -136,8 +137,10 @@ async function recited() {
   const before = say("Yelda", "v1.wav", "Aziz müminler. Yüce dinimiz İslam, insanlar arasında kardeşliği ve yardımlaşmayı emreder. Yüce Rabbimiz Kur'an-ı Kerim'de şöyle buyuruyor.");
   const verse = say("Majed", "v2.wav", "إِنَّ اللَّهَ يَأْمُرُ بِالْعَدْلِ وَالْإِحْسَانِ وَإِيتَاءِ ذِي الْقُرْبَىٰ وَيَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ وَالْبَغْيِ يَعِظُكُمْ لَعَلَّكُمْ تَذَكَّرُونَ");
   const after = say("Yelda", "v3.wav", "Değerli kardeşlerim. Anne ve babamıza iyi davranalım, onların duasını alalım. Hastalarımızı ziyaret edelim, yetimlerin başını okşayalım.");
-  const mixed = path.join(tmp, "verses.wav"), both = ["-sourceLang", "tr", "-localModelDir", models, "-localModelDirTr", turkish, "-testRun", "YES"];
-  const v = await listen("turkish-verses", both, mixed, Math.ceil(join(mixed, [before, verse, after])) + 3);
+  // The simulator is slow: time to write everything before the end.
+  const quiet = path.join(tmp, "quiet.wav"); silence(quiet, 50);
+  const mixed = path.join(tmp, "verses.wav"), both = ["-sourceLang", "tr", "-localModelDir", models, "-localModelDirTr", turkish, "-testRun", "YES", "-secondEarSlow", "YES"];
+  const v = await listen("turkish-verses", both, mixed, Math.ceil(join(mixed, [before, verse, after, quiet])), 30);
   const at = v.segments.findIndex((s) => s.verse === "16:90"), found = verseList(v);
   console.log(`verses: ${found.join(" ") || "none"}, ${JSON.stringify(earSteps())}`);
   check(at > 0 && turkishWords(v.segments.slice(0, at).map((s) => s.arabic).join(" ")).includes("kardeşliği"), "the verse is missing or not after what was said before it");
@@ -145,7 +148,7 @@ async function recited() {
   check(found.every((x) => x === "16:90"), "a verse nobody recited");
   check(v.audio === 0 && v.heardSound === 0, "verses: sound left the phone");
   if (!process.env.RECITED) return;
-  const seconds = (fs.statSync(process.env.RECITED).size - 44) / 32000, r = await listen("recording", both, process.env.RECITED, Math.ceil(seconds) + 3), got = verseList(r), want = (process.env.EXPECT ?? "").split(",").filter(Boolean);
+  const whole = path.join(tmp, "recording.wav"), r = await listen("recording", both, whole, Math.ceil(join(whole, [process.env.RECITED, quiet])), 30), got = verseList(r), want = (process.env.EXPECT ?? "").split(",").filter(Boolean);
   console.log(`recording: ${got.join(" ") || "none"}, ${JSON.stringify(earSteps())}`);
   check(want.every((x) => got.includes(x)) && got.every((x) => want.includes(x)), `recording: expected ${want.join(" ")}`);
 }
