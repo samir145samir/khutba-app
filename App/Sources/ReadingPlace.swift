@@ -81,6 +81,9 @@ final class ReadingPlace {
         guard touching else { return }
         touching = false
         self.cancelled = cancelled
+        // iOS took the touch away before it told where the finger went (26.5).
+        // Rather stay, with the button, than run away from somebody who reads.
+        if cancelled, follows { follows = false; byHand = true }
         note(cancelled ? "cancelled" : "up")
     }
 
@@ -116,7 +119,7 @@ final class ReadingPlace {
             let toEnd = swipe() ?? scroll.map { left($0, height: $0.contentSize.height) } ?? 0
             let fits = scroll.map { $0.contentSize.height + $0.adjustedContentInset.top + $0.adjustedContentInset.bottom <= $0.bounds.height } ?? true
             // Pulled back on purpose, but the app was just moving the text to the end.
-            let away = !towardsEnd && travel > 24
+            let away = (!towardsEnd && travel > 24) || (cancelled && abs(travel) <= 10)
             follows = fits || reached || (toEnd < 40 && !away)
             offer(!follows)
             note("rest")
