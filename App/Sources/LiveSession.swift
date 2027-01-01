@@ -47,8 +47,19 @@ final class LiveSession: ObservableObject {
     @Published private(set) var isHost = false
     /// The person tapped "Translate" (may still be the backup phone).
     @Published private(set) var wantsToHost = false {
-        didSet { if !wantsToHost { LockCard.shared.end() } }
+        didSet { if !wantsToHost { paused = false; LockCard.shared.end() } }
     }
+    /// The person has paused the translation (PauseGate).
+    @Published private(set) var paused = false {
+        didSet {
+            guard paused != oldValue else { return }
+            gate.isShut = paused
+            LockCard.shared.paused = paused
+            LockCard.shared.update(problem)
+            if paused { Notices.shared.remindOfPause(in: PauseGate.reminder) } else { Notices.shared.withdraw(.paused) }
+        }
+    }
+    private let gate = PauseGate()
     /// The person reads this khutbah: text on screen, kept in the archive.
     @Published private(set) var following = UserDefaults.standard.bool(forKey: "autoRead")
     /// Somebody records at this place right now.
@@ -578,6 +589,28 @@ final class LiveSession: ObservableObject {
         finishedAt = Date()
     }
 
+    /// A backup phone has nothing to pause: the text comes from another one.
+    var canPause: Bool { wantsToHost && !isDemo && !isBackup && problem != .call }
+
+    /// What was said so far is still translated. The phone stays connected and
+    /// stays the recording one, so no other phone takes over meanwhile.
+    func pause() {
+        guard canPause, !paused else { return }
+        steps?.note("pause", ["on": true])
+        paused = true
+        levelBox.value = 0
+        pipe?.pause()
+    }
+
+    func goOn() {
+        guard paused else { return }
+        steps?.note("pause", ["on": false])
+        paused = false
+        lastWords = Date()
+        // A call came during the pause and is not over.
+        if micPaused { microphoneTaken() }
+    }
+
     /// Another reading language in the middle of the khutbah: the server sends
     /// everything so far in it, and nobody else notices.
     func changeLanguage() {
@@ -697,7 +730,7 @@ final class LiveSession: ObservableObject {
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
                 guard let self, !Task.isCancelled, self.wantsToHost else { return }
                 // Silence only counts while text could arrive.
-                if self.status == .connecting || self.client == nil || !self.placed || self.micPaused
+                if self.status == .connecting || self.client == nil || !self.placed || self.micPaused || self.paused
                     || self.problem != nil || self.onPhone == .hot || self.onPhone == .failing || (self.soundTooPoor && !self.isHost) { self.lastWords = Date() }
                 // No position and no internet look alike in a basement.
                 if !self.reachedServer, Date().timeIntervalSince(self.startedAt) > 30 { self.writeAlone() }
@@ -985,7 +1018,9 @@ final class LiveSession: ObservableObject {
                              onLevel: { box.value = $0 },
                              onEnd: { cont.finish() })
         let capture = AudioCapture()
+        let gate = gate
         capture.onSamples = { samples in
+            guard !gate.isShut else { return }
             pipe.feed(samples)
             run?.sound(samples)
         }
@@ -1236,6 +1271,8 @@ final class LiveSession: ObservableObject {
     private func microphoneTaken() {
         guard wantsToHost, let pipe else { return }
         micPaused = true
+        // Nothing is missed in a pause; goOn() looks again.
+        if paused { return }
         // Siri or an alarm is over sooner.
         if isHost || !reachedServer { Notices.shared.warnOfStop(in: 8) }
         levelBox.value = 0

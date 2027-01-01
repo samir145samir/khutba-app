@@ -10,6 +10,7 @@ import Foundation
 ///   -testStopAt S                       Stop button after S seconds of audio
 ///   -testCallAt S     -testCallFor S    a call: the microphone is taken away
 ///   -testCallLost YES                   ... and iOS never says that it ended
+///   -testPauseAt S    -testPauseFor S   the Pause button, then "Go on"
 ///   -testRouteAt S                      AirPods: iOS stops the audio engine
 @MainActor
 enum AppTest {
@@ -43,6 +44,11 @@ enum AppTest {
             await wait(until: d.double(forKey: "testCallAt") + d.double(forKey: "testCallFor"))
             input.blocked = false
             if !d.bool(forKey: "testCallLost") { post(.ended) }
+        }
+        at("testPauseAt") {
+            session.pause()
+            await wait(until: d.double(forKey: "testPauseAt") + d.double(forKey: "testPauseFor"))
+            session.goOn()
         }
         at("testRouteAt") {
             input.stop()   // what iOS does to the engine before it tells the app

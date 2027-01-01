@@ -150,6 +150,8 @@ const SCENARIOS = {
   callLost: { seconds: 180, speed: 4, stop: 150, args: ["-testCallAt", "50", "-testCallFor", "25", "-testCallLost", "YES"], gaps: [[50, 97]] },
   /** During a call a second phone takes over; when it leaves, the app goes on. */
   callBackup: { seconds: 260, speed: 4, stop: 230, args: ["-testCallAt", "50", "-testCallFor", "25"], backup: true, gaps: [[50, 170]] },
+  /** The Pause button for 60 s (15 s by the clock): nothing said meanwhile may arrive, all the rest must. */
+  pause: { seconds: 240, speed: 4, stop: 210, args: ["-testPauseAt", "50", "-testPauseFor", "60"], gaps: [[50, 110]], silent: [53, 107] },
   /** A whole khutbah. Faster than this, a slow Mac falls behind and the end is missing. */
   long: { seconds: 45 * 60, speed: 6, rate: 24000, stop: 45 * 60 - 20 },
 };
@@ -198,6 +200,8 @@ async function scenario(udid, name) {
   if (missing.length) errors.push(`words missing: ${missing.join(" ")}`);
   if (new Set(got).size !== got.length) errors.push(`words twice: ${got.filter((x, i) => got.indexOf(x) !== i).join(" ")}`);
   if (got.some((x, i) => i && x < got[i - 1])) errors.push("wrong order");
+  const secret = sc.silent ? got.filter((n) => startOf(n) > sc.silent[0] && startOf(n) + WORD < sc.silent[1]) : [];
+  if (secret.length) errors.push(`words from the pause: ${secret.join(" ")}`);
   if (reader.pending) errors.push("last sentence never translated");
   clearInterval(watch);
   // The app may take up to 8 s to hand in the last audio before it lets go.

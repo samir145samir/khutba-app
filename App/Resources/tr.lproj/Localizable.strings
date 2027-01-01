@@ -303,3 +303,8 @@
 "Everything is saved on your phone. The translation comes by itself as soon as you have internet and open this app." = "Her şey telefonunda kayıtlı. İnternetin olunca ve uygulamayı açınca çeviri kendiliğinden gelir.";
 "Not translated yet" = "Henüz çevrilmedi";
 "The text stays saved. The translation comes when you have internet again." = "Metin kayıtlı kalır. İnternet yeniden gelince çeviri de gelir.";
+"Pause" = "Duraklat";
+"Go on" = "Devam et";
+"Nothing is being translated right now. Tap “Go on” when the khutbah continues." = "Şu anda hiçbir şey çevrilmiyor. Hutbe devam edince “Devam et”e dokun.";
+"Your translation is still paused" = "Çevirin hâlâ duraklatılmış";
+"Open the app and tap “Go on” when the khutbah continues." = "Hutbe devam edince Open Khutbah'ı aç ve “Devam et”e dokun.";

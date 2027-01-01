@@ -1,11 +1,11 @@
 import SwiftUI
 import UserNotifications
 
-/// The two notifications of the app. The phone makes both itself: no push
+/// The notifications of the app. The phone makes both itself: no push
 /// server, and nobody learns who gets them. Both are on as soon as the person
 /// allows notifications; each can be switched off in Settings.
 @MainActor
-final class Notices: ObservableObject {
+final class Notices: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = Notices()
 
     enum Kind: String, CaseIterable {
@@ -13,7 +13,10 @@ final class Notices: ObservableObject {
         case stopped
         /// Fridays before the prayer.
         case friday
-        fileprivate var offKey: String { "noticeOff-\(rawValue)" }
+        /// The person paused the translation and may have forgotten it.
+        case paused
+        /// The pause belongs to the first switch.
+        fileprivate var offKey: String { "noticeOff-\(self == .paused ? Kind.stopped.rawValue : rawValue)" }
     }
 
     /// Nil until iOS has answered.
@@ -29,7 +32,16 @@ final class Notices: ObservableObject {
             .formatted(date: .omitted, time: .shortened)
     }
 
-    private init() {}
+    private override init() {
+        super.init()
+        center.delegate = self
+    }
+
+    /// With the app on the screen only the forgotten pause is worth a banner.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done(notification.request.identifier == Kind.paused.rawValue ? [.banner, .list] : [])
+    }
 
     var allowed: Bool { status == .authorized || status == .provisional || status == .ephemeral }
 
@@ -60,7 +72,7 @@ final class Notices: ObservableObject {
     func turn(_ kind: Kind, _ on: Bool) {
         objectWillChange.send()
         d.set(!on, forKey: kind.offKey)
-        if !on { withdraw(kind) }
+        if !on { withdraw(kind); if kind == .stopped { withdraw(.paused) } }
         if status == .notDetermined {
             Task { await ask() }
         } else if on, !allowed {
@@ -87,6 +99,11 @@ final class Notices: ObservableObject {
         add(.stopped, UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false))
     }
 
+    func remindOfPause(in seconds: TimeInterval) {
+        guard isOn(.paused) else { return }
+        add(.paused, UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false))
+    }
+
     func withdraw(_ kind: Kind) {
         center.removePendingNotificationRequests(withIdentifiers: [kind.rawValue])
         center.removeDeliveredNotifications(withIdentifiers: [kind.rawValue])
@@ -109,6 +126,10 @@ final class Notices: ObservableObject {
             c.title = String(localized: "Your translation has stopped")
             c.body = String(localized: "Open the app and it goes on.")
             // The app itself advises Do Not Disturb. No sound: people are listening.
+            c.interruptionLevel = .timeSensitive
+        case .paused:
+            c.title = String(localized: "Your translation is still paused")
+            c.body = String(localized: "Open the app and tap “Go on” when the khutbah continues.")
             c.interruptionLevel = .timeSensitive
         case .friday:
             c.title = String(localized: "Jumu'a mubarak")

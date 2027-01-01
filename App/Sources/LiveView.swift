@@ -322,33 +322,23 @@ struct LiveView: View {
         .animation(.easeOut(duration: 0.25), value: session.soundTooPoor)
         .animation(.easeOut(duration: 0.25), value: session.soundUnclear)
         .animation(.easeOut(duration: 0.25), value: session.onPhone)
+        .animation(.easeOut(duration: 0.25), value: session.paused)
     }
 
-    /// In the place of the tab bar: the only way out, and it asks first.
+    /// In the place of the tab bar: pause, and the only way out, which asks first.
     private var endButton: some View {
-        Button {
+        KhutbaButtons(paused: session.canPause || session.paused ? session.paused : nil, toggle: {
+            if session.paused { session.goOn() } else { session.pause() }
+        }, end: {
             if session.isDemo || (!session.wantsToHost && session.items.isEmpty) { session.close(); return }
             withAnimation(.spring(duration: 0.4)) { askToEnd = true }
-        } label: { Text("End khutbah").padding(.horizontal, 16) }
-            .buttonStyle(MainButton(color: Theme.end))
-            // Very large text wraps: on one line the button would be wider than
-            // a small phone and push the whole screen out at the sides.
-            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: typeSize.isAccessibilitySize)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 12)
-            .background {
-                LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
-                                       .init(color: Theme.background, location: 0.35)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-            }
+        })
     }
 
     /// What is happening right now, in one word or two.
     private var statusWord: LocalizedStringKey {
         if session.isDemo { return "Sample khutbah, no microphone" }
+        if session.paused { return "Paused" }
         if session.wantsToHost {
             if session.problem == .call { return "Microphone in use" }
             guard session.isHost else { return "Listening…" }
@@ -368,7 +358,8 @@ struct LiveView: View {
     }
 
     private var isActive: Bool {
-        session.wantsToHost ? session.problem != .call && session.problem != .offline && session.onPhone != .hot : session.status == .live && (session.isRunning || session.isDemo)
+        if session.paused { return false }
+        return session.wantsToHost ? session.problem != .call && session.problem != .offline && session.onPhone != .hot : session.status == .live && (session.isRunning || session.isDemo)
     }
 
     /// The person let the phone write the text, and that changed just now.
@@ -433,6 +424,7 @@ struct LiveView: View {
 
     private var warning: Notice? {
         let mine = session.wantsToHost
+        if session.paused { return .paused }
         if session.soundTooPoor {
             return Notice(symbol: "pause.fill", title: "Translation paused", text: mine
                 ? "The sound is too unclear to translate. Please move the phone closer to a loudspeaker."
@@ -497,7 +489,7 @@ struct LiveView: View {
                 Group {
                     if session.items.isEmpty {
                         if session.wantsToHost {
-                            if session.pendingArabic.isEmpty { WaitingText() }
+                            if session.pendingArabic.isEmpty && !session.paused { WaitingText() }
                         } else {
                             Text("The text appears here as soon as the imam speaks.")
                                 .font(.body)
@@ -519,7 +511,8 @@ struct LiveView: View {
                                 .transition(.opacity)
                         }
                     }
-                    if (session.status == .live || !session.pendingArabic.isEmpty) && isActive {
+                    // What was said before the pause is still on its way.
+                    if (session.status == .live || !session.pendingArabic.isEmpty) && isActive || session.paused && !session.pendingArabic.isEmpty {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")

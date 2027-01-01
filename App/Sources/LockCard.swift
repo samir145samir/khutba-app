@@ -19,6 +19,8 @@ final class LockCard {
     private var last: Task<Void, Never>?
     /// The phone writes the khutbah itself, also without internet.
     var writes = false
+    /// By the person, in the app.
+    var paused = false
 
     /// A card from before belongs to an app that iOS has closed.
     private init() {
@@ -27,6 +29,7 @@ final class LockCard {
 
     private func state(for problem: LiveSession.Problem?) -> KhutbaActivity.ContentState {
         let khutbah = String(localized: "Khutbah")
+        if paused { return .init(title: String(localized: "Paused"), detail: khutbah, running: false) }
         switch problem {
         case .call, .micFailed:
             return .init(title: String(localized: "Your translation has stopped"),

@@ -303,3 +303,8 @@
 "Everything is saved on your phone. The translation comes by itself as soon as you have internet and open this app." = "كل شيء محفوظ على هاتفك. ستأتي الترجمة تلقائيًا عندما يتوفر الإنترنت وتفتح التطبيق.";
 "Not translated yet" = "لم يُترجم بعد";
 "The text stays saved. The translation comes when you have internet again." = "يبقى النص محفوظًا. ستأتي الترجمة عندما يعود الإنترنت.";
+"Pause" = "إيقاف مؤقت";
+"Go on" = "استئناف";
+"Nothing is being translated right now. Tap “Go on” when the khutbah continues." = "لا تتم ترجمة أي شيء الآن. اضغط على «استئناف» عندما تُستأنف الخطبة.";
+"Your translation is still paused" = "ترجمتك ما زالت متوقفة مؤقتًا";
+"Open the app and tap “Go on” when the khutbah continues." = "افتح Open Khutbah واضغط على «استئناف» عندما تُستأنف الخطبة.";
