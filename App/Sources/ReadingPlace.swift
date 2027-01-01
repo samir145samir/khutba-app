@@ -272,7 +272,10 @@ private final class FingerWatcher: UIGestureRecognizer {
         touchesMoved(touches, with: event)
         ends(touches, cancelled: false)
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches, cancelled: true) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        touchesMoved(touches, with: event)
+        ends(touches, cancelled: true)
+    }
 
     private func ends(_ touches: Set<UITouch>, cancelled: Bool) {
         guard finger.map(touches.contains) ?? true else { return }
