@@ -49,10 +49,24 @@ export const REASONS = ["wrong", "abuse", "consent", "other"];
 const KEEP_MS = 30 * 86_400_000;
 const MAX_REPORTS = 300;
 
-/** Home networks get a whole block of IPv6 addresses: count the block. */
+/** Home networks get a whole block of IPv6 addresses: count the block (the
+ *  first four groups, its /64). Cloudflare can write the same address short
+ *  ("2a01::1") or long, so "::" is expanded first; otherwise two addresses of
+ *  one block could look like two blocks and slip past the per-address limits. */
 export function network(ip: string | null): string {
   if (!ip) return "?";
-  return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
+  if (!ip.includes(":")) return ip; // IPv4
+  const low = ip.toLowerCase().replace(/%.*$/, ""); // drop any zone id
+  const [head, tail] = low.split("::");
+  const h = head ? head.split(":") : [];
+  let groups: string[];
+  if (tail === undefined) {
+    groups = h; // no "::"
+  } else {
+    const t = tail ? tail.split(":") : [];
+    groups = [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  }
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "") || "0").join(":");
 }
 
 /** The screen of a mosque: a fixed code that leads to whatever khutbah runs
