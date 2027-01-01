@@ -2,7 +2,7 @@ import XCTest
 
 /// While new sentences come every two seconds: the text stays where somebody
 /// reads and follows only the reader who is at its end.
-final class ReadingPlaceTests: XCTestCase {
+class ReadingPlaceTests: XCTestCase {
     private var app: XCUIApplication!
     private var list: XCUIElement { app.collectionViews.firstMatch }
     private var back: XCUIElement { app.buttons["Zum Live-Text"] }
@@ -20,7 +20,7 @@ final class ReadingPlaceTests: XCTestCase {
     }
 
     /// Another screen with the same text can run the same tests.
-    private var extra: [String] { [] }
+    var extra: [String] { [] }
 
     private func picture(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -111,4 +111,9 @@ final class ReadingPlaceTests: XCTestCase {
         back.tap(); sleep(1)
         follows("largest-button")
     }
+}
+
+/// The same for the khutbah that is translated on the iPhone.
+final class LocalReadingPlaceTests: ReadingPlaceTests {
+    override var extra: [String] { ["-localMode", "on", "-localStream", "YES", "-localPlain", "NO"] }
 }

@@ -81,8 +81,7 @@ struct LocalLiveView: View {
     @AppStorage("localSound") private var sound = true
     @State private var showMenu = false
     @State private var askToEnd = false
-    @State private var atEnd = true
-    @State private var scrolledBack = false
+    @State private var place = ReadingPlace()
     @State private var heights = RowHeights()
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -97,7 +96,10 @@ struct LocalLiveView: View {
         .animation(.spring(duration: 0.6), value: reading)
         .toolbar(reading ? .hidden : .visible, for: .tabBar)
         .overlay { endCard.allowsHitTesting(askToEnd) }
-        .onChange(of: reading) { askToEnd = false; scrolledBack = false; atEnd = true }
+        .onChange(of: reading) { askToEnd = false; place.follow() }
+        #if DEBUG
+        .onAppear { if UserDefaults.standard.bool(forKey: "localStream") { k.stream() } }
+        #endif
     }
 
     // MARK: Before the khutbah
@@ -352,8 +354,6 @@ struct LocalLiveView: View {
                     }
                     if !pending.isEmpty { pendingRow }
                     Color.clear.frame(height: 24).id("bottom")
-                        .onAppear { atEnd = true; scrolledBack = false }
-                        .onDisappear { atEnd = false }
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
@@ -363,33 +363,17 @@ struct LocalLiveView: View {
             .listRowSpacing(0)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
-            .simultaneousGesture(DragGesture().onChanged { g in
-                if g.translation.height > 24 { scrolledBack = true }
-            })
+            .keepsReadingPlace(place) { showNewest(proxy, writing: k.writing != nil) }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
-            .onChange(of: k.writing) { if k.writing != nil, !scrolledBack || atEnd { showNewest(proxy, writing: true) } }
-            .onChange(of: k.record.lines.count) { if !scrolledBack || atEnd { showNewest(proxy) } }
-            .onChange(of: pending) { if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) } }
+            .onChange(of: k.writing) { if k.writing != nil, place.mayFollow() { showNewest(proxy, writing: true) } }
+            .onChange(of: k.record.lines.count) { if place.mayFollow() { showNewest(proxy) } }
+            .onChange(of: pending) { if place.mayFollow() { proxy.scrollTo("bottom", anchor: .bottom) } }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                if scrolledBack && !atEnd {
-                    Button {
-                        scrolledBack = false
-                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
-                    } label: {
-                        Text("Back to the live text")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.text)
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
-                            .glassCapsule()
-                    }
-                    .buttonStyle(PressScale())
-                    .padding(.bottom, 14)
-                    .transition(.opacity)
+                BackToLiveText(place: place) {
+                    withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: scrolledBack && !atEnd)
         }
     }
 

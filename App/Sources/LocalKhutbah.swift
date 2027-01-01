@@ -503,6 +503,32 @@ final class LocalKhutbah: ObservableObject {
         return nil
     }
 
+    #if DEBUG
+    /// Nothing is heard: sentences for minutes, for the tests of scrolling back.
+    func stream() {
+        guard state == .idle else { return }
+        record = LocalRecord(); state = .running
+        Task {
+            for n in 1...90 {
+                let from = Double(n - 1) * 10, to = Double(n) * 10, arabic = "الجملة رقم واعلموا رحمكم الله أن هذه الدنيا دار ممر"
+                let german = "Satz \(n): Jeder Tag, der vergeht, bringt uns der Begegnung mit Allah näher."
+                record.pieces.append(.init(from: from, to: to, text: arabic, sure: 0, took: 0, poor: false))
+                if n > 12 { try? await Task.sleep(for: .seconds(1)) }
+                writing = to
+                LocalWriting.shared.parts = [.init(arabic: arabic, german: "")]
+                for part in 1...4 where n > 12 {
+                    LocalWriting.shared.parts[0].german = String(german.prefix(german.count * part / 4))
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+                var line = LocalRecord.Line(id: n - 1, from: from, to: to, arabic: [arabic])
+                line.german = german
+                record.lines.append(line)
+                writing = nil; LocalWriting.shared.parts = []
+            }
+        }
+    }
+    #endif
+
     // MARK: Files
 
     private func event(_ what: String) {

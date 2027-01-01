@@ -135,3 +135,8 @@ Nothing of this step is uploaded.
 3. Simulator: `LocalModeTests`, `LanguageMenuTests`, `NoticeTests`, `TVLinkTests`.
    Pictures `local-switch`, `local-hadith`, `local-menu` to `/mnt/project-files/lokale-kette/build46/`.
 4. Small compile errors may be fixed on this branch with `[skip ci]`.
+
+# Sixth round: everything for Build 46 together
+Also holds the reading place, the pause button, the text without internet and the end by itself.
+Replaces the fifth round if that one has not begun. Same steps, and in the simulator also
+`LocalReadingPlaceTests`, `ReadingPlaceTests`, `EndTests`, `LockCardTests`. Nothing is uploaded.
