@@ -34,6 +34,9 @@ final class ReadingPlace {
     /// It brought the text to the end, even if a new sentence has moved that since.
     @ObservationIgnored private var reached = false
     @ObservationIgnored private var heightBefore: CGFloat?
+    /// Where the text was when the finger came down.
+    @ObservationIgnored private var place: CGFloat = 0
+    @ObservationIgnored private var cancelled = false
 
     @ObservationIgnored private var resting: Task<Void, Never>?
     @ObservationIgnored fileprivate weak var scroll: UIScrollView?
@@ -59,9 +62,10 @@ final class ReadingPlace {
     // MARK: The finger
 
     fileprivate func fingerDown() {
-        touching = true; travel = 0; towardsEnd = false; reached = false
+        touching = true; travel = 0; towardsEnd = false; reached = false; cancelled = false
         // The app's own movement ends here, as when iOS moves a list.
         if follows, let scroll, !scroll.isDecelerating { scroll.setContentOffset(scroll.contentOffset, animated: false) }
+        place = scroll?.contentOffset.y ?? 0
         note("down")
         waitForRest()
     }
@@ -73,9 +77,11 @@ final class ReadingPlace {
         if abs(travel) > 10, !byHand { follows = false; byHand = true; note("stay") }
     }
 
-    fileprivate func fingerUp() {
+    fileprivate func fingerUp(cancelled: Bool) {
+        guard touching else { return }
         touching = false
-        note("up")
+        self.cancelled = cancelled
+        note(cancelled ? "cancelled" : "up")
     }
 
     // MARK: Coming to rest
@@ -107,7 +113,7 @@ final class ReadingPlace {
     private func rests() {
         resting = nil
         if byHand {
-            let toEnd = scroll.map { left($0, height: $0.contentSize.height) } ?? 0
+            let toEnd = swipe() ?? scroll.map { left($0, height: $0.contentSize.height) } ?? 0
             let fits = scroll.map { $0.contentSize.height + $0.adjustedContentInset.top + $0.adjustedContentInset.bottom <= $0.bounds.height } ?? true
             // Pulled back on purpose, but the app was just moving the text to the end.
             let away = !towardsEnd && travel > 24
@@ -120,6 +126,20 @@ final class ReadingPlace {
             catchUp()
         }
         byHand = false; missed = false
+    }
+
+    /// While the phone is busy, iOS can hand over a quick swipe as one piece, and
+    /// then the list does not move at all (iOS 26.5). Then it is moved here.
+    /// Tells how far the end is from the new place.
+    private func swipe() -> CGFloat? {
+        guard let scroll, !cancelled, abs(travel) > 24, abs(scroll.contentOffset.y - place) < 1 else { return nil }
+        let top = -scroll.adjustedContentInset.top
+        let bottom = max(top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+        let goal = min(max(scroll.contentOffset.y - travel, top), bottom)
+        guard abs(goal - scroll.contentOffset.y) > 1 else { return nil }
+        note("swipe was lost")
+        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: goal), animated: true)
+        return bottom - goal
     }
 
     /// Points from here to the end. The last line is empty and 24 points high.
@@ -247,18 +267,24 @@ private final class FingerWatcher: UIGestureRecognizer {
         last = y
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches) }
+    /// The last piece of the way comes with the end, in a busy moment all of it.
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        touchesMoved(touches, with: event)
+        ends(touches, cancelled: false)
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches, cancelled: true) }
 
-    private func ends(_ touches: Set<UITouch>) {
-        if finger.map(touches.contains) ?? true { state = .failed }
+    private func ends(_ touches: Set<UITouch>, cancelled: Bool) {
+        guard finger.map(touches.contains) ?? true else { return }
+        place.fingerUp(cancelled: cancelled)
+        state = .failed
     }
 
     /// iOS calls this after every touch, also one that ended in another way.
     override func reset() {
         super.reset()
         finger = nil
-        place.fingerUp()
+        place.fingerUp(cancelled: true)
     }
 }
 
