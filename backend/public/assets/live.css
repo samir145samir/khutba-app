@@ -89,6 +89,9 @@ body.tv.blank .wait{display:flex;align-items:center;flex:1 1 0;min-height:0;padd
 /* Pairing a phone: the code large enough for the whole room. */
 #pairbtn,#setbtn,.pair button{font:inherit;font-weight:600;background:none;border:.25vh solid transparent;border-radius:5vh;cursor:pointer}
 #pairbtn,#setbtn{font-size:2.4vh;color:var(--sec);padding:.6vh 1.2vw;margin-right:1vw}
+#setbtn{border-color:var(--sec);color:var(--text);padding:.6vh 1.4vw;white-space:nowrap}
+body.tv:not(.blank) #setbtn:not(:focus){border-color:transparent;color:var(--sec)}
+#setbtn svg{width:1.15em;height:1.15em;margin-right:.45em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
 .pair,.pairing #pairbtn,.pairing #setbtn,body.tv.paired.live:not(.blank) #pairbtn{display:none}
 body.tv.pairing .wait{display:none}
 body.tv.pairing .pair{display:flex;flex-direction:column;justify-content:center;flex:1 1 0;min-height:0;padding:0 8vw 6vh}
@@ -166,4 +169,4 @@ body.tv.two .ayah{font-size:.9em;line-height:1.75}
 #set button:disabled{opacity:.35}
 #set button:focus,#set select:focus{outline:0;border-color:#fff}
 #set #ddone{margin-left:auto;background:var(--green);color:#000}
-@media (orientation:portrait){body.tv.two .wait h1{font-size:4.6vh}#pairbtn,#setbtn{font-size:1.7vh;white-space:nowrap;margin-right:0}body.tv.two:not(.blank) .name{flex:1;margin-right:1vw}body.tv.two:not(.blank) .join{flex:none;margin-left:1vw}#set{flex-wrap:wrap}#set>div{margin-bottom:2vh}#set button,#set select{padding:0 3vw}}
+@media (orientation:portrait){body.tv:not(.blank) #setbtn span{display:none}body.tv:not(.blank) #setbtn svg{width:1.6em;height:1.6em;margin:0}body.tv.two .wait h1{font-size:4.6vh}#pairbtn,#setbtn{font-size:1.7vh;white-space:nowrap;margin-right:0}body.tv.two:not(.blank) .name{flex:1;margin-right:1vw}body.tv.two:not(.blank) .join{flex:none;margin-left:1vw}#set{flex-wrap:wrap}#set>div{margin-bottom:2vh}#set button,#set select{padding:0 3vw}}
