@@ -83,11 +83,13 @@ final class LockCardTests: XCTestCase {
         picture("lock-buttons-1-running")
         press("Pause")
         XCTAssertTrue(card("Pausiert").waitForExistence(timeout: 10), "not paused")
+        sleep(2)   // it still moves
         picture("lock-buttons-2-paused")
         press("Weiter")
         XCTAssertTrue(card("Übersetzung läuft").waitForExistence(timeout: 10), "it did not go on")
         press("Khutba beenden")
         XCTAssertTrue(card("Khutba beenden?").waitForExistence(timeout: 10), "ended without a question")
+        sleep(2)   // it still moves
         picture("lock-buttons-3-question")
         press("Nein, weiter")
         XCTAssertTrue(card("Übersetzung läuft").waitForExistence(timeout: 10))

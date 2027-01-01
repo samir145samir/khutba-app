@@ -23,6 +23,7 @@ final class PrayerEndTests: XCTestCase {
             let app = launch(size)
             let no = app.buttons["Nein, weiter"]
             XCTAssertTrue(no.waitForExistence(timeout: 15), "\(name): no countdown")
+            sleep(2)   // it still moves
             picture("56-prayer-\(name)")
             XCTAssertTrue(app.buttons["Jetzt beenden"].exists)
             if !no.isHittable { app.swipeUp() }
