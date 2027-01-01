@@ -38,7 +38,8 @@ final class PrayerEndTests: XCTestCase {
     func testEndsByItself() {
         let app = launch()
         XCTAssertTrue(app.buttons["Nein, weiter"].waitForExistence(timeout: 15), "no countdown")
-        let why = app.staticTexts["Das Gebet hat begonnen, deshalb hört dein Handy nicht mehr zu."]
+        // Without a saved khutbah the same line goes on after this sentence.
+        let why = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Das Gebet hat begonnen, deshalb hört dein Handy nicht mehr zu.'")).firstMatch
         XCTAssertTrue(why.waitForExistence(timeout: 30), "it did not end, or does not say why")
         XCTAssertFalse(app.buttons["Khutba beenden"].exists)
         picture("57-prayer-ended")

@@ -93,9 +93,10 @@ final class LockCardTests: XCTestCase {
         XCTAssertTrue(card("Übersetzung läuft").waitForExistence(timeout: 10))
         press("Khutba beenden")
         press("Ja, beenden")
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: card("Übersetzung läuft"))
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: card("Khutba beenden?"))
         wait(for: [gone], timeout: 10)
-        XCTAssertFalse(card("Khutba beenden?").exists, "the card is still there")
+        sleep(2)
+        XCTAssertFalse(card("Übersetzung läuft").exists, "the card is still there")
     }
 
     func testArabicCard() {
