@@ -36,7 +36,7 @@ final class ReadingPlaceTests: XCTestCase {
         var out: [Int: CGFloat] = [:]
         func look(_ e: XCUIElementSnapshot) {
             if let r = e.label.range(of: #"Satz \d+:"#, options: .regularExpression), e.elementType == .staticText,
-               e.frame.minY >= screen.minY, e.frame.minY < screen.maxY,
+               e.frame.maxY > screen.minY + 1, e.frame.minY < screen.maxY,   // largest letters: one sentence is taller than the list
                let n = Int(e.label[r].dropFirst(5).dropLast()) { out[n] = e.frame.minY }
             e.children.forEach(look)
         }
