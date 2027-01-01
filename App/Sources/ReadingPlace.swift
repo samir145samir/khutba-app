@@ -45,7 +45,7 @@ final class ReadingPlace {
 
     /// The finger begins to move the text.
     fileprivate func stay() {
-        follows = false; byHand = true
+        follows = false; byHand = true; reached = false
         waitForRest()
     }
 
