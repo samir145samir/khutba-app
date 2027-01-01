@@ -86,6 +86,20 @@ class ReadingPlaceTests: XCTestCase {
         follows("button")
     }
 
+    /// Every tap has to count, also while new text comes.
+    func testButtonAnswersEveryTime() {
+        launch()
+        for round in 1...6 {
+            list.swipeDown()
+            XCTAssertTrue(back.waitForExistence(timeout: 4), "round \(round): no way back is offered")
+            back.tap()
+            let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: back)
+            XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 4), .completed, "round \(round): the button did not answer")
+        }
+        sleep(1)
+        follows("button-six-times")
+    }
+
     func testHeldTextStays() {
         launch()
         let top = seen().keys.min() ?? 0
