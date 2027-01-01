@@ -143,6 +143,10 @@ try {
   web.ws.send('{"type":"away","value":false}'); await sleep(1500); check(rec.last("stats").listeners === 2, "a page somebody looks at again is not counted");
   const twice = await join_(hall, "app", false); check(rec.last("stats").listeners === 2, "a phone that reconnects is counted twice"); app.ws = twice.ws; app.got = twice.got; app.last = twice.last;
   rec.ws.send('{"type":"canHost","value":false}'); await sleep(300); await count(2, "after the end the recorder counts as a reader");
+  // Start and stop right after each other (a bad line delivers both at once):
+  // the stop counts, or the last sentence waits and nobody else can record.
+  for (let i = 0; i < 5; i++) { rec.ws.send('{"type":"canHost","value":true}'); rec.ws.send('{"type":"canHost","value":false}'); await sleep(300); }
+  check(rec.got.filter((m) => m.type === "role").at(-1)?.role === "reader", "start and stop at once: the phone still counts as recording");
   clearInterval(alive);
   for (const p of ["/sources", "/quellen"]) check((await (await fetch(BASE + p)).text()).includes("The ggml authors"), `${p} is missing`);
 } catch (e) { errors.push(String(e.stack ?? e)); }

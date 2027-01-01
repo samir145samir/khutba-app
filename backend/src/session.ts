@@ -321,7 +321,11 @@ export class Session extends DurableObject<Env> {
     const att = this.att(ws);
     if (!att) return;
     if (msg.type === "canHost") {
+      this.wishes.set(ws, msg);
       const rights = msg.value === true ? await this.rights(att.device) : {};
+      // "Stop" came while the rights were looked up: it must not be overtaken,
+      // or this phone counts as recording and the last sentence waits.
+      if (this.wishes.get(ws) !== msg) return;
       Object.assign(att, this.att(ws));   // may have changed meanwhile
       if (msg.value === true) {
         const times = (this.volunteers.get(ws) ?? []).filter((t) => Date.now() - t < 60_000);
@@ -1051,6 +1055,8 @@ export class Session extends DurableObject<Env> {
 
   private filling = new Map<string, Promise<void>>();
   private switches = new WeakMap<WebSocket, number[]>();
+  /** The newest "canHost" message of each phone. */
+  private wishes = new WeakMap<WebSocket, object>();
   private volunteers = new WeakMap<WebSocket, number[]>();
 
   /** Translates what is missing in one language. */
