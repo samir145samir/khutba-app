@@ -187,11 +187,16 @@ async function cellar(name, cutAt) {
   cut(false);
   app("-sessionID", `${sid}-later`);
   let end = []; for (let i = 0; i < 90; i++) { end = archive(); if (end.length === 1 && !end[0].waiting?.length) break; await sleep(1000); }
-  const m = end[0], heard = turkishWords((m?.segments ?? []).map((s) => s.arabic).join(" ")), at = ["kardeşliği", "komşusu", "babamıza", "çocuklarımıza", "hastalarımızı", "affetsin"].map((w) => heard.indexOf(w));
+  const m = end[0], heard = turkishWords((m?.segments ?? []).map((s) => s.arabic).join(" "));
+  // The hearing model may split or misspell one word ("komşu su"), so every sentence has several.
+  const marks = [["kardeşliği", "yardımlaşmayı", "emreder"], ["komşusu", "açken", "yatan", "değildir"], ["babamıza", "davranalım", "duasını"], ["çocuklarımıza", "ahlakı", "öğretelim"], ["hastalarımızı", "ziyaret", "yetimlerin"], ["sözlerimizi", "bitirelim", "affetsin"]];
+  const at = marks.map((ws) => Math.min(...ws.map((w) => heard.indexOf(w)).filter((i) => i >= 0), Infinity)).map((i) => i === Infinity ? -1 : i);
   console.log(`${name}: ${kept[0]?.segments.length ?? 0} sentences and ${kept[0]?.waiting?.length ?? 0} waiting pieces after Stop, ${m?.segments.length ?? 0} sentences at the end, words at ${at.join(" ")}`);
   check(end.length === 1 && !m.waiting?.length, `${name}: not translated afterwards`);
   check(at.every((x) => x >= 0) && at.every((x, i) => !i || x > at[i - 1]), `${name}: sentences missing or in the wrong order`);
-  check(["komşusu", "çocuklarımıza", "hastalarımızı", "affetsin"].every((w) => heard.filter((x) => x === w).length === 1), `${name}: a sentence twice`);
+  check(marks.every((ws) => ws.filter((w) => heard.filter((x) => x === w).length > 1).length < 2), `${name}: a sentence twice`);
+  // These sentences are made up here, so they may be printed.
+  if (errors.some((e) => e.startsWith(`${name}:`))) console.log(`${name} heard: ${heard.join(" ")}`);
   check((m?.segments ?? []).every((s) => s.english && s.english !== "…"), `${name}: a sentence without a translation`);
   check(sent.audio === 0, `${name}: sound left the phone`);
   try { simctl("terminate", udid, BID); } catch { /* not running */ }
