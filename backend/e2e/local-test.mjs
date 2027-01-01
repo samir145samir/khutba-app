@@ -5,6 +5,7 @@
 //
 //   node local-test.mjs <simulator UDID> <folder with the model> <16 kHz wav> <folder with the Turkish model>
 //   ONLY=verses        only the verses in a Turkish khutbah
+//   ONLY=cellar        only a khutbah without internet
 //   RECITED=<16 kHz wav> EXPECT=94:1,94:2   a real recording too (never one in this repository)
 //
 // Prints numbers only, never what was said.
@@ -43,9 +44,12 @@ http.createServer(async (q, s) => {
 // MARK: Between the app and the server: counts what the phone sends
 
 const sent = { audio: 0, text: 0 };
+let offline = false; const lines = new Set();
+const cut = (on) => { offline = on; if (on) for (const x of lines) x.destroy(); };
 net.createServer((app) => {
+  if (offline) return app.destroy();
   const srv = net.connect(WORKER, "127.0.0.1");
-  for (const x of [app, srv]) { x.on("error", () => {}); x.on("close", () => { app.destroy(); srv.destroy(); }); }
+  for (const x of [app, srv]) { lines.add(x); x.on("error", () => {}); x.on("close", () => { lines.delete(x); app.destroy(); srv.destroy(); }); }
   let seen = "";
   app.on("data", (d) => {
     seen += d.toString("latin1");
@@ -157,10 +161,45 @@ function earSteps() {
   const dir = path.join(simctl("get_app_container", udid, BID, "data").trim(), "Documents/testruns"), log = fs.readdirSync(dir).filter((f) => f.endsWith(".txt")).sort().at(-1);
   return fs.readFileSync(path.join(dir, log), "utf8").trim().split("\n").map((l) => l.split("\t")).filter(([, step]) => step === "arabic").map(([, , d]) => { const { text, ...o } = JSON.parse(d); return o; });
 }
+
+/** In a basement: the internet goes away (or was never there), Stop is tapped
+ *  without it, iOS closes the app, and later it is opened with internet. */
+async function cellar(name, cutAt) {
+  const said = ["Aziz müminler. Yüce dinimiz İslam, insanlar arasında kardeşliği ve yardımlaşmayı emreder.", "Komşusu açken tok yatan bizden değildir buyuran Peygamberimiz, bizlere paylaşmayı öğretmiştir.",
+    "Anne ve babamıza iyi davranalım, onların duasını alalım.", "Çocuklarımıza güzel ahlakı öğretelim, onlara örnek olalım.", "Hastalarımızı ziyaret edelim, yetimlerin başını okşayalım.", "Sözlerimizi güzel bir dua ile bitirelim. Allah hepimizi affetsin ve bizleri doğru yoldan ayırmasın."];
+  const files = said.map((t, i) => { const f = path.join(tmp, `c${i}.wav`); execFileSync("say", ["-v", "Yelda", "-o", f, "--file-format=WAVE", "--data-format=LEI16@16000", t]); return f; });
+  const quiet = path.join(tmp, "c-quiet.wav"), sound = path.join(tmp, "cellar.wav"); silence(quiet, 15);
+  const seconds = Math.ceil(join(sound, [...files, quiet])), sid = `local-${name}-${Date.now()}`;
+  const app = (...args) => { try { simctl("terminate", udid, BID); } catch { /* not running */ } simctl("launch", udid, BID, "-skipOnboarding", "-statsAsked", "YES", "-agreedLevel", "1", "-sourceLang", "tr", "-localModelDirTr", turkish, "-backendURL", `http://127.0.0.1:${FRONT}`, ...args); };
+  const dir = path.join(simctl("get_app_container", udid, BID, "data").trim(), "Documents/manuscripts"), before = new Set(fs.existsSync(dir) ? fs.readdirSync(dir) : []);
+  const archive = () => (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((f) => !before.has(f)).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+  sent.audio = 0; cut(cutAt === 0);
+  app("-sessionID", sid, "-testAudio", sound, "-testSpeed", "1", "-testStopAt", String(seconds), "-phoneWrites", "YES");
+  if (cutAt) { await sleep((cutAt + 4) * 1000); cut(true); }
+  await sleep((seconds - cutAt) * 1000);
+  try { simctl("io", udid, "screenshot", `screenshots/41-${name}-offline.png`); } catch { /* optional */ }
+  await sleep(30_000);
+  const kept = archive();
+  check(kept.length === 1 && kept[0].waiting?.length > 0, `${name}: nothing waits in the archive after Stop (${kept.length} entries, ${kept[0]?.waiting?.length ?? 0} pieces)`);
+  try { simctl("terminate", udid, BID); simctl("io", udid, "screenshot", `screenshots/42-${name}-saved.png`); } catch { /* optional */ }
+  cut(false);
+  app("-sessionID", `${sid}-later`);
+  let end = []; for (let i = 0; i < 90; i++) { end = archive(); if (end.length === 1 && !end[0].waiting?.length) break; await sleep(1000); }
+  const m = end[0], heard = turkishWords((m?.segments ?? []).map((s) => s.arabic).join(" ")), at = ["kardeşliği", "komşusu", "babamıza", "çocuklarımıza", "hastalarımızı", "affetsin"].map((w) => heard.indexOf(w));
+  console.log(`${name}: ${kept[0]?.segments.length ?? 0} sentences and ${kept[0]?.waiting?.length ?? 0} waiting pieces after Stop, ${m?.segments.length ?? 0} sentences at the end, words at ${at.join(" ")}`);
+  check(end.length === 1 && !m.waiting?.length, `${name}: not translated afterwards`);
+  check(at.every((x) => x >= 0) && at.every((x, i) => !i || x > at[i - 1]), `${name}: sentences missing or in the wrong order`);
+  check(["komşusu", "çocuklarımıza", "hastalarımızı", "affetsin"].every((w) => heard.filter((x) => x === w).length === 1), `${name}: a sentence twice`);
+  check((m?.segments ?? []).every((s) => s.english && s.english !== "…"), `${name}: a sentence without a translation`);
+  check(sent.audio === 0, `${name}: sound left the phone`);
+  try { simctl("terminate", udid, BID); } catch { /* not running */ }
+}
+
 const stop = await startServer();
 try {
-  await recited();
-  if (process.env.ONLY !== "verses") {
+  if (process.env.ONLY !== "verses") { await cellar("cellar", 14); await cellar("cellar-from-the-start", 0); }
+  if (process.env.ONLY !== "cellar") await recited();
+  if (!process.env.ONLY) {
   const a = await listen("phone", ["-localModelDir", models, "-testRun", "YES"]);
   checkTestRun();
   check(a.text >= 2, "the phone sent no texts");

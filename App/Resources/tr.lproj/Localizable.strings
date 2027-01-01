@@ -298,3 +298,16 @@
 "There will probably be many mistakes now. Please move the phone closer to a loudspeaker." = "Şimdi muhtemelen çok hata olacak. Lütfen telefonu bir hoparlöre yaklaştır.";
 "There will probably be many mistakes now." = "Şimdi muhtemelen çok hata olacak.";
 "Not enough space. Please free up %@." = "Yeterli yer yok. Lütfen %@ yer aç.";
+"No internet" = "İnternet yok";
+"Your phone keeps writing. The translation comes later." = "Telefonun yazmaya devam ediyor. Çeviri sonra gelecek.";
+"Your phone keeps writing." = "Telefonun yazmaya devam ediyor.";
+"Being translated" = "Çevriliyor";
+"Waiting for the translation" = "Çeviri bekleniyor";
+"Everything is saved on your phone. The translation comes by itself as soon as you have internet and open this app." = "Her şey telefonunda kayıtlı. İnternetin olunca ve uygulamayı açınca çeviri kendiliğinden gelir.";
+"Not translated yet" = "Henüz çevrilmedi";
+"The text stays saved. The translation comes when you have internet again." = "Metin kayıtlı kalır. İnternet yeniden gelince çeviri de gelir.";
+"Pause" = "Duraklat";
+"Go on" = "Devam et";
+"Nothing is being translated right now. Tap “Go on” when the khutbah continues." = "Şu anda hiçbir şey çevrilmiyor. Hutbe devam edince “Devam et”e dokun.";
+"Your translation is still paused" = "Çevirin hâlâ duraklatılmış";
+"Open the app and tap “Go on” when the khutbah continues." = "Hutbe devam edince Open Khutbah'ı aç ve “Devam et”e dokun.";

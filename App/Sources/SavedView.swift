@@ -21,7 +21,8 @@ struct SavedView: View {
                         head(m)
                         let v = Self.verses(of: m)
                         if !v.isEmpty { verse(v, lang: m.lang ?? "en") }
-                        summary(m).animation(.easeOut(duration: 0.4), value: m.summary)
+                        if m.isWaiting { WaitingNote(id: m.id) }
+                        else { summary(m).animation(.easeOut(duration: 0.4), value: m.summary) }
                         rows(m)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
