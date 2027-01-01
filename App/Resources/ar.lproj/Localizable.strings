@@ -308,3 +308,12 @@
 "Nothing is being translated right now. Tap “Go on” when the khutbah continues." = "لا تتم ترجمة أي شيء الآن. اضغط على «استئناف» عندما تُستأنف الخطبة.";
 "Your translation is still paused" = "ترجمتك ما زالت متوقفة مؤقتًا";
 "Open the app and tap “Go on” when the khutbah continues." = "افتح Open Khutbah واضغط على «استئناف» عندما تُستأنف الخطبة.";
+
+"The prayer begins" = "تبدأ الصلاة";
+"The khutbah ends by itself in %lld seconds and is saved." = "تنتهي الخطبة تلقائيًا بعد %lld ث وتُحفظ.";
+"The khutbah ends by itself in 1 second and is saved." = "تنتهي الخطبة تلقائيًا بعد 1 ث وتُحفظ.";
+"End now" = "إنهاء الآن";
+"No, go on" = "لا، تابع";
+"The khutbah ends by itself" = "تنتهي الخطبة تلقائيًا";
+"The prayer began, so your phone stopped listening." = "بدأت الصلاة، لذلك توقف هاتفك عن الاستماع.";
+"Keep translating" = "متابعة الترجمة";

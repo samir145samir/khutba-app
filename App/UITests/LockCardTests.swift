@@ -70,6 +70,34 @@ final class LockCardTests: XCTestCase {
         XCTAssertFalse(card("Übersetzung steht").exists, "a card without a translation")
     }
 
+    /// Pause, go on and end from the card, without the app on the screen.
+    func testButtonsOnTheCard() {
+        continueAfterFailure = false
+        pullDown(from: launch("reading"))
+        allowIfAsked()
+        func press(_ name: String) {
+            let b = springboard.buttons[name].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no button \(name)")
+            b.tap()
+        }
+        picture("lock-buttons-1-running")
+        press("Pause")
+        XCTAssertTrue(card("Pausiert").waitForExistence(timeout: 10), "not paused")
+        picture("lock-buttons-2-paused")
+        press("Weiter")
+        XCTAssertTrue(card("Übersetzung läuft").waitForExistence(timeout: 10), "it did not go on")
+        press("Khutba beenden")
+        XCTAssertTrue(card("Khutba beenden?").waitForExistence(timeout: 10), "ended without a question")
+        picture("lock-buttons-3-question")
+        press("Nein, weiter")
+        XCTAssertTrue(card("Übersetzung läuft").waitForExistence(timeout: 10))
+        press("Khutba beenden")
+        press("Ja, beenden")
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: card("Übersetzung läuft"))
+        wait(for: [gone], timeout: 10)
+        XCTAssertFalse(card("Khutba beenden?").exists, "the card is still there")
+    }
+
     func testArabicCard() {
         pullDown(from: launch("reading", "ar"))
         picture("lock-running-ar")

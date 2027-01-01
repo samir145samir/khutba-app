@@ -308,3 +308,12 @@
 "Nothing is being translated right now. Tap “Go on” when the khutbah continues." = "Şu anda hiçbir şey çevrilmiyor. Hutbe devam edince “Devam et”e dokun.";
 "Your translation is still paused" = "Çevirin hâlâ duraklatılmış";
 "Open the app and tap “Go on” when the khutbah continues." = "Hutbe devam edince Open Khutbah'ı aç ve “Devam et”e dokun.";
+
+"The prayer begins" = "Namaz başlıyor";
+"The khutbah ends by itself in %lld seconds and is saved." = "Hutbe %lld saniye içinde kendiliğinden sona erer ve kaydedilir.";
+"The khutbah ends by itself in 1 second and is saved." = "Hutbe 1 saniye içinde kendiliğinden sona erer ve kaydedilir.";
+"End now" = "Şimdi bitir";
+"No, go on" = "Hayır, devam et";
+"The khutbah ends by itself" = "Hutbe kendiliğinden bitiyor";
+"The prayer began, so your phone stopped listening." = "Namaz başladı, bu yüzden telefonun dinlemeyi bıraktı.";
+"Keep translating" = "Çevirmeye devam et";

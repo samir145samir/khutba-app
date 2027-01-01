@@ -6,6 +6,8 @@ import SwiftUI
 struct SavedView: View {
     let finished: LiveSession.Finished
     let done: () -> Void
+    /// The prayer had not begun after all: the same khutbah goes on.
+    let goOn: () -> Void
     let read: (String) -> Void
     @ObservedObject private var store = ManuscriptStore.shared
     @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
@@ -38,7 +40,14 @@ struct SavedView: View {
                     Button(action: done) { Text("Done") }
                         .buttonStyle(MainButton())
                         .padding(.horizontal, 24)
-                        .padding(.vertical, 12)
+                        .padding(.top, 12)
+                    if finished.reason == .prayer {
+                        Button(action: goOn) { Text("Keep translating") }
+                            .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
+                            .padding(.horizontal, 24)
+                            .padding(.top, 10)
+                    }
+                    Color.clear.frame(height: 12)
                 }
                 .background(Theme.background.ignoresSafeArea(edges: .bottom))
             }

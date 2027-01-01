@@ -522,6 +522,45 @@ struct EndCard: View {
     }
 }
 
+/// The prayer begins: the khutbah ends by itself, unless somebody says no.
+struct PrayerCard: View {
+    let endsAt: Date
+    let end: () -> Void
+    let stay: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("The prayer begins")
+                .font(.title.weight(.bold))
+                .tracking(-0.3)
+                .accessibilityAddTraits(.isHeader)
+            TimelineView(.periodic(from: .now, by: 0.5)) { now in
+                let left = max(1, Int(endsAt.timeIntervalSince(now.date).rounded(.up)))
+                let words = left == 1 ? Text("The khutbah ends by itself in 1 second and is saved.")
+                                      : Text("The khutbah ends by itself in \(left) seconds and is saved.")
+                words
+                    .font(.body)
+                    .monospacedDigit()
+            }
+            .padding(.top, 8)
+            Button(action: end) { Text("End now") }
+                .buttonStyle(MainButton(color: Theme.end))
+                .padding(.top, 20)
+            Button(action: stay) { Text("No, go on") }
+                .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
+                .padding(.top, 10)
+        }
+        .foregroundStyle(Theme.text)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20)
+        .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+}
+
 // MARK: - Microphone refused
 
 struct MicOffView: View {
@@ -611,6 +650,7 @@ func reasonText(_ reason: AutoStop.Reason?) -> LocalizedStringKey? {
     case .silence: return "Nobody spoke for a long time, so your phone stopped listening."
     case .left: return "You left the mosque, so your phone stopped listening."
     case .tooLong: return "After 90 minutes your phone stopped listening."
+    case .prayer: return "The prayer began, so your phone stopped listening."
     case nil: return nil
     }
 }
