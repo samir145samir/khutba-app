@@ -80,7 +80,7 @@ struct KhutbaLiveApp: App {
                         LocationGate.shared.refresh()
                         Notices.shared.withdrawShown()
                         // Open again after iOS had closed it: the start screen says so.
-                        if !session.wantsToHost { Notices.shared.withdraw(.stopped); Notices.shared.withdraw(.paused) }
+                        if !session.wantsToHost { Notices.shared.withdraw(.stopped) }
                         Task { await Notices.shared.refresh() }
                         Task { await Updates.shared.check() }
                     }

@@ -166,6 +166,16 @@ final class LocalKhutbah: ObservableObject {
     @Published private(set) var saved: [URL] = []
     @Published private(set) var waiting = 0
     @Published private(set) var micPaused = false
+    /// By the person, for a break or words nobody needs (PauseGate).
+    @Published private(set) var paused = false {
+        didSet {
+            guard paused != oldValue else { return }
+            gate.isShut = paused
+            event(paused ? "Pause" : "Weiter")
+            if paused { Notices.shared.remindOfPause(in: PauseGate.reminder) } else { Notices.shared.withdraw(.paused) }
+        }
+    }
+    private let gate = PauseGate()
     /// The last thing that was said could not be understood.
     @Published private(set) var unclear = false
     /// Its German is being written: where these words end (seconds). See LocalWriting.
@@ -245,7 +255,7 @@ final class LocalKhutbah: ObservableObject {
 
         record = LocalRecord()
         record.phone = Self.machine; record.system = UIDevice.current.systemVersion
-        open = []; past = []; waiting = 0; firstWords = nil; micPaused = false; unclear = false
+        open = []; past = []; waiting = 0; firstWords = nil; micPaused = false; paused = false; unclear = false
         cutter = VerseCutter(quran: .shared)
         begunAt = ProcessInfo.processInfo.systemUptime
         event("Start, Akku \(Int(UIDevice.current.batteryLevel * 100)) %, belegt \(SecondEar.used) MB, frei \(Self.free) MB")
@@ -267,7 +277,8 @@ final class LocalKhutbah: ObservableObject {
                 if tape == nil { event("Ton wird nicht gespeichert, kein Platz") }
             }
             let keeps = self.tape
-            capture.onSamples = { ears.add($0); keeps?.add($0) }
+            let gate = gate
+            capture.onSamples = { guard !gate.isShut else { return }; ears.add($0); keeps?.add($0) }
             capture.onPause = { [weak self] in Task { @MainActor in self?.micPaused = true; self?.event("Mikrofon weg") } }
             capture.onResume = { [weak self] in Task { @MainActor in self?.micPaused = false; self?.event("Mikrofon wieder da") } }
             do { try capture.start() } catch { return fail("Das Mikrofon startet nicht.") }
@@ -292,6 +303,7 @@ final class LocalKhutbah: ObservableObject {
     /// Everything said so far is still translated.
     func stop() async {
         guard state == .running else { return }
+        paused = false
         state = .ending
         event("Stopp")
         capture?.stop(); capture = nil
@@ -306,6 +318,23 @@ final class LocalKhutbah: ObservableObject {
         state = .idle
         list()
         pack()
+    }
+
+    /// What was said so far is still translated; then nothing is heard, translated
+    /// or kept until it goes on. The kept sound has silence there (LocalSound).
+    func hold() {
+        guard state == .running, !paused, capture != nil else { return }
+        paused = true
+        unclear = false
+        ears?.pause()
+        save()
+    }
+
+    func goOn() {
+        guard paused else { return }
+        paused = false
+        unclear = false
+        save()
     }
 
     /// Waits until a file has been played to its end.
@@ -604,6 +633,15 @@ private final class Ears: @unchecked Sendable {
         }
     }
 
+    /// Does not wait for the end of the sentence: that comes after the pause or never.
+    func pause() {
+        let at = ProcessInfo.processInfo.systemUptime - begun
+        queue.async {
+            guard !self.over, let rest = self.chunker.flush() else { return }
+            self.piece(rest, max(0, at - Double(rest.count) / 16_000), at)
+        }
+    }
+
     func finish() {
         player?.cancel()
         let at = ProcessInfo.processInfo.systemUptime - begun
@@ -815,6 +853,9 @@ struct LocalKhutbahView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 Text(status).font(.footnote).foregroundStyle(.secondary)
+                if k.state == .running {
+                    Button(k.paused ? "Weiter" : "Pause") { if k.paused { k.goOn() } else { k.hold() } }.buttonStyle(.bordered)
+                }
                 Button(k.state == .ending ? "Letzte Sätze werden übersetzt" : "Beenden", role: .destructive) { askStop = true }
                     .buttonStyle(.bordered).disabled(k.state == .ending)
             }
@@ -826,6 +867,7 @@ struct LocalKhutbahView: View {
     }
 
     private var status: String {
+        if k.paused { return "Pausiert, es wird nichts übersetzt" }
         if k.micPaused { return "Das Mikrofon ist gerade weg (Anruf?)" }
         guard let last = k.record.lines.last else { return "Mikrofon an" }
         let heat = ["kühl", "warm", "heiß", "zu heiß"][min(max(last.heat, 0), 3)]

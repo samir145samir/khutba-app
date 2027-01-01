@@ -230,12 +230,13 @@ struct LocalLiveView: View {
     private var readingScreen: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Circle().fill(k.micPaused || k.state == .ending ? Theme.tertiary : Theme.accent).frame(width: 9, height: 9)
+                Circle().fill(k.micPaused || k.paused || k.state == .ending ? Theme.tertiary : Theme.accent).frame(width: 9, height: 9)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Khutbah").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     Group {
                         if k.state == .ending { Text(verbatim: "Die letzten Sätze werden übersetzt") }
+                        else if k.paused { Text("Paused") }
                         else if k.micPaused { Text("Microphone in use") }
                         else if k.keepsSound { Text(verbatim: "Hört zu, Ton wird gespeichert") }
                         else { Text("Listening…") }
@@ -260,6 +261,7 @@ struct LocalLiveView: View {
     }
 
     private var notice: Notice? {
+        if k.paused { return .paused }
         if k.micPaused { return Notice(symbol: LiveSession.Problem.call.symbol, text: LiveSession.Problem.call.text(recording: true)) }
         if k.unclear {
             return Notice(symbol: "waveform", title: "Gerade nicht verstanden", text: "Leg das iPhone näher an einen Lautsprecher.")
@@ -269,21 +271,10 @@ struct LocalLiveView: View {
     }
 
     private var endButton: some View {
-        Button { withAnimation(.spring(duration: 0.4)) { askToEnd = true } } label: { Text("End khutbah").padding(.horizontal, 16) }
-            .buttonStyle(MainButton(color: Theme.end))
+        KhutbaButtons(paused: k.state == .running ? k.paused : nil, toggle: { if k.paused { k.goOn() } else { k.hold() } },
+                      end: { withAnimation(.spring(duration: 0.4)) { askToEnd = true } })
             .disabled(k.state == .ending)
             .opacity(k.state == .ending ? 0.35 : 1)
-            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: typeSize.isAccessibilitySize)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 12)
-            .background {
-                LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
-                                       .init(color: Theme.background, location: 0.35)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-            }
     }
 
     @ViewBuilder private var endCard: some View {
@@ -343,7 +334,7 @@ struct LocalLiveView: View {
         return ScrollViewReader { proxy in
             List {
                 Group {
-                    if k.record.lines.isEmpty && pending.isEmpty && k.writing == nil { waitingText }
+                    if k.record.lines.isEmpty && pending.isEmpty && k.writing == nil && !k.paused { waitingText }
                     ForEach(rows) { row in
                         switch row.kind {
                         case .begin:

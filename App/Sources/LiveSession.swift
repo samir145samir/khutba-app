@@ -196,6 +196,7 @@ final class LiveSession: ObservableObject {
         let d = UserDefaults.standard, since = d.double(forKey: Self.recordingKey)
         interrupted = since > 0 && Date().timeIntervalSince1970 - since < 2 * 60 * 60
         d.removeObject(forKey: Self.recordingKey)
+        Notices.shared.withdraw(.paused)   // a pause does not outlive the app
         for old in Journal.leftovers() {
             _ = ManuscriptStore.shared.keepWaiting(old.box, live: [])
             old.delete()
