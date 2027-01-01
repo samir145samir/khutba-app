@@ -148,4 +148,21 @@ final class LocalKhutbahTests: XCTestCase {
         XCTAssertEqual(hadiths("كان رسول الله صلى الله عليه وسلم أجود الناس وكان أجود ما يكون في رمضان"), ["§6179§كان رسول الله صلى الله عليه وسلم أجود الناس وكان أجود ما يكون في رمضان§[Der Gesandte Allahs - Allahs Segen und Frieden auf ihm - war der großzügigste aller Menschen, und am großzügigsten war er im Ramadan, wenn er Jibril traf]"])
         XCTAssertEqual(hadiths("قال رسول الله صلى الله عليه وسلم كل معروف صدقة فلا تحقروا منه شيئا"), ["قال رسول الله صلى الله عليه وسلم", "§5346§كل معروف صدقة§", "فلا تحقروا منه شيئا"])
     }
+
+    /// As in the app: the verses go first. What a hadith has in common with the Quran is no hadith.
+    func testVersesAreNotTakenForHadiths() {
+        for text in ["قال تعالى ومن يكفر بالله وملائكته وكتبه ورسله واليوم الآخر فقد ضل ضلالا بعيدا",
+                     "الحمد لله الواحد الأحد الصمد الذي لم يلد ولم يولد ولم يكن له كفوا أحد"] {
+            var verses = VerseCutter(quran: .shared)
+            for case .text(let rest) in verses.parts(text) { XCTAssertEqual(hadiths(rest), [rest]) }
+        }
+    }
+
+    /// Too much like many others: better not at all.
+    func testWhatHasTooManyNeighboursIsNotShown() {
+        for text in ["كان النبي صلى الله عليه وسلم يقرأ في صلاة المغرب قل يا أيها الكافرون وقل هو الله أحد",
+                     "أربعا قبل الظهر وركعتين بعدها وركعتين بعد المغرب وركعتين بعد العشاء وركعتين قبل صلاة الصبح"] {
+            XCTAssertEqual(hadiths(text), [text])
+        }
+    }
 }
