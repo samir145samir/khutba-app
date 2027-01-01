@@ -28,8 +28,7 @@ struct LiveView: View {
     @AppStorage("statsEnabled") private var statsEnabled = false
     @State private var askStats = false
     /// The text follows the imam until the person scrolls back.
-    @State private var atEnd = true
-    @State private var scrolledBack = false
+    @State private var place = ReadingPlace()
     @State private var heights = RowHeights()
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -93,7 +92,7 @@ struct LiveView: View {
         .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
             UIApplication.shared.isIdleTimerDisabled = showTranscript
-            scrolledBack = false
+            place.follow()
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { Router.shared.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false }
@@ -520,8 +519,7 @@ struct LiveView: View {
                         PendingRow(arabic: session.pendingArabic, scale: textScale)
                     }
                     Color.clear.frame(height: 24).id("bottom")
-                        .onAppear { atEnd = true; scrolledBack = false }
-                        .onDisappear { atEnd = false }
+                        .endOfLiveText(place)
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
@@ -531,37 +529,21 @@ struct LiveView: View {
             .listRowSpacing(0)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
-            .simultaneousGesture(DragGesture().onChanged { g in
-                if g.translation.height > 24 { scrolledBack = true }
-            })
+            .keepsReadingPlace(place) { showNewest(proxy) }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.screen = $0 }
             .onChange(of: session.items.count) {
-                if !scrolledBack || atEnd { showNewest(proxy) }
+                if place.mayFollow() { showNewest(proxy) }
             }
             // The grey line grows: whoever is at the end sees its newest words.
             .onChange(of: session.pendingArabic) {
-                if atEnd && !scrolledBack { proxy.scrollTo("bottom", anchor: .bottom) }
+                if place.mayFollow() { proxy.scrollTo("bottom", anchor: .bottom) }
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                if scrolledBack && !atEnd {
-                    Button {
-                        scrolledBack = false
-                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
-                    } label: {
-                        Text("Back to the live text")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.text)
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
-                            .glassCapsule()
-                    }
-                    .buttonStyle(PressScale())
-                    .padding(.bottom, 14)
-                    .transition(.opacity)
+                BackToLiveText(place: place) {
+                    withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: scrolledBack && !atEnd)
         }
     }
 
