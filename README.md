@@ -5,7 +5,7 @@ Native iOS app (SwiftUI) that translates Arabic and Turkish Friday khutbahs live
 ## How it works
 
 1. **Phone:** records the microphone, cuts it at pauses into 10–22 s pieces and turns them into text itself (Arabic: Cohere Transcribe 2.0 Nano through
-   llama.cpp, 473 MB; Turkish: [TinyASR](https://github.com/dkaraush/tinyasr), 33 MB; one download each from Hugging Face). Arabic and Turkish sound never leaves the phone (iPhone 13 or later).
+   llama.cpp, 473 MB; Turkish: [TinyASR](https://github.com/dkaraush/tinyasr), 33 MB; one download for both from Hugging Face). Arabic and Turkish sound never leaves the phone (iPhone 13 or later).
    TinyASR is built by `small-engine.yml`, with a small patch that tells how sure it was.
    Khutbahs in other languages go to the server as sound, after the person has agreed.
 2. **Server** (`backend/`, Cloudflare Worker): takes the text (or turns the sound of other languages into text with gpt-transcribe) and lets a language model (GPT-6 Luna) translate it into complete sentences. API keys live only here.

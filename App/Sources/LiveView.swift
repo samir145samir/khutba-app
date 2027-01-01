@@ -129,7 +129,7 @@ struct LiveView: View {
             ReportView(session: session.sessionID ?? "", lang: targetLang, sentences: session.lastSentences,
                        hide: session.wantsToHost ? nil : { session.hide() })
         }
-        .fullScreenCover(isPresented: $showDownload) { DownloadView(SpeechModel.current?.package ?? .arabic) { showDownload = false } }
+        .fullScreenCover(isPresented: $showDownload) { DownloadView { showDownload = false } }
         .fullScreenCover(isPresented: $showConsent) {
             ConsentView(sendsSound: SpeechModel.sendsSound, agree: {
                 agreedLevel = SendConsent.after(given: agreedLevel, agreedTo: SpeechModel.consentNeeded)

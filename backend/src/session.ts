@@ -398,11 +398,21 @@ export class Session extends DurableObject<Env> {
     } catch { /* not critical */ }
   }
 
-  /** Reports what this request cost (for the daily total and the budget). */
-  private async report(m: Meter) {
+  /** Reports what this request cost (for the daily total and the budget).
+   *  `pot` "summary": paid from the small archive-summary pot, so a reader (or
+   *  a stranger with the public code) asking for summaries cannot eat the
+   *  translation budget of a live khutbah. */
+  private async report(m: Meter, pot?: "summary") {
     if (!m.usd && !m.audioSec) return;
-    await this.ctx.storage.put("spent", ((await this.ctx.storage.get<number>("spent")) ?? 0) + m.usd);
-    try { await this.directory()?.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, session: await this.ctx.storage.get("id"), ip: this.ip }) }); } catch { /* not critical */ }
+    if (!pot) await this.ctx.storage.put("spent", ((await this.ctx.storage.get<number>("spent")) ?? 0) + m.usd);
+    try { await this.directory()?.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, session: await this.ctx.storage.get("id"), ip: this.ip, ...(pot ? { pot } : {}) }) }); } catch { /* not critical */ }
+  }
+
+  /** Is the small daily summary pot used up (or everything stopped)? */
+  private async overSummaryBudget(): Promise<boolean> {
+    const dir = this.directory();
+    if (!dir) return false;
+    try { return !((await (await dir.fetch("https://directory/budget?pot=summary")).json()) as { ok: boolean }).ok; } catch { return false; }
   }
 
   /** Internet address of the recording phone (in memory only). */
@@ -1071,10 +1081,10 @@ export class Session extends DurableObject<Env> {
     const key = `summary:${lang}`;
     const cached = await this.ctx.storage.get<{ count: number; data: Summary }>(key);
     if (cached && st.history.length - cached.count < 5) return json(cached.data);
-    if (await this.overBudget()) return json({ error: "limit reached", code: "limit" }, 503);
+    if (await this.overSummaryBudget()) return json({ error: "limit reached", code: "limit" }, 503);
     const m = newMeter();
     const data = await summarize(this.env, st.history, lang, m);
-    await this.report(m);
+    await this.report(m, "summary");
     if (this.gone) return json({ error: "removed" }, 404);
     if (this.mem === st) await this.ctx.storage.put(key, { count: st.history.length, data });
     return json(data);

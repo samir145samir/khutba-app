@@ -18,7 +18,7 @@ struct KhutbaLiveApp: App {
         d.removeObject(forKey: "demoMode")
         d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
         d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
-        _ = SpeechModel.all   // a download goes on by itself
+        _ = SpeechDownload.shared   // a download goes on by itself
         _ = LockCard.shared      // takes away a card from before
     }
 
@@ -95,7 +95,7 @@ struct RootTabs: View {
                         Group {
                             switch question {
                             case .language: EmptyView()   // fills the screen, see below
-                            case .download: DownloadCard(speech: SpeechModel.current?.package ?? .arabic, load: { answer(true) }, notNow: { answer(false) })
+                            case .download: DownloadCard(load: { answer(true) }, notNow: { answer(false) })
                             case .notices: NoticesCard(next: askForNotices)
                             case .updates: UpdatesCard { yes in answered { Push.shared.answer(yes) } }
                             }
@@ -119,7 +119,7 @@ struct RootTabs: View {
     /// not before a search has shown that there is none.
     private var locked: Bool { updates.must && session.mayLock }
 
-    private func answer(_ yes: Bool) { answered { SpeechModel.current?.answer(yes) } }
+    private func answer(_ yes: Bool) { answered { SpeechModel.answer(yes) } }
 
     private func chose(_ language: String?) {
         answered {
