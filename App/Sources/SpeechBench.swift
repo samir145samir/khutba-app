@@ -95,8 +95,9 @@ enum SpeechBench {
             guard piece.count > 16_000 else { break }
             if cleans {
                 let begun = Date()
-                piece = await SoundCleaning.shared.cleaned(piece)
+                let cleaned = await SoundCleaning.shared.cleaned(piece)
                 let took = Date().timeIntervalSince(begun)
+                if let cleaned { piece = cleaned } else { note("   NOT cleaned") }
                 cleaning += took; top = max(top, footprint())
                 note(String(format: "   cleaned in %.2f s (%@), memory %d MB, heat %@", took, SoundCleaning.shared.why ?? "ok", footprint(), heat))
             }

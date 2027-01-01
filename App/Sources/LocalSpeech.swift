@@ -377,10 +377,16 @@ final class PhoneWriter {
     /// Empty: given up. More than one: verses were recited in it.
     private func write(_ chunk: TimedChunk) async -> [TimedChunk] {
         let begun = now
-        var sound = chunk.samples
+        var sound = chunk.samples, tooSure: Float = 0
         #if !STORE   // first only on our own phones
         // The cleaned sound is only for the recogniser. Nobody waits for it.
-        if waiting.count < 2, endedAt == nil { sound = await SoundCleaning.shared.cleaned(sound); onCleaned?(chunk.seconds, now - begun) }
+        if waiting.count < 2, endedAt == nil {
+            if let cleaned = await SoundCleaning.shared.cleaned(sound) {
+                sound = cleaned
+                if speech == .turkish { tooSure = SoundCleaning.tooSure }
+            }
+            onCleaned?(chunk.seconds, now - begun)
+        }
         #endif
         var heard = await LocalSpeech.shared.transcribe(sound, speech)
         if heard == nil && !maySendSound {
@@ -395,7 +401,7 @@ final class PhoneWriter {
         policy.engineWorked()
         tell()
         let trust = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: chunk.seconds, limits: speech.limits)
-        watch.heard(sure: heard.sure, words: heard.text.split(separator: " ").count, poor: trust == .poor)
+        watch.heard(sure: heard.sure - tooSure, words: heard.text.split(separator: " ").count, poor: trust == .poor)
         var done = chunk
         done.writeMs = Int((now - begun) * 1000)
         done.sure = heard.sure

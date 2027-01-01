@@ -60,13 +60,18 @@ final class SoundCleaning: @unchecked Sendable {
 
     func free() { queue.async { ks_clean_free(self.engine); self.engine = nil } }
 
-    /// The piece without echo, or unchanged.
-    func cleaned(_ samples: [Float]) async -> [Float] {
+    /// TinyASR is surer of cleaned sound than it should be: the warning about
+    /// unclear sound takes this off. With it all 12 of 36 measured Turkish
+    /// khutbahs with more than 20 % wrong words are warned of (10 without).
+    static let tooSure: Float = 0.03
+
+    /// The piece without echo. nil: it stays as it is.
+    func cleaned(_ samples: [Float]) async -> [Float]? {
         let info = ProcessInfo.processInfo
         guard why == nil, Self.isThere, samples.count <= Self.longest, samples.count >= 16_000,
-              !info.isLowPowerModeEnabled, [.nominal, .fair].contains(info.thermalState) else { return samples }
+              !info.isLowPowerModeEnabled, [.nominal, .fair].contains(info.thermalState) else { return nil }
         return await withCheckedContinuation { cont in
-            queue.async { cont.resume(returning: self.run(samples) ?? samples) }
+            queue.async { cont.resume(returning: self.run(samples)) }
         }
     }
 
