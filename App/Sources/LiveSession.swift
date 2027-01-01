@@ -1417,6 +1417,19 @@ final class LiveSession: ObservableObject {
             }
             following = false; status = .noSession
         case "running": following = false; status = .live; isRunning = true
+        case "stream":   // goes on for minutes, for the tests of scrolling back
+            following = true; wantsToHost = true; isRunning = true; status = .live
+            Task {
+                for n in 1...90 {
+                    // Words that wait make the list taller first, as in a mosque.
+                    pendingArabic = "واعلموا رحمكم الله"
+                    if n > 12 { try? await Task.sleep(for: .seconds(1)) }
+                    pendingArabic += " أن هذه الدنيا دار ممر لا دار مقر"
+                    if n > 12 { try? await Task.sleep(for: .seconds(1)) }
+                    assembler.ingest([TranslatedSegment(arabic: "الجملة رقم \(n)", english: "Satz \(n): Jeder Tag, der vergeht, bringt uns der Begegnung mit Allah näher.", isQuran: false)])
+                    publish()
+                }
+            }
         case "blocks":   // one after the other, to see where the page stops
             text(); following = true; wantsToHost = true; isRunning = true; listeners = 38
             Task {
