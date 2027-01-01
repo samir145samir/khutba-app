@@ -422,7 +422,7 @@ final class LocalKhutbah: ObservableObject {
             case .text(let all):
                 // First the known hadiths, in what is left the known sentences.
                 var pieces: [(piece: FormulaCutter.Part, hadith: LocalRecord.Part?)] = []
-                for part in HadithCutter.shared.parts(all) {
+                for part in HadithCutter.shared.parts(all, before: (unit.before + texts).joined(separator: " ")) {
                     switch part {
                     case .text(let words):
                         for piece in FormulaCutter.shared.parts(words) { pieces.append((piece, nil)) }
