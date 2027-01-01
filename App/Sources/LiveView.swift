@@ -191,6 +191,7 @@ struct LiveView: View {
     private func close() { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false } }
 
     private var endMessage: LocalizedStringKey {
+        if session.writesForLater { return "The text stays saved. The translation comes when you have internet again." }
         if session.hasUnsentSound { return "What your phone has heard is not sent yet and would be lost." }
         if session.items.isEmpty { return "The translation stops on your phone." }
         return "The translation stops on your phone. The text stays saved."
@@ -437,6 +438,9 @@ struct LiveView: View {
             return Notice(symbol: "pause.fill", title: "Translation paused", text: mine
                 ? "The sound is too unclear to translate. Please move the phone closer to a loudspeaker."
                 : "The sound is too unclear to translate right now.")
+        }
+        if session.writesForLater {
+            return Notice(symbol: "wifi.slash", title: "No internet", text: "Your phone keeps writing. The translation comes later.")
         }
         if let p = session.problem { return Notice(symbol: p.symbol, text: p.text(recording: mine)) }
         if let phoneWarning { return phoneWarning }

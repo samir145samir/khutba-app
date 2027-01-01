@@ -636,7 +636,7 @@ export class Session extends DurableObject<Env> {
   private arrived(request: Request): number {
     this.ip = request.headers.get("cf-connecting-ip") ?? "";
     const age = Number(request.headers.get("x-audio-age-ms") ?? NaN);
-    return Date.now() - (age >= 0 && age < 3_600_000 ? age : 2_000);
+    return Date.now() - (age >= 0 && age < 2 * 3_600_000 ? age : 2_000);
   }
 
   /** The one way into the khutbah for sound and text. Only through inOrder(). */

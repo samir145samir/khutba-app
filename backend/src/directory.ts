@@ -616,6 +616,11 @@ export class Directory extends DurableObject<Env> {
       const y = `y:${this.day()}`;
       await this.ctx.storage.put(y, ((await this.ctx.storage.get<number>(y)) ?? 0) + usd);
     }
+    // So have khutbahs that come in afterwards (late.ts): they can wait a day.
+    if (m?.pot === "late") {
+      const l = `l:${this.day()}`;
+      await this.ctx.storage.put(l, ((await this.ctx.storage.get<number>(l)) ?? 0) + usd);
+    }
     const limit = this.limit();
     for (const [share, prio] of [[0.8, 4], [1, 5]] as const) {
       if (u.usd >= limit * share) {
@@ -658,6 +663,7 @@ export class Directory extends DurableObject<Env> {
     if (!why && session && !(await this.ctx.storage.get(`s:${session}`))
       && ((await this.ctx.storage.get<number>(`x:${this.day()}`)) ?? 0) >= this.setting("UNLISTED_BUDGET_USD", 0.5)) why = "unlisted";
     if (!why && pot === "summary" && ((await this.ctx.storage.get<number>(`y:${this.day()}`)) ?? 0) >= this.setting("SUMMARY_BUDGET_USD", 1)) return json({ ok: false, usd, limit: this.limit() });
+    if (!why && pot === "late" && ((await this.ctx.storage.get<number>(`l:${this.day()}`)) ?? 0) >= this.setting("LATE_BUDGET_USD", 1)) return json({ ok: false, usd, limit: this.limit() });
     if (why && why !== "day") {
       this.tell({
         key: `limit:${why}`, cooldownMin: 360, priority: 4, tags: ["warning"],

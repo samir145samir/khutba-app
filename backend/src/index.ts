@@ -4,6 +4,8 @@
  *
  *   POST /v1/locate              { lat, lon, create } -> nearest session (or new one)
  *   POST /v1/summarize           { segments } -> summary (khutbahs whose session expired)
+ *   POST /v1/late                { src, lang, before, pieces, final } -> translation of what a
+ *                                phone wrote down without internet (late.ts)
  *   GET  /v1/session/:id/ws      WebSocket: live text for everyone
  *   POST /v1/session/:id/text    { text, sec, poor } a piece of the khutbah, recognized
  *                                on the phone
@@ -39,6 +41,7 @@ import { onTelegram } from "./telegram";
 import { careData } from "./care";
 import { accountCosts, amountIn, askOpenAI, creditText, type Credit } from "./credit";
 import { validBuild } from "./updates";
+import { readLate, translateLate } from "./late";
 import { imprintPage, privacyPage, sourcesPage, supportPage, termsPage } from "./legal";
 
 /** Country and city of the request (from Cloudflare), for city-level statistics. */
@@ -370,6 +373,22 @@ async function route(request: Request, env: Env): Promise<Response> {
         if (dir) await dir.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...m, ip, pot: "summary" }) });
         return json(out);
       } catch (e) { await logFault(env, "summary", e); return json({ error: "summary failed" }, 502); }
+    }
+
+    // Written down without internet, handed in afterwards: for one archive only.
+    if (url.pathname === "/v1/late" && request.method === "POST") {
+      const ip = request.headers.get("cf-connecting-ip") ?? "";
+      if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: "late:" + ip }); if (!success) return json({ error: "rate limited" }, 429); }
+      const late = readLate(await request.text());
+      if (!late) return json({ error: "bad text" }, 400);
+      const meter = newMeter();
+      try {
+        const q = new URLSearchParams({ pot: "late", ip, device });
+        const b = directory ? ((await (await directory.fetch(`https://directory/budget?${q}`)).json()) as { ok: boolean }) : { ok: true };
+        if (!b.ok) return json({ error: "not now", code: "limit" }, 503);
+        return json(await translateLate(env, late, meter));
+      } catch (e) { await logFault(env, "translation", e); return json({ error: "translation failed" }, 502); }
+      finally { if (directory && meter.usd) await directory.fetch("https://directory/usage", { method: "POST", body: JSON.stringify({ ...meter, ip, pot: "late" }) }).catch(() => undefined); }
     }
 
     const m = url.pathname.match(SESSION_PATH);

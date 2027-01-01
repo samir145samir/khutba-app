@@ -29,6 +29,15 @@ struct Manuscript: Codable, Identifiable, Hashable {
     var lang: String?
     /// The reader's rating of the translation: 1 good, -1 bad.
     var rating: Int?
+    /// The language of the khutbah, where something had to wait.
+    var source: String?
+    /// Written without internet and not translated yet.
+    var waiting: [WrittenPiece]?
+    /// Translated afterwards, and behind how many of the live sentences it stands.
+    var late: [TranslatedSegment]?
+    var lateAt: Int?
+
+    var isWaiting: Bool { waiting?.isEmpty == false }
 
     var title: String {
         if let t = summary?.title, !t.isEmpty { return t }
@@ -90,11 +99,49 @@ final class ManuscriptStore: ObservableObject {
         if existing == nil { Analytics.track(.manuscriptSaved) }
         var m = existing
             ?? Manuscript(id: id, session: session, khutbah: khutbah, date: Date(), updated: Date(), place: place, city: city, segments: [], summary: nil)
-        m.segments = segments
+        // What was translated afterwards is only here, not in the live text.
+        if let late = m.late, let at = m.lateAt {
+            guard at <= segments.count else { return }
+            m.segments = Array(segments.prefix(at)) + late + segments.dropFirst(at)
+        } else {
+            m.segments = segments
+        }
         m.lang = Languages.currentTarget
         m.updated = Date()
         if m.place == nil { m.place = place; m.city = city }
         save(m)
+    }
+
+    /// A recording is over and not everything was translated: it waits in the
+    /// archive. `live`: the sentences of this khutbah that are on the screen.
+    /// Returns the entry, nil when nothing waits.
+    func keepWaiting(_ box: Outbox, live: [TranslatedSegment]) -> String? {
+        guard let first = box.pieces.first, let last = box.pieces.last else { return nil }
+        let id = box.archive ?? "local-\(UUID().uuidString.lowercased())"
+        guard !deleted.contains(id) else { return nil }
+        let existing = manuscript(id)
+        if existing == nil { Analytics.track(.manuscriptSaved) }
+        var m = existing ?? Manuscript(id: id, session: box.archive == nil ? nil : box.session, khutbah: box.archive == nil ? nil : box.khutbah,
+                                       date: min(box.started, first.at), updated: last.at, place: box.place, city: box.city,
+                                       segments: box.archive == nil ? [] : live, summary: nil, lang: box.language)
+        m.source = box.source
+        m.waiting = (m.waiting ?? []) + box.pieces
+        if m.late == nil { m.late = []; m.lateAt = m.segments.count }
+        m.updated = max(m.updated, last.at)
+        save(m)
+        return id
+    }
+
+    /// The server has translated the first of the waiting pieces.
+    func translated(_ id: String, first pieces: [String], segments: [TranslatedSegment], rest: String) {
+        guard var m = manuscript(id), let waiting = m.waiting, waiting.prefix(pieces.count).map(\.id) == pieces else { return }
+        // Behind what was translated before, in front of what was said live later.
+        let end = min((m.lateAt ?? m.segments.count) + (m.late?.count ?? 0), m.segments.count)
+        m.segments.insert(contentsOf: segments, at: end)
+        m.late = (m.late ?? []) + segments
+        m.waiting = LateBatch.after(waiting, taken: pieces.count, rest: rest)
+        save(m)
+        if !m.isWaiting { startSummary(id, wait: false) }
     }
 
     func save(_ m: Manuscript) {
@@ -143,12 +190,12 @@ final class ManuscriptStore: ObservableObject {
     /// Writes the summary after the end. Goes on when its screen is closed.
     /// The last sentences may still be on their way, so it waits a moment.
     func startSummary(_ id: String, wait: Bool = true) {
-        guard !summarizing.contains(id), let m = manuscript(id), m.summary == nil || m.summaryIsOutdated else { return }
+        guard !summarizing.contains(id), let m = manuscript(id), !m.isWaiting, m.summary == nil || m.summaryIsOutdated else { return }
         summarizing.insert(id)
         failed.remove(id)
         Task {
             if wait { try? await Task.sleep(for: .seconds(6)) }
-            if let now = manuscript(id), now.segments.count >= Self.enoughForSummary {
+            if let now = manuscript(id), !now.isWaiting, now.segments.count >= Self.enoughForSummary {
                 do { try await summarize(id) } catch { failed.insert(id) }
             }
             summarizing.remove(id)
@@ -158,7 +205,7 @@ final class ManuscriptStore: ObservableObject {
     /// The archive names every khutbah after its topic, which comes with the
     /// summary. Writes the newest missing ones, a few at a time.
     func nameNewest() {
-        all.filter { $0.summary == nil && !failed.contains($0.id) && !summarizing.contains($0.id)
+        all.filter { $0.summary == nil && !$0.isWaiting && !failed.contains($0.id) && !summarizing.contains($0.id)
                 && $0.segments.count >= Self.enoughForSummary && Date().timeIntervalSince($0.updated) > 180 }
             .prefix(3)
             .forEach { startSummary($0.id, wait: false) }
@@ -196,7 +243,8 @@ final class ManuscriptStore: ObservableObject {
 
         let lang = m.lang ?? "en"
         var summary: KhutbaSummary?
-        if let s = m.session {
+        // The server does not know what was translated afterwards.
+        if let s = m.session, m.late == nil {
             summary = try? await post("v1/session/\(s)/summary?lang=\(lang)\(m.khutbah.map { "&khutbah=\($0)" } ?? "")", body: nil)
         }
         if summary == nil {
