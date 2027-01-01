@@ -216,8 +216,13 @@
 },
 {
 "group": "Bekannte Bittgebete",
-"ar": "ولا تسلط علينا بذنوبنا? من لا يرحمنا",
+"ar": "ولا تسلط علينا من لا يرحمنا",
 "de": "Und gib niemandem Macht über uns, der kein Erbarmen mit uns hat."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ولا تسلط علينا بذنوبنا من لا يرحمنا",
+"de": "Und gib wegen unserer Sünden niemandem Macht über uns, der kein Erbarmen mit uns hat."
 },
 {
 "group": "Bekannte Bittgebete",
