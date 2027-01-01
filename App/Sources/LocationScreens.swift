@@ -56,9 +56,9 @@ struct LocationOffView: View {
 
 extension View {
     /// Liquid Glass capsule on iOS 26, a thin material before.
-    @ViewBuilder func glassCapsule() -> some View {
+    @ViewBuilder func glassCapsule(interactive: Bool = true) -> some View {
         if #available(iOS 26.0, *) {
-            self.glassEffect(Glass.regular.interactive(), in: Capsule())
+            self.glassEffect(interactive ? Glass.regular.interactive() : .regular, in: Capsule())
         } else {
             self.background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 0.5))

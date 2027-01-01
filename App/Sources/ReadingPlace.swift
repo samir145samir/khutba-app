@@ -249,29 +249,67 @@ private final class FingerWatcher: UIGestureRecognizer {
     }
 }
 
+/// Touched through UIKit. On iOS 26.5 a SwiftUI button on glass lit up now and
+/// then without doing anything while new text was coming.
 struct BackToLiveText: View {
     let place: ReadingPlace
     let action: () -> Void
+    @State private var pressed = false
 
     var body: some View {
         ZStack {
             if place.offersWayBack {
-                Button {
-                    place.follow()
-                    action()
-                } label: {
-                    Text("Back to the live text")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.text)
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 44)
-                        .glassCapsule()
-                }
-                .buttonStyle(PressScale())
-                .padding(.bottom, 14)
-                .transition(.opacity)
+                Text("Back to the live text")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 44)
+                    .glassCapsule(interactive: false)
+                    .scaleEffect(pressed ? 0.96 : 1)
+                    .animation(.easeOut(duration: 0.15), value: pressed)
+                    .overlay(TapArea(pressed: $pressed, action: goBack).accessibilityHidden(true))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { goBack() }
+                    .padding(.bottom, 14)
+                    .transition(.opacity)
+                    .onDisappear { pressed = false }
             }
         }
         .animation(.easeOut(duration: 0.2), value: place.offersWayBack)
+    }
+
+    private func goBack() {
+        place.follow()
+        action()
+    }
+}
+
+private struct TapArea: UIViewRepresentable {
+    @Binding var pressed: Bool
+    let action: () -> Void
+
+    func makeCoordinator() -> Target { Target() }
+
+    func makeUIView(context: Context) -> UIControl {
+        let area = UIControl()
+        let target = context.coordinator
+        area.addTarget(target, action: #selector(Target.down), for: [.touchDown, .touchDragEnter])
+        area.addTarget(target, action: #selector(Target.up), for: [.touchUpInside, .touchUpOutside, .touchDragExit, .touchCancel])
+        area.addTarget(target, action: #selector(Target.tap), for: .touchUpInside)
+        return area
+    }
+
+    func updateUIView(_ area: UIControl, context: Context) {
+        context.coordinator.press = { pressed = $0 }
+        context.coordinator.action = action
+    }
+
+    final class Target: NSObject {
+        var press: (Bool) -> Void = { _ in }
+        var action: () -> Void = {}
+        @objc func down() { press(true) }
+        @objc func up() { press(false) }
+        @objc func tap() { action() }
     }
 }
