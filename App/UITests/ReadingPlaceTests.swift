@@ -89,7 +89,7 @@ final class ReadingPlaceTests: XCTestCase {
     func testHeldTextStays() {
         launch()
         let top = seen().keys.min() ?? 0
-        drag(120, hold: 7)
+        drag(260, hold: 7)   // two sentences: one may come before the finger is down
         XCTAssertLessThanOrEqual(seen().keys.min() ?? 999, top, "the text went on under the finger")
         staysPut("held")
     }
