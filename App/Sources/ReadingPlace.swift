@@ -96,13 +96,15 @@ final class ReadingPlace {
         heightBefore = nil
         resting = Task { [weak self] in
             var quiet = 0
-            while quiet < 3, let self {
+            while let self {
                 self.look()
                 let moves = self.touching || self.scroll.map { $0.isDragging || $0.isDecelerating } ?? false
                 quiet = moves ? 0 : quiet + 1
+                // At once after looking: a finger that comes during the sleep
+                // belongs to this round, nobody else would wait for it.
+                if quiet == 4 { return self.rests() }
                 try? await Task.sleep(for: .milliseconds(20))
             }
-            self?.rests()
         }
     }
 
