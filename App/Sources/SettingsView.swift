@@ -35,6 +35,9 @@ struct SettingsView: View {
                     }
                     .listRowBackground(Theme.card)
                     KhutbahLanguageSection { showDownload = true }
+                    #if !STORE
+                    if SoundCleaning.offered { SoundCleaningSection().listRowBackground(Theme.card) }
+                    #endif
                     Group {
                         reading
                         notifications
