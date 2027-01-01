@@ -16,8 +16,10 @@ import UIKit.UIGestureRecognizerSubclass
 /// a finger now and then while the app was moving the text (iOS 26.5, 27.2).
 @MainActor @Observable
 final class ReadingPlace {
-    /// Only this draws something: the button that leads back.
+    /// Only these two draw something. The button that leads back:
     private(set) var offersWayBack = false
+    /// The finger is on that button.
+    fileprivate(set) var pressed = false
     @ObservationIgnored private var follows = true
     /// The finger moved the text, and it has not come to rest since.
     @ObservationIgnored private var byHand = false
@@ -36,6 +38,10 @@ final class ReadingPlace {
     @ObservationIgnored private var resting: Task<Void, Never>?
     @ObservationIgnored fileprivate weak var scroll: UIScrollView?
     @ObservationIgnored fileprivate var catchUp: () -> Void = {}
+    /// Where the button is, whether a card lies over it, and what it does.
+    @ObservationIgnored fileprivate weak var button: UIView?
+    @ObservationIgnored fileprivate var covered = false
+    @ObservationIgnored fileprivate var goBack: () -> Void = {}
 
     /// Something new was written: may the text move there? Never under a finger.
     func mayFollow() -> Bool {
@@ -158,16 +164,23 @@ private struct ScrollFinder: UIViewRepresentable {
         private let place: ReadingPlace
         private weak var found: UIScrollView?
         private let watcher: FingerWatcher
+        private let taps: TapWatcher
 
         init(place: ReadingPlace) {
             self.place = place
             watcher = FingerWatcher(place: place)
+            taps = TapWatcher(place: place)
             super.init(frame: .zero)
             isUserInteractionEnabled = false
         }
         required init?(coder: NSCoder) { nil }
 
-        override func didMoveToWindow() { super.didMoveToWindow(); find() }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            taps.view?.removeGestureRecognizer(taps)
+            window?.addGestureRecognizer(taps)
+            find()
+        }
         override func layoutSubviews() { super.layoutSubviews(); find() }
 
         /// The List may come into the window after this view.
@@ -249,12 +262,73 @@ private final class FingerWatcher: UIGestureRecognizer {
     }
 }
 
-/// Touched through UIKit. On iOS 26.5 a SwiftUI button on glass lit up now and
-/// then without doing anything while new text was coming.
+/// Taps on "Back to the live text", watched from the window. On iOS 26.5 the
+/// button itself, SwiftUI's as well as a UIControl, lost a touch now and then
+/// while new text was coming: it was cancelled before the finger was lifted.
+/// The window keeps every touch, whatever happens to the views below it.
+private final class TapWatcher: UIGestureRecognizer {
+    private let place: ReadingPlace
+    private weak var finger: UITouch?
+    private var begin = CGPoint.zero
+
+    init(place: ReadingPlace) {
+        self.place = place
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesEnded = false
+    }
+
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard finger == nil, place.offersWayBack, let touch = touches.first, let button = place.button, button.window != nil,
+              button.bounds.contains(touch.location(in: button)) else { return }
+        place.note("button down on \(touch.view.map { String(describing: type(of: $0)) } ?? "nothing"), covered \(place.covered)")
+        guard !place.covered, touch.view.map(belongs) ?? true else { return }
+        finger = touch
+        begin = touch.location(in: nil)
+        place.pressed = true
+    }
+
+    /// Not to a sheet or a menu that lies over this screen.
+    private func belongs(_ view: UIView) -> Bool {
+        var next: UIResponder? = place.button
+        while let here = next, !(here is UIViewController) { next = here.next }
+        guard let screen = (next as? UIViewController)?.viewIfLoaded else { return true }
+        return view.isDescendant(of: screen) || screen.isDescendant(of: view)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        let here = finger.location(in: nil)
+        if hypot(here.x - begin.x, here.y - begin.y) > 30 { self.finger = nil; place.pressed = false }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches, "up") }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { ends(touches, "cancelled") }
+
+    private func ends(_ touches: Set<UITouch>, _ how: String) {
+        if let finger, touches.contains(finger) {
+            place.note("button \(how)")
+            self.finger = nil
+            place.goBack()
+        }
+        if finger == nil { state = .failed }
+    }
+
+    override func reset() {
+        super.reset()
+        finger = nil
+        if place.pressed { place.pressed = false }
+    }
+}
+
 struct BackToLiveText: View {
     let place: ReadingPlace
+    /// A card lies over the text.
+    let covered: Bool
     let action: () -> Void
-    @State private var pressed = false
 
     var body: some View {
         ZStack {
@@ -265,15 +339,14 @@ struct BackToLiveText: View {
                     .padding(.horizontal, 18)
                     .frame(minHeight: 44)
                     .glassCapsule(interactive: false)
-                    .scaleEffect(pressed ? 0.96 : 1)
-                    .animation(.easeOut(duration: 0.15), value: pressed)
-                    .overlay(TapArea(pressed: $pressed, action: goBack).accessibilityHidden(true))
+                    .scaleEffect(place.pressed ? 0.96 : 1)
+                    .animation(.easeOut(duration: 0.15), value: place.pressed)
+                    .overlay(ButtonArea(place: place, covered: covered, goBack: goBack).accessibilityHidden(true))
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { goBack() }
                     .padding(.bottom, 14)
                     .transition(.opacity)
-                    .onDisappear { pressed = false }
             }
         }
         .animation(.easeOut(duration: 0.2), value: place.offersWayBack)
@@ -285,31 +358,16 @@ struct BackToLiveText: View {
     }
 }
 
-private struct TapArea: UIViewRepresentable {
-    @Binding var pressed: Bool
-    let action: () -> Void
+/// Tells TapWatcher where the button is, and keeps its touches from the list.
+private struct ButtonArea: UIViewRepresentable {
+    let place: ReadingPlace
+    let covered: Bool
+    let goBack: () -> Void
 
-    func makeCoordinator() -> Target { Target() }
-
-    func makeUIView(context: Context) -> UIControl {
-        let area = UIControl()
-        let target = context.coordinator
-        area.addTarget(target, action: #selector(Target.down), for: [.touchDown, .touchDragEnter])
-        area.addTarget(target, action: #selector(Target.up), for: [.touchUpInside, .touchUpOutside, .touchDragExit, .touchCancel])
-        area.addTarget(target, action: #selector(Target.tap), for: .touchUpInside)
-        return area
-    }
-
-    func updateUIView(_ area: UIControl, context: Context) {
-        context.coordinator.press = { pressed = $0 }
-        context.coordinator.action = action
-    }
-
-    final class Target: NSObject {
-        var press: (Bool) -> Void = { _ in }
-        var action: () -> Void = {}
-        @objc func down() { press(true) }
-        @objc func up() { press(false) }
-        @objc func tap() { action() }
+    func makeUIView(context: Context) -> UIView { UIView() }
+    func updateUIView(_ view: UIView, context: Context) {
+        place.button = view
+        place.covered = covered
+        place.goBack = goBack
     }
 }

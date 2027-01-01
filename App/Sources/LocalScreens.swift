@@ -370,7 +370,7 @@ struct LocalLiveView: View {
             .onChange(of: pending) { if place.mayFollow() { proxy.scrollTo("bottom", anchor: .bottom) } }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                BackToLiveText(place: place) {
+                BackToLiveText(place: place, covered: askToEnd) {
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }

@@ -555,7 +555,7 @@ struct LiveView: View {
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                BackToLiveText(place: place) {
+                BackToLiveText(place: place, covered: cardOpen) {
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
