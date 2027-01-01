@@ -86,6 +86,8 @@ final class LocalSpeech: @unchecked Sendable {
 
     private func run(_ samples: [Float], _ speech: SpeechPackage) -> Heard? {
         guard let engine = engines[speech.language] else { return nil }
+        // Turkish only: the Arabic one writes quiet sound just as well.
+        let samples = speech == .arabic ? samples : SoundLevel.raised(samples)
         var out = [CChar](repeating: 0, count: 8192)
         var sure: Float = 0
         var tokens: Int32 = 0
