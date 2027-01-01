@@ -64,7 +64,11 @@ struct LiveView: View {
         .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
         // A card that is on its way out no longer catches a tap.
         .overlay { cards.allowsHitTesting(cardOpen) }
-        .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
+        .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = !session.writesForLater } }
+        // Without internet the notice below it matters more, and "already running" would be wrong.
+        .onChange(of: session.writesForLater) { _, offline in
+            if offline { withAnimation(.spring(duration: 0.45)) { showQuiet = false } }
+        }
         .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
                                        set: { if $0 == nil { session.dismissFinished() } })) { f in
             SavedView(finished: f, done: { leaveSaved() }, read: { id in
