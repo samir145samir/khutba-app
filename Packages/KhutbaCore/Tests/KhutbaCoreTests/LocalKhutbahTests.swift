@@ -51,4 +51,35 @@ final class LocalKhutbahTests: XCTestCase {
                        "[Background Information]\nأيها الناس\n\nReference the following translations:\nرحمكم الله translates to möge Allah sich eurer erbarmen\nحسن الخلق translates to guter Charakter\nأما بعد translates to Nun denn\nوالتقوى translates to Gottesfurcht\nوبالصبر translates to Geduld\n\nPlease translate the following text into German, taking the provided background information into consideration.\n\n[Source Text]\nفاحرصوا رحمكم الله على حسن الخلق وبالصبر والتقوى، أما بعد")
         XCTAssertEqual(PhonePrompt.clean("Unter Berücksichtigung der bereitgestellten Hintergrundinformationen:\n\nUnd sprich."), "Und sprich.")
     }
+
+    // MARK: Known sentences. Expected values: the same rules in Python, run over 29 khutbahs.
+
+    private func fixed(_ text: String) -> [String] {
+        FormulaCutter.shared.parts(text).map { p in
+            switch p {
+            case .text(let t): return t
+            case .fixed(let arabic, let german): return "#" + arabic + "#" + german
+            }
+        }
+    }
+
+    func testKnownSentencesGetTheirFixedTranslation() {
+        XCTAssertEqual(FormulaCutter.shared.count, 62)
+        XCTAssertEqual(fixed("حي على الصلاة. حي على الصلاة. حي على الفلاح"),
+                       ["#حي على الصلاة. حي على الصلاة. حي على الفلاح#Kommt zum Gebet. Kommt zum Gebet. Kommt zum Erfolg."])
+        // Heard in one word, and without the word for "not": the sense is known.
+        XCTAssertEqual(fixed("شهادة عبده وابن عبده وابن أمته، ومن لغنى به طرفة عين عن رحمته"),
+                       ["#شهادة عبده وابن عبده وابن أمته، ومن لغنى به طرفة عين عن رحمته#So bezeugt es Sein Diener, der Sohn Seines Dieners und der Sohn Seiner Dienerin, der keinen Augenblick ohne Seine Barmherzigkeit auskommt."])
+        XCTAssertEqual(fixed("الحمد لله الذي أنعم علينا وأشهد أن لا إله إلا الله وأشهد أن سيدنا محمدا رسول الله"),
+                       ["الحمد لله الذي أنعم علينا", "#وأشهد أن لا إله إلا الله#Und ich bezeuge, dass es keinen Gott gibt außer Allah.", "وأشهد أن سيدنا محمدا رسول الله"])
+        // One letter heard wrong in a long one.
+        XCTAssertEqual(fixed("اللهم اقسم لنا من خشيتكم ما تحول به بيننا وبين معصيتك").map { $0.hasPrefix("#") }, [true])
+    }
+
+    func testPartsOfSentencesAreLeftToTheModel() {
+        for text in ["من قال لا إله إلا الله دخل الجنة", "أين قلوبنا من قول سبحان الله والله أكبر", "قال الله تعالى وأقم الصلاة لذكري",
+                     "فإذا سمعتم المؤذن يقول حي على الصلاة فأجيبوا", "وأشهد أن لا إله إلا الله وحده", ""] {
+            XCTAssertEqual(fixed(text), text.isEmpty ? [] : [text])
+        }
+    }
 }

@@ -1,0 +1,334 @@
+[
+{
+"group": "Gebetsruf",
+"ar": "الله اكبر",
+"de": "Allah ist am größten.",
+"how": "alone"
+},
+{
+"group": "Gebetsruf",
+"ar": "حي علي الصلاة",
+"de": "Kommt zum Gebet.",
+"how": "alone"
+},
+{
+"group": "Gebetsruf",
+"ar": "حي علي الفلاح",
+"de": "Kommt zum Erfolg.",
+"how": "alone"
+},
+{
+"group": "Gebetsruf",
+"ar": "الصلاة خير من النوم",
+"de": "Das Gebet ist besser als der Schlaf.",
+"how": "alone"
+},
+{
+"group": "Gebetsruf",
+"ar": "قد قامت الصلاة",
+"de": "Das Gebet beginnt.",
+"how": "alone"
+},
+{
+"group": "Gebetsruf",
+"ar": "لا اله الا الله",
+"de": "Es gibt keinen Gott außer Allah.",
+"how": "alone"
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "اشهد ان لا اله الا الله",
+"de": "Ich bezeuge, dass es keinen Gott gibt außer Allah."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "اشهد ان محمدا رسول الله",
+"de": "Ich bezeuge, dass Muhammad der Gesandte Allahs ist."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "واشهد ان لا اله الا الله",
+"de": "Und ich bezeuge, dass es keinen Gott gibt außer Allah."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "واشهد ان لا اله الا الله وحده لا شريك له",
+"de": "Und ich bezeuge, dass es keinen Gott gibt außer Allah, Ihm allein, ohne Teilhaber."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "واشهد ان لا اله الا الله الا الله وحده لا شريك له",
+"de": "Und ich bezeuge, dass es keinen Gott gibt außer Allah, Ihm allein, ohne Teilhaber."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "واشهد ان محمدا عبد|عبده الله? ورسوله",
+"de": "Und ich bezeuge, dass Muhammad Sein Diener und Gesandter ist."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "واشهد ان لا اله الا الله وحده لا شريك له واشهد|وان ان? محمدا عبده ورسوله",
+"de": "Und ich bezeuge, dass es keinen Gott gibt außer Allah, Ihm allein, ohne Teilhaber, und dass Muhammad Sein Diener und Gesandter ist."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "شهادة عبده وابن|ابن عبده وابن|ابن امته ومن لا|ما غني|غنا|غنى به|له طرفة عين عن رحمته",
+"de": "So bezeugt es Sein Diener, der Sohn Seines Dieners und der Sohn Seiner Dienerin, der keinen Augenblick ohne Seine Barmherzigkeit auskommt.",
+"how": "free"
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "شهادة عبده وابن|ابن عبده وابن|ابن امته ومن لغني|لغنا|لغنى به|له طرفة عين عن رحمته",
+"de": "So bezeugt es Sein Diener, der Sohn Seines Dieners und der Sohn Seiner Dienerin, der keinen Augenblick ohne Seine Barmherzigkeit auskommt.",
+"how": "free"
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "شهادة عبده وابن|ابن عبده وابن|ابن امته",
+"de": "So bezeugt es Sein Diener, der Sohn Seines Dieners und der Sohn Seiner Dienerin.",
+"how": "free"
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "ونشهد ان لا اله الا الله",
+"de": "Und wir bezeugen, dass es keinen Gott gibt außer Allah."
+},
+{
+"group": "Glaubensbekenntnis",
+"ar": "ونشهد ان لا اله الا الله وحده لا شريك له",
+"de": "Und wir bezeugen, dass es keinen Gott gibt außer Allah, Ihm allein, ohne Teilhaber."
+},
+{
+"group": "Eröffnung",
+"ar": "ان الحمد لله نحمده ونستعينه ونستغفره",
+"de": "Alles Lob gebührt Allah. Wir loben Ihn, bitten Ihn um Hilfe und bitten Ihn um Vergebung.",
+"how": "free"
+},
+{
+"group": "Eröffnung",
+"ar": "ان الحمد لله نحمده ونستعينه ونستغفره ونتوب اليه",
+"de": "Alles Lob gebührt Allah. Wir loben Ihn, bitten Ihn um Hilfe und um Vergebung und kehren reumütig zu Ihm zurück.",
+"how": "free"
+},
+{
+"group": "Eröffnung",
+"ar": "ان الحمد لله نحمده ونستعينه ونستهديه ونستغفره",
+"de": "Alles Lob gebührt Allah. Wir loben Ihn und bitten Ihn um Hilfe, um Rechtleitung und um Vergebung.",
+"how": "free"
+},
+{
+"group": "Eröffnung",
+"ar": "ان الحمد لله نحمده ونستعينه ونستهديه ونستغفره ونتوب اليه",
+"de": "Alles Lob gebührt Allah. Wir loben Ihn, bitten Ihn um Hilfe, um Rechtleitung und um Vergebung und kehren reumütig zu Ihm zurück.",
+"how": "free"
+},
+{
+"group": "Eröffnung",
+"ar": "ونعوذ بالله من شرور انفسنا ومن? سييات|وسييات اعمالنا",
+"de": "Wir suchen Zuflucht bei Allah vor dem Übel in uns selbst und vor unseren schlechten Taten."
+},
+{
+"group": "Eröffnung",
+"ar": "من يهده الله فلا مضل له ومن يضلل فلا هادي له",
+"de": "Wen Allah rechtleitet, den kann niemand irreführen, und wen Er irregehen lässt, den kann niemand rechtleiten.",
+"how": "free"
+},
+{
+"group": "Eröffnung",
+"ar": "فان|ان اصدق الحديث كتاب الله",
+"de": "Die wahrhaftigste Rede ist das Buch Allahs.",
+"how": "free"
+},
+{
+"group": "Eröffnung",
+"ar": "وخير|وان الهدي هدي محمد صلي الله عليه وسلم",
+"de": "Die beste Rechtleitung ist die Rechtleitung Muhammads, Allahs Segen und Frieden auf ihm."
+},
+{
+"group": "Eröffnung",
+"ar": "وشر الامور محدثاتها",
+"de": "Das Schlechteste sind die neu eingeführten Dinge."
+},
+{
+"group": "Eröffnung",
+"ar": "وكل|فان محدثة بدعة",
+"de": "Jede neu eingeführte Sache ist eine Neuerung (Bidʿa)."
+},
+{
+"group": "Eröffnung",
+"ar": "وكل محدثة بدعة وكل بدعة ضلالة وكل ضلالة في النار",
+"de": "Jede neu eingeführte Sache ist eine Neuerung (Bidʿa), jede Neuerung ist ein Irrweg, und jeder Irrweg führt ins Feuer."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم لا سهل الا ما جعلته سهلا وانت|فانت تجعل الحزن اذا ما? شيت سهلا",
+"de": "O Allah, leicht ist nur, was Du leicht machst, und Du machst das Schwere leicht, wenn Du willst."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم اقسم لنا من خشيتك ما تحول|يحول به? بيننا وبين معصيتك|معاصيك",
+"de": "O Allah, schenke uns so viel Ehrfurcht vor Dir, dass sie uns davon abhält, Dir ungehorsam zu sein."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ومن طاعتك ما تبلغنا به جنتك",
+"de": "Und schenke uns so viel Gehorsam Dir gegenüber, dass er uns in Dein Paradies führt."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ومن اليقين ما تهون به علينا مصايب|مصيبات الدنيا",
+"de": "Und schenke uns so viel Gewissheit, dass sie uns die Schicksalsschläge des Diesseits leicht macht."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ومتعنا اللهم? باسماعنا وابصارنا وقواتنا|وقوتنا ابدا? ما احييتنا|ابقيتنا",
+"de": "Lass uns unser Gehör, unser Augenlicht und unsere Kraft genießen, solange Du uns leben lässt."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ومتعنا اللهم? باسماعنا وابصارنا وقواتنا|وقوتنا وذرياتنا ابدا? ما احييتنا|ابقيتنا",
+"de": "Lass uns unser Gehör, unser Augenlicht, unsere Kraft und unsere Nachkommen genießen, solange Du uns leben lässt."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "واجعله الوارث منا",
+"de": "Und lass sie uns bis zuletzt erhalten bleiben."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "واجعل ثارنا علي من ظلمنا",
+"de": "Und lass unsere Vergeltung nur die treffen, die uns Unrecht getan haben."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "وانصرنا علي من عادانا",
+"de": "Und steh uns bei gegen die, die uns anfeinden."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ولا تجعل مصيبتنا في ديننا",
+"de": "Und lass unser Unglück nicht unsere Religion treffen."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ولا تجعل الدنيا اكبر همنا ولا مبلغ علمنا",
+"de": "Und lass das Diesseits nicht unsere größte Sorge und nicht das Ziel unseres Wissens sein."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ولا تسلط علينا بذنوبنا? من لا يرحمنا",
+"de": "Und gib niemandem Macht über uns, der kein Erbarmen mit uns hat."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم ابرم لهذه الامة امر|ابرام رشد يعز فيه اهل الطاعة|طاعتك ويهدي فيه اهل المعصية|معصيتك ويومر فيه بالمعروف وينهي فيه عن المنكر",
+"de": "O Allah, führe für diese Umma einen rechten Zustand herbei, in dem die Gehorsamen geehrt und die Ungehorsamen rechtgeleitet werden, in dem das Gute geboten und das Schlechte verwehrt wird."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم ابرم لهذه الامة امر|ابرام رشد يعز فيه اهل الطاعة|طاعتك",
+"de": "O Allah, führe für diese Umma einen rechten Zustand herbei, in dem die geehrt werden, die Dir gehorchen."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "ويهدي فيه اهل المعصية|معصيتك ويومر فيه بالمعروف وينهي فيه عن المنكر",
+"de": "In dem die Ungehorsamen rechtgeleitet werden, das Gute geboten und das Schlechte verwehrt wird."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم ردنا الي دينك ردا جميلا",
+"de": "O Allah, führe uns auf schöne Weise zu Deiner Religion zurück."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم استعملنا ولا تستبدلنا",
+"de": "O Allah, lass uns Dir dienen und ersetze uns nicht durch andere."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم اجعل القران الكريم|العظيم? ربيع قلوبنا ونور ابصارنا|صدورنا وجلاء احزاننا|همومنا وذهاب همومنا|احزاننا|وغمومنا",
+"de": "O Allah, mache den Koran zum Frühling unserer Herzen und zum Licht in uns, und nimm durch ihn unsere Trauer und unsere Sorgen."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم اجعل القران الكريم|العظيم? ربيع قلوبنا ونور ابصارنا|صدورنا وجلاء همومنا|احزاننا واحزاننا|وهمومنا",
+"de": "O Allah, mache den Koran zum Frühling unserer Herzen und zum Licht in uns, und nimm durch ihn unsere Sorgen und unsere Trauer."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم اغفر للمسلمين والمسلمات والمومنين والمومنات الاحياء منهم والاموات",
+"de": "O Allah, vergib den muslimischen Männern und Frauen und den gläubigen Männern und Frauen, den Lebenden und den Verstorbenen."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم اغفر للمومنين والمومنات والمسلمين والمسلمات الاحياء منهم والاموات",
+"de": "O Allah, vergib den gläubigen Männern und Frauen und den muslimischen Männern und Frauen, den Lebenden und den Verstorbenen."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم اعز الاسلام والمسلمين",
+"de": "O Allah, stärke den Islam und die Muslime."
+},
+{
+"group": "Bekannte Bittgebete",
+"ar": "اللهم اصلح قلوبنا واصلح? اعمالنا|واعمالنا",
+"de": "O Allah, bessere unsere Herzen und unsere Taten."
+},
+{
+"group": "Schluss",
+"ar": "اقول قولي هذا واستغفر الله العظيم? لي ولكم",
+"de": "Das sind meine Worte, und ich bitte Allah um Vergebung für mich und für euch.",
+"how": "free"
+},
+{
+"group": "Schluss",
+"ar": "اقول قولي هذا واستغفر الله العظيم? لي ولكم ولساير المسلمين من? كل? ذنب? فاستغفروه انه هو الغفور الرحيم",
+"de": "Das sind meine Worte, und ich bitte Allah um Vergebung für mich, für euch und für alle Muslime. Bittet Ihn also um Vergebung, denn Er ist der Allvergebende, der Barmherzige.",
+"how": "free"
+},
+{
+"group": "Schluss",
+"ar": "واخر دعوانا ان الحمد لله رب العالمين",
+"de": "Und unser letzter Ruf ist: Alles Lob gebührt Allah, dem Herrn der Welten."
+},
+{
+"group": "Schluss",
+"ar": "وصلي الله وسلم علي نبينا محمد",
+"de": "Und Allahs Segen und Frieden seien auf unserem Propheten Muhammad."
+},
+{
+"group": "Schluss",
+"ar": "وصلي الله وسلم علي نبينا محمد وعلي اله وصحبه اجمعين?",
+"de": "Und Allahs Segen und Frieden seien auf unserem Propheten Muhammad, seiner Familie und seinen Gefährten."
+},
+{
+"group": "Schluss",
+"ar": "واقم|واقيموا|واخر الصلاة",
+"de": "Verrichtet nun das Gebet.",
+"how": "alone"
+},
+{
+"group": "Hadith",
+"ar": "لتتبعن سنن من كان? قبلكم شبرا بشبر وذراعا بذراع",
+"de": "„Ihr werdet ganz gewiss den Wegen derer folgen, die vor euch waren, Handspanne um Handspanne und Elle um Elle.“",
+"how": "free"
+},
+{
+"group": "Hadith",
+"ar": "لا تتبعن سنن من كان? قبلكم شبرا بشبر وذراعا بذراع",
+"de": "„Ihr werdet ganz gewiss den Wegen derer folgen, die vor euch waren, Handspanne um Handspanne und Elle um Elle.“",
+"how": "free"
+},
+{
+"group": "Hadith",
+"ar": "يا بلال اقم الصلاة ارحنا بها",
+"de": "„O Bilal, rufe zum Gebet und schenke uns dadurch Ruhe.“",
+"how": "free"
+},
+{
+"group": "Hadith",
+"ar": "ارحنا بها يا بلال",
+"de": "„Schenke uns dadurch Ruhe, o Bilal.“",
+"how": "free"
+}
+]

@@ -109,6 +109,8 @@ struct LocalRecord: Codable {
         var verses: [String] = []
         /// Only a part of the verses was said, the card shows all of them.
         var partly: Bool?
+        /// A known sentence with its fixed translation, not by the model.
+        var fixed: Bool?
     }
     struct Piece: Codable { var from, to: Double; var text: String; var sure: Float; var took: Double; var poor: Bool }
 
@@ -386,25 +388,39 @@ final class LocalKhutbah: ObservableObject {
                 line.verses += verses.map(\.id)
                 shown.append(.init(verses: verses.map(\.id), partly: partly))
                 if live { LocalWriting.shared.parts = shown }
-            case .text(let text):
-                let before = texts.isEmpty ? unit.before : unit.before + [texts.joined(separator: " ")]
-                texts.append(text)
-                if live { LocalWriting.shared.parts = shown + [.init(arabic: text)] }
-                let place = shown.count, end = line.to
-                var soFar: (@Sendable (String) -> Void)?
-                if live { soFar = { words in Task { @MainActor in self.wrote(words, place, of: end) } } }
-                guard let done = await run(PhonePrompt.german(text, before: before), soFar) else {
-                    line.failed = true
-                    shown.append(.init(arabic: text, german: "(nicht übersetzt)"))
-                    continue
+            case .text(let all):
+                for piece in FormulaCutter.shared.parts(all) {
+                    let text: String
+                    switch piece {
+                    case .fixed(let said, let known):
+                        // Known by heart: no model, nothing to wait for.
+                        texts.append(said)
+                        german.append(known)
+                        shown.append(.init(arabic: said, german: known, fixed: true))
+                        if firstWords == nil { firstWords = now - line.to }
+                        if live { LocalWriting.shared.parts = shown }
+                        continue
+                    case .text(let own): text = own
+                    }
+                    let before = texts.isEmpty ? unit.before : unit.before + [texts.joined(separator: " ")]
+                    texts.append(text)
+                    if live { LocalWriting.shared.parts = shown + [.init(arabic: text)] }
+                    let place = shown.count, end = line.to
+                    var soFar: (@Sendable (String) -> Void)?
+                    if live { soFar = { words in Task { @MainActor in self.wrote(words, place, of: end) } } }
+                    guard let done = await run(PhonePrompt.german(text, before: before), soFar) else {
+                        line.failed = true
+                        shown.append(.init(arabic: text, german: "(nicht übersetzt)"))
+                        continue
+                    }
+                    let clean = PhonePrompt.clean(done.text) + (done.cut ? " […]" : "")
+                    if done.cut { event("Übersetzung zu lang, Ende fehlt") }
+                    german.append(clean)
+                    shown.append(.init(arabic: text, german: clean))
+                    if live { LocalWriting.shared.parts = shown }
+                    line.reading += done.promptSeconds; line.writing += done.seconds
+                    line.readTokens += done.promptTokens; line.writtenTokens += done.tokens
                 }
-                let clean = PhonePrompt.clean(done.text) + (done.cut ? " […]" : "")
-                if done.cut { event("Übersetzung zu lang, Ende fehlt") }
-                german.append(clean)
-                shown.append(.init(arabic: text, german: clean))
-                if live { LocalWriting.shared.parts = shown }
-                line.reading += done.promptSeconds; line.writing += done.seconds
-                line.readTokens += done.promptTokens; line.writtenTokens += done.tokens
             }
         }
         // Nothing of its own: the rest of the verse shown just before.

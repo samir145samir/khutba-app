@@ -113,3 +113,10 @@ only shows the German word by word. If the second does not work, build the first
       than the one of 23:34 (made louder when it becomes an m4a, noted in the json).
    h. while German is written, the last line is above "Khutba beenden" for a normal text.
 5. Delete `Documents/bench.wav`. Which app is used tomorrow is the owner's choice.
+
+## Vierte Runde: feste Übersetzungen (1.1.)
+Nur „Khutbah neu“ (`project-neu.yml`, app.khutbalive.ios.neu). „Khutbah lokal“ und `com.openkhutbah.app` bleiben unberührt. Erst nach Samirs Ja zur Liste.
+1. Kerntests laufen lassen: alle müssen grün sein, neu dabei sind `testKnownSentencesGetTheirFixedTranslation` und `testPartsOfSentencesAreLeftToTheModel`.
+2. Darüber installieren, nicht löschen (Modelle und Aufnahmen liegen in der App).
+3. Öffnen, im Archiv nachsehen, ob die beiden Aufnahmen vom 1.1. noch da sind und sich abspielen lassen.
+4. Kleine Fehler beim Bauen auf diesem Zweig beheben, Regeln und Texte in `formulas.json` nicht ändern.
