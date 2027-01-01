@@ -47,7 +47,7 @@ final class LiveSession: ObservableObject {
     @Published private(set) var isHost = false
     /// The person tapped "Translate" (may still be the backup phone).
     @Published private(set) var wantsToHost = false {
-        didSet { if !wantsToHost { paused = false; LockCard.shared.end() } }
+        didSet { if !wantsToHost { paused = false; endsAt = nil; LockCard.shared.end() } }
     }
     /// The person has paused the translation (PauseGate).
     @Published private(set) var paused = false {
@@ -60,6 +60,17 @@ final class LiveSession: ObservableObject {
         }
     }
     private let gate = PauseGate()
+    /// The prayer begins (PrayerStart): then the recording ends by itself, unless the person says no.
+    @Published private(set) var endsAt: Date? {
+        didSet {
+            guard endsAt != oldValue else { return }
+            endTask?.cancel(); endTask = nil
+            LockCard.shared.endsAt = endsAt
+            LockCard.shared.update(problem)
+        }
+    }
+    private var endTask: Task<Void, Never>?
+    private var saidNo = Date.distantPast
     /// The person reads this khutbah: text on screen, kept in the archive.
     @Published private(set) var following = UserDefaults.standard.bool(forKey: "autoRead")
     /// Somebody records at this place right now.
@@ -474,7 +485,7 @@ final class LiveSession: ObservableObject {
         mostListeners = 0
         hasPass = false
         starts += 1
-        LockCard.shared.begin(started: startedAt, problem: problem)
+        showLockCard(started: startedAt)
         UserDefaults.standard.set(startedAt.timeIntervalSince1970, forKey: Self.recordingKey)
         hideOldKhutbah()
         watch()
@@ -601,6 +612,7 @@ final class LiveSession: ObservableObject {
     func pause() {
         guard canPause, !paused else { return }
         steps?.note("pause", ["on": true])
+        goOnAfterAll()
         paused = true
         levelBox.value = 0
         pipe?.pause()
@@ -765,6 +777,57 @@ final class LiveSession: ObservableObject {
             Notices.shared.withdraw(.stopped)
         }
         LockCard.shared.update(problem)
+    }
+
+    /// New text: does the prayer begin? A backup phone ends too, or it would
+    /// take over and record the prayer.
+    private func lookForPrayer() {
+        guard wantsToHost, !isDemo, !paused else { return }
+        let sign = PrayerStart.sign(in: (assembler.segments.suffix(8).map(\.arabic) + [pendingArabic]).joined(separator: " "))
+        switch sign {
+        case .iqama, .words:
+            guard endsAt == nil, Date().timeIntervalSince(startedAt) > PrayerStart.earliest,
+                  Date().timeIntervalSince(saidNo) > PrayerStart.rest else { return }
+            steps?.note("prayer", ["iqama": sign == .iqama])
+            countDown()
+        case .spokenOn:
+            if endsAt != nil { steps?.note("prayer", ["spokenOn": true]); endsAt = nil }
+        case nil: break
+        }
+    }
+
+    private func countDown() {
+        endsAt = Date().addingTimeInterval(PrayerStart.countdown)
+        endTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(PrayerStart.countdown * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.stopRecording(reason: .prayer)
+        }
+    }
+
+    /// "No, go on", in the app or on the lock screen.
+    func goOnAfterAll() {
+        guard endsAt != nil else { return }
+        steps?.note("prayer", ["no": true])
+        saidNo = Date()
+        endsAt = nil
+    }
+
+    /// The card on the lock screen has the buttons of the app.
+    private func showLockCard(started: Date) {
+        let card = LockCard.shared
+        card.mayPause = { [weak self] in self?.canPause == true }
+        card.act = { [weak self] act in
+            guard let self, self.wantsToHost else { return }
+            switch act {
+            case .pause: self.pause()
+            case .goOn: self.goOn()
+            case .end: self.stopRecording()
+            case .stay: self.goOnAfterAll()
+            case .ask: break   // the card itself
+            }
+        }
+        card.begin(started: started, problem: problem)
     }
 
     private func endIfOver(moved: Double?) {
@@ -996,6 +1059,7 @@ final class LiveSession: ObservableObject {
     private func showWaiting() {
         early.server(holds: assembler.pending)
         if pendingArabic != early.line { pendingArabic = early.line }
+        lookForPrayer()
     }
 
     // MARK: Audio capture (host uploads; a backup phone only keeps the last 45 s)
@@ -1424,6 +1488,7 @@ final class LiveSession: ObservableObject {
             case "slow": onPhone = .slow
             default: onPhone = .failing
             }
+        case "ending": text(); following = true; wantsToHost = true; isRunning = true; listeners = 38; countDown()
         case "quiet": text(); following = true; wantsToHost = true; isRunning = true; listeners = 38; starts += 1
         case "saved", "savedWriting", "savedOffline", "savedShort":
             text()
@@ -1483,7 +1548,7 @@ final class LiveSession: ObservableObject {
         default: break
         }
         if UserDefaults.standard.bool(forKey: "lockCard") {
-            LockCard.shared.begin(started: Date().addingTimeInterval(-23 * 60), problem: problem)
+            showLockCard(started: Date().addingTimeInterval(-23 * 60))
         }
     }
     #endif

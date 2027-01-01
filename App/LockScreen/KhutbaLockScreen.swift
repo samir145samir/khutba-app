@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -13,7 +14,7 @@ struct KhutbaCard: Widget {
         ActivityConfiguration(for: KhutbaActivity.self) { context in
             CardRow(about: context.attributes, state: context.state, unsure: context.isStale)
                 .padding(.horizontal, 18)
-                .padding(.vertical, 18)
+                .padding(.vertical, 16)
                 .activityBackgroundTint(.black.opacity(0.85))
                 .activitySystemActionForegroundColor(Ink.text)
         } dynamicIsland: { context in
@@ -26,7 +27,12 @@ struct KhutbaCard: Widget {
             } compactLeading: {
                 Mark()
             } compactTrailing: {
-                if running {
+                if running, let until = context.state.until {
+                    Countdown(until: until)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Ink.green)
+                        .frame(width: 46)
+                } else if running {
                     Clock(started: context.attributes.started)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Ink.green)
@@ -59,6 +65,20 @@ private struct CardRow: View {
     private var running: Bool { state.running && !unsure }
 
     var body: some View {
+        VStack(spacing: 14) {
+            row
+            // Without news from the app nobody may be there to hear a tap.
+            if !unsure, state.left != nil || state.right != nil {
+                HStack(spacing: 10) {
+                    if let b = state.left { CardButtonView(button: b) }
+                    if let b = state.right { CardButtonView(button: b) }
+                }
+            }
+        }
+        .environment(\.layoutDirection, about.rightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             Circle()
                 .fill(running ? Ink.green : Ink.quiet)
@@ -75,14 +95,57 @@ private struct CardRow: View {
             .lineLimit(2)
             .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
-            if running {
+            if running, let until = state.until {
+                Countdown(until: until)
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Ink.text)
+                    .frame(width: 104)
+            } else if running {
                 Clock(started: about.started)
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(Ink.text)
                     .frame(width: 104)
             }
         }
-        .environment(\.layoutDirection, about.rightToLeft ? .rightToLeft : .leftToRight)
+    }
+}
+
+private struct CardButtonView: View {
+    let button: CardButton
+
+    /// As in the app (Theme.swift, dark).
+    private var color: Color {
+        switch button.look {
+        case .quiet: return Color(red: 0x38 / 255, green: 0x38 / 255, blue: 0x3A / 255)
+        case .go: return Color(red: 0x0F / 255, green: 0x6B / 255, blue: 0x43 / 255)
+        case .end: return Color(red: 0xD9 / 255, green: 0x28 / 255, blue: 0x1E / 255)
+        }
+    }
+
+    var body: some View {
+        Button(intent: CardTap(button.act)) {
+            HStack(spacing: 7) {
+                if let s = button.symbol { Image(systemName: s).font(.system(size: 13, weight: .semibold)).accessibilityHidden(true) }
+                Text(verbatim: button.label).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .background(color, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct Countdown: View {
+    let until: Date
+
+    var body: some View {
+        Text(timerInterval: min(Date(), until)...until, countsDown: true)
+            .monospacedDigit()
+            .multilineTextAlignment(.trailing)
+            .lineLimit(1)
     }
 }
 

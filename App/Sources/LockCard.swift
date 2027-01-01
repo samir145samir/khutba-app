@@ -21,13 +21,62 @@ final class LockCard {
     var writes = false
     /// By the person, in the app.
     var paused = false
+    /// The prayer begins (LiveSession.endsAt).
+    var endsAt: Date? { didSet { if endsAt != nil { asking = false } } }
+    /// The buttons lead here.
+    var act: ((CardAct) -> Void)?
+    var mayPause: () -> Bool = { false }
+    /// "End the khutbah?" stands on the card. Without an answer it goes away again.
+    private var asking = false
+    private var askedAt = Date.distantPast
+    private static let patience: TimeInterval = 15
+    private var problem: LiveSession.Problem?
 
     /// A card from before belongs to an app that iOS has closed.
     private init() {
         for old in Activity<KhutbaActivity>.activities { Task { await old.end(nil, dismissalPolicy: .immediate) } }
+        CardTap.tapped = { [weak self] in self?.tapped($0) }
     }
 
+    private func tapped(_ button: CardAct) {
+        guard card != nil else { return }
+        asking = button == .ask
+        if asking {
+            askedAt = Date()
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(Self.patience * 1_000_000_000))
+                guard let self, self.asking, Date().timeIntervalSince(self.askedAt) >= Self.patience - 1 else { return }
+                self.asking = false
+                self.update(self.problem)
+            }
+        } else {
+            act?(button)
+        }
+        update(problem)
+    }
+
+    /// The card with its buttons.
     private func state(for problem: LiveSession.Problem?) -> KhutbaActivity.ContentState {
+        var s = words(for: problem)
+        if let endsAt {
+            s.title = String(localized: "The prayer begins")
+            s.detail = String(localized: "The khutbah ends by itself")
+            s.until = endsAt
+            s.left = CardButton(label: String(localized: "No, go on"), act: .stay, look: .quiet)
+            s.right = CardButton(label: String(localized: "End now"), act: .end, look: .end)
+        } else if asking {
+            s.title = String(localized: "End the khutbah?")
+            s.left = CardButton(label: String(localized: "No, go on"), act: .stay, look: .quiet)
+            s.right = CardButton(label: String(localized: "Yes, end it"), act: .end, look: .end)
+        } else {
+            if paused { s.left = CardButton(label: String(localized: "Go on"), symbol: "play.fill", act: .goOn, look: .go) }
+            else if mayPause() { s.left = CardButton(label: String(localized: "Pause"), symbol: "pause.fill", act: .pause, look: .quiet) }
+            s.right = CardButton(label: String(localized: "End khutbah"), act: .ask, look: .end)
+        }
+        return s
+    }
+
+    private func words(for problem: LiveSession.Problem?) -> KhutbaActivity.ContentState {
         let khutbah = String(localized: "Khutbah")
         if paused { return .init(title: String(localized: "Paused"), detail: khutbah, running: false) }
         switch problem {
@@ -49,6 +98,8 @@ final class LockCard {
     func begin(started: Date, problem: LiveSession.Problem?) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         end()
+        asking = false
+        self.problem = problem
         let language = Bundle.main.preferredLocalizations.first ?? "en"
         let about = KhutbaActivity(started: started, unsureTitle: String(localized: "Khutbah"),
                                    unsureDetail: String(localized: "Open the app to see whether it is still running."),
@@ -61,6 +112,7 @@ final class LockCard {
 
     /// The phone still listens, or something has changed.
     func update(_ problem: LiveSession.Problem?) {
+        self.problem = problem
         let state = state(for: problem)
         guard let card, state != shown || Date().timeIntervalSince(renewed) > Self.renewal else { return }
         shown = state

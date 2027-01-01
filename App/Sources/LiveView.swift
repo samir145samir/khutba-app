@@ -62,11 +62,16 @@ struct LiveView: View {
         .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
         .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
         // A card that is on its way out no longer catches a tap.
-        .overlay { cards.allowsHitTesting(cardOpen) }
+        .overlay { cards.allowsHitTesting(cardOpen).animation(.spring(duration: 0.4), value: session.endsAt) }
+        // Nothing may lie over the countdown.
+        .onChange(of: session.endsAt) { if session.endsAt != nil { showTV = false; showTextSize = false } }
         .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
         .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
                                        set: { if $0 == nil { session.dismissFinished() } })) { f in
-            SavedView(finished: f, done: { leaveSaved() }, read: { id in
+            SavedView(finished: f, done: { leaveSaved() }, goOn: {
+                session.dismissFinished()
+                Task { await session.startRecording() }
+            }, read: { id in
                 leaveSaved()
                 Router.shared.open(manuscript: id)
             })
@@ -151,17 +156,22 @@ struct LiveView: View {
 
     // MARK: Cards over the khutbah
 
-    private var cardOpen: Bool { showTranscript && (askToEnd || showQuiet) }
+    private var cardOpen: Bool { showTranscript && (askToEnd || showQuiet || session.endsAt != nil) }
 
     @ViewBuilder private var cards: some View {
         if cardOpen {
             ZStack(alignment: .bottom) {
                 Color.black.opacity(0.6).ignoresSafeArea()
-                    .onTapGesture { close() }
+                    .onTapGesture { if session.endsAt == nil { close() } }
                     .accessibilityHidden(true)
                 Group {
                     // Very large text scrolls.
-                    if askToEnd {
+                    if let at = session.endsAt {
+                        ViewThatFits(in: .vertical) {
+                            prayerCard(at)
+                            ScrollView { prayerCard(at) }
+                        }
+                    } else if askToEnd {
                         ViewThatFits(in: .vertical) {
                             endCard
                             ScrollView { endCard }
@@ -185,6 +195,11 @@ struct LiveView: View {
 
     private var endCard: some View {
         EndCard(message: endMessage, end: { askToEnd = false; session.close() }, stay: close)
+    }
+
+    private func prayerCard(_ at: Date) -> some View {
+        PrayerCard(endsAt: at, end: { askToEnd = false; session.close() },
+                   stay: { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false; session.goOnAfterAll() } })
     }
 
     private func close() { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false } }

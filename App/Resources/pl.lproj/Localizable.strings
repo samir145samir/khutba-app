@@ -311,3 +311,12 @@
 "Nothing is being translated right now. Tap “Go on” when the khutbah continues." = "Teraz nic nie jest tłumaczone. Dotknij „Wznów”, gdy chutba będzie trwać dalej.";
 "Your translation is still paused" = "Twoje tłumaczenie jest nadal wstrzymane";
 "Open the app and tap “Go on” when the khutbah continues." = "Otwórz aplikację i dotknij „Wznów”, gdy chutba będzie trwać dalej.";
+
+"The prayer begins" = "Zaczyna się modlitwa";
+"The khutbah ends by itself in %lld seconds and is saved." = "Chutba zakończy się sama za %lld s i zostanie zapisana.";
+"The khutbah ends by itself in 1 second and is saved." = "Chutba zakończy się sama za 1 s i zostanie zapisana.";
+"End now" = "Zakończ teraz";
+"No, go on" = "Nie, dalej";
+"The khutbah ends by itself" = "Chutba zakończy się sama";
+"The prayer began, so your phone stopped listening." = "Zaczęła się modlitwa, więc telefon przestał słuchać.";
+"Keep translating" = "Tłumacz dalej";

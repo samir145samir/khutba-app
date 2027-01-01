@@ -4,7 +4,7 @@ import Foundation
 /// home from the mosque, and nothing may end while the imam still speaks.
 public enum AutoStop {
 
-    public enum Reason: String, Equatable, Sendable { case silence, left, tooLong }
+    public enum Reason: String, Equatable, Sendable { case silence, left, tooLong, prayer }
 
     /// Nobody has spoken for this long.
     public static let silence: TimeInterval = 10 * 60
