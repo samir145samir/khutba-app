@@ -255,7 +255,9 @@
 "Tap “Translate” when the khutbah begins. The text then appears on the TV." = "Hutbe başlayınca “Çevir”e dokun. Metin televizyonda görünür.";
 "The text now appears on the TV." = "Metin şimdi televizyonda görünüyor.";
 "This phone is connected" = "Bu telefon bağlı";
-"The TV shows only text from connected phones." = "Televizyon yalnızca bağlı telefonların metnini gösterir.";
+"Second language" = "İkinci dil";
+"None" = "Yok";
+"Smaller letters show more text, and it stays longer." = "Yazı küçülünce daha çok metin sığar ve daha uzun süre kalır.";
 "Connect another TV" = "Başka bir televizyon bağla";
 "Code from the TV" = "Televizyondaki kod";
 "This code is wrong or too old. Check the TV and try again." = "Kod yanlış ya da süresi dolmuş. Televizyona bakıp tekrar dene.";

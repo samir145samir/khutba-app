@@ -64,6 +64,26 @@ final class TVLinkTests: XCTestCase {
         sleep(1)
         picture("2-connected")
         XCTAssertEqual(try tv("joined"), "Handy verbunden")
+
+        // How the TV looks: a second language from here, the size from there.
+        app.buttons["Fertig"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let second = app.buttons["Zweite Sprache"]
+        XCTAssertTrue(second.waitForExistence(timeout: 20), "no settings for the TV")
+        sleep(1)
+        picture("2b-look-one")
+        second.tap()
+        let english = app.buttons["English"].firstMatch
+        XCTAssertTrue(english.waitForExistence(timeout: 5), "no list of languages")
+        english.tap()
+        XCTAssertEqual(try tv("two"), "de+en")
+        sleep(1)
+        picture("2c-look-two")
+        app.sliders["tv-size"].adjust(toNormalizedSliderPosition: 1)
+        sleep(1)
+        picture("2d-look-large")
+        XCTAssertEqual(try tv("smaller"), "7", "the TV did not take the size from the app")
         app.terminate()
 
         // The khutbah, from a file instead of the microphone.

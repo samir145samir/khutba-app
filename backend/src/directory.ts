@@ -362,6 +362,20 @@ export class Directory extends DurableObject<Env> {
       // It records already: the TV takes over this khutbah, and nobody who reads loses it.
       return json({ ok: true, taken: typeof b.session === "string" && (await this.takeOver(got.id, b.session, device)) });
     }
+    // The phone asks how its screens look, or changes it. All of them: whoever
+    // has two in one mosque wants the same on both.
+    if (what === "look") {
+      const device = headers.get("x-device-id") ?? "", screens = device.length < 16 ? [] : await this.pairing.screensOf(device);
+      // Not 404: that is also what a server says that does not know this yet.
+      if (!screens.length) return json({ error: "not connected", code: "unpaired" }, 410);
+      if (!b?.look) return json({ look: screens.map(([, p]) => p.look).filter((l) => !!l).sort((x, y) => y!.at - x!.at)[0] ?? null });
+      const ids = screens.map(([id]) => id), look = await this.pairing.setLook(ids, b.look);
+      if (!look) return json({ error: "bad look" }, 400);
+      // While a khutbah runs the screen does not ask: it is told.
+      const running = (await this.entries()).filter((e) => e.screens?.some((s) => ids.includes(s)));
+      await Promise.all(running.map((e) => this.session(e.id, `look?look=${encodeURIComponent(JSON.stringify(look))}`).catch(() => undefined)));
+      return json({ look });
+    }
     // The screen.
     let mine = await this.pairing.own(b?.id, b?.key), key: string | undefined;
     if (what === "code") {
@@ -382,6 +396,7 @@ export class Directory extends DurableObject<Env> {
     if (!mine) return json({ error: "not found" }, 404);
     if (what === "state") return json({ phones: mine[1].phones.length, open: !!mine[1].digits });
     if (what === "done") { await this.pairing.withdraw(mine[0]); return json({ phones: mine[1].phones.length }); }
+    if (what === "show") { const look = await this.pairing.setLook([mine[0]], b.look); return look ? json({ look }) : json({ error: "bad look" }, 400); }
     if (what === "clear") { await this.pairing.clear(mine[0]); return json({ ok: true }); }
     return json({ error: "not found" }, 404);
   }
@@ -446,7 +461,7 @@ export class Directory extends DurableObject<Env> {
     const e = list.filter((e) => e.screens?.includes(id)).sort((a, b) => Number(b.live) - Number(a.live) || b.last - a.last)[0];
     // Somebody else translates here: the TV says why it stays empty.
     const other = !e?.live && !!place && list.some((o) => o.live && !o.screens?.includes(id) && distanceMeters(o.lat, o.lon, place.lat, place.lon) <= SCREEN_RADIUS_M);
-    return json({ session: e?.id ?? null, live: !!e?.live, code: id.toUpperCase(), phones: p.phones.length, ...this.asks(place), ...(other ? { other } : {}) });
+    return json({ session: e?.id ?? null, live: !!e?.live, code: id.toUpperCase(), phones: p.phones.length, ...(p.look ? { look: p.look } : {}), ...this.asks(place), ...(other ? { other } : {}) });
   }
 
   /** For people who find a khutbah by location: a paired phone can open one

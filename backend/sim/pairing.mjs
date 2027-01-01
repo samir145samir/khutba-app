@@ -81,6 +81,21 @@ try {
   back.ws.close(); await sleep(1500);
   check(s1.role() === "host" && (await s1.say()) === 200, "the spare phone does not take over");
 
+  // How the screen looks: set there or on its phones, the later one counts.
+  const look = { lang: "de", second: "en", one: 0, two: 4.5 }, asks = (b, id) => post("/v1/tv/look", b, id), same = (a, b) => JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
+  check((await asks({}, imam)).look === null, "a look before anyone chose one");
+  for (const id of [thief, "short"]) check((await asks({ look }, id)).status === 410 && (await asks({}, id)).status === 410, "a stranger changes the screen");
+  check((await post("/v1/tv/show", { id: tv.id, key: "wrong", look })).status === 404, "the look without the key of the screen");
+  const byTV = await post("/v1/tv/show", { id: tv.id, key: tv.key, look });
+  check(same(byTV.look, { ...look, at: 0 }) && same((await asks({}, imam)).look, byTV.look) && same((await code(tv.id)).look, byTV.look), "the phone does not see what was set on the screen");
+  const screen = new WebSocket(`${BASE.replace("http", "ws")}/v1/session/${mine}/ws?device=tv-0123456789abcdef&canHost=0&lang=de&ch=tv`), told = [], toldPhone = []; screen.onmessage = (e) => told.push(JSON.parse(e.data)); s1.ws.addEventListener("message", (e) => toldPhone.push(JSON.parse(e.data)));
+  await new Promise((ok) => (screen.onopen = ok)); await sleep(300);
+  const byPhone = await asks({ look: { ...look, second: "de", two: 6 } }, spare); await sleep(300);
+  check(byPhone.look.second === "" && byPhone.look.at > byTV.look.at, `the phone's change: ${JSON.stringify(byPhone)}`);
+  check(told.some((m) => m.type === "look" && m.look.two === 6) && !toldPhone.some((m) => m.type === "look"), "the screen is not told during the khutbah");
+  for (const bad of [{ ...look, lang: "xx" }, { ...look, two: 99 }, { ...look, one: "4" }, { lang: "de" }, "x"]) check((await asks({ look: bad }, imam)).status === 400, `nonsense is kept: ${JSON.stringify(bad)}`);
+  check((await asks({}, imam)).look.at === byPhone.look.at, "nonsense changed the look"); screen.close();
+
   // In another mosque it is a phone like any other.
   const far = (await locate(imam, { lat: 41 })).session, f = await joins(far, thief);
   check(far !== mine && f.role() === "host" && (await code(tv.id)).session === mine, "the TV shows a khutbah from another mosque");

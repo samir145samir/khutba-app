@@ -57,11 +57,25 @@ const does = {
     await page.screenshot({ path: path.join(pictures, "tv-2-connected.png") });
     return read("ph");
   },
+  /** A phone has chosen a second language: nobody touches the TV. */
+  two: async () => {
+    await until("two languages", 30, () => page.evaluate(() => document.body.classList.contains("two")));
+    await page.screenshot({ path: path.join(pictures, "tv-3-two.png") });
+    return page.evaluate(() => localStorage.getItem("kl-lang-tv") + "+" + localStorage.getItem("kl-second-tv"));
+  },
+  /** One step smaller, on the TV itself. */
+  smaller: async () => {
+    await sleep(5000);   // a size from the phone arrives first
+    await page.click("#setbtn"); await page.click("#dless");
+    await page.screenshot({ path: path.join(pictures, "tv-4-settings.png") });
+    await page.click("#ddone"); await sleep(1500);
+    return page.evaluate(() => localStorage.getItem("kl-size2-tv"));
+  },
   /** The first sentence of the khutbah, on the normal page again. */
   text: async () => {
     const text = await until("text", 120, async () => (await page.evaluate(() => !document.body.classList.contains("pairing"))) && read("list"));
     await sleep(1000);
-    await page.screenshot({ path: path.join(pictures, "tv-3-text.png") });
+    await page.screenshot({ path: path.join(pictures, "tv-5-text.png") });
     return text;
   },
 };
@@ -85,6 +99,12 @@ async function selftest() {
   const digits = await tv(`open?address=127.0.0.1:${PORT}/tv/${code}`);
   if (!(await post("/v1/tv/pair", { code: digits })).ok) throw new Error("the code does not work");
   if ((await tv("joined")) !== "Handy verbunden") throw new Error("the TV does not say that it is connected");
+  const look = async (l) => (await post("/v1/tv/look", l ? { look: l } : {})).look;
+  const now = await until("look", 20, async () => look());
+  await look({ ...now, second: "en" });
+  if ((await tv("two")) !== "de+en") throw new Error("the TV does not take the languages from the phone");
+  const size = await tv("smaller");
+  if (!(Number(size) < 4.5) || (await look()).two !== Number(size)) throw new Error(`the phone does not see the size set on the TV: ${size}`);
   const { session } = await post("/v1/locate", { ...at, create: true });
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/v1/session/${session}/ws?device=${id}&canHost=1&lang=de&src=ar`);
   await new Promise((ok) => (ws.onopen = ok)); await sleep(300);
