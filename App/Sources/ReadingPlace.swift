@@ -21,6 +21,9 @@ final class ReadingPlace {
     @ObservationIgnored private var byHand = false
     /// Something came while the finger only lay on the text.
     @ObservationIgnored private var missed = false
+    /// The end was reached in this movement; the place and height seen last.
+    @ObservationIgnored private var reached = false
+    @ObservationIgnored private var seen: (y: CGFloat, height: CGFloat)?
     @ObservationIgnored private var resting: Task<Void, Never>?
     @ObservationIgnored fileprivate weak var scroll: UIScrollView?
     @ObservationIgnored fileprivate var catchUp: () -> Void = {}
@@ -49,29 +52,43 @@ final class ReadingPlace {
     /// Until the finger is gone and the text has run out.
     private func waitForRest() {
         guard resting == nil else { return }
+        reached = false
+        seen = scroll.map { ($0.contentOffset.y, $0.contentSize.height) }
         resting = Task { [weak self] in
             while let scroll = self?.scroll, scroll.isTracking || scroll.isDecelerating {
-                try? await Task.sleep(for: .milliseconds(50))
+                self?.look(scroll)
+                try? await Task.sleep(for: .milliseconds(20))
             }
             self?.rests()
         }
     }
 
+    /// Somebody may come to the end just before a new sentence moves it further
+    /// down. That counts, unless the finger goes back up afterwards.
+    private func look(_ scroll: UIScrollView) {
+        let y = scroll.contentOffset.y, height = scroll.contentSize.height
+        let before = seen ?? (y, height)
+        if y > before.y, left(scroll, height: min(height, before.height)) < 40 { reached = true }
+        else if y < before.y - 1, scroll.isTracking { reached = false }
+        seen = (y, height)
+    }
+
     private func rests() {
         resting = nil
         if byHand {
-            follows = atEnd
+            let atEnd = scroll.map { left($0, height: $0.contentSize.height) < 40 } ?? true
+            follows = atEnd || reached
             offer(!follows)
+            if follows && !atEnd { catchUp() }
         } else if follows && missed {
             catchUp()
         }
         byHand = false; missed = false
     }
 
-    /// The last line is empty and 24 points high.
-    private var atEnd: Bool {
-        guard let s = scroll else { return true }
-        return s.contentSize.height + s.adjustedContentInset.bottom - s.contentOffset.y - s.bounds.height < 40
+    /// Points from here to the end. The last line is empty and 24 points high.
+    private func left(_ s: UIScrollView, height: CGFloat) -> CGFloat {
+        height + s.adjustedContentInset.bottom - s.contentOffset.y - s.bounds.height
     }
 
     private func offer(_ way: Bool) { if way != offersWayBack { offersWayBack = way } }
