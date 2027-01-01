@@ -64,7 +64,7 @@ final class LocalKhutbahTests: XCTestCase {
     }
 
     func testKnownSentencesGetTheirFixedTranslation() {
-        XCTAssertEqual(FormulaCutter.shared.count, 62)
+        XCTAssertEqual(FormulaCutter.shared.count, 63)
         XCTAssertEqual(fixed("حي على الصلاة. حي على الصلاة. حي على الفلاح"),
                        ["#حي على الصلاة. حي على الصلاة. حي على الفلاح#Kommt zum Gebet. Kommt zum Gebet. Kommt zum Erfolg."])
         // Heard in one word, and without the word for "not": the sense is known.
@@ -80,6 +80,42 @@ final class LocalKhutbahTests: XCTestCase {
         for text in ["من قال لا إله إلا الله دخل الجنة", "أين قلوبنا من قول سبحان الله والله أكبر", "قال الله تعالى وأقم الصلاة لذكري",
                      "فإذا سمعتم المؤذن يقول حي على الصلاة فأجيبوا", "وأشهد أن لا إله إلا الله وحده", ""] {
             XCTAssertEqual(fixed(text), text.isEmpty ? [] : [text])
+        }
+    }
+
+    // MARK: Known hadiths. Expected values: the same rules in Python.
+
+    /// "§number§Arabic§[marked German]", else the text itself.
+    private func hadiths(_ text: String) -> [String] {
+        HadithCutter.shared.parts(text).map { p in
+            switch p {
+            case .text(let t): return t
+            case .hadith(let h, let arabic, let said):
+                let letters = Array(h.german.unicodeScalars)
+                return "§\(h.id)§" + arabic + "§" + said.map { "[" + String(String.UnicodeScalarView(letters[$0])) + "]" }.joined()
+            }
+        }
+    }
+
+    func testKnownHadithIsFoundAndMarked() {
+        XCTAssertEqual(HadithCutter.shared.count, 622)
+        XCTAssertEqual(HadithCutter.shared.hadith(4801)?.source, "Sahih Muslim 2699")
+        XCTAssertEqual(HadithCutter.shared.hadith(3355)?.source, "al-Bukhari 7320, Muslim 2669")
+        XCTAssertEqual(hadiths("أيها الناس قال رسول الله صلى الله عليه وسلم: من نفس عن مؤمن كربة من كرب الدنيا، نفس الله عنه كربة من كرب يوم القيامة، ومن يسر على معسر، يسر الله عليه في الدنيا والآخرة. فاتقوا الله عباد الله"),
+                       ["أيها الناس قال رسول الله صلى الله عليه وسلم:", "§4801§من نفس عن مؤمن كربة من كرب الدنيا، نفس الله عنه كربة من كرب يوم القيامة، ومن يسر على معسر، يسر الله عليه في الدنيا والآخرة.§[Wer einem Gläubigen eine Sorge des Diesseits nimmt, dem nimmt Allah eine der Sorgen am Tage der Auferstehung. Und wer einem Notleidenden seine Erschwernis erleichtert, dem wird Allah Erleichterung im Diesseits und im Jenseits zuteilwerden lassen]", "فاتقوا الله عباد الله"])
+        XCTAssertEqual(hadiths("قال النبي صلى الله عليه وسلم ما نقصت صدقة من مال. فأنفقوا يا عباد الله"),
+                       ["قال النبي صلى الله عليه وسلم", "§5512§ما نقصت صدقة من مال.§[Wohlstand wird nicht durch Spenden verringert]", "فأنفقوا يا عباد الله"])
+        XCTAssertEqual(hadiths("لا تتبعن سنن من كان قبلكم شبرا بشبر وذراعا بذراع"),
+                       ["§3355§لا تتبعن سنن من كان قبلكم شبرا بشبر وذراعا بذراع§[Ihr werdet gewiss den Sitten derer folgen, die vor euch waren, Schritt für Schritt und Elle für Elle]"])
+        XCTAssertEqual(hadiths("لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه"),
+                       ["§4717§لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه§"])
+        XCTAssertEqual(hadiths("المؤمن القوي خير وأحب إلى الله من المؤمن الضعيف"),
+                       ["§5493§المؤمن القوي خير وأحب إلى الله من المؤمن الضعيف§[Der starke Gläubige ist besser und lieber bei Allah, als der schwache Gläubige]"])
+    }
+
+    func testWhatManyHadithsShareIsNoHadith() {
+        for text in ["اللهم إني أعوذ بك من شر ما عملت", "أشهد أن لا إله إلا الله وأشهد أن محمدا عبده ورسوله", "اتقوا الله عباد الله وصلوا أرحامكم وأحسنوا إلى جيرانكم", "قال رسول الله صلى الله عليه وسلم", "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"] {
+            XCTAssertEqual(hadiths(text), [text])
         }
     }
 }

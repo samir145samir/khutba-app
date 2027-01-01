@@ -28,6 +28,11 @@ enum Theme {
     /// Soft accent tint behind Quran verses and the selected tab.
     static let accentSoft = dynamic(light: 0xF4F7F5, dark: 0x1E3327)
     static let live = accent
+    /// Marks what was said of a longer hadith, like a soft yellow pen.
+    static let mark = dynamic(light: 0xF9E7A8, dark: 0x5F5B30)
+    static let markedText = dynamic(light: 0x13201A, dark: 0xFFF6D8)
+    static let markSwatch = dynamic(light: 0xF0D36B, dark: 0x7F7539)
+    static let markText = dynamic(light: 0x6B5300, dark: 0xF3E3A6)
     /// Deep green light behind the glass button (the app's signature).
     static let glow = dynamic(light: 0x7CC4A0, dark: 0x0F6B43)
     /// The main button, with white text.

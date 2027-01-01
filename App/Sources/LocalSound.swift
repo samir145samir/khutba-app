@@ -1,3 +1,4 @@
+#if !STORE
 import AVFoundation
 import SwiftUI
 
@@ -240,3 +241,4 @@ struct LocalPlayerBar: View {
 
     static func time(_ seconds: Double) -> String { String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) }
 }
+#endif

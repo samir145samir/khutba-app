@@ -35,6 +35,18 @@ struct SourcesView: View {
                     Text("We do not change the wording. The translators' footnotes are not shown; you find them at QuranEnc.com. The Arabic text and some translations reached us through quran-json (CC BY-SA 4.0).")
                         .foregroundStyle(Theme.secondary)
                 }
+                #if !STORE
+                if LocalMode.offered {
+                    Section {
+                        Link(destination: URL(string: "https://hadeethenc.com")!) {
+                            two("Hadiths", Text(verbatim: "HadeethEnc.com · Deutsch · Version \(HadithCutter.version)"))
+                        }
+                        Link(destination: URL(string: "https://huggingface.co/mradermacher/Hy-MT3-7B-i1-GGUF")!) {
+                            two("Translation on the iPhone", Text(verbatim: "Hy-MT3-7B · Tencent, mradermacher"))
+                        }
+                    }
+                }
+                #endif
                 Section {
                     Text("An AI from OpenAI translates the khutbah. It can make mistakes.").foregroundStyle(Theme.text)
                 } header: {

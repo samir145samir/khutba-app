@@ -10,7 +10,7 @@ let package = Package(
     targets: [
         .target(
             name: "KhutbaCore",
-            resources: [.copy("Resources/quran.json"), .copy("Resources/formulas.json"), .copy("Resources/translations")]
+            resources: [.copy("Resources/quran.json"), .copy("Resources/formulas.json"), .copy("Resources/hadiths.json"), .copy("Resources/translations")]
         ),
         .testTarget(
             name: "KhutbaCoreTests",

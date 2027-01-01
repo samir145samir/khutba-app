@@ -35,6 +35,13 @@ struct SettingsView: View {
                     }
                     .listRowBackground(Theme.card)
                     KhutbahLanguageSection { showDownload = true }
+                    #if !STORE
+                    if LocalMode.offered { LocalModeSection { act in
+                        dismiss()
+                        // The page has to be gone before the screen below it goes.
+                        Task { @MainActor in try? await Task.sleep(for: .milliseconds(700)); act() }
+                    } }
+                    #endif
                     Group {
                         reading
                         notifications

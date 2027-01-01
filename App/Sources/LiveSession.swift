@@ -183,6 +183,9 @@ final class LiveSession: ObservableObject {
     /// Called when the app opens: read along if a khutbah is live nearby.
     /// Never records by itself.
     func start() async {
+        #if !STORE
+        if LocalMode.shared.active { return }   // translated on this phone, without a server
+        #endif
         guard status == .idle || status == .noSession else { return }
         if UserDefaults.standard.bool(forKey: "demoMode") { startDemo(); return }
         let config = ServerConfig.current()

@@ -1,3 +1,4 @@
+#if !STORE
 import AVFoundation
 import Combine
 import CSpeech
@@ -6,17 +7,15 @@ import os
 import SwiftUI
 import UIKit
 
-// Private test build, never for main: the whole khutbah on the phone, Arabic to
+// Only in builds for our own phones (LocalMode): the whole khutbah on the phone, Arabic to
 // German. Microphone, recogniser and Hy-MT3-7B, without any server. The sound is
 // kept on the iPhone if wanted (LocalSound), nothing leaves it by itself.
 
 /// Hy-MT3-7B on the graphics chip. iOS allows that only while the app is open.
 final class LocalTranslator: @unchecked Sendable {
     static let shared = LocalTranslator()
-    static let name = "Hy-MT3-7B.i1-IQ4_XS.gguf"
-    static let bytes: Int64 = 4_167_996_000
-    static var file: URL { URL.documentsDirectory.appendingPathComponent(name) }
-    static var isThere: Bool { ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int64) == bytes }
+    static var file: URL { SpeechPackage.translation.whole(SpeechPackage.translation.files[0]) }
+    static var isThere: Bool { SpeechModel.size(file) == SpeechPackage.translation.files[0].bytes }
 
     struct Done: Sendable {
         let text: String
@@ -111,6 +110,9 @@ struct LocalRecord: Codable {
         var partly: Bool?
         /// A known sentence with its fixed translation, not by the model.
         var fixed: Bool?
+        /// A known hadith (HadithCutter), and which characters of its German text were said.
+        var hadith: Int?
+        var said: [[Int]]?
     }
     struct Piece: Codable { var from, to: Double; var text: String; var sure: Float; var took: Double; var poor: Bool }
 
@@ -389,14 +391,25 @@ final class LocalKhutbah: ObservableObject {
                 shown.append(.init(verses: verses.map(\.id), partly: partly))
                 if live { LocalWriting.shared.parts = shown }
             case .text(let all):
-                for piece in FormulaCutter.shared.parts(all) {
+                // First the known hadiths, in what is left the known sentences.
+                var pieces: [(piece: FormulaCutter.Part, hadith: LocalRecord.Part?)] = []
+                for part in HadithCutter.shared.parts(all) {
+                    switch part {
+                    case .text(let words):
+                        for piece in FormulaCutter.shared.parts(words) { pieces.append((piece, nil)) }
+                    case .hadith(let h, let said, let marks):
+                        pieces.append((.fixed(arabic: said, german: h.german + " (" + h.source + ", HadeethEnc.com)"),
+                                       LocalRecord.Part(arabic: said, german: h.german, hadith: h.id, said: marks.map { [$0.lowerBound, $0.upperBound] })))
+                    }
+                }
+                for (piece, hadith) in pieces {
                     let text: String
                     switch piece {
                     case .fixed(let said, let known):
                         // Known by heart: no model, nothing to wait for.
                         texts.append(said)
                         german.append(known)
-                        shown.append(.init(arabic: said, german: known, fixed: true))
+                        shown.append(hadith ?? .init(arabic: said, german: known, fixed: true))
                         if firstWords == nil { firstWords = now - line.to }
                         if live { LocalWriting.shared.parts = shown }
                         continue
@@ -489,6 +502,23 @@ final class LocalKhutbah: ObservableObject {
         try? Self.encoder.encode(record).write(to: url.appendingPathExtension("json"), options: .atomic)
         try? record.readable.write(to: url.appendingPathExtension("txt"), atomically: true, encoding: .utf8)
     }
+
+    #if DEBUG
+    /// For LocalModeTests: a hadith as it stands in the archive, without an imam's words.
+    static func saveSample() {
+        var record = LocalRecord(), line = LocalRecord.Line(id: 0, from: 4, to: 24, arabic: ["من نفس عن مؤمن كربة من كرب الدنيا، نفس الله عنه كربة من كرب يوم القيامة، ومن يسر على معسر، يسر الله عليه في الدنيا والآخرة."])
+        record.begun = Date(timeIntervalSince1970: 1_798_800_000)
+        line.parts = HadithCutter.shared.parts(line.arabic[0]).compactMap {
+            guard case .hadith(let h, let said, let marks) = $0 else { return nil }
+            return .init(arabic: said, german: h.german, hadith: h.id, said: marks.map { [$0.lowerBound, $0.upperBound] })
+        }
+        line.parts?.insert(.init(arabic: "أيها الناس", german: "O ihr Menschen!"), at: 0)
+        record.lines = [line]
+        record.pieces = [.init(from: 4, to: 24, text: line.arabic[0], sure: 0, took: 1, poor: false)]
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? encoder.encode(record).write(to: folder.appendingPathComponent(record.name + ".json"), options: .atomic)
+    }
+    #endif
 
     func list() {
         let all = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? []
@@ -802,3 +832,4 @@ struct LocalKhutbahView: View {
         return "Deutsch nach \(Int(last.germanAfter)) s · \(k.waiting) warten · iPhone \(heat)"
     }
 }
+#endif

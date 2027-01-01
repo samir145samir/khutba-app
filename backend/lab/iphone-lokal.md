@@ -120,3 +120,18 @@ Nur „Khutbah neu“ (`project-neu.yml`, app.khutbalive.ios.neu). „Khutbah lo
 2. Darüber installieren, nicht löschen (Modelle und Aufnahmen liegen in der App).
 3. Öffnen, im Archiv nachsehen, ob die beiden Aufnahmen vom 1.1. noch da sind und sich abspielen lassen.
 4. Kleine Fehler beim Bauen auf diesem Zweig beheben, Regeln und Texte in `formulas.json` nicht ändern.
+
+# Fifth round: a switch in the normal app (1 Jan 2027)
+Replaces "Khutbah neu": from now on the translation on the iPhone is a part of Open Khutbah
+(`com.openkhutbah.app`), shown only in builds with OWNTEST. `project-neu.yml` and
+`project-memory.yml` are gone. Do not delete "Khutbah neu" on the phone (recordings).
+Nothing of this step is uploaded.
+
+1. `swift test --package-path Packages/KhutbaCore`. New: `testKnownHadithIsFoundAndMarked`,
+   `testWhatManyHadithsShareIsNoHadith`. Their values come from the same rules in Python; if one
+   differs, report both values, do not change the expected text.
+2. `xcodegen generate`, then build for a device three times without signing: Debug, Release with
+   `SWIFT_ACTIVE_COMPILATION_CONDITIONS=OWNTEST`, Release with `=STORE`. All three must compile.
+3. Simulator: `LocalModeTests`, `LanguageMenuTests`, `NoticeTests`, `TVLinkTests`.
+   Pictures `local-switch`, `local-hadith`, `local-menu` to `/mnt/project-files/lokale-kette/build46/`.
+4. Small compile errors may be fixed on this branch with `[skip ci]`.

@@ -148,6 +148,16 @@ struct SpeechPackage: Identifiable, Equatable, Sendable {
         folderName: "speech-tr", limits: .turkish)
 
     static let all = [arabic, turkish]
+
+    #if !STORE
+    /// Hy-MT3-7B, translates Arabic into German (LocalModel). Not in `all`: nobody is asked for it.
+    static let translation = SpeechPackage(
+        language: "hy-mt3", version: "9426810141f5ab1052a4e623bb12f4f30879c83d", source: "mradermacher/Hy-MT3-7B-i1-GGUF", path: "",
+        files: [File(name: "Hy-MT3-7B.i1-IQ4_XS.gguf", bytes: 4_167_996_000,
+                     sha256: "217302865cf1af3aef334c039802a1a38e6e3311fb81d12c22797d2da6485912")],
+        folderName: "translation", limits: .arabic)
+    #endif
+
     static func of(_ language: String) -> SpeechPackage? { all.first { $0.language == language } }
 
     /// A folder of its own for each language, so that one can be deleted alone.

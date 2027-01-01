@@ -393,7 +393,7 @@ final class SpeechModel: ObservableObject {
         return missing > 0 ? max(missing, 10_000_000) : nil
     }
 
-    nonisolated private static func freeSpace() -> Int64? {
+    nonisolated static func freeSpace() -> Int64? {
         let home = URL(fileURLWithPath: NSHomeDirectory())
         return (try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
             .volumeAvailableCapacityForImportantUsage
@@ -462,15 +462,16 @@ final class SpeechModel: ObservableObject {
     private func isThere(_ f: SpeechPackage.File) -> Bool { package.isThere(f) }
     private var complete: Bool { package.files.allSatisfy { Self.size(whole($0)) == $0.bytes } }
 
-    nonisolated fileprivate static func size(_ url: URL) -> Int64 {
+    nonisolated static func size(_ url: URL) -> Int64 {
         // Asked anew each time (a URL remembers its first answer).
         Int64((try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
     }
 
     /// Size and checksum, read bit by bit, away from the main thread.
-    private func check(_ f: SpeechPackage.File) async -> Bool {
-        let part = self.part(f)
-        return await withCheckedContinuation { cont in
+    private func check(_ f: SpeechPackage.File) async -> Bool { await Self.isWhole(part(f), f) }
+
+    nonisolated static func isWhole(_ part: URL, _ f: SpeechPackage.File) async -> Bool {
+        await withCheckedContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
                 guard Self.size(part) == f.bytes, let file = try? FileHandle(forReadingFrom: part) else { cont.resume(returning: false); return }
                 defer { try? file.close() }
@@ -687,6 +688,9 @@ final class SpeechLoader: NSObject, URLSessionDownloadDelegate, @unchecked Senda
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
+        #if !STORE
+        if identifier == SpeechLoader.name(.translation) { LocalModel.shared.backgroundEvents(completionHandler); return }
+        #endif
         guard let model = SpeechModel.all.first(where: { SpeechLoader.name($0.package) == identifier }) else { completionHandler(); return }
         model.backgroundEvents(completionHandler)
     }

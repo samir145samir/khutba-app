@@ -45,10 +45,12 @@ public enum TranscriptItem: Identifiable, Hashable, Sendable {
     case quran(id: UUID, verses: [QuranVerse])
     /// Quran recitation that could not be found in the local database.
     case unverifiedQuran(id: UUID, arabic: String, english: String)
+    /// A known hadith, always the whole text. said: the characters to mark.
+    case hadith(id: UUID, Hadith, arabic: String, said: [Range<Int>])
 
     public var id: UUID {
         switch self {
-        case .speech(let id, _, _), .quran(let id, _), .unverifiedQuran(let id, _, _): return id
+        case .speech(let id, _, _), .quran(let id, _), .unverifiedQuran(let id, _, _), .hadith(let id, _, _, _): return id
         }
     }
 }
@@ -175,6 +177,7 @@ public final class TranscriptAssembler {
                 pairs.append(ContextPair(arabic: ar, english: en))
             case .quran(_, let vs):
                 for v in vs.reversed() { pairs.append(ContextPair(arabic: v.arabic, english: v.english)) }
+            case .hadith(_, let h, let ar, _): pairs.append(ContextPair(arabic: ar, english: h.german))
             }
             if pairs.count >= 3 { break }
         }
@@ -246,6 +249,7 @@ public final class TranscriptAssembler {
             switch item {
             case .speech(_, let ar, let en): return "\(en)\n\(ar)"
             case .unverifiedQuran(_, let ar, let en): return "[Quran] \(en)\n\(ar)"
+            case .hadith(_, let h, let ar, _): return "[\(h.source), HadeethEnc.com] \(h.german)\n\(ar)"
             case .quran(_, let vs):
                 return vs.map { "[\($0.reference)] \($0.english)\n\($0.arabic)" }.joined(separator: "\n")
             }

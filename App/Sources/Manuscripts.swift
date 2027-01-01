@@ -235,6 +235,7 @@ enum ManuscriptExport {
             switch item {
             case .speech(_, let ar, let en): out += "\(en)\n\(ar)\n\n"
             case .unverifiedQuran(_, let ar, let en): out += "[\(String(localized: "Quran recitation")), \(String(localized: "AI translation"))] \(en)\n\(ar)\n\n"
+            case .hadith(_, let h, let ar, _): out += "[\(h.source), HadeethEnc.com] \(h.german)\n\(ar)\n\n"
             case .quran(_, let vs):
                 for v in vs { out += "[\(v.reference)] \(verseText(v, m).0)\n\(v.arabic)\n\n" }
             }
@@ -272,6 +273,8 @@ enum ManuscriptExport {
                 body += "<div class='seg'><p class='en' dir='\(tdir)'>\(esc(en))</p><p class='ar' dir='\(odir(ar))'>\(esc(ar))</p></div>"
             case .unverifiedQuran(_, let ar, let en):
                 body += "<div class='quran'><p class='ref'>\(esc(String(localized: "Quran recitation"))) · \(esc(String(localized: "AI translation")))</p><p class='ar' dir='\(odir(ar))'>\(esc(ar))</p><p class='en' dir='\(tdir)'>\(esc(en))</p></div>"
+            case .hadith(_, let h, let ar, _):
+                body += "<div class='quran'><p class='ref'>\(esc(h.source)) · HadeethEnc.com</p><p class='ar' dir='rtl'>\(esc(ar))</p><p class='en' dir='ltr'>\(esc(h.german))</p></div>"
             case .quran(_, let vs):
                 body += "<div class='quran'>"
                 for v in vs {

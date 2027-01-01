@@ -35,9 +35,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Khutbah lokal
-        UIFileSharingEnabled: true
-        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDisplayName: Open Khutbah
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:

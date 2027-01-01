@@ -1,7 +1,8 @@
+#if !STORE
 import KhutbaCore
 import SwiftUI
 
-// Private test build, never for main: the khutbah on the phone (LocalKhutbah) in the
+// Only in builds for our own phones (LocalMode): the khutbah on the phone (LocalKhutbah) in the
 // look of the app. Built from the same parts as LiveView, but without LiveSession,
 // so nothing here knows a server. No moving pictures: the graphics chip translates.
 
@@ -45,6 +46,9 @@ enum LocalCards {
 
     static func items(_ parts: [LocalRecord.Part], of line: Int) -> [TranscriptItem] {
         parts.enumerated().compactMap { i, part in
+            if let n = part.hadith, let hadith = HadithCutter.shared.hadith(n) {
+                return .hadith(id: id(line, i), hadith, arabic: part.arabic, said: (part.said ?? []).compactMap { $0.count == 2 && $0[0] < $0[1] ? $0[0]..<$0[1] : nil })
+            }
             guard !part.verses.isEmpty else { return .speech(id: id(line, i), arabic: part.arabic, english: part.german) }
             let found = part.verses.compactMap { verses[$0] }
             return found.isEmpty ? nil : .quran(id: id(line, i), verses: found)
@@ -73,7 +77,6 @@ struct LocalLiveView: View {
     @ObservedObject private var k = LocalKhutbah.shared
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
-    @AppStorage("localPlain") private var plain = false
     @AppStorage("localWords") private var words = true
     @AppStorage("localSound") private var sound = true
     @State private var showMenu = false
@@ -196,20 +199,23 @@ struct LocalLiveView: View {
                     .tint(Theme.accent)
                     .padding(.horizontal, 20)
                     .frame(minHeight: 56)
+                if !reading && k.state != .loading {
                 Rectangle().fill(Theme.hairline).frame(height: 0.5)
                 Button {
                     showMenu = false
                     // The menu has to be gone before the screen below it goes.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { plain = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { LocalMode.shared.turn(false) }
                 } label: {
                     HStack {
-                        Text(verbatim: "Einfache Ansicht")
+                        Text(verbatim: "Zur normalen Übersetzung")
                         Spacer()
-                        Image(systemName: "text.alignleft")
+                        Image(systemName: "wifi")
                     }
                     .padding(.horizontal, 20)
                     .frame(minHeight: 56)
                     .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("localModeOff")
                 }
             }
             .foregroundStyle(Theme.text)
@@ -587,3 +593,4 @@ struct LocalSavedView: View {
         return "\(r.lines.count) Abschnitte, " + LocalPlayerBar.time(end) + " Minuten"
     }
 }
+#endif

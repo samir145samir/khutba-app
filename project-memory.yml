@@ -1,9 +1,0 @@
-# Private test build: with Apple's permission for more memory. Only if the
-# models do not fit without it:  xcodegen generate --spec project-memory.yml --project .
-include: [project.yml]
-targets:
-  KhutbaLive:
-    entitlements:
-      path: App/KhutbaLive.entitlements
-      properties:
-        com.apple.developer.kernel.increased-memory-limit: true

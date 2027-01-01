@@ -7,6 +7,9 @@ struct KhutbaLiveApp: App {
     @StateObject private var session = LiveSession()
     @AppStorage("onboarded") private var onboarded = false
     @Environment(\.scenePhase) private var phase
+    #if !STORE
+    @ObservedObject private var local = LocalMode.shared
+    #endif
 
     private let screenshotDemo = ProcessInfo.processInfo.arguments.contains("-screenshotDemo")
 
@@ -19,12 +22,32 @@ struct KhutbaLiveApp: App {
         d.set(SendConsent.migrated(given: d.integer(forKey: "agreedLevel"), oldYes: d.bool(forKey: "agreedToSend")), forKey: "agreedLevel")
         d.removeObject(forKey: "agreedToSend")   // or a withdrawn consent would come back
         _ = SpeechDownload.shared   // a download goes on by itself
+        #if !STORE
+        if LocalMode.offered { _ = LocalModel.shared }
+        #endif
         _ = LockCard.shared      // takes away a card from before
+    }
+
+    /// The khutbah is translated on this iPhone: no search, no server.
+    private var onPhoneOnly: Bool {
+        #if !STORE
+        return local.active
+        #else
+        return false
+        #endif
+    }
+
+    @ViewBuilder private var root: some View {
+        #if !STORE
+        if local.active { LocalRoot() } else { RootTabs() }
+        #else
+        RootTabs()
+        #endif
     }
 
     var body: some Scene {
         WindowGroup {
-            RootTabs()
+            root
                 .environmentObject(session)
                 .overlay { if !screenshotDemo { SplashOverlay() } }
                 .fullScreenCover(isPresented: Binding(get: { !onboarded && !screenshotDemo },
@@ -42,6 +65,9 @@ struct KhutbaLiveApp: App {
                     if let state = UserDefaults.standard.string(forKey: "showState") { session.show(state: state) }
                     if onboarded { await AppTest.run(session) }
                     #endif
+                }
+                .onChange(of: onPhoneOnly) {
+                    if onPhoneOnly { session.leave() } else { Task { await session.start() } }
                 }
                 .onChange(of: phase) {
                     #if DEBUG

@@ -731,6 +731,23 @@ struct ItemCard: View {
                     }
                 }
             }
+        case .hadith(_, let hadith, let ar, let said):
+            box {
+                Image(systemName: "quote.opening")
+                Text(verbatim: "Hadith").font(.caption.weight(.semibold))
+                Spacer()
+                Text(verbatim: hadith.source).lineLimit(1).minimumScaleFactor(0.7).font(.caption.weight(.medium)).foregroundStyle(Theme.secondary)
+            } content: {
+                if !said.isEmpty {
+                    HStack(spacing: 7) {
+                        RoundedRectangle(cornerRadius: 3).fill(Theme.markSwatch).frame(width: 20, height: 12).accessibilityHidden(true)
+                        Text("This was said in your khutbah").font(.caption).foregroundStyle(Theme.markText)
+                    }
+                }
+                if showArabic { original(ar, size: 19, color: Theme.secondary) }
+                marked(hadith.german, said)
+                Text(verbatim: "HadeethEnc.com").font(.caption2).foregroundStyle(Theme.tertiary)
+            }
         case .unverifiedQuran(_, let ar, let en):
             quranBox(title: String(localized: "Quran recitation"), label: String(localized: "AI translation")) {
                 original(ar, size: 22, color: Theme.text)
@@ -769,14 +786,39 @@ struct ItemCard: View {
 
     private func quranBox<C: View>(title: String, label: String,
                                    @ViewBuilder _ content: () -> C) -> some View {
+        box {
+            Image(systemName: "book.closed")
+            Text("Quran · \(title)").font(.caption.weight(.semibold))
+            Spacer()
+            Text(label).lineLimit(1).minimumScaleFactor(0.7).font(.caption2).foregroundStyle(Theme.tertiary)
+        } content: { content() }
+    }
+
+    /// The German hadith, unchanged. What was said has a soft yellow ground.
+    private func marked(_ text: String, _ said: [Range<Int>]) -> some View {
+        let letters = Array(text.unicodeScalars)
+        var out = AttributedString(), at = 0
+        func add(_ to: Int, mark: Bool) {
+            guard at < to, to <= letters.count else { return }
+            var part = AttributedString(String(String.UnicodeScalarView(letters[at..<to])))
+            if mark { part.backgroundColor = Theme.mark; part.foregroundColor = Theme.markedText }
+            out += part
+            at = to
+        }
+        for r in said { add(r.lowerBound, mark: false); add(r.upperBound, mark: true) }
+        add(letters.count, mark: false)
+        return Text(out)
+            .font(.system(size: 19 * scale * unit))
+            .foregroundStyle(Theme.text)
+            .lineSpacing(3)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func box<H: View, C: View>(@ViewBuilder _ head: () -> H, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
-                Image(systemName: "book.closed")
-                Text("Quran · \(title)").font(.caption.weight(.semibold))
-                Spacer()
-                Text(label).lineLimit(1).minimumScaleFactor(0.7).font(.caption2).foregroundStyle(Theme.tertiary)
-            }
-            .foregroundStyle(Theme.accent)
+            HStack(spacing: 5) { head() }.foregroundStyle(Theme.accent)
             content()
         }
         .padding(14)
