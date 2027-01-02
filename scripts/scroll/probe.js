@@ -29,7 +29,7 @@
   };
   const describe = () => ({
     w: innerWidth, h: innerHeight, dpr: devicePixelRatio, agent: navigator.userAgent, dark: matchMedia("(prefers-color-scheme: dark)").matches,
-    parts: [...document.querySelectorAll("section,footer")].map((e) => [(e.querySelector("h1,h2") || e).textContent.trim().slice(0, 30) || name(e), Math.round(e.getBoundingClientRect().top + scrollY)]),
+    parts: [...document.querySelectorAll("section,footer")].map((e) => [(e.querySelector("h1,h2") || e).textContent.trim().replace(/\s+/g, " ").slice(0, 30) || name(e), Math.round(e.getBoundingClientRect().top + scrollY)]),
   });
   // Rows that scroll sideways may hold on to a finger that wants to go up or down.
   const strips = () => [...document.querySelectorAll("body *")].filter((e) => e.scrollWidth > e.clientWidth + 20 && /auto|scroll/.test(getComputedStyle(e).overflowX))

@@ -18,10 +18,12 @@ PLAIN = ('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport"
          '<title>Plain</title></head><body style="font:20px/1.5 sans-serif;margin:24px">'
          + "".join(f"<section><h2>Part {i}</h2>" + "<p>Only text, no pictures and no scripts of its own.</p>" * 9 + "</section>" for i in range(1, 12))
          + "</body></html>").encode()
-run, started, state, goto, lock = "start", 0, {}, None, threading.Lock()
+run, started, state, goto, lock = None, 0, {}, None, threading.Lock()
 
 
 def write(entry):
+    if not run:
+        return
     with lock, open(out / f"{run}.jsonl", "a") as f:
         f.write(json.dumps(entry) + "\n")
 

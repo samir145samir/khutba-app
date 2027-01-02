@@ -45,26 +45,30 @@ def summarise(file):
     moved = {id(f) for f in moving}
 
     # One entry per swipe: how far it went, how late the page followed, and every step in the wrong direction.
-    swipes, touches = [], [x for x in events if x["type"] == "touch"]
-    for i, m in enumerate(marks):
-        end = marks[i + 1]["t"] if i + 1 < len(marks) else m["t"] + 4000
-        touch = next((x for x in touches if m["t"] <= x["t"] < end), None)
-        if not touch:
-            swipes.append({"name": m["mark"], "t": m["t"], "problem": "no touch arrived"})
+    swipes, touches, names, hits = [], [x for x in events if x["type"] == "touch"], [m["t"] for m in marks], {}
+    for i, touch in enumerate(touches):
+        m = bisect.bisect_right(names, touch["t"]) - 1
+        if m < 0:
             continue
-        own = frames[bisect.bisect_left(times, touch["t"]):bisect.bisect_left(times, min(end, touch["t"] + 4000))]
+        name, count = marks[m]["mark"], hits.get(m, 0)
+        hits[m] = count + 1
+        end = min([touch["t"] + 4000] + [x["t"] for x in touches[i + 1:i + 2]] + [t for t in names[m + 1:m + 2]])
+        own = frames[bisect.bisect_left(times, touch["t"]):bisect.bisect_left(times, end)]
         if not own:
             continue
-        sign, y = (1 if m["mark"].startswith("down") else -1), touch["y"]
+        up = count % 2 if name == "flicks-turn" else "up" in name.split("-")[:2]
+        sign, y = (-1 if up else 1), touch["y"]
         far = max((f[2] - y) * sign for f in own)
         first = next((f[0] for f in own if (f[2] - y) * sign > 0), None)
         back = [[b[0], b[2], a[2]] for b, a in zip(own, own[1:]) if (a[2] - b[2]) * sign < -3 and 5 < a[2] < high - 120 and 5 < b[2] < high - 120]
-        s = {"name": m["mark"], "on": touch["on"], "t": touch["t"], "from": y, "moved": far, "startsAfter": first and first - touch["t"], **{k: v for k, v in numbers(own).items() if k in ("longest", "over34", "over50")}}
+        s = {"name": name, "way": "up" if up else "down", "on": touch["on"], "t": touch["t"], "from": y, "moved": far, "startsAfter": first and first - touch["t"], **{k: v for k, v in numbers(own).items() if k in ("longest", "over34", "over50")}}
         if far < 60 and (y < high - 60 if sign > 0 else y > 60):
             s["problem"] = "the page did not follow"
         if back:
             s["back"] = back[:5]
         swipes.append(s)
+
+    swipes += [{"name": e["mark"], "problem": "no touch arrived"} for i, e in enumerate(marks) if i not in hits]
 
     parts = []
     middle = lambda f: f[2] + info["h"] / 2
@@ -115,9 +119,10 @@ for name, r in runs.items():
     bad = [s for s in r["swipes"] if "problem" in s or "back" in s]
     md += ["", f"Swipes: {len(r['swipes'])}, with a problem: {len(bad)}"] + [f"- {s['name']} at {s.get('from')}: {s.get('problem') or 'jumped back ' + str(s['back'])}" for s in bad]
     seen = {}
-    for x in r["events"]:
-        key = {"error": x.get("text"), "changed": f"{x.get('what')}: {x.get('from')} -> {x.get('to')}", "resize": f"{x.get('w')} x {x.get('h')}"}[x["type"]]
+    sizes = [x["h"] for x in r["events"] if x["type"] == "resize"]
+    for x in (x for x in r["events"] if x["type"] != "resize"):
+        key = x.get("text") or f"{x.get('what')}: {x.get('from')} -> {x.get('to')}"
         seen[(x["type"], key)] = seen.get((x["type"], key), 0) + 1
-    md += ["", "Events:"] + [f"- {n} x {t}: {k}" for (t, k), n in list(seen.items())[:40]]
+    md += ["", f"The bars of Safari changed the height of the window {len(sizes)} times" + (f" ({min(sizes)} to {max(sizes)})" if sizes else ""), "", "Events:"] + [f"- {n} x {t}: {k}" for (t, k), n in list(seen.items())[:40]]
 (out / "summary.md").write_text("\n".join(md) + "\n")
 print("\n".join(md))

@@ -6,13 +6,15 @@ targets:
   ScrollTests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [ScrollTests.swift]
+    sources: [ScrollTests.swift, Fingers.h, Fingers.m]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.khutbalive.scrolltests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Fingers.h
 schemes:
   Scroll:
     build: { targets: { ScrollTests: [test] } }
-    test: { targets: [ScrollTests] }
+    # Xcode's own video of each test costs time and makes everything slower.
+    test: { targets: [ScrollTests], captureScreenshotsAutomatically: false }

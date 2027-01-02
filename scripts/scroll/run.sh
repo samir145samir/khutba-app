@@ -32,13 +32,20 @@ run() { # name, look, path
   for _ in $(seq 100); do grep -q started /tmp/video.log && break; sleep .1; done
   echo "{\"video\": $(python3 -c 'import time; print(round(time.time() * 1000))')}" >> "$out/$1.jsonl"
   TEST_RUNNER_PAGE=$3 xcodebuild test-without-building -project "$here/Scroll.xcodeproj" -scheme Scroll -destination "id=$phone" -derivedDataPath /tmp/scroll \
-    > "$out/$1.log" 2>&1 || { fail=1; echo "$1 failed"; grep -E "error:|failed" "$out/$1.log" | head; }
+    > "$out/$1.log" 2>&1 & local test=$!
+  # Xcode goes on for a minute after the last swipe: the video does not.
+  while kill -0 $test 2>/dev/null && ! grep -q "Test Suite 'All tests' [pf]" "$out/$1.log"; do sleep 1; done
   kill -INT $video; wait $video || true
+  wait $test || { fail=1; echo "$1 failed"; grep -E "error:|failed" "$out/$1.log" | head || true; }
   ffprobe -v error -select_streams v -show_entries packet=pts_time -of csv=p=0 "/tmp/$1.mp4" | tr -d , | sort -n > "$out/$1.pts" || true
-  ffmpeg -v error -y -i "/tmp/$1.mp4" -vf scale=402:-2 -fps_mode passthrough -c:v libx264 -crf 30 -preset veryfast -pix_fmt yuv420p "$out/$1.mp4" || true
+  ffmpeg -v error -y -i "/tmp/$1.mp4" -vf scale=402:-2 -fps_mode passthrough -c:v libx264 -crf 30 -preset superfast -pix_fmt yuv420p "$out/$1.mp4" || true
 }
+date
 run "$size-plain" light /__plain
+date
 run "$size-day" light "$path"
+date
 run "$size-night" dark "$path"
+date
 for f in "$out"/*/*.png; do sips -Z 1300 -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
 exit $fail

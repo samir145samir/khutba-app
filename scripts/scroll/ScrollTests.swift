@@ -34,6 +34,13 @@ final class ScrollTests: XCTestCase {
         a.press(forDuration: 0.02, thenDragTo: b, withVelocity: XCUIGestureVelocity(rawValue: speed.rawValue), thenHoldForDuration: 0)
     }
 
+    private func flicks(_ name: String, _ ways: String) {
+        let size = safari.frame.size
+        _ = ask("/__mark?name=\(name)")
+        let done = flick(ways.map { [0.55, $0 == "d" ? 0.76 : 0.35, $0 == "d" ? 0.35 : 0.76].enumerated().map { NSNumber(value: $1 * Double($0 == 0 ? size.width : size.height)) } }, 0.5)
+        XCTAssertTrue(done, "no quick swipes with this Xcode")
+    }
+
     /// Waits until the page stands still.
     private func rest() {
         var last = -1
@@ -56,7 +63,8 @@ final class ScrollTests: XCTestCase {
         // A slow finger on the first screen.
         for _ in 0..<3 { swipe("down", .slow) }
         picture("after-slow")
-        for _ in 0..<4 { swipe("up", .slow) }
+        // Not once more: at the top that would load the page again.
+        for _ in 0..<3 { swipe("up", .slow) }
         rest()
 
         // Down to the end, then up to the top.
@@ -73,13 +81,15 @@ final class ScrollTests: XCTestCase {
             picture(way == "down" ? "end" : "top-again")
         }
 
-        // Back and forth: the bars of Safari come and go.
+        // A hasty finger: it does not wait until the page stands still. The bars of Safari come and go.
         for start in [0, number("max") / 2] {
             _ = ask("/__goto?y=\(start)")
             rest()
-            for _ in 0..<4 { swipe("down", .fast, note: "-turn"); swipe("up", .fast, note: "-turn") }
-            picture("turned-at-\(start)")
-            rest()
+            for (name, ways) in [("flicks-down", "dddddd"), ("flicks-up", "uuuuu"), ("flicks-turn", "dudududu")] {
+                flicks(name, ways)
+                picture("\(name)-from-\(start)")
+                rest()
+            }
         }
 
         // Up and down on a row that scrolls sideways, straight and a little aslant.
