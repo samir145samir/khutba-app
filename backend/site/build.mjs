@@ -1,5 +1,5 @@
 // Makes what public/ needs before a deploy or a local start (wrangler.toml runs it):
-//   index.html, en/, tr/, pl/index.html       from index.template.html + strings.json (Polish: strings.pl.json)
+//   index.html, en/, tr/, pl/index.html       from index.template.html + parts/ + strings.json (Polish: strings.pl.json)
 //   sitemap.xml                               the pages for search engines
 //   assets/quran/*.json                       the app's Quran data for browsers
 import fs from "node:fs";
@@ -14,7 +14,9 @@ const LANGS = ["de", "en", "tr", "pl"], NAMES = { de: "Deutsch", en: "English", 
 
 // MARK: Start pages
 
-const template = fs.readFileSync(path.join(here, "index.template.html"), "utf8");
+// The first screen (opening.*) and everything below it (sections.*) are in parts/.
+const template = fs.readFileSync(path.join(here, "index.template.html"), "utf8")
+  .replace(/\{\{>([\w.]+)\}\}/g, (_, f) => fs.readFileSync(path.join(here, "parts", f), "utf8"));
 const strings = JSON.parse(fs.readFileSync(path.join(here, "strings.json"), "utf8"));
 const reading = [...web.slice(web.indexOf("export const LANGS"), web.indexOf("];")).matchAll(/\["([a-z]{2})", "([^"]+)"\]/g)].map((m) => [m[1], m[2]]);
 const polish = JSON.parse(fs.readFileSync(path.join(here, "strings.pl.json"), "utf8"));

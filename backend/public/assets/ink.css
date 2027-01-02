@@ -1,0 +1,7 @@
+/* The look of the app ("ink"), shared by every page: paper, ink and one red thread.
+   Day and night follow the device. Red means "now" or "chosen", it is never decoration. */
+@font-face{font-family:Instrument;src:url(instrument.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Naskh;src:url(naskh.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Amiri Quran";src:url(amiri-quran.woff2) format("woff2");font-display:swap}
+:root{--paper:#f5f4f2;--ink:#171514;--soft:#4f4a47;--red:#a81c34;--line:#d9d5d0;--plane:#ebe8e3;--raised:#fbfaf8;--draw:#171514;--thread:#a81c34;--sans:Instrument,-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--paper:#0d0b0b;--ink:#f2eeea;--soft:#b8b2ad;--red:#e0566a;--line:#322d2b;--plane:#1b1717;--raised:#1f1a1a;--draw:#ebe6dc;--thread:#d8475a}}
