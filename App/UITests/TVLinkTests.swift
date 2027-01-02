@@ -94,6 +94,8 @@ final class TVLinkTests: XCTestCase {
         let text = try tv("text")
         XCTAssertFalse(text.isEmpty)
         picture("3-khutbah")
+        XCTAssertEqual(try tv("stays"), "75 s", "the connection does not last")
+        picture("4-after-a-minute")
         app.terminate()
     }
 }

@@ -10,7 +10,7 @@
 import http from "node:http";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -26,11 +26,12 @@ mkdirSync(pictures, { recursive: true });
 
 const vars = path.join(tmp, "vars"), children = [];
 writeFileSync(vars, `STT_API_KEY=x\nTRANSLATE_API_KEY=x\nSTT_BASE_URL=http://127.0.0.1:${AI}\nTRANSLATE_BASE_URL=http://127.0.0.1:${AI}\nDAILY_BUDGET_USD=100000\n`);
-const start = (cmd, args) => children.push(spawn(cmd, args, { cwd: path.join(here, ".."), stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } }));
+const log = path.join(tmp, "server.log"), out = openSync(log, "a");
+const start = (cmd, args) => children.push(spawn(cmd, args, { cwd: path.join(here, ".."), stdio: ["ignore", out, out], detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } }));
 const stop = () => { for (const p of children) try { process.kill(-p.pid); } catch { /* gone */ } };
 start("node", ["e2e/mock-provider.mjs"]);
 start("npx", ["wrangler", "dev", "--env", "ci", "--port", String(PORT), "--inspector-port", "9341", "--ip", "127.0.0.1", "--env-file", vars, "--persist-to", tmp, "--log-level", "error"]);
-const healthy = async () => { try { return (await fetch(`${SERVER}/health`)).ok; } catch { return false; } };
+const healthy = async () => { try { return (await fetch(`${SERVER}/health`, { signal: AbortSignal.timeout(4000) })).ok; } catch { return false; } };
 for (let i = 0; !(await healthy()); i++) { if (i > 90) { stop(); console.log("FAILED: the server did not start"); process.exit(1); } await sleep(1000); }
 
 // MARK: The person in front of the TV
@@ -78,6 +79,17 @@ const does = {
     await page.screenshot({ path: path.join(pictures, "tv-5-text.png") });
     return text;
   },
+  /** The khutbah goes on for more than a minute: the server answers all the time and the TV stays live. */
+  stays: async () => {
+    const begin = Date.now();
+    for (let missed = 0; Date.now() - begin < 75000; await sleep(5000)) {
+      const up = await healthy(), says = await read("status");
+      missed = up && says === "Live" ? 0 : missed + 1;
+      if (missed) console.log(`after ${Math.round((Date.now() - begin) / 1000)} s: the server ${up ? "answers" : "does not answer"}, the TV says "${says}"`);
+      if (missed > 2) throw new Error(up ? `the TV says "${says}"` : "the server does not answer any more");
+    }
+    return "75 s";
+  },
 };
 const seen = {};
 http.createServer(async (q, s) => {
@@ -110,6 +122,7 @@ async function selftest() {
   await new Promise((ok) => (ws.onopen = ok)); await sleep(300);
   await post(`/v1/session/${session}/text`, { text: "أما بعد فاتقوا الله عباد الله.", sec: 9, poor: false });
   await tv("text");
+  await tv("stays");
   ws.close();
 }
 
@@ -127,6 +140,10 @@ try {
   // A skipped test is no passed test.
   for (const what of Object.keys(does)) if (!seen[what]) { ok = false; console.log(`never reached: ${what}`); }
 } catch (e) { ok = false; console.log(e.message); }
+if (!ok) {
+  console.log(`the server ${(await healthy()) ? "answers" : "does not answer"}; its processes: ${children.map((p) => p.exitCode ?? p.signalCode ?? "running").join(", ")}; its last words:`);
+  console.log(readFileSync(log, "utf8").slice(-4000));
+}
 await browser.close();
 stop();
 console.log(ok ? "OK: the app and the TV are connected and the text arrives" : "FAILED");
