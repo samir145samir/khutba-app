@@ -112,6 +112,11 @@ final class WalkTests: XCTestCase {
             let name = next.label
             seen[name, default: 0] += 1
             way.append(name)
+            // Always the same button, and nothing comes of it: the person is stuck.
+            if way.count >= 4, Set(way.suffix(4)).count == 1 {
+                picture("stuck")
+                XCTFail("stuck: nothing happens any more after \(way.suffix(8))")
+            }
             next.tap()
             usleep(UInt32.random(in: 150...900, using: &dice) * 1000)
             let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
@@ -125,6 +130,19 @@ final class WalkTests: XCTestCase {
             if step % 14 == 0 { picture("\(seed)-step-\(step)") }
         }
         print("WALK \(seed): \(way.joined(separator: " > "))")
+        XCTAssertGreaterThan(seen.count, 8, "only these buttons were ever there: \(seen.keys.sorted())")
+    }
+
+    /// The one thing the app is for: the page with the text comes, and the way back leads to the start.
+    func testTranslateOpensTheText() {
+        launch(["-agreedLevel", "2"])
+        app.buttons["Übersetzen"].firstMatch.tap()
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 4) { alert.buttons.element(boundBy: alert.buttons.count - 1).tap() }
+        let end = app.buttons["Khutba beenden"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 15), "the page with the text did not come")
+        XCTAssertFalse(app.buttons["Übersetzen"].firstMatch.exists, "the start screen is still there")
+        picture("translate-opened")
     }
 
     /// For the eye: the rugs are there at once after a new start.

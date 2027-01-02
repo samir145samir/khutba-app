@@ -182,7 +182,8 @@ struct RootTabs: View {
     /// The bar of iOS stays hidden; the menu of the app lies over the pages.
     private var pages: some View {
         TabView(selection: $router.tab) {
-            ZStack {
+            // Not a ZStack: in one the text of the khutbah never came (iOS 27.2).
+            Group {
                 #if !STORE
                 if local.active { LocalLivePage() } else { LiveView() }
                 #else
@@ -190,7 +191,7 @@ struct RootTabs: View {
                 #endif
             }
             .toolbar(.hidden, for: .tabBar).tag(AppTab.live)
-            ZStack {
+            Group {
                 #if !STORE
                 if local.active { LocalArchive() } else { LibraryView() }
                 #else
