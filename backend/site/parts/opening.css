@@ -1,0 +1,58 @@
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--paper)}
+body{background:var(--paper);color:var(--ink);font:400 18px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-x:clip}
+/* The first screen is the tree (assets/tree.js) with the sentence. A red thread comes loose from the rug and leads down
+   into the phone, where it is the line beside the newest text. Nothing is pinned: the phone stands below and can never
+   cover the sentence. layout() in the script gives --s (px per unit of the drawing) and --oy (its top). */
+.stage{--s:.62;--oy:52px;--pad:24px;position:relative;overflow:hidden;overflow:clip}
+.scene{position:absolute;left:0;right:0;top:0;height:calc(1036px*var(--s) + var(--oy));overflow:hidden}
+.still{position:absolute;right:0;display:block;width:calc(802px*var(--s));height:auto;top:calc(-215px*var(--s) + var(--oy))}
+#tree{position:absolute;right:0;top:0;width:100%;opacity:0}#tree.on{opacity:1;transition:opacity .5s}
+.first{position:relative;height:100vh;height:100svh}
+.top{position:absolute;left:max(var(--pad),env(safe-area-inset-left));top:12px;display:flex;align-items:center;gap:10px}.top img{display:block;height:34px;width:auto}
+.tnav{display:flex;align-items:center;font-size:15px}.tnav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:33px;color:var(--soft);text-decoration:none;white-space:nowrap}.tnav .nav{color:var(--ink);font-weight:560;padding-right:5px}
+.head{position:absolute;left:max(var(--pad),env(safe-area-inset-left));width:var(--col,64vw)}
+.head h1,.say h2{font-weight:540;letter-spacing:-.035em}.say h2{max-width:10.6em}.say h2,.say p{text-wrap:balance}
+.head h1{font-size:clamp(23px,7.5vw,54px);line-height:1.07}
+.head p{font-size:17px;line-height:1.35;color:var(--soft);margin-top:10px;text-wrap:balance}
+.act{position:absolute;left:max(var(--pad),env(safe-area-inset-left));bottom:0;display:flex;align-items:center;gap:20px;padding:6px 0 calc(8px + env(safe-area-inset-bottom));white-space:nowrap}
+.snd,.again{display:flex;align-items:center;gap:9px;min-height:48px;padding:0;border:0;background:none;color:var(--ink);font:600 17px/1 var(--sans);letter-spacing:-.01em;cursor:pointer}
+.play.gone,.mute{display:none}.play.gone+.mute{display:flex}
+.hint{display:flex;gap:6px;align-items:center;font-size:16px;color:var(--soft)}
+.stage :focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:3px}
+/* What the imam says, word by word, in the free space between branch and sentence */
+.car{position:absolute;font-family:Naskh,"Geeza Pro",serif;line-height:1.55;text-align:right;color:var(--ink);transition:opacity .5s}
+.car.q{font-family:"Amiri Quran",Naskh,serif;line-height:1.9}
+.car span{opacity:0;transition:opacity .35s ease}.car span.on{opacity:1}
+.second{position:relative;display:grid;justify-items:start;padding:var(--roots,140px) max(28px,env(safe-area-inset-right)) 96px max(40px,env(safe-area-inset-left))}
+.say h2{font-size:clamp(29px,8.4vw,54px);line-height:1.07}.say p{font-size:18px;color:var(--soft);margin-top:14px;max-width:30em}
+.yarn{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.yarn path{stroke:var(--thread);stroke-width:4px}.yarn path:nth-child(2){stroke:var(--paper);stroke-width:1px;opacity:.72}.yarn path:nth-child(3){stroke-width:.8px}
+/* The phone: the live screen of the app in a plain frame, drawn at 402 x 874 and scaled */
+.iph{position:relative;justify-self:center;margin-top:86px}
+.scrn{position:absolute;left:0;top:0;width:402px;height:874px;transform-origin:0 0;background:var(--paper);border-radius:54px;box-shadow:0 0 0 2px var(--paper),0 0 0 9px var(--frame);overflow:hidden;font-size:18px;text-align:left;--frame:#171514}
+.sbar{position:absolute;left:0;right:0;top:0;height:56px;display:flex;justify-content:space-between;align-items:center;padding:8px 34px 0 46px;font-size:17px;font-weight:620}.sbar i{width:26px;height:13px;border:1.5px solid;border-radius:4px;padding:1.5px}.sbar b{display:block;width:78%;height:100%;background:currentColor;border-radius:1px}
+.ahd{position:absolute;left:0;right:0;top:56px;height:68px;padding:0 24px 0 28px;display:flex;justify-content:space-between;align-items:center;font-size:16px;line-height:1.3;color:var(--soft);border-bottom:1.25px solid #6d6662}.ahd b{display:block;font-size:18px;font-weight:640;letter-spacing:-.01em;color:var(--ink)}
+.aa{font-size:25px;font-weight:620;line-height:1;color:var(--ink)}.aa small{font-size:17px;margin-right:2px}
+.afeed{position:absolute;left:0;right:0;top:126px;bottom:158px;overflow:hidden}#feed{position:absolute;left:0;right:0;bottom:0}
+.ait{padding:13px 20px 0 28px;color:var(--soft);font-size:20px;line-height:27px;font-weight:520;letter-spacing:-.005em;transition:color .5s}.ait .o{font-family:Naskh,"Geeza Pro",serif;direction:rtl;text-align:right;font-weight:400;font-size:19px;line-height:30px;letter-spacing:0;margin-bottom:4px}
+.ait.cur{color:var(--ink)}.ait .rest{color:transparent}
+.aqb{margin:16px 14px 0 28px;background:var(--plane);padding:0 14px 13px;font-size:19px;line-height:25px}.aqb::before{content:"";display:block;height:13px;margin:0 -14px 10px;background:url(/assets/ink/border.webp) 0 0/auto 13px repeat-x}
+.aqb b{display:block;font-size:16px;line-height:21px;font-weight:640}.aqb small{display:block;font-size:15px;line-height:20px;color:var(--soft)}
+.aqb .o{font-family:"Amiri Quran",Naskh,serif;direction:rtl;text-align:right;font-size:23px;line-height:48px}
+.lis{position:absolute;left:30px;bottom:118px;height:30px;display:flex;align-items:center;color:var(--soft);font-size:17px}.lis i{width:13px;height:13px;margin-right:1px;background:url(/assets/ink/pearl.webp) 50%/cover;animation:ld 4.2s ease-in-out infinite}.lis i:nth-child(2){animation-name:ld2}.lis i:nth-child(1){animation-name:ld1}.lis span{margin-left:24px}
+@keyframes ld{0%{transform:none}14%,78%{transform:translateX(13px)}92%,100%{transform:none}}@keyframes ld2{0%,14%{transform:none}28%,64%{transform:translateX(13px)}78%,100%{transform:none}}@keyframes ld1{0%,28%{transform:none}42%,50%{transform:translateX(13px)}64%,100%{transform:none}}
+.abtn{position:absolute;left:28px;right:28px;bottom:48px;display:flex;gap:10px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}.abtn span{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:6px;box-shadow:inset 0 0 0 1.6px var(--ink)}.abtn span:first-child{flex:0 0 136px;background:var(--plane);box-shadow:none}
+.once{justify-self:center;margin-top:30px}.again{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
+@media (min-width:600px){.stage{--pad:40px}.second{padding-left:64px}.head p,.say p{font-size:20px}.act{padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
+@media (max-height:560px){.head h1{font-size:clamp(23px,6.9vw,28px)}.head p{margin-top:6px;line-height:1.3;font-size:16px}.top{top:4px}.act{padding:0 0 calc(4px + env(safe-area-inset-bottom))}}
+@media (max-width:359px){.top{gap:8px}.top img{height:32px}.tnav a{min-width:31px}.tnav .nav{padding-right:4px}.act{gap:14px}.hint svg{display:none}}
+@media (min-aspect-ratio:1/1){
+ .stage{--pad:clamp(24px,5.5vw,112px)}.still{width:calc(1262px*var(--s));top:var(--oy)}
+ .top{top:clamp(4px,2.4vh,26px);gap:32px}.top img{height:clamp(36px,5.4vh,52px)}.tnav{font-size:16px}.tnav a{min-width:42px}.tnav .nav{padding-right:16px}
+ .head h1{font-size:clamp(26px,min(4.7vw,9vh),92px);line-height:1.03;text-wrap:balance}.head p{font-size:clamp(16px,2.4vh,22px);margin-top:clamp(6px,2vh,20px)}.act{gap:32px;padding-bottom:calc(clamp(4px,4vh,44px) + env(safe-area-inset-bottom))}
+ .second{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;column-gap:clamp(28px,4.4vw,110px);align-items:end;justify-items:start;padding:clamp(120px,20vh,200px) calc(264px*var(--s)) clamp(90px,14vh,150px) max(var(--pad),env(safe-area-inset-left))}
+ .say h2{font-size:clamp(28px,min(3.2vw,8vh),64px)}.say p{font-size:clamp(17px,2.3vh,21px);margin-top:20px}
+ .iph{grid-column:2;grid-row:1/3;margin:0}.once{grid-row:2;align-self:start;justify-self:start;margin-top:22px}}
+@media (prefers-color-scheme:dark){.scrn{--frame:#3a3330}.ahd{border-color:#8d857c}.aqb::before{background-image:url(/assets/ink/border-night.webp)}.lis i{background-image:url(/assets/ink/pearl-night.webp)}.abtn span:first-child{background:#2e2826}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}

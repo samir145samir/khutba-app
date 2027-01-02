@@ -14,34 +14,55 @@ const LANG_NAMES: Record<string, string> = {
   sw: "Swahili", ha: "Hausa", zh: "Chinese", pl: "Polish", auto: "automatic",
 };
 
-const BASE_CSS = `
-  :root { --bg:#E8EEEA; --card:#F7FAF8; --text:#13201A; --sec:#4F6157; --line:#CBD6CF; --grid:#DDE6E0; --accent:#0A7A4B; --accent2:#5C6F65; --live:#0A7A4B; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1C1C1E; --text:#F2F2F7; --sec:#A6A6AD; --line:#38383A; --grid:#2C2C2E; --accent:#30D158; --accent2:#98989F; --live:#30D158; } }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
-  main { max-width:1080px; margin:0 auto; padding:20px 16px 60px; }
-  h1 { font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1.15; margin:10px 0 4px; }
-  h2 { font-size:15px; margin:0 0 10px; }
-  .sub { color:var(--sec); margin:0 0 18px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:12px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap:12px; }
-  .card { background:var(--card); border-radius:16px; padding:16px; }
-  .tile .v { font-size:30px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums; }
-  .tile .l { color:var(--sec); font-size:13px; margin-top:4px; }
-  .note { color:var(--sec); font-size:12.5px; margin-top:8px; }
-  .hbar { display:grid; grid-template-columns:minmax(80px, 34%) 1fr auto; align-items:center; gap:8px; font-size:13.5px; margin:5px 0; }
-  .hbar .track { height:10px; }
-  .hbar .fill { height:10px; background:var(--accent); border-radius:0 4px 4px 0; min-width:2px; }
-  .hbar .n { color:var(--sec); font-variant-numeric:tabular-nums; min-width:34px; text-align:right; }
-  table { width:100%; border-collapse:collapse; font-size:13.5px; }
-  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
-  th { color:var(--sec); font-weight:500; }
-  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  #tip { position:fixed; pointer-events:none; background:var(--text); color:var(--bg); font-size:12.5px; padding:5px 8px; border-radius:6px; opacity:0; transition:opacity .1s; z-index:9; white-space:nowrap; }
-  svg text { fill:var(--sec); font-size:11px; }
-  .empty { color:var(--sec); font-size:13px; padding:20px 0; text-align:center; }
-  footer { color:var(--sec); font-size:12.5px; margin-top:22px; }
-  a { color:var(--accent); }
+/** Font, colours for day and night, and the lettering: every page built by the worker starts with this. */
+export const INK_HEAD = `<link rel="preload" href="/assets/instrument.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/assets/ink.css">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#f5f4f2" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0d0b0b" media="(prefers-color-scheme:dark)">`;
+export const LOGO = `<picture><source srcset="/assets/ink/logo-night.png" media="(prefers-color-scheme:dark)"><img src="/assets/ink/logo.png" width="604" height="351" alt="Open Khutbah"></picture>`;
+
+// Status colours for the working pages only. Red is a problem or a dangerous button
+// there, ochre a warning; "good" is ink with a tick. --past: bars before the current one.
+const mask = (path: string, fill = "none") => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='${fill}' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E${path}%3C/svg%3E")`;
+const STATUS_CSS = `
+:root{color-scheme:light dark;--warn:#805200;--past:#948c86}
+@media (prefers-color-scheme:dark){:root{--warn:#dba64a;--past:#6d645f}}
+.ok{color:var(--ink)}.warn{color:var(--warn)}.bad{color:var(--red)}
+b.ok::before,b.warn::before,b.bad::before,p.warn::before,p.bad::before,.issue.r::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.35em;vertical-align:-.1em;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+b.ok{--m:${mask("%3Cpath d='M3 11l5 5L17 5'/%3E")}}
+.warn{--m:${mask("%3Cpath d='M10 2.5L18.5 17.5H1.5ZM10 8v4M10 14.8v.1'/%3E")}}
+.bad,.issue.r{--m:${mask("%3Cpath fill-rule='evenodd' stroke='none' d='M10 0.8L20 19H0ZM8.9 7h2.2v6H8.9ZM8.9 14.4h2.2v2.2H8.9Z'/%3E", "%23000")}}
+.field{display:block;width:100%;min-height:54px;font:inherit;font-size:18px;padding:12px 14px;border:0;border-bottom:1.5px solid var(--ink);border-radius:0;background:var(--plane);color:var(--ink)}
+.field::placeholder{color:var(--soft);opacity:1}
+.main{display:block;width:100%;min-height:58px;padding:8px 20px;font:600 19px/1.25 var(--sans);letter-spacing:-.01em;border:0;border-radius:6px;background:var(--ink);color:var(--paper)}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--ink);outline-offset:3px}`;
+
+const BASE_CSS = `${STATUS_CSS}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+main{max-width:1080px;margin:0 auto;padding:calc(26px + env(safe-area-inset-top)) 28px 72px}
+.logo{display:inline-block;margin-bottom:56px}.logo img{display:block;width:76px;height:auto}
+h1{font-size:clamp(36px,5vw,52px);font-weight:540;letter-spacing:-.035em;line-height:1.06;margin:0 0 12px;text-wrap:balance;overflow-wrap:break-word}
+h2{font-size:22px;font-weight:560;letter-spacing:-.02em;line-height:1.2;margin:0 0 18px}
+.sub{color:var(--soft);font-size:18px;margin:0 0 44px;max-width:34em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:30px 28px;margin-bottom:56px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:48px 56px}
+.sec{border-top:1px solid var(--line);padding-top:22px;min-width:0}.sec.list{margin-top:48px;padding-top:8px}
+.tile .v{font-size:44px;font-weight:540;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+.tile .l{color:var(--soft);font-size:16px;line-height:1.35;margin-top:6px}
+.note{color:var(--soft);font-size:15px;margin-top:6px}
+.hbar{display:grid;grid-template-columns:minmax(96px,30%) 1fr auto;align-items:center;gap:14px;font-size:17px;min-height:38px}
+.hbar .fill{height:10px;background:var(--ink);min-width:2px}
+.hbar .n{font-weight:560;font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+.names{font-size:22px;line-height:1.7;letter-spacing:-.015em;margin:0}
+table{width:100%;border-collapse:collapse;font-size:17px}
+th,td{text-align:left;padding:14px 0 14px 14px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{padding-left:0}
+th{color:var(--soft);font-size:15px;font-weight:450}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--paper);font-size:15px;padding:6px 10px;border-radius:6px;opacity:0;transition:opacity .1s;z-index:9;white-space:nowrap}
+svg{display:block}svg text{fill:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+.empty{color:var(--soft);font-size:17px;padding:20px 0}
+footer{color:var(--soft);font-size:16px;margin-top:56px;max-width:44em}
+a{color:var(--ink);text-underline-offset:.2em}
 `;
 
 /** Tiny chart helpers shared by all pages (one series each, hover tooltips). */
@@ -53,27 +74,28 @@ const fmt = n => { n = Number(n || 0); return n % 1 ? n.toLocaleString(undefined
 function bars(el, labels, values, opts = {}) {
   el = typeof el === "string" ? document.getElementById(el) : el;
   if (!values.some(v => v > 0)) { el.innerHTML = '<div class="empty">' + (opts.empty || "No data yet") + '</div>'; return; }
-  const W = Math.max(260, el.clientWidth || 600), H = opts.height || 170, pl = 38, pb = 22, pt = 8;
+  const W = Math.max(260, el.clientWidth || 600), H = opts.height || 220, pl = 44, pb = 30, pt = 10;
   const max = Math.max(...values, 1), nice = Math.pow(10, Math.floor(Math.log10(max)));
   const top = Math.ceil(max / nice) * nice;
-  const n = values.length, step = (W - pl) / n, bw = Math.max(2, Math.min(28, step * 0.62));
+  const n = values.length, step = (W - pl) / n, bw = Math.max(2, Math.min(32, step * 0.68));
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + (opts.title || "chart") + '">';
   for (let i = 0; i <= 2; i++) {
     const y = pt + (H - pb - pt) * (1 - i / 2), v = top * i / 2;
-    s += '<line x1="' + pl + '" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="var(--grid)" stroke-width="1"/>';
-    s += '<text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + (opts.axis ? opts.axis(v) : fmt(v)) + '</text>';
+    s += '<line x1="' + pl + '" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="1"/>';
+    s += '<text x="' + (pl - 6) + '" y="' + (y + 5) + '" text-anchor="end">' + (opts.axis ? opts.axis(v) : fmt(v)) + '</text>';
   }
-  const every = Math.ceil(n / Math.max(3, Math.floor(W / 56)));
+  const every = Math.ceil(n / Math.max(3, Math.floor(W / 74)));
   values.forEach((v, i) => {
     const h = (H - pb - pt) * v / top, x = pl + i * step + (step - bw) / 2, y = H - pb - h;
-    if (h > 0) s += '<path d="M' + x + ',' + (H - pb) + 'V' + (y + Math.min(4, h)) + 'q0,-' + Math.min(4, h) + ' ' + Math.min(4, bw / 2) + ',-' + Math.min(4, h) + 'H' + (x + bw - Math.min(4, bw / 2)) + 'q' + Math.min(4, bw / 2) + ',0 ' + Math.min(4, bw / 2) + ',' + Math.min(4, h) + 'V' + (H - pb) + 'Z" fill="var(--accent)"/>';
+    // The newest bar is red: red means "now".
+    if (h > 0) s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" fill="var(--' + (i === n - 1 ? "red" : "ink") + ')"/>';
     s += '<rect class="hit" data-i="' + i + '" x="' + (pl + i * step) + '" y="' + pt + '" width="' + step + '" height="' + (H - pb - pt) + '" fill="transparent"/>';
-    if (i % every === 0 || i === n - 1) {
+    if (i === n - 1 || (i % every === 0 && n - 1 - i >= every * 0.8)) {
       const lastOne = i === n - 1 && n > 1;
       s += '<text x="' + (lastOne ? Math.min(W - 1, x + bw) : x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="' + (lastOne ? "end" : "middle") + '">' + labels[i] + '</text>';
     }
   });
-  s += '<line x1="' + pl + '" x2="' + W + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--line)" stroke-width="1"/></svg>';
+  s += '<line x1="' + pl + '" x2="' + W + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--ink)" stroke-width="1"/></svg>';
   el.innerHTML = s;
   el.querySelectorAll(".hit").forEach(r => {
     const i = +r.dataset.i;
@@ -95,9 +117,9 @@ function hbars(el, counts, opts = {}) {
 
 function page(title: string, body: string, script: string, lang = "en"): Response {
   const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>${title}</title><style>${BASE_CSS}</style></head>
+<title>${title}</title>${INK_HEAD}<style>${BASE_CSS}</style></head>
 <body><main>${body}</main>
 <script>const LANG_NAMES = ${JSON.stringify(LANG_NAMES)}; ${CHART_JS}</script>
 <script>${script}</script></body></html>`;
@@ -108,18 +130,19 @@ function page(title: string, body: string, script: string, lang = "en"): Respons
 
 export function publicPage(): Response {
   return page("Open Khutbah · in numbers", `
+<a class="logo" href="/">${LOGO}</a>
 <h1>Open Khutbah</h1>
 <p class="sub" id="lead">Live translation of the Friday khutbah, free for every mosque.</p>
 <div class="grid">
-  <div class="card tile"><div class="v" id="live">–</div><div class="l" id="l-live">live right now</div></div>
-  <div class="card tile"><div class="v" id="readers">–</div><div class="l" id="l-readers">people reading this week</div></div>
-  <div class="card tile"><div class="v" id="mosques">–</div><div class="l" id="l-mosques">mosques this week</div></div>
-  <div class="card tile"><div class="v" id="langs">–</div><div class="l" id="l-langs">languages</div></div>
-  <div class="card tile"><div class="v" id="countries">–</div><div class="l" id="l-countries">countries</div></div>
+  <div class="tile"><div class="v" id="live">–</div><div class="l" id="l-live">live right now</div></div>
+  <div class="tile"><div class="v" id="readers">–</div><div class="l" id="l-readers">people reading this week</div></div>
+  <div class="tile"><div class="v" id="mosques">–</div><div class="l" id="l-mosques">mosques this week</div></div>
+  <div class="tile"><div class="v" id="langs">–</div><div class="l" id="l-langs">languages</div></div>
+  <div class="tile"><div class="v" id="countries">–</div><div class="l" id="l-countries">countries</div></div>
 </div>
 <div class="cards">
-  <div class="card"><h2 id="h-weeks">People reading per week</h2><div id="weeks"></div></div>
-  <div class="card"><h2 id="h-top">Most read languages</h2><div id="top"></div></div>
+  <div class="sec"><h2 id="h-weeks">People reading per week</h2><div id="weeks"></div></div>
+  <div class="sec"><h2 id="h-top">Most read languages</h2><div id="top"></div></div>
 </div>
 <footer id="foot">Only phones whose owners agreed are counted. No names, no accounts. Updated live.</footer>`, `
 const de = (navigator.language || "").startsWith("de");
@@ -137,7 +160,7 @@ async function load() {
   document.getElementById("langs").textContent = fmt(r.week.languages);
   bars("weeks", r.weeks.map(w => w.week.slice(5)), r.weeks.map(w => w.readers), { tipLabels: r.weeks.map(w => w.week), empty: de ? "Noch keine Daten" : "No data yet" });
   document.getElementById("top").innerHTML = r.topLanguages.length
-    ? '<p style="font-size:17px;line-height:1.8;margin:0">' + r.topLanguages.map(l => LANG_NAMES[l] || l).join(" · ") + '</p>'
+    ? '<p class="names">' + r.topLanguages.map(l => LANG_NAMES[l] || l).join(" · ") + '</p>'
     : '<div class="empty">' + (de ? "Noch keine Daten" : "No data yet") + '</div>';
 }
 load(); setInterval(load, 60000);`);
@@ -147,6 +170,7 @@ load(); setInterval(load, 60000);`);
 
 export function mosquePage(id: string): Response {
   return page("Open Khutbah · mosque report", `
+<a class="logo" href="/">${LOGO}</a>
 <h1 id="name">Mosque report</h1>
 <p class="sub" id="place"></p>
 <div id="content"></div>
@@ -161,17 +185,17 @@ document.getElementById("foot").textContent = T.foot;
 (async () => {
   const r = await fetch("/v1/mosque/" + ID).then(r => r.json());
   const c = document.getElementById("content");
-  if (!r.found) { c.innerHTML = '<div class="card empty">' + T.nf + '</div>'; return; }
+  if (!r.found) { c.innerHTML = '<div class="empty">' + T.nf + '</div>'; return; }
   document.getElementById("name").textContent = r.name || T.title;
   document.getElementById("place").textContent = [r.city, r.country].filter(Boolean).join(", ");
-  if (r.hidden) { c.innerHTML = '<div class="card empty">' + T.hidden + '</div>'; return; }
+  if (r.hidden) { c.innerHTML = '<div class="empty">' + T.hidden + '</div>'; return; }
   const langs = {}; r.days.forEach(d => Object.entries(d.lang).forEach(([k, v]) => langs[k] = (langs[k] || 0) + v));
   const days = r.days.slice().reverse();
-  c.innerHTML = '<div class="grid"><div class="card tile"><div class="v">' + fmt(r.total) + '</div><div class="l">' + T.readers + '</div></div>'
-    + '<div class="card tile"><div class="v">' + fmt(r.days.reduce((a, d) => a + (d.khutbahs || 0), 0)) + '</div><div class="l">' + T.fridays + '</div></div>'
-    + '<div class="card tile"><div class="v">' + fmt(Object.keys(langs).length) + '</div><div class="l">' + T.langs + '</div></div></div>'
-    + '<div class="cards"><div class="card"><h2>' + T.perDay + '</h2><div id="per"></div></div><div class="card"><h2>' + T.byLang + '</h2><div id="lang"></div></div></div>'
-    + '<div class="card" style="margin-top:12px"><table><thead><tr><th>' + T.day + '</th><th class="num">' + T.readers.split(" ")[0] + '</th><th class="num">' + T.peak + '</th><th class="num">' + T.min + '</th></tr></thead><tbody>'
+  c.innerHTML = '<div class="grid"><div class="tile"><div class="v">' + fmt(r.total) + '</div><div class="l">' + T.readers + '</div></div>'
+    + '<div class="tile"><div class="v">' + fmt(r.days.reduce((a, d) => a + (d.khutbahs || 0), 0)) + '</div><div class="l">' + T.fridays + '</div></div>'
+    + '<div class="tile"><div class="v">' + fmt(Object.keys(langs).length) + '</div><div class="l">' + T.langs + '</div></div></div>'
+    + '<div class="cards"><div class="sec"><h2>' + T.perDay + '</h2><div id="per"></div></div><div class="sec"><h2>' + T.byLang + '</h2><div id="lang"></div></div></div>'
+    + '<div class="sec list"><table><thead><tr><th>' + T.day + '</th><th class="num">' + T.readers.split(" ")[0] + '</th><th class="num">' + T.peak + '</th><th class="num">' + T.min + '</th></tr></thead><tbody>'
     + r.days.map(d => '<tr><td>' + new Date(d.day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + '</td><td class="num">' + fmt(d.readers) + '</td><td class="num">' + fmt(d.peak) + '</td><td class="num">' + fmt(d.minutes) + '</td></tr>').join("")
     + '</tbody></table></div>';
   bars("per", days.map(d => d.day.slice(5)), days.map(d => d.readers), { tipLabels: days.map(d => d.day) });
@@ -184,77 +208,81 @@ document.getElementById("foot").textContent = T.foot;
 export function adminPage(): Response {
   const html = `<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#000000">
-<title>Open Khutbah · Dashboard</title>
-<style>
+<meta name="robots" content="noindex"><title>Open Khutbah · Dashboard</title>${INK_HEAD}
+<style>${STATUS_CSS}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#000;color:#f2f2f7;font:16px/1.45 -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:860px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px 70px}
-.top{display:flex;justify-content:space-between;align-items:center;color:#8e8e93;font-size:13px}
-.top b{color:#f2f2f7;font-weight:600;font-size:15px}
-h1{font-size:clamp(24px,4.4vw,34px);line-height:1.2;font-weight:700;letter-spacing:-.02em;margin:14px 0 18px;text-wrap:balance}
-h1 em{font-style:normal;color:#30d158}
-h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:38px 0 4px}
-.q{color:#8e8e93;font-size:14px;margin:0 0 12px}
-.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#2c2c2e;border-radius:16px;overflow:hidden}
-.strip div{background:#1c1c1e;padding:12px 14px}
-.strip span{display:block;font-size:12px;color:#8e8e93}
-.strip b{display:block;font-size:19px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
-.ok{color:#30d158}.warn{color:#ffd60a}.bad{color:#ff453a}
-.card{background:#1c1c1e;border-radius:16px;padding:16px}
-.cols{display:flex;align-items:flex-end;gap:6px;height:150px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.45 var(--sans);word-spacing:.06em;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 20px 72px}
+.top{display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:15px}
+.top img,#login img{display:block;width:64px;height:auto}
+h1{font-size:clamp(30px,4.6vw,42px);line-height:1.1;font-weight:540;letter-spacing:-.035em;margin:26px 0 24px;text-wrap:balance}
+h1 em,.wh em{font-style:normal}
+h2{font-size:26px;line-height:1.15;font-weight:560;letter-spacing:-.025em;margin:68px 0 6px}
+.q{color:var(--soft);font-size:16px;margin:0 0 18px;max-width:40em}.q.in{margin:10px 0 0}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;border-radius:6px;overflow:hidden}
+.strip div{background:var(--plane);padding:13px 14px 14px}
+.strip .s-bad{box-shadow:inset 3px 0 var(--red)}.strip .s-warn{box-shadow:inset 3px 0 var(--warn)}
+.strip span{display:block;font-size:15px;color:var(--soft)}
+.strip b{display:block;text-wrap:balance;word-spacing:0;font-size:18px;line-height:1.3;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.card{border-top:1px solid var(--line);padding-top:16px}.card+.card{margin-top:30px}.card>b{display:block;font-size:19px;font-weight:600;letter-spacing:-.01em}
+#gs{border:0;padding:0}
+.cols{display:flex;align-items:flex-end;gap:6px;height:170px}.cols.low{height:110px}
 .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
-.col i{display:block;width:100%;border-radius:5px 5px 0 0;background:#3a3a3c}
-.col.last i{background:#30d158}
-.col .n{font-size:11px;color:#8e8e93;margin-bottom:4px;font-variant-numeric:tabular-nums}
-.col.last .n{color:#f2f2f7;font-weight:600}
-.axis{display:flex;gap:6px;margin-top:6px}.axis span{flex:1;text-align:center;font-size:10.5px;color:#636366}
-.sub2{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#8e8e93}.sub2 b{color:#f2f2f7;font-weight:600}
-.hb{display:grid;grid-template-columns:96px 1fr 46px;align-items:center;gap:10px;margin:7px 0;font-size:14px}
-.hb .l{color:#8e8e93}.hb .t{height:12px;background:#2c2c2e;border-radius:3px;overflow:hidden}.hb .t i{display:block;height:100%;background:#30d158;border-radius:3px}
-.hb .t i.n{background:#636366}.hb .t i.w{background:#ffd60a}.hb .t i.b{background:#ff453a}
-.hb .v{text-align:right;font-variant-numeric:tabular-nums}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.kv{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #2c2c2e;font-size:15px}.kv:first-child{border-top:0}
-.kv span{color:#8e8e93}.kv b{font-weight:600;font-variant-numeric:tabular-nums}
-.spark{display:flex;align-items:flex-end;gap:2px;height:34px;margin-top:10px}.spark i{flex:1;background:#3a3a3c;border-radius:2px}.spark i.over{background:#ff9f0a}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-weight:400;font-size:12px;color:#8e8e93;text-align:left;padding:0 0 8px}
-td{padding:11px 0;border-top:1px solid #2c2c2e;vertical-align:top}
-td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;padding-left:10px}
-td small{display:block;color:#8e8e93;font-size:12.5px;margin-top:1px}
-.up{color:#30d158}.down{color:#ff9f0a}.same{color:#8e8e93}
-.wh{font-size:17px;line-height:1.4;margin-bottom:14px}.wh em{font-style:normal;color:#30d158;font-weight:600}
-.foot{margin-top:40px;color:#636366;font-size:12.5px;line-height:1.5}
-.empty{color:#8e8e93;font-size:14px;padding:8px 0}
-form{max-width:340px;margin:12vh auto 0}
-form input{width:100%;height:48px;font:inherit;padding:0 14px;border-radius:12px;border:1px solid #38383a;background:#1c1c1e;color:#f2f2f7}
-form button{width:100%;height:48px;margin-top:10px;font:600 16px -apple-system,system-ui,sans-serif;border-radius:12px;border:0;background:#30d158;color:#000}
-.days{display:flex;gap:10px}.days input{flex:1;height:44px;font:inherit;padding:0 12px;border-radius:10px;border:1px solid #38383a;background:#000;color:#f2f2f7;color-scheme:dark}
-.days button,.kv button{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}#ol .kv{align-items:center}
-.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:#000}.seg button{flex:1;min-height:44px;padding:0 8px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:9px;border:0;background:none;color:#aeaeb2}.seg button[aria-pressed=true]{background:#30d158;color:#000}
-.halt{display:flex;align-items:center;justify-content:space-between;gap:14px}.halt b{display:block;font-size:17px}.halt span{color:#8e8e93;font-size:14px}
-button.red{background:#ff453a!important;color:#000!important}button.sure{background:#ffd60a!important;color:#000!important}
-.act{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}
-.rp{padding:14px 0;border-top:1px solid #2c2c2e}.rp:first-of-type{border-top:0}.rp b{font-size:16px}.rp small{display:block;color:#8e8e93;font-size:13px;margin:2px 0 8px}
-.rp blockquote{margin:8px 0;padding:0 0 0 12px;border-left:3px solid #3a3a3c;color:#d1d1d6;font-size:15px;overflow-wrap:anywhere}.rp .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-.nf label{display:block;font-size:13px;color:#8e8e93;margin:16px 0 6px}.nf label:first-child{margin-top:0}
-.nf input[type=text],.nf textarea{display:block;width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid #38383a;background:#000;color:#f2f2f7;resize:vertical}
-.opt{display:flex!important;gap:12px;align-items:center;min-height:46px;margin:0!important;border-top:1px solid #2c2c2e;font-size:16px!important;color:#f2f2f7!important}.opt:first-of-type{border-top:0}.opt span{flex:1}.opt b{color:#8e8e93;font-weight:500;font-variant-numeric:tabular-nums}.opt input{width:20px;height:20px;margin:0;accent-color:#30d158}
-.wide{display:block;width:100%;min-height:50px;margin-top:10px;padding:8px 12px;font:600 16px -apple-system,system-ui,sans-serif;border:0;border-radius:12px;background:#2c2c2e;color:#f2f2f7}.wide.go{background:#30d158;color:#000}.wide:disabled{opacity:.45}
-.nl{padding:12px 0;border-top:1px solid #2c2c2e}.nl:first-child{border-top:0;padding-top:0}.nl small{display:block;color:#8e8e93;font-size:13px}.nl p{margin:2px 0 0;overflow-wrap:anywhere}
-#err{color:#ff453a;font-size:14px;margin-top:10px;min-height:20px}
-@media (max-width:640px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.cols{height:120px}.axis span:nth-child(even){visibility:hidden}}
+.col i{display:block;width:100%;background:var(--past)}
+.col.last i{background:var(--ink)}
+.col .n{font-size:15px;color:var(--soft);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.col.last .n{color:var(--ink);font-weight:650}
+.axis{display:flex;gap:6px;margin-top:8px;border-top:1px solid var(--ink);padding-top:6px}.axis span{flex:1;text-align:center;font-size:15px;line-height:1.25;letter-spacing:-.02em;color:var(--soft)}.axis span:last-child{color:var(--ink);margin-left:-12px;text-align:right}
+.sub2{display:flex;gap:8px 22px;flex-wrap:wrap;margin-top:18px;font-size:16px;color:var(--soft)}.sub2 b{color:var(--ink);font-weight:600}
+.hb{display:grid;grid-template-columns:132px 1fr 50px;align-items:center;gap:12px;min-height:40px;font-size:16px;line-height:1.25}
+.hb .l{color:var(--soft)}.hb .t{height:12px;background:var(--plane)}.hb .t i{display:block;height:100%;background:var(--ink)}
+.hb .t i.n{background:var(--past)}.hb .t i.w{background:var(--warn)}.hb .t i.b{background:var(--red)}
+.hb .v{text-align:right;font-weight:560;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:30px 44px}.two .card+.card{margin-top:0}.more{margin-top:30px}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:50px;padding:10px 0;border-top:1px solid var(--line)}.kv:first-child{border-top:0}.card>.kv:first-child{margin-top:-14px}
+.kv span{color:var(--soft)}.kv b{min-width:min-content;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.spark{display:flex;align-items:flex-end;gap:2px;height:64px;margin-top:6px;border-bottom:1px solid var(--ink)}.spark i{flex:1;background:var(--past)}.spark i.over{background:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{font-weight:450;font-size:15px;color:var(--soft);text-align:left;padding:0 0 10px}
+td{padding:13px 0;border-top:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;padding-left:12px}
+td small{display:block;color:var(--soft);font-size:15px;line-height:1.35;margin-top:2px}
+.up{color:var(--ink);font-weight:600}.down{color:var(--warn);font-weight:600}.same{color:var(--soft)}
+.wh{font-size:20px;line-height:1.4;letter-spacing:-.01em;margin-bottom:22px;color:var(--soft)}.wh em{color:var(--ink);font-weight:600}
+.foot{margin-top:68px;color:var(--soft);font-size:15px;line-height:1.5}
+.empty{color:var(--soft);padding:8px 0}
+#login{max-width:360px;margin:9vh auto 0}#login .main{margin-top:14px}
+.days{display:flex;gap:10px}.days input{flex:1;min-height:50px;padding:0 12px}#ol .kv{border:0;padding-bottom:0}
+.days button,.kv button,.act{min-height:48px;padding:6px 16px;font:600 16px/1.25 var(--sans);border-radius:6px;border:0;background:var(--plane);color:var(--ink)}
+.halt div{flex:1 1 140px}.halt .act{flex:none;max-width:46%}
+.seg{display:flex;gap:3px;padding:3px;border-radius:6px;background:var(--plane)}.seg button{flex:1;min-height:48px;padding:4px 6px;font:560 16px/1.2 var(--sans);border-radius:4px;border:0;background:none;color:var(--soft)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:600}
+/* Stopped has to be seen from across the room: the whole block turns red. */
+.halt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:18px 16px;border-radius:6px;background:var(--plane)}.halt b{display:block;font-size:19px;line-height:1.25;font-weight:600;letter-spacing:-.01em}.halt span{display:block;margin-top:3px;color:var(--soft);font-size:16px;line-height:1.35}
+.halt.off{background:var(--red)}.halt.off b,.halt.off span{color:var(--paper)}.halt.off .act{background:var(--paper);color:var(--ink)}
+/* Dangerous: red outline. Asking once more: the same button, filled red. */
+.act.red,.act[data-act=remove]{background:none;color:var(--red);box-shadow:inset 0 0 0 1.5px currentColor}
+button.sure{background:var(--red)!important;color:var(--paper)!important;box-shadow:none!important}
+.rp{padding:18px 0;border-top:1px solid var(--line)}.card>b+.rp,.rp:first-child{border-top:0;padding-top:12px}.rp:last-child{padding-bottom:0}.rp b{font-size:17px;font-weight:600}.rp small{display:block;color:var(--soft);font-size:15px;margin:2px 0 10px}.rp.log small{margin-bottom:0}
+.rp blockquote{margin:10px 0;padding:0 0 0 14px;border-left:2px solid var(--past);overflow-wrap:anywhere}.rp .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.nf label{display:block;font-size:16px;color:var(--soft);margin:22px 0 8px}.nf label:first-child{margin-top:0}
+.nf .field{resize:vertical}
+.nf .opt{display:flex;gap:14px;align-items:center;min-height:54px;margin:0;border-top:1px solid var(--line);font-size:17px;color:var(--ink)}.opt span{flex:1}.opt b{font-weight:560;font-variant-numeric:tabular-nums}.opt input{width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.nf .wide{margin-top:22px}
+.wide{display:block;width:100%;min-height:58px;margin-top:10px;padding:8px 14px;font:600 18px/1.25 var(--sans);letter-spacing:-.01em;border:0;border-radius:6px;background:var(--plane);color:var(--ink)}.wide.go{background:var(--ink);color:var(--paper)}.wide:disabled{opacity:.45}
+.nl{padding:14px 0;border-top:1px solid var(--line)}.nl:first-child{border-top:0;padding-top:0}.nl.past{margin-top:26px}.nl small{display:block;color:var(--soft);font-size:15px}.nl p{margin:2px 0 0;overflow-wrap:anywhere}.nl .kv{min-height:44px}.nl .kv:nth-of-type(1){border-top:0}
+.nl [lang=ar]{font-family:Naskh,var(--sans);font-size:19px;line-height:1.7}
+#err{color:var(--red);font-size:16px;margin-top:12px;min-height:24px}
+@media (max-width:640px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}td.r,th.r{padding-left:9px}.cols{height:140px;gap:3px}.axis{gap:3px}.col .n{letter-spacing:-.04em}.axis span:nth-last-child(even){visibility:hidden}}
 </style></head><body><main>
-<form id="login" style="display:none"><h1>Dashboard</h1><input id="pw" type="password" autocomplete="current-password" placeholder="Admin-Schlüssel" aria-label="Admin-Schlüssel"><button>Öffnen</button><div id="err" aria-live="polite"></div></form>
+<form id="login" style="display:none">${LOGO}<h1>Dashboard</h1><input id="pw" class="field" type="password" autocomplete="current-password" placeholder="Admin-Schlüssel" aria-label="Admin-Schlüssel"><button class="main">Öffnen</button><div id="err" aria-live="polite"></div></form>
 <div id="dash" style="display:none">
- <div class="top"><b>Open Khutbah</b><span id="upd"></span></div>
+ <div class="top">${LOGO}<span id="upd"></span></div>
  <h1 id="head"></h1>
  <div class="strip" id="strip"></div>
  <h2>Stopp und Meldungen</h2><p class="q">Der Stopp hält die Übersetzung überall an, bis du sie wieder einschaltest. Einzelne Khutbas kannst du entfernen: Ihr Text wird gelöscht und das Handy, das sie übersetzt hat, für 30 Tage gesperrt.</p>
- <div class="card" id="gs"></div><div class="card" id="gr" style="margin-top:12px"></div><div class="card" id="gm" style="margin-top:12px"></div>
+ <div class="card" id="gs"></div><div class="card" id="gr"></div><div class="card" id="gm"></div>
  <h2>Wann wird übersetzt?</h2><p class="q">Gilt sofort für alle Handys. Die Kostengrenze am Tag bleibt in beiden Fällen gleich.</p>
- <div class="card"><div class="seg" id="gd"></div><div id="fd"><p class="q" style="margin:14px 0 10px">Für Eid oder einen Test kannst du einzelne Tage dazunehmen.</p><div class="days"><input id="od" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div></div>
+ <div class="card"><div class="seg" id="gd"></div><div id="fd"><p class="q" style="margin:18px 0 12px">Für Eid oder einen Test kannst du einzelne Tage dazunehmen.</p><div class="days"><input id="od" class="field" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div></div>
  <h2>Updates</h2><p class="q">Du entscheidest bei jeder Version, was Leute mit einer älteren sehen. Neue Versionen starten mit „Pflicht“, sobald alle sie laden können.</p>
  <div class="card" id="gu"></div>
  <div id="nw" style="display:none"><h2>Mitteilung senden</h2><p class="q" id="nq"></p><div class="card" id="nc"></div></div>
@@ -264,17 +292,17 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
  <div class="card" id="ret"></div>
  <h2>Ist die Übersetzung gut?</h2><p class="q">Zeit vom gesprochenen Satz bis zum Text, letzter Freitag</p>
  <div class="card" id="lat"></div>
- <div class="card" id="fl" style="margin-top:12px"></div>
+ <div class="card" id="fl"></div>
  <h2>Was kostet es?</h2><p class="q">Letzter Freitag und die letzten 30 Tage</p>
- <div class="two"><div class="card" id="cost"></div><div class="card"><div class="kv"><span>Kosten pro Tag, 30 Tage</span></div><div class="spark" id="spark"></div><div class="q" id="sparkn" style="margin:8px 0 0"></div></div></div>
+ <div class="two"><div class="card" id="cost"></div><div class="card"><div class="kv"><span>Kosten pro Tag, 30 Tage</span></div><div class="spark" id="spark"></div><div class="q" id="sparkn" style="margin:10px 0 0"></div></div></div>
  <h2>Moscheen</h2><p class="q">Letzter Freitag im Vergleich zum Freitag davor. Ein Handy zählt am Tag nur in der ersten Moschee. Spitze: die meisten Mitleser gleichzeitig, ohne Fernseher und ohne das übersetzende Handy. Moscheen mit weniger als 5 Lesern sind ausgeblendet.</p>
  <div class="card"><table id="mt"></table></div>
  <h2>Sprachen</h2><p class="q">Worin am letzten Freitag gelesen wurde</p>
  <div class="card" id="langs"></div>
  <h2>Website</h2><p class="q">Letzte 7 Tage auf openkhutbah.com. Gezählt werden Besuche, nicht Personen.</p>
- <div class="card"><div class="wh" id="wh"></div><div class="cols" id="wv" style="height:90px"></div><div class="axis" id="wva"></div></div>
- <div class="two" style="margin-top:12px"><div class="card"><div class="kv"><span>Wie weit die Leute kommen</span></div><div id="wf"></div></div><div class="card"><div class="kv"><span>Woher</span></div><table id="ws"></table></div></div>
- <div class="two" style="margin-top:12px"><div class="card" id="wt"></div><div class="card" id="wp"></div></div>
+ <div class="card"><div class="wh" id="wh"></div><div class="cols low" id="wv"></div><div class="axis" id="wva"></div></div>
+ <div class="two more"><div class="card"><div class="kv"><span>Wie weit die Leute kommen</span></div><div id="wf"></div></div><div class="card"><div class="kv"><span>Woher</span></div><table id="ws"></table></div></div>
+ <div class="two more"><div class="card" id="wt"></div><div class="card" id="wp"></div></div>
  <p class="foot">Alle Zahlen sind anonym: Der Server zählt nur, wer wie oft dabei war, nie wer. Ob jemand wiederkommt, rechnet das Handy selbst aus. Neue Werte wie die Wiederkehr gibt es ab der nächsten App-Version.</p>
 </div>
 </main>
@@ -284,7 +312,7 @@ const $=id=>document.getElementById(id);
 const LN=${JSON.stringify(LANG_NAMES)};
 const DE={English:"Englisch",Deutsch:"Deutsch","Türkçe":"Türkisch",Arabic:"Arabisch",Bosnian:"Bosnisch",Albanian:"Albanisch",Kurdish:"Kurdisch",French:"Französisch",Dutch:"Niederländisch",Russian:"Russisch",Polish:"Polnisch",Spanish:"Spanisch",Italian:"Italienisch",Indonesian:"Indonesisch",Pashto:"Paschtu",Bengali:"Bengalisch",Chinese:"Chinesisch",Uzbek:"Usbekisch",Azerbaijani:"Aserbaidschanisch",Malay:"Malaiisch",Hindi:"Hindi",Tamil:"Tamil",Somali:"Somali",Swahili:"Suaheli",Hausa:"Hausa",Urdu:"Urdu","Dari/Farsi":"Dari/Farsi"};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const nf=new Intl.NumberFormat("de-DE"),usd=v=>(v||0).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" $";
+const nf=new Intl.NumberFormat("de-DE"),usd=v=>(v||0).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+"\u00a0$";
 const sec=ms=>(ms/1000).toLocaleString("de-DE",{maximumFractionDigits:1})+" s";
 const dd=d=>new Date(d+"T12:00:00Z").toLocaleDateString("de-DE",{day:"numeric",month:"short"});
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
@@ -301,7 +329,7 @@ async function load(){
 $("login").onsubmit=e=>{e.preventDefault();key=$("pw").value.trim();if(!key){$("err").textContent="Bitte den Schlüssel eingeben.";return}$("err").textContent="";load()};
 $("pw").oninput=()=>{$("err").textContent=""};
 function days(list){
- $("ol").innerHTML=(list||[]).map(d=>'<div class="kv" style="border:0;padding-bottom:0"><b>'+new Date(d+"T12:00:00Z").toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})+'</b><button type="button" data-d="'+esc(d)+'">Schließen</button></div>').join("");
+ $("ol").innerHTML=(list||[]).map(d=>'<div class="kv"><b>'+new Date(d+"T12:00:00Z").toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})+'</b><button type="button" data-d="'+esc(d)+'">Schließen</button></div>').join("");
 }
 async function openDay(day,on){
  const r=await fetch("/v1/admin/open",{method:"POST",headers:{"x-admin-key":key,"content-type":"application/json"},body:JSON.stringify({day,on})});
@@ -311,15 +339,15 @@ const WHY={wrong:"Übersetzung falsch",abuse:"Keine Khutba oder beleidigend",con
 function guard(G){
  if(!G)return;
  const when=t=>new Date(t).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
- $("gs").innerHTML='<div class="halt"><div><b class="'+(G.stopped?"bad":"ok")+'">'+(G.stopped?"Übersetzung ist gestoppt":"Übersetzung läuft normal")+'</b><span>'+(G.stopped?"Niemand kann gerade übersetzen.":G.everyDay?"An allen Tagen.":"Freitags und an geöffneten Tagen.")+'</span></div><button type="button" class="act '+(G.stopped?"":"red")+'" data-act="stop" data-on="'+(G.stopped?"":"1")+'">'+(G.stopped?"Wieder einschalten":"Alles stoppen")+'</button></div>';
+ $("gs").innerHTML='<div class="halt'+(G.stopped?" off":"")+'"><div><b class="'+(G.stopped?"bad":"ok")+'">'+(G.stopped?"Übersetzung ist gestoppt":"Übersetzung läuft normal")+'</b><span>'+(G.stopped?"Niemand kann gerade übersetzen.":G.everyDay?"An allen Tagen.":"Freitags und an geöffneten Tagen.")+'</span></div><button type="button" class="act '+(G.stopped?"":"red")+'" data-act="stop" data-on="'+(G.stopped?"":"1")+'">'+(G.stopped?"Wieder einschalten":"Alles stoppen")+'</button></div>';
  $("gd").innerHTML=[["1","An allen Tagen"],["","Nur freitags"]].map(([v,t])=>'<button type="button" data-act="open" data-on="'+v+'" aria-pressed="'+(G.everyDay===!!v)+'">'+t+'</button>').join("");
  const UP={none:["Nichts","Niemand sieht etwas."],banner:["Banner","Kleines Banner, das man wegtippen kann."],must:["Pflicht","Wer eine ältere hat, muss erst aktualisieren. Nicht freitags und nie während einer Khutba."]};
- $("gu").innerHTML=(G.releases||[]).length?G.releases.map((r,i)=>'<div class="rp"><b>Version '+r.build+'</b><small>'+(i?"":"Neueste Version · ")+'seit '+new Date(r.since).toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"short"})+'</small><div class="seg">'+Object.entries(UP).map(([h,[t]])=>'<button type="button" data-act="update" data-build="'+r.build+'" data-hint="'+h+'" aria-pressed="'+(r.hint===h)+'">'+t+'</button>').join("")+'</div><p class="q" style="margin:10px 0 0">'+UP[r.hint][1]+'</p></div>').join(""):'<div class="empty">Noch keine Version. Neue erscheinen hier von selbst, sobald alle sie laden können.</div>';
+ $("gu").innerHTML=(G.releases||[]).length?G.releases.map((r,i)=>'<div class="rp"><b>Version '+r.build+'</b><small>'+(i?"":"Neueste Version · ")+'seit '+new Date(r.since).toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"short"})+'</small><div class="seg">'+Object.entries(UP).map(([h,[t]])=>'<button type="button" data-act="update" data-build="'+r.build+'" data-hint="'+h+'" aria-pressed="'+(r.hint===h)+'">'+t+'</button>').join("")+'</div><p class="q in">'+UP[r.hint][1]+'</p></div>').join(""):'<div class="empty">Noch keine Version. Neue erscheinen hier von selbst, sobald alle sie laden können.</div>';
  $("fd").style.display=G.everyDay?"none":"";
  $("gr").innerHTML='<b>Khutbas gerade</b>'+(G.running.length?G.running.map(e=>'<div class="rp"><b>'+esc(e.mosque||"Ohne Namen")+'</b><small>'+(e.live?"läuft":"Pause oder vorbei")+' · '+nf.format(e.listeners||0)+' dabei · seit '+when(e.since)+'</small><button type="button" class="act" data-act="remove" data-id="'+esc(e.session)+'">Entfernen</button></div>').join(""):'<div class="empty">Gerade läuft keine.</div>');
  $("gm").innerHTML='<b>Meldungen</b>'+(G.reports.length?G.reports.map(r=>'<div class="rp"><b>'+esc(WHY[r.reason]||r.reason)+'</b><small>'+when(r.at)+' · '+esc(r.mosque||"Moschee unbekannt")+(r.lang?' · gelesen auf '+esc(DE[LN[r.lang]]||LN[r.lang]||r.lang):"")+'</small>'+(r.note?'<div>„'+esc(r.note)+'“</div>':"")+(r.text.length?'<blockquote>'+r.text.map(esc).join("<br>")+'</blockquote>':"")+(r.from==="phone"&&r.text.length?'<small>Diese Sätze hat das Handy geschickt, wir können sie nicht prüfen.</small>':"")+'<div class="bt">'+(r.running?'<button type="button" class="act" data-act="remove" data-id="'+esc(r.session)+'">Khutba entfernen</button>':"")+'<button type="button" class="act" data-act="report-done" data-id="'+esc(r.id)+'">Erledigt</button></div></div>').join(""):'<div class="empty">Keine offenen Meldungen.</div>');
 }
-// Stopping and removing ask once more: the same button, yellow.
+// Stopping and removing ask once more: the same button, filled red.
 $("dash").onclick=async e=>{
  const b=e.target.closest?.("[data-act]");if(!b)return;
  const a=b.dataset.act,on=b.dataset.on==="1";
@@ -346,18 +374,18 @@ function pushCard(fresh){
  $("nq").textContent=N.blocked?NB[N.blocked]:draft?"Jeder bekommt sie in der Sprache seiner App.":"Kommt auf den Sperrbildschirm. Tippt jemand darauf, öffnet sich die App.";
  // Not while somebody types or is about to send.
  if(!fresh&&$("nc").childElementCount&&($("nc").contains(document.activeElement)||$("nc").querySelector(".sure,:disabled.busy")))return;
- const L=N.last,last=L?'<div class="nl"'+(N.blocked&&!draft?'':' style="margin-top:18px"')+'><b>'+esc(L.title)+'</b><small>'+new Date(L.at).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+' · '+NT[L.to]+'</small>'
-  +(L.error?'<p class="bad">Nicht gesendet: Apple lehnt unseren Schlüssel ab ('+esc(L.error)+').</p>':'<div class="kv" style="border:0"><span>Von Apple angenommen</span><b class="ok">'+nf.format(L.ok)+'</b></div>'+(L.gone?'<div class="kv"><span>Nicht mehr erreichbar, zum Beispiel App gelöscht</span><b>'+nf.format(L.gone)+'</b></div>':"")+(L.failed?'<div class="kv"><span>Hat nicht geklappt</span><b class="warn">'+nf.format(L.failed)+'</b></div>':"")+(L.done?"":'<p class="q" style="margin:4px 0 0">Wird noch gesendet …</p>'))+'</div>':"";
- const err=note?'<p class="'+(note.startsWith("✓")?"ok":"bad")+'" role="status" style="margin:12px 0 0;font-size:14px">'+esc(note)+'</p>':"";
+ const L=N.last,last=L?'<div class="nl'+(N.blocked&&!draft?'':' past')+'"><b>'+esc(L.title)+'</b><small>'+new Date(L.at).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+' · '+NT[L.to]+'</small>'
+  +(L.error?'<p class="bad">Nicht gesendet: Apple lehnt unseren Schlüssel ab ('+esc(L.error)+').</p>':'<div class="kv"><span>Von Apple angenommen</span><b class="ok">'+nf.format(L.ok)+'</b></div>'+(L.gone?'<div class="kv"><span>Nicht mehr erreichbar, zum Beispiel App gelöscht</span><b>'+nf.format(L.gone)+'</b></div>':"")+(L.failed?'<div class="kv"><span>Hat nicht geklappt</span><b class="warn">'+nf.format(L.failed)+'</b></div>':"")+(L.done?"":'<p class="q" style="margin:4px 0 0">Wird noch gesendet …</p>'))+'</div>':"";
+ const err=note?'<p class="'+(note.startsWith("✓")?"ok":"bad")+'" role="status" style="margin:14px 0 0">'+esc(note)+'</p>':"";
  if(draft){
   const n=N.counts[typed.to];
   $("nc").innerHTML=Object.keys(NL).map(l=>'<div class="nl"><small>'+NL[l]+'</small><div lang="'+l+'" dir="'+(l==="ar"?"rtl":"ltr")+'"><b>'+esc(draft.texts[l].title)+'</b><p>'+esc(draft.texts[l].body)+'</p></div></div>').join("")
    +(N.own?'<button type="button" class="wide" data-n="test">Erst nur an mein iPhone</button>':'<button type="button" class="wide" data-n="link">Mein iPhone für Proben verbinden</button>')
-   +'<button type="button" class="wide go" data-n="send"'+(N.blocked||!n?" disabled":"")+'>An '+phones(n)+' senden</button><button type="button" class="wide" data-n="back">Text ändern</button>'+err+'<p class="q" style="margin:12px 0 0;text-align:center">Gesendet ist gesendet, zurückholen geht nicht.</p>';
+   +'<button type="button" class="wide go" data-n="send"'+(N.blocked||!n?" disabled":"")+'>An '+phones(n)+' senden</button><button type="button" class="wide" data-n="back">Text ändern</button>'+err+'<p class="q" style="margin:14px 0 0">Gesendet ist gesendet, zurückholen geht nicht.</p>';
   return;
  }
- $("nc").innerHTML=(N.ready?"":'<p class="warn" style="margin:0 0 14px">Es fehlt noch der Push-Schlüssel von Apple. Bis dahin kannst du nichts senden.</p>')
-  +'<form class="nf" id="nform" style="max-width:none;margin:0"><label for="nt">Überschrift</label><input type="text" id="nt" maxlength="60" value="'+esc(typed.title)+'"><label for="nb">Text</label><textarea id="nb" rows="3" maxlength="200">'+esc(typed.body)+'</textarea><label>An wen?</label>'
+ $("nc").innerHTML=(N.ready?"":'<p class="warn" style="margin:0 0 20px">Es fehlt noch der Push-Schlüssel von Apple. Bis dahin kannst du nichts senden.</p>')
+  +'<form class="nf" id="nform" style="max-width:none;margin:0"><label for="nt">Überschrift</label><input type="text" class="field" id="nt" maxlength="60" value="'+esc(typed.title)+'"><label for="nb">Text</label><textarea class="field" id="nb" rows="3" maxlength="200">'+esc(typed.body)+'</textarea><label>An wen?</label>'
   +Object.keys(NT).map(t=>'<label class="opt"><input type="radio" name="nto" value="'+t+'"'+(typed.to===t?" checked":"")+'><span>'+NT[t]+'</span><b>'+nf.format(N.counts[t])+'</b></label>').join("")
   +'<button class="wide go">Weiter</button></form>'+err+last;
 }
@@ -373,7 +401,7 @@ $("nc").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("bu
 $("nc").onclick=async e=>{
  const b=e.target.closest?.("[data-n]");if(!b)return;const a=b.dataset.n;
  if(a==="back"){draft=null;note="";pushCard(true);return}
- // The same button once more, yellow: like stopping and removing.
+ // The same button once more, filled red: like stopping and removing.
  if(a==="send"&&!b.classList.contains("sure")){const t=b.textContent;b.classList.add("sure");b.textContent="Wirklich an "+phones(N.counts[typed.to])+" senden?";setTimeout(()=>{if(b.isConnected&&!b.disabled){b.classList.remove("sure");b.textContent=t}},5000);return}
  b.disabled=true;b.classList.add("busy");note="";
  if(a==="test"){if(await pushAsk("push-test",{id:draft.id}))note="✓ Probe ist unterwegs. Sperr dein iPhone, damit du sie siehst."}
@@ -388,7 +416,7 @@ function render(D){
  const costOf=day=>(D.costs||[]).find(c=>c.day===day)?.usd||0;
  $("upd").textContent="Stand "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
  const ch=prev.readers?Math.round((last.readers-prev.readers)/prev.readers*100):null;
- $("head").innerHTML=last.readers?("Letzten Freitag lasen <em>"+nf.format(last.readers)+" Menschen</em> in "+nf.format(last.mosques)+" Moschee"+(last.mosques===1?"":"n")+" mit"+(ch===null?".":", "+(ch>=0?ch+" % mehr":Math.abs(ch)+" % weniger")+" als die Woche davor.")):"Noch kein Freitag mit Lesern.";
+ $("head").innerHTML=last.readers?("Letzten Freitag lasen <em>"+nf.format(last.readers)+" Menschen</em> in "+nf.format(last.mosques)+" Moschee"+(last.mosques===1?"":"n")+" mit"+(ch===null?".":", "+(ch>=0?ch+"\u00a0% mehr":Math.abs(ch)+"\u00a0% weniger")+" als die Woche davor.")):"Noch kein Freitag mit Lesern.";
  // status strip
  const live=D.liveNow||0,lat=T.latAvgMs||0,err=T.errors||0,bud=D.dailyBudgetUsd||5,today=D.usdToday||0;
  const cls=(v,a,b)=>v<=a?"ok":v<=b?"warn":"bad";
@@ -396,8 +424,8 @@ function render(D){
   ["Live jetzt",live?(live+" Khutba"+(live===1?"":"s")+" · "+nf.format(D.readersNow||0)+" Leser"):"nichts live",live?"ok":""],
   ["Bis zum Text heute",lat?sec(lat):"–",lat?cls(lat,3000,6000):""],
   ["Fehler heute",nf.format(err)+(T.fallback?" · Whisper-Ersatz aktiv":""),cls(err,0,5)],
-  ["Kosten heute",usd(today)+" von "+bud+" $",cls(today/bud,.5,.8)]
- ].map(([l,v,c])=>'<div><span>'+l+'</span><b class="'+c+'">'+esc(v)+'</b></div>').join("");
+  ["Kosten heute",usd(today)+" von "+bud+"\u00a0$",cls(today/bud,.5,.8)]
+ ].map(([l,v,c])=>'<div class="s-'+c+'"><span>'+l+'</span><b class="'+c+'">'+esc(v)+'</b></div>').join("");
  // fridays
  const mx=Math.max(1,...F.map(f=>f.readers));
  $("fr").innerHTML=F.length?F.map((f,i)=>'<div class="col'+(i===F.length-1?' last':'')+'"><span class="n">'+(f.readers||"")+'</span><i style="height:'+Math.max(2,f.readers/mx*100)+'%" title="'+dd(f.day)+': '+f.readers+' Leser, '+f.mosques+' Moscheen"></i></div>').join(""):'<div class="empty">Noch keine Daten.</div>';
@@ -416,13 +444,13 @@ function render(D){
  const FW={speech:"Spracherkennung",translation:"Übersetzung",empty:"Satz ohne Übersetzung",stt_fallback:"Ersatz für OpenAI eingesprungen",control_off:"Tonprüfung aus",no_verses:"Koranverse in türkischer Khutba aus",summary:"Zusammenfassung",server:"Server"};
  const FY=w=>/quota/.test(w)?"Guthaben bei OpenAI leer":/^429/.test(w)?"zu viele Anfragen":/^40[13]/.test(w)?"Schlüssel abgelehnt":/^5/.test(w)?"Störung beim Anbieter":w==="timeout"?"keine Antwort":w==="not_json"||w==="no_answer"?"Antwort unbrauchbar":"";
  const FL=S.faults||[];
- $("fl").innerHTML='<b>Letzte Fehler</b>'+(FL.length?FL.slice(0,12).map(f=>'<div class="rp"><b>'+esc(FW[f.what]||f.what)+(f.n>1?" · "+nf.format(f.n)+"×":"")+'</b><small style="margin-bottom:0">'+new Date(f.at).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+(FY(f.why)?" · "+FY(f.why):"")+(f.why?" · Code "+esc(f.why):"")+'</small></div>').join(""):'<div class="empty">Keine in den letzten 14 Tagen.</div>');
+ $("fl").innerHTML='<b>Letzte Fehler</b>'+(FL.length?FL.slice(0,12).map(f=>'<div class="rp log"><b>'+esc(FW[f.what]||f.what)+(f.n>1?" · "+nf.format(f.n)+"×":"")+'</b><small>'+new Date(f.at).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+(FY(f.why)?" · "+FY(f.why):"")+(f.why?" · Code "+esc(f.why):"")+'</small></div>').join(""):'<div class="empty">Keine in den letzten 14 Tagen.</div>');
  // cost
  const fc=costOf(last.day),c30=(D.costs||[]).slice(0,30).reduce((a,c)=>a+c.usd,0);
  $("cost").innerHTML=[["Letzter Freitag",usd(fc)],["Pro Khutba",last.sessions?usd(fc/last.sessions):"–"],["Pro Leser",last.readers?usd(fc/last.readers):"–"],["30 Tage gesamt",usd(c30)]].map(([l,v])=>'<div class="kv"><span>'+l+'</span><b>'+v+'</b></div>').join("");
  const cs=(D.costs||[]).slice(0,30).reverse(),cmx=Math.max(.01,...cs.map(c=>c.usd));
  $("spark").innerHTML=cs.map(c=>'<i class="'+(c.usd>=bud*.8?"over":"")+'" style="height:'+Math.max(4,c.usd/cmx*100)+'%" title="'+dd(c.day)+': '+usd(c.usd)+'"></i>').join("");
- $("sparkn").textContent="Höchster Tag "+usd(cmx)+" · Tagesgrenze "+bud+" $";
+ $("sparkn").textContent="Höchster Tag "+usd(cmx)+" · Tagesgrenze "+bud+"\u00a0$";
  // mosques
  const M=S.mosqueFridays||[];
  $("mt").innerHTML=M.length?'<tr><th>Moschee</th><th class="r">Freitag</th><th class="r">davor</th><th class="r">Spitze</th></tr>'+M.slice(0,40).map(m=>{const d=m.last-m.prev;return '<tr><td>'+esc(m.name||"Ohne Namen")+'<small>'+esc([m.city,(m.langs||[]).map(l=>DE[LN[l]]||LN[l]||l).join(", ")].filter(Boolean).join(" · "))+'</small></td><td class="r">'+m.last+' <span class="'+(d>0?"up":d<0?"down":"same")+'">'+(d>0?"+"+d:d<0?d:"±0")+'</span></td><td class="r">'+m.prev+'</td><td class="r">'+m.peak+'</td></tr>'}).join(""):'<tr><td class="empty">Noch keine Moschee mit genug Lesern.</td></tr>';
@@ -457,28 +485,30 @@ load();setInterval(()=>{if(key&&document.visibilityState==="visible")load()},600
 
 export function testPage(code: string): Response {
   return page(`Testlauf ${code}`, `
-<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1>Testlauf ${code.replace(/[^A-Za-z0-9-]/g, "")}</h1><span class="sub" id="upd" style="margin:0">verbinde…</span></div>
-<form id="login" class="card" style="max-width:360px;display:none;margin-top:16px">
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1>Testlauf ${code.replace(/[^A-Za-z0-9-]/g, "")}</h1><span class="sub" id="upd" style="margin:0 0 24px">verbinde…</span></div>
+<form id="login" style="max-width:360px;display:none">
   <h2>Passwort</h2>
-  <input id="pw" type="password" autocomplete="current-password" style="width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
-  <button style="margin-top:10px;font:inherit;padding:8px 14px;border-radius:8px;border:0;background:var(--accent);color:#fff">Öffnen</button>
+  <input id="pw" class="field" type="password" autocomplete="current-password">
+  <button class="main" style="margin-top:14px">Öffnen</button>
   <div class="note" id="err"></div>
 </form>
 <div id="dash" style="display:none">
   <div class="grid" id="tiles"></div>
-  <div class="card" style="margin-top:12px;overflow-x:auto"><table id="rows"><thead><tr>
+  <div class="sec list" style="overflow-x:auto"><table id="rows"><thead><tr>
     <th class="num">#</th><th>Zeit</th><th class="num">Audio</th><th>Handy</th><th class="num">Erkennung</th><th class="num">Übersetzung</th><th class="num">Gesamt</th><th>Gehört (roh)</th><th>Übersetzt</th><th>Hinweise</th>
   </tr></thead><tbody></tbody></table></div>
   <footer>Aktualisiert sich alle 2 Sekunden. Testläufe werden 7 Tage gespeichert.</footer>
 </div>
 <style>
-  td { vertical-align:top; font-size:12.5px; }
-  td.txt { min-width:220px; max-width:360px; }
-  td.ar { direction:rtl; text-align:right; }
-  tr.bad td { background:color-mix(in srgb, var(--live) 12%, transparent); }
-  tr.warn td { background:color-mix(in srgb, var(--accent2) 18%, transparent); }
-  .pill { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; border:1px solid var(--line); margin:0 4px 2px 0; white-space:nowrap; }
-  .pill.r { border-color:var(--live); color:var(--live); }
+  main { max-width:1560px; } #err { color:var(--red); font-size:16px; }
+  #tiles { grid-template-columns:repeat(auto-fit, minmax(138px, 1fr)); gap:24px 20px; margin-bottom:0; } #tiles .v { font-size:28px; }
+  #rows { font-size:16px; } #rows td, #rows th { padding:12px 10px; } td { vertical-align:top; white-space:nowrap; }
+  td.txt { min-width:240px; max-width:360px; white-space:normal; }
+  td.ar { direction:rtl; text-align:right; font-family:Naskh, var(--sans); font-size:18px; line-height:1.7; }
+  tr.bad td { background:color-mix(in srgb, var(--red) 9%, transparent); } tr.bad td:first-child { box-shadow:inset 3px 0 var(--red); }
+  tr.warn td { background:var(--plane); } tr.warn td:first-child { box-shadow:inset 3px 0 var(--warn); }
+  #rows .bad, #rows .warn { color:var(--ink); }
+  .issue { display:block; color:var(--warn); } .issue.r { color:var(--red); font-weight:600; }
 </style>`, `
 const CODE = ${JSON.stringify(code)};
 let key = (() => { try { return localStorage.getItem("kl-admin") || ""; } catch { return ""; } })();
@@ -521,14 +551,14 @@ function render(d) {
   const tiles = [["Abschnitte", E.length], ["Audio", Math.round(audio / 60) + " Min."], ["Median bis Text", s1(med(tot))], ["90 % unter", s1(p90(tot))],
     ["Median Erkennung", s1(med(stt))], ["Median Übersetzung", s1(med(tr))], ["Langsam (> 8 s)", slow], ["Fehler", errs], ["Whisper-Ersatz", oai], ["Nichts erkannt", empty],
     ["Kosten", "$" + usd.toFixed(3)], ["Handy", (c.battery != null ? Math.round(c.battery * 100) + " %" : "–") + (c.charging ? " ⚡" : "") + (c.net ? " · " + c.net : "")]];
-  document.getElementById("tiles").innerHTML = tiles.map(([l, v]) => '<div class="card tile"><div class="v" style="font-size:22px">' + esc(v) + '</div><div class="l">' + l + '</div></div>').join("");
+  document.getElementById("tiles").innerHTML = tiles.map(([l, v]) => '<div class="tile"><div class="v">' + esc(v) + '</div><div class="l">' + l + '</div></div>').join("");
   document.querySelector("#rows tbody").innerHTML = all.slice().reverse().map(e => {
     const is = issues(e), bad = is.some(x => x[1]), cl = e.client || {};
     const phone = [cl.level != null ? "Pegel " + Math.round(cl.level * 100) : "", cl.queuedMs != null ? "wartete " + s1(cl.queuedMs) : "", cl.prevRoundTripMs != null ? "vorher " + s1(cl.prevRoundTripMs) : ""].filter(Boolean).join("<br>");
     const outText = (e.out || []).map(s => (s.isQuran ? "📖 " : "") + esc(s.english)).join("<br>") + (e.pending ? '<div class="note">offen: <span dir="rtl">' + esc(e.pending.slice(-80)) + '</span></div>' : "");
     return '<tr class="' + (bad ? "bad" : is.length ? "warn" : "") + '"><td class="num">' + e.seq + '</td><td>' + new Date(e.at).toLocaleTimeString("de-DE") + '</td><td class="num">' + (e.audioSec ?? "–") + ' s</td><td>' + phone
       + '</td><td class="num">' + s1(e.sttMs) + '<div class="note">' + esc(e.engine || "") + '</div></td><td class="num">' + s1(e.translateMs) + '</td><td class="num"><b>' + s1(e.totalMs) + '</b></td>'
-      + '<td class="txt ar">' + esc(e.heard) + '</td><td class="txt">' + outText + '</td><td>' + is.map(([t, r]) => '<span class="pill' + (r ? " r" : "") + '">' + esc(t) + '</span>').join("") + '</td></tr>';
+      + '<td class="txt ar">' + esc(e.heard) + '</td><td class="txt">' + outText + '</td><td>' + is.map(([t, r]) => '<span class="issue' + (r ? " r" : "") + '">' + esc(t) + '</span>').join("") + '</td></tr>';
   }).join("");
 }
 load(); setInterval(() => { if (key) load(); }, 2000);`, "de");
