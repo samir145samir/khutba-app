@@ -78,16 +78,16 @@ final class WalkTests: XCTestCase {
 
     func testAnyButtonFromTheStart() { walk([], seed: 7) }
     func testAnyButtonWithArchive() { walk(["-showState", "archive", "-archiveCount", "6"], seed: 11) }
-    func testAnyButtonWhileReading() { walk(["-demoMode", "YES"], seed: 23, menuFirst: false) }
+    func testAnyButtonWhileReading() { walk(["-showSettings", "YES"], seed: 23, sample: true) }
     func testAnyButtonOnTheIPhone() { walk(["-localMode", "on"], seed: 42) }
 
-    private func walk(_ args: [String], seed: UInt64, menuFirst: Bool = true) {
-        if menuFirst { launch(args) } else {
-            launch([])
-            app.terminate()
-            app.launchArguments += args
-            app.launch()
-            sleep(4)
+    private func walk(_ args: [String], seed: UInt64, sample: Bool = false) {
+        launch(args)
+        if sample {
+            let play = app.buttons["Beispiel-Khutba abspielen"].firstMatch
+            for _ in 0..<8 where !play.exists || play.frame.maxY > app.buttons["Live"].frame.minY { app.swipeUp() }
+            play.tap()
+            XCTAssertTrue(app.buttons["Khutba beenden"].firstMatch.waitForExistence(timeout: 10), "the sample did not begin")
         }
         // These lead out of the app, or load hundreds of megabytes.
         let out = ["Datenschutzerklärung", "Fragen und Antworten", "Schreib uns", "Einstellungen öffnen", "Laden", "Aktualisieren",
@@ -138,6 +138,9 @@ final class WalkTests: XCTestCase {
         launch(["-agreedLevel", "2"])
         app.buttons["Übersetzen"].firstMatch.tap()
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 4) { alert.buttons.element(boundBy: alert.buttons.count - 1).tap() }
+        let agree = app.buttons["Zustimmen und übersetzen"].firstMatch
+        if agree.waitForExistence(timeout: 3) { agree.tap() }
         if alert.waitForExistence(timeout: 4) { alert.buttons.element(boundBy: alert.buttons.count - 1).tap() }
         let end = app.buttons["Khutba beenden"].firstMatch
         XCTAssertTrue(end.waitForExistence(timeout: 15), "the page with the text did not come")

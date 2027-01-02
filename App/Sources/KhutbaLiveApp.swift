@@ -182,25 +182,26 @@ struct RootTabs: View {
     /// The bar of iOS stays hidden; the menu of the app lies over the pages.
     private var pages: some View {
         TabView(selection: $router.tab) {
-            // Not a ZStack: in one the text of the khutbah never came (iOS 27.2).
-            Group {
-                #if !STORE
-                if local.active { LocalLivePage() } else { LiveView() }
-                #else
-                LiveView()
-                #endif
-            }
-            .toolbar(.hidden, for: .tabBar).tag(AppTab.live)
-            Group {
-                #if !STORE
-                if local.active { LocalArchive() } else { LibraryView() }
-                #else
-                LibraryView()
-                #endif
-            }
-            .toolbar(.hidden, for: .tabBar).tag(AppTab.library)
+            // Never an `if` right inside a tab: then the menu kept its old mark, or the
+            // text of the khutbah did not come (iOS 27.2). The page below empties itself.
+            LiveView(isReplaced: translatesHere).overlay { localLive }
+                .toolbar(.hidden, for: .tabBar).tag(AppTab.live)
+            LibraryView(isReplaced: translatesHere).overlay { localArchive }
+                .toolbar(.hidden, for: .tabBar).tag(AppTab.library)
             SettingsView().toolbar(.hidden, for: .tabBar).tag(AppTab.settings)
         }
+    }
+
+    @ViewBuilder private var localLive: some View {
+        #if !STORE
+        if local.active { LocalLivePage() }
+        #endif
+    }
+
+    @ViewBuilder private var localArchive: some View {
+        #if !STORE
+        if local.active { LocalArchive() }
+        #endif
     }
 
     private static var searchSettings: String {
@@ -330,7 +331,7 @@ final class StartPicture {
 }
 
 /// Continues the launch screen: the same word on paper, then the paper fades
-/// away into the app. While the start picture is not ready, a line runs below the word.
+/// away into the app. While the start picture is not ready, the stroke below the word runs.
 struct SplashOverlay: View {
     @State private var gone = false
     @State private var removed = false
@@ -344,7 +345,16 @@ struct SplashOverlay: View {
             }
             .ignoresSafeArea()
             .overlay {
-                if waits { InkRunningLine().frame(width: 96).offset(y: 64).transition(.opacity) }
+                // The red stroke of the logo begins to run, in its own place.
+                if waits {
+                    InkRunningLine(height: 12)
+                        .frame(width: 192)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 3)
+                        .background(Color("LaunchBackground"))
+                        .offset(y: 51.5)
+                        .transition(.opacity)
+                }
             }
             .opacity(gone ? 0 : 1)
             .allowsHitTesting(!gone)

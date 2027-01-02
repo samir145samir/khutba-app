@@ -38,12 +38,14 @@ final class LocalModeTests: XCTestCase {
         for _ in 0..<4 where !toggle.exists || !toggle.isHittable { app.swipeUp() }
         XCTAssertEqual(toggle.value as? String, "1")
         for page in ["Live", "Archiv", "Einstellungen"] { XCTAssertTrue(app.buttons[page].exists, page) }
+        XCTAssertTrue(app.buttons["Einstellungen"].isSelected, "the menu marks another page")
         picture("local-on")
         toggle.tap()
         sleep(1)
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertTrue(toggle.isHittable, "the app left the settings")
         for page in ["Live", "Archiv", "Einstellungen"] { XCTAssertTrue(app.buttons[page].exists, page) }
+        XCTAssertTrue(app.buttons["Einstellungen"].isSelected, "the menu marks another page")
         picture("local-off")
         app.buttons["Live"].tap()
         XCTAssertFalse(app.buttons["Textgröße und Ansicht"].waitForExistence(timeout: 2), "still the page of the phone")

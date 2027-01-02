@@ -4,6 +4,8 @@ import UIKit
 import KhutbaCore
 
 struct LiveView: View {
+    /// The khutbah is translated on this iPhone: LocalLivePage lies over this page, which then shows and asks nothing.
+    var isReplaced = false
     @EnvironmentObject private var session: LiveSession
     @ObservedObject private var gate = LocationGate.shared
     @AppStorage("showArabic") private var showArabic = true
@@ -53,7 +55,9 @@ struct LiveView: View {
     private var page: some View {
         ZStack {
             InkColor.paper.ignoresSafeArea()
-            if session.micDenied {
+            if isReplaced {
+                EmptyView()
+            } else if session.micDenied {
                 MicOffView(openSettings: gate.openSettings, back: session.dismissMicOff).aboveMenu()
             } else if noLocation {
                 if gate.undecided { LocationPrimerView { gate.ask() }.aboveMenu() }
@@ -82,7 +86,7 @@ struct LiveView: View {
         }
         .overlay { cards.allowsHitTesting(cardOpen).animation(.spring(duration: 0.4), value: session.endsAt) }
         // Someone else's translation is over: the screen may go dark again.
-        .onChange(of: session.isRunning) { UIApplication.shared.isIdleTimerDisabled = staysOn }
+        .onChange(of: session.isRunning) { if !isReplaced { UIApplication.shared.isIdleTimerDisabled = staysOn } }
         // A new khutbah begins on an empty page.
         .onChange(of: session.items.isEmpty) { if session.items.isEmpty { place.follow() } }
     }
@@ -106,8 +110,8 @@ struct LiveView: View {
                 Router.shared.open(manuscript: id)
             })
         }
-        .task(id: onboarded) {
-            guard onboarded, !router.hasAsked else { return }
+        .task(id: [onboarded, isReplaced]) {
+            guard onboarded, !isReplaced, !router.hasAsked else { return }
             // The first screen and the logo have to be gone.
             try? await Task.sleep(for: .milliseconds(1300))
             await Notices.shared.refresh()
@@ -121,7 +125,7 @@ struct LiveView: View {
         }
         .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
-            UIApplication.shared.isIdleTimerDisabled = staysOn
+            if !isReplaced { UIApplication.shared.isIdleTimerDisabled = staysOn }
             place.follow()
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { router.question = nil }

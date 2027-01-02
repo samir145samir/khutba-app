@@ -169,17 +169,19 @@ struct InkWords: ButtonStyle {
 
 /// Something is on its way, nobody knows how long: a short red thread runs to and fro.
 struct InkRunningLine: View {
+    var height: CGFloat = 3
+
     var body: some View {
         InkClock(rate: 30, still: 0.8) { time in
             GeometryReader { room in
                 let part = 0.5 - 0.5 * cos(time * Double.pi / 1.6)
                 Capsule()
                     .fill(InkColor.red)
-                    .frame(width: room.size.width * 0.38, height: 3)
+                    .frame(width: room.size.width * 0.38, height: height)
                     .offset(x: room.size.width * 0.62 * CGFloat(part))
             }
         }
-        .frame(height: 3)
+        .frame(height: height)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }

@@ -3,6 +3,8 @@ import KhutbaCore
 
 /// All khutbahs followed on this phone: a stack of prayer rugs, the newest on top.
 struct LibraryView: View {
+    /// LocalArchive lies over this page, which then draws and sends nothing.
+    var isReplaced = false
     @ObservedObject private var store = ManuscriptStore.shared
     @ObservedObject private var router = Router.shared
     /// Says what a khutbah waits for.
@@ -30,7 +32,7 @@ struct LibraryView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            RugStackView(entries: entries, isEmpty: store.all.isEmpty, query: $query, deleted: store.lastDeleted?.id,
+            RugStackView(entries: isReplaced ? [] : entries, isEmpty: isReplaced || store.all.isEmpty, query: $query, deleted: store.lastDeleted?.id,
                          onOpen: { path = [$0] },
                          onDelete: { id in if let m = store.manuscript(id) { store.delete(m) } },
                          onUndo: store.undoDelete)
@@ -51,16 +53,17 @@ struct LibraryView: View {
         .onChange(of: router.tab) { nameNewest() }
         .onChange(of: path, initial: true) { hideMenu() }
         .onChange(of: router.tab) { hideMenu() }
+        .accessibilityHidden(isReplaced)
     }
 
     private func nameNewest() {
         // Only after the consent does text go out by itself.
-        if router.tab == .library, agreedLevel >= SendConsent.textOnly { store.nameNewest() }
+        if !isReplaced, router.tab == .library, agreedLevel >= SendConsent.textOnly { store.nameNewest() }
     }
 
     /// An open khutbah has the whole screen.
     private func hideMenu() {
-        if router.tab == .library { router.hidesMenu = !path.isEmpty }
+        if !isReplaced, router.tab == .library { router.hidesMenu = !path.isEmpty }
     }
 }
 

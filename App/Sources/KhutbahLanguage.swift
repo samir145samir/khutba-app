@@ -41,6 +41,9 @@ struct KhutbahLanguageSection: View {
 /// How far the download is, with the one button that fits.
 private struct DownloadRow: View {
     @ObservedObject var speech: SpeechDownload
+    #if !STORE
+    @ObservedObject private var local = LocalMode.shared
+    #endif
     @State private var askToDelete = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -123,7 +126,7 @@ private struct DownloadRow: View {
 
     private var usedHere: Bool {
         #if !STORE
-        return LocalMode.shared.active
+        return local.active
         #else
         return false
         #endif
