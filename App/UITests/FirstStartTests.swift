@@ -81,6 +81,14 @@ final class FirstStartTests: XCTestCase {
         app.launchArguments += ["-sourceLang", "ur"]
         app.launch()
         XCTAssertTrue(translate.waitForExistence(timeout: 10), "the start screen did not come back")
+        // Notifications are allowed now: the one about the owner's own comes at the next start.
+        let updates = app.staticTexts["Auch bei wichtigen Updates?"].firstMatch
+        XCTAssertTrue(updates.waitForExistence(timeout: 20), "the question about important updates did not come")
+        sleep(1)
+        picture("4e-updates")
+        press(app.buttons["Nein danke"].firstMatch)
+        XCTAssertTrue(updates.waitForNonExistence(timeout: 5), "the question about important updates stays")
+        sleep(1)
         press(translate)
         let agree = app.buttons["Zustimmen und übersetzen"].firstMatch
         XCTAssertTrue(agree.waitForExistence(timeout: 10), "the consent did not come")
