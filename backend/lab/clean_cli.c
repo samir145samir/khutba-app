@@ -1,7 +1,7 @@
 // Runs the app's own sound cleaning (Packages/LocalSpeech, clean.c) on Linux.
 //   clean_cli offline_CleanMel_S_mask.ckpt keep < list of files with raw 16 kHz floats
 // Writes FILE.clean next to each and prints seconds of sound and of work.
-//   clang -O3 -fno-math-errno -I../../Packages/LocalSpeech/Sources/CSpeech/include clean_cli.c ../../Packages/LocalSpeech/Sources/CSpeech/clean.c -lm
+//   clang -O3 -fno-math-errno -I../../Packages/LocalSpeech/Sources/CSpeech/include clean_cli.c ../../Packages/LocalSpeech/Sources/CSpeech/clean.c -lm -lpthread
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
