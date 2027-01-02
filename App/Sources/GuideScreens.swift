@@ -365,15 +365,14 @@ struct CodeView: View {
 
     var body: some View {
         ScrollViewReader { reader in
-            page.onChange(of: focused) {
-                guard focused else { return }
-                Task {
-                    // Once the keyboard is up the six places must not lie behind the button.
-                    try? await Task.sleep(for: .milliseconds(450))
+            page
+                // The six places must not lie behind the button and the keyboard.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     withAnimation(.easeOut(duration: 0.2)) { reader.scrollTo("places", anchor: .bottom) }
                 }
-            }
         }
+        // Even larger, the places would only be found by scrolling.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private var page: some View {

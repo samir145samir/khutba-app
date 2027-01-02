@@ -55,14 +55,15 @@ struct LiveView: View {
             } else if noLocation {
                 if gate.undecided { LocationPrimerView { gate.ask() }.aboveMenu() }
                 else {
-                    LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true })
-                        .safeAreaInset(edge: .bottom, spacing: 0) {
-                            if showsUpdate && !typeSize.isAccessibilitySize {
-                                UpdateBanner().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 30)
-                                    .background(InkColor.paper)
-                            }
+                    // Not an inset: an empty one leaves a white strip on iOS 27.
+                    VStack(spacing: 0) {
+                        LocationOffView(openSettings: gate.openSettings, enterCode: { showCode = true })
+                        if showsUpdate && !typeSize.isAccessibilitySize {
+                            UpdateBanner().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 30)
+                                .background(InkColor.paper)
                         }
-                        .aboveMenu()
+                    }
+                    .aboveMenu()
                 }
             } else if showTranscript { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
