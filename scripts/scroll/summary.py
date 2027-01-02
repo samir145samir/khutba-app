@@ -1,0 +1,123 @@
+"""Turns the measurements of the scroll test into summary.json and summary.md.
+  python3 scripts/scroll/summary.py <output folder>"""
+import bisect
+import json
+import pathlib
+import sys
+
+out = pathlib.Path(sys.argv[1])
+
+
+def numbers(frames):
+    """Gaps between the frames of the page; the page's own share is 'work'."""
+    gaps = sorted(f[1] for f in frames)
+    if not gaps:
+        return None
+    pick = lambda p: gaps[min(len(gaps) - 1, int(len(gaps) * p))]
+    time = sum(gaps)
+    return {"seconds": round(time / 1000, 1), "fps": round(len(gaps) / time * 1000, 1), "median": pick(.5), "p95": pick(.95), "longest": gaps[-1],
+            "over34": sum(g > 34 for g in gaps), "over50": sum(g > 50 for g in gaps), "over100": sum(g > 100 for g in gaps),
+            "over34PerSecond": round(sum(g > 34 for g in gaps) / time * 1000, 2), "workMedian": sorted(f[3] for f in frames)[len(frames) // 2], "workLongest": max(f[3] for f in frames)}
+
+
+def summarise(file):
+    lines = [json.loads(line) for line in open(file)]
+    video = next((e["video"] for e in lines if "video" in e), None)
+    marks = [e for e in lines if "mark" in e]
+    logs = [e for e in lines if "page" in e]
+    if not logs:
+        return {"error": "the page never answered"}
+    pages = list(dict.fromkeys(e["page"] for e in logs))
+    info = next(e["info"] for e in reversed(logs) if e["info"])
+    frames = sorted(f for e in logs for f in e["frames"])
+    events = sorted((x for e in logs for x in e["events"]), key=lambda x: x["t"])
+    high = max(e["state"]["max"] for e in logs)
+    times = [f[0] for f in frames]
+
+    # Moving: the page stood elsewhere within the last 150 ms.
+    moving, changed = [], -1e18
+    for before, f in zip(frames, frames[1:]):
+        if f[2] != before[2]:
+            changed = f[0]
+        if f[0] - changed <= 150:
+            moving.append(f)
+
+    moved = {id(f) for f in moving}
+
+    # One entry per swipe: how far it went, how late the page followed, and every step in the wrong direction.
+    swipes, touches = [], [x for x in events if x["type"] == "touch"]
+    for i, m in enumerate(marks):
+        end = marks[i + 1]["t"] if i + 1 < len(marks) else m["t"] + 4000
+        touch = next((x for x in touches if m["t"] <= x["t"] < end), None)
+        if not touch:
+            swipes.append({"name": m["mark"], "t": m["t"], "problem": "no touch arrived"})
+            continue
+        own = frames[bisect.bisect_left(times, touch["t"]):bisect.bisect_left(times, min(end, touch["t"] + 4000))]
+        if not own:
+            continue
+        sign, y = (1 if m["mark"].startswith("down") else -1), touch["y"]
+        far = max((f[2] - y) * sign for f in own)
+        first = next((f[0] for f in own if (f[2] - y) * sign > 0), None)
+        back = [[b[0], b[2], a[2]] for b, a in zip(own, own[1:]) if (a[2] - b[2]) * sign < -3 and 5 < a[2] < high - 120 and 5 < b[2] < high - 120]
+        s = {"name": m["mark"], "on": touch["on"], "t": touch["t"], "from": y, "moved": far, "startsAfter": first and first - touch["t"], **{k: v for k, v in numbers(own).items() if k in ("longest", "over34", "over50")}}
+        if far < 60 and (y < high - 60 if sign > 0 else y > 60):
+            s["problem"] = "the page did not follow"
+        if back:
+            s["back"] = back[:5]
+        swipes.append(s)
+
+    parts = []
+    middle = lambda f: f[2] + info["h"] / 2
+    for i, (title, top) in enumerate(info["parts"]):
+        low = info["parts"][i + 1][1] if i + 1 < len(info["parts"]) else 1e9
+        n = numbers([f for f in moving if top <= middle(f) < low])
+        if n:
+            parts.append({"part": title, "top": top, **n})
+
+    result = {"device": {k: info[k] for k in ("w", "h", "dpr", "dark", "agent")}, "pageHeight": high + info["h"], "opened": len(pages),
+              "moving": numbers(moving), "still": numbers([f for f in frames if id(f) not in moved]),
+              "parts": parts, "swipes": swipes, "events": [x for x in events if x["type"] != "touch"]}
+
+    # What the screen showed while the page moved. The video has one picture for each new screen.
+    file = file.with_suffix(".pts")
+    if video and file.exists():
+        moves = [f[0] for f in moving]
+        shown = [video + float(p) * 1000 for p in file.read_text().split()]
+        gaps = [b - a for a, b in zip(shown, shown[1:]) if near(moves, a) and near(moves, b)]
+        if gaps:
+            gaps.sort()
+            result["screen"] = {"perSecond": round(len(gaps) / sum(gaps) * 1000, 1), "median": round(gaps[len(gaps) // 2]), "p95": round(gaps[int(len(gaps) * .95)]), "longest": round(gaps[-1]),
+                                "over50": sum(g > 50 for g in gaps), "over100": sum(g > 100 for g in gaps)}
+    return result
+
+
+def near(moves, t):
+    i = bisect.bisect_left(moves, t)
+    return any(0 <= j < len(moves) and abs(moves[j] - t) < 60 for j in (i - 1, i))
+
+
+runs = {f.stem: summarise(f) for f in sorted(out.glob("*.jsonl"))}
+(out / "summary.json").write_text(json.dumps(runs, indent=1, ensure_ascii=False))
+
+md = ["# Scrolling in Safari", "", "Times in ms. 'plain' is a page with only text: what this machine can do at best.", "",
+      "| run | fps moving | median | p95 | longest | >34 | >50 | >34 per s | page code median/longest | screen pictures per s / longest |", "|---|---|---|---|---|---|---|---|---|---|"]
+for name, r in runs.items():
+    if not r.get("moving"):
+        md.append(f"| {name} | {r.get('error', 'never moved')} |")
+        continue
+    m, s = r["moving"], r.get("screen") or {}
+    md.append(f"| {name} | {m['fps']} | {m['median']} | {m['p95']} | {m['longest']} | {m['over34']} | {m['over50']} | {m['over34PerSecond']} | {m['workMedian']}/{m['workLongest']} | {s.get('perSecond', '?')} / {s.get('longest', '?')} |")
+for name, r in runs.items():
+    if not r.get("moving"):
+        continue
+    md += ["", f"## {name}", "", f"{r['device']['w']} x {r['device']['h']}, page {r['pageHeight']} px high, opened {r['opened']} time(s)", "", "| part (while moving) | seconds | fps | p95 | longest | >34 | >50 |", "|---|---|---|---|---|---|---|"]
+    md += [f"| {p['part']} | {p['seconds']} | {p['fps']} | {p['p95']} | {p['longest']} | {p['over34']} | {p['over50']} |" for p in r["parts"]]
+    bad = [s for s in r["swipes"] if "problem" in s or "back" in s]
+    md += ["", f"Swipes: {len(r['swipes'])}, with a problem: {len(bad)}"] + [f"- {s['name']} at {s.get('from')}: {s.get('problem') or 'jumped back ' + str(s['back'])}" for s in bad]
+    seen = {}
+    for x in r["events"]:
+        key = {"error": x.get("text"), "changed": f"{x.get('what')}: {x.get('from')} -> {x.get('to')}", "resize": f"{x.get('w')} x {x.get('h')}"}[x["type"]]
+        seen[(x["type"], key)] = seen.get((x["type"], key), 0) + 1
+    md += ["", "Events:"] + [f"- {n} x {t}: {k}" for (t, k), n in list(seen.items())[:40]]
+(out / "summary.md").write_text("\n".join(md) + "\n")
+print("\n".join(md))

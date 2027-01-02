@@ -1,0 +1,18 @@
+# Only for the scroll test in Safari (run.sh): one test, no app.
+name: Scroll
+options:
+  deploymentTarget: { iOS: "17.0" }
+targets:
+  ScrollTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ScrollTests.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.khutbalive.scrolltests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  Scroll:
+    build: { targets: { ScrollTests: [test] } }
+    test: { targets: [ScrollTests] }
