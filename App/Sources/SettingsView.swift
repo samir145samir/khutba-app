@@ -9,6 +9,9 @@ struct SettingsView: View {
     @ObservedObject private var router = Router.shared
     @ObservedObject private var notices = Notices.shared
     @ObservedObject private var push = Push.shared
+    #if !STORE
+    @ObservedObject private var local = LocalMode.shared
+    #endif
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("backendURL") private var backendURL = ""
@@ -89,11 +92,7 @@ struct SettingsView: View {
         LanguageRow(title: String(localized: "Translate into"), languages: Languages.targets, selection: $targetLang)
         KhutbahLanguageSection { showDownload = true }
         #if !STORE
-        if LocalMode.offered { LocalModeSection { act in
-            router.tab = .live
-            // The page has to be gone before the screen below it goes.
-            Task { @MainActor in try? await Task.sleep(for: .milliseconds(700)); act() }
-        } }
+        if LocalMode.offered { LocalModeSection() }
         if SoundCleaning.offered { SoundCleaningSection(title: !LocalMode.offered) }
         #endif
         reading
@@ -156,13 +155,24 @@ struct SettingsView: View {
 
     @ViewBuilder private var support: some View {
         InkGroupTitle("Help")
-        step("Play a sample khutbah") {
-            // Starts when this page is left (RootTabs, LiveSession.restart).
-            UserDefaults.standard.set(true, forKey: "demoMode")
-            router.tab = .live
+        if playsSample {
+            step("Play a sample khutbah") {
+                // Starts when this page is left (RootTabs, LiveSession.restart).
+                UserDefaults.standard.set(true, forKey: "demoMode")
+                router.tab = .live
+            }
         }
         out("Questions and answers", WebPages.support)
         out("Write to us", WebPages.mail)
+    }
+
+    /// The sample belongs to the page that LocalLivePage takes the place of.
+    private var playsSample: Bool {
+        #if !STORE
+        return !local.active
+        #else
+        return true
+        #endif
     }
 
     @ViewBuilder private var about: some View {

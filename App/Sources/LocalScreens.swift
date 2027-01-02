@@ -7,44 +7,33 @@ import SwiftUI
 // so nothing here knows a server. No moving pictures while it listens: the graphics
 // chip translates.
 
-struct LocalRoot: View {
-    private enum Page: Hashable { case live, archive }
-
+/// Takes the place of LiveView. Archive and Settings stay where they are (RootTabs).
+struct LocalLivePage: View {
     /// The simple screen that was measured first. Stays as a way back.
     @AppStorage("localPlain") private var plain = false
     @ObservedObject private var k = LocalKhutbah.shared
-    @State private var page = Page.live
-    @State private var saved: [URL] = []
+    @ObservedObject private var router = Router.shared
 
-    /// A khutbah, running or saved, has the whole screen.
-    private var showsMenu: Bool {
-        page == .live ? k.state != .running && k.state != .ending : saved.isEmpty
-    }
+    /// A running khutbah has the whole screen.
+    private var covers: Bool { plain || k.state == .running || k.state == .ending }
 
     var body: some View {
-        Group {
-            if plain { LocalKhutbahView() } else {
-                TabView(selection: $page) {
-                    LocalLiveView().toolbar(.hidden, for: .tabBar).tag(Page.live)
-                    LocalArchive(path: $saved).toolbar(.hidden, for: .tabBar).tag(Page.archive)
-                }
-                .overlay(alignment: .bottom) {
-                    if showsMenu {
-                        InkMenu(items: [.init(.live, "Live"), .init(.archive, "Archive")], chosen: $page, onPaper: page == .archive)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(.easeOut(duration: 0.25), value: showsMenu)
-                .tint(InkColor.ink)
+        Group { if plain { LocalKhutbahView() } else { LocalLiveView() } }
+            .localLook()
+            .onChange(of: covers, initial: true) { router.liveHidesMenu = covers }
+            .onChange(of: k.state) { before, now in
+                // Saved: there it can be shared.
+                if before == .ending && now == .idle && !plain { router.tab = .library }
             }
-        }
-        .environment(\.readingLanguage, "de")
-        .environment(\.locale, Locale(identifier: "de"))   // also on an iPhone set to English
-        .onChange(of: k.state) { before, now in
-            // Saved: there it can be shared.
-            if before == .ending && now == .idle { page = .archive }
-        }
-        .task { if LocalBench.asked { await LocalBench.run() } }
+            .task { if LocalBench.asked { await LocalBench.run() } }
+    }
+}
+
+private extension View {
+    func localLook() -> some View {
+        tint(InkColor.ink)
+            .environment(\.readingLanguage, "de")
+            .environment(\.locale, Locale(identifier: "de"))   // also on an iPhone set to English
     }
 }
 
@@ -477,8 +466,9 @@ private struct LocalWritingCards: View {
 
 struct LocalArchive: View {
     /// The khutbah that is open.
-    @Binding var path: [URL]
+    @State private var path: [URL] = []
     @ObservedObject private var k = LocalKhutbah.shared
+    @ObservedObject private var router = Router.shared
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -515,6 +505,13 @@ struct LocalArchive: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: URL.self) { LocalSavedView(url: $0) }
         }
+        .localLook()
+        .onChange(of: path, initial: true) { hideMenu() }
+        .onChange(of: router.tab) { hideMenu() }
+    }
+
+    private func hideMenu() {
+        if router.tab == .library { router.hidesMenu = !path.isEmpty }
     }
 
     private func row(_ url: URL) -> some View {

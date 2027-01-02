@@ -504,6 +504,8 @@ final class Router: ObservableObject {
     @Published var question: Question?
     /// A page that needs the room hides Live, Archive, Settings.
     @Published var hidesMenu = false
+    /// The same for the khutbah that is translated on this iPhone.
+    @Published var liveHidesMenu = false
 
     @MainActor static var nextQuestion: Question? {
         switch SpeechModel.ask {

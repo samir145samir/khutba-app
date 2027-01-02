@@ -31,6 +31,24 @@ final class LocalModeTests: XCTestCase {
         XCTAssertFalse(app.switches["localMode"].exists)
     }
 
+    /// Switching leaves the person where they are, and no page of the menu goes away.
+    func testSwitchStaysInSettings() {
+        let app = launch(["-showSettings", "YES", "-localMode", "on", "-speechState", "ready", "-speechStateTr", "ready"])
+        let toggle = app.switches["localMode"]
+        for _ in 0..<4 where !toggle.exists || !toggle.isHittable { app.swipeUp() }
+        XCTAssertEqual(toggle.value as? String, "1")
+        for page in ["Live", "Archiv", "Einstellungen"] { XCTAssertTrue(app.buttons[page].exists, page) }
+        picture("local-on")
+        toggle.tap()
+        sleep(1)
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertTrue(toggle.isHittable, "the app left the settings")
+        for page in ["Live", "Archiv", "Einstellungen"] { XCTAssertTrue(app.buttons[page].exists, page) }
+        picture("local-off")
+        app.buttons["Live"].tap()
+        XCTAssertFalse(app.buttons["Textgröße und Ansicht"].waitForExistence(timeout: 2), "still the page of the phone")
+    }
+
     func testHadithBoxAndWayBack() {
         let app = launch(["-localMode", "on"])
         let archive = app.buttons["Archiv"]
@@ -53,5 +71,6 @@ final class LocalModeTests: XCTestCase {
         picture("local-menu")
         back.tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        XCTAssertFalse(back.exists)
     }
 }

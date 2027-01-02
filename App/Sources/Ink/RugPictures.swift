@@ -54,7 +54,11 @@ final class RugPictures {
     }
 
     static func key(_ piece: RugPiece, scale: CGFloat, night: Bool) -> String {
-        "\(piece.key)-\(Int(scale * 100))-\(night ? "n" : "d")"
+        key(piece.key, scale: scale, night: night)
+    }
+
+    private static func key(_ name: String, scale: CGFloat, night: Bool) -> String {
+        "\(name)-\(Int(scale * 100))-\(night ? "n" : "d")"
     }
 
     static func spreadKey(_ name: String, scale: CGFloat, night: Bool) -> String {
@@ -63,6 +67,33 @@ final class RugPictures {
 
     /// The picture, when it is there already.
     func ready(_ key: String) -> RugImage? { memory.object(forKey: key as NSString) }
+
+    private static let topKey = "rugsOnTop"
+
+    /// The rugs at the top of the stack, for the next start of the app.
+    func remember(_ pieces: [RugPiece]) {
+        UserDefaults.standard.set(pieces.map { ["key": $0.key, "top": String(RugOutline($0).box.top)] }, forKey: Self.topKey)
+    }
+
+    /// Takes them out of the folder before anybody opens the archive.
+    func warm(scale: CGFloat, night: Bool) async {
+        let known = UserDefaults.standard.array(forKey: Self.topKey) as? [[String: String]] ?? []
+        for rug in known {
+            guard let name = rug["key"], let top = rug["top"].flatMap({ Double($0) }), !Task.isCancelled else { return }
+            let key = Self.key(name, scale: scale, night: night)
+            guard ready(key) == nil, let file = folder?.appendingPathComponent(key + ".png"),
+                  let image = await work({ Self.read(file) }) else { continue }
+            keep(image, key, scale, top)
+        }
+    }
+
+    @discardableResult
+    private func keep(_ image: UIImage, _ key: String, _ scale: CGFloat, _ top: Double) -> RugImage? {
+        guard let pixels = image.cgImage else { return nil }
+        let made = RugImage(image: image, width: CGFloat(pixels.width) / scale, height: CGFloat(pixels.height) / scale, top: CGFloat(top))
+        memory.setObject(made, forKey: key as NSString, cost: pixels.width * pixels.height * 4)
+        return made
+    }
 
     /// One rug of the stack, with its shadow and its fringe.
     func picture(of piece: RugPiece, scale: CGFloat, night: Bool) async -> RugImage? {
@@ -97,19 +128,15 @@ final class RugPictures {
     private func picture(_ key: String, scale: CGFloat, top: Double, draw: @escaping () -> RugCanvas) async -> RugImage? {
         if let hit = ready(key) { return hit }
         let file = folder?.appendingPathComponent(key + ".png")
-        let made = await work { () -> RugImage? in
+        let image = await work { () -> UIImage? in
             var image = file.flatMap { Self.read($0) }
             if image == nil {
                 image = Self.image(draw())
                 if let file, let data = image?.pngData() { try? data.write(to: file, options: .atomic) }
             }
-            guard let image, let pixels = image.cgImage else { return nil }
-            return RugImage(image: image, width: CGFloat(pixels.width) / scale, height: CGFloat(pixels.height) / scale, top: CGFloat(top))
+            return image
         }
-        if let made, let pixels = made.image.cgImage {
-            memory.setObject(made, forKey: key as NSString, cost: pixels.width * pixels.height * 4)
-        }
-        return made
+        return image.flatMap { keep($0, key, scale, top) }
     }
 
     /// Runs in the background. A task that is cancelled before its turn does nothing.

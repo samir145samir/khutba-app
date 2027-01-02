@@ -32,6 +32,7 @@ final class LocalMode: ObservableObject {
 
     func turn(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Self.key)
+        if !on { Router.shared.liveHidesMenu = false }
         withAnimation(.easeOut(duration: 0.25)) { active = on && LocalTranslator.isThere }
     }
 }
@@ -146,22 +147,28 @@ final class LocalModel: ObservableObject {
 
 /// In the settings, only in builds for our own phones.
 struct LocalModeSection: View {
-    /// Closes the settings; what is given is done after that.
-    let close: (@escaping @MainActor () -> Void) -> Void
     @ObservedObject private var model = LocalModel.shared
     @ObservedObject private var mode = LocalMode.shared
     @ObservedObject private var speech = SpeechDownload.shared
+    @ObservedObject private var khutbah = LocalKhutbah.shared
     @EnvironmentObject private var session: LiveSession
     @State private var askToDelete = false
 
     private var hears: Bool { SpeechModel.of("ar")?.state == .ready }
-    private var ready: Bool { model.state == .ready && hears && !session.wantsToHost }
+    private var busy: Bool {
+        switch khutbah.state {
+        case .loading, .running, .ending: return true
+        case .idle, .failed: return session.wantsToHost
+        }
+    }
+    /// Switching off always works, unless a khutbah runs.
+    private var ready: Bool { !busy && (mode.active || model.state == .ready && hears) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InkGroupTitle(LocalizedStringKey("Nur in deiner Version"))
             InkSwitchLine(verbatim: "Auf dem iPhone übersetzen",
-                          isOn: Binding(get: { mode.active }, set: { on in if on { close { mode.turn(true) } } }))
+                          isOn: Binding(get: { mode.active }, set: { mode.turn($0) }))
                 .disabled(!ready)
                 .accessibilityIdentifier("localMode")
             HStack(spacing: 8) {
@@ -206,16 +213,16 @@ struct LocalModeSection: View {
     }
 
     private var footer: String {
-        if model.state == .ready && !hears { return "Es fehlen noch die Sprachmodelle darüber. Lade sie, dann kannst du umschalten." }
-        if session.wantsToHost { return "Umschalten geht, wenn die laufende Khutbah beendet ist." }
-        return "Arabisch nach Deutsch, ohne Internet. Die App muss dabei offen bleiben. Zurück geht es über den Knopf oben rechts."
+        if !mode.active && model.state == .ready && !hears { return "Es fehlen noch die Sprachmodelle darüber. Lade sie, dann kannst du umschalten." }
+        if busy { return "Umschalten geht, wenn die laufende Khutbah beendet ist." }
+        return "Arabisch nach Deutsch, ohne Internet. Die App muss dabei offen bleiben. Solange das an ist, zeigt das Archiv die Khutbahs von diesem iPhone."
     }
 
     @ViewBuilder private var button: some View {
         switch model.state {
         case .off, .noSpace, .failed: small("Laden") { model.load() }
         case .loading: small("Abbrechen") { model.delete() }
-        case .ready: small("Löschen") { askToDelete = true }
+        case .ready: small("Löschen") { askToDelete = true }.disabled(busy || mode.active)
         case .checking: ProgressView()
         }
     }

@@ -70,8 +70,14 @@ private struct InkTreePicture: View {
         }
         .clipped()
         .task(id: night) { await load(night) }
-        .onAppear { visible = true }
-        .onDisappear { visible = false }
+        .onAppear {
+            visible = true
+            if motif == .tree && kit == nil { StartPicture.shared.begins() }
+        }
+        .onDisappear {
+            visible = false
+            if motif == .tree { StartPicture.shared.isThere() }
+        }
         .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -88,6 +94,10 @@ private struct InkTreePicture: View {
             kit = made
             broken = made == nil
         }
+        // It fades in over a quarter of a second, still below the paper of the start.
+        guard motif == .tree else { return }
+        try? await Task.sleep(for: .milliseconds(300))
+        StartPicture.shared.isThere()
     }
 }
 

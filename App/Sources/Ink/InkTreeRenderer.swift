@@ -271,6 +271,9 @@ final class InkTreeKit {
         }
     }
 
+    /// What takes longest is kept: the sheets, the drawing and the programs for the card.
+    static func prepare(night: Bool) { _ = InkTreeKit(.tree, night: night) }
+
     private static func color(_ hex: UInt32) -> SIMD4<Float> {
         SIMD4<Float>(Float((hex >> 16) & 0xFF) / 255, Float((hex >> 8) & 0xFF) / 255, Float(hex & 0xFF) / 255, 1)
     }

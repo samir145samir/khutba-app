@@ -234,6 +234,7 @@ struct RugStackView: View {
     }
 
     private func receive(_ plan: RugPlan, _ size: CGSize, _ reader: ScrollViewProxy) async {
+        if !isSearching { RugPictures.shared.remember(plan.rows.prefix(20).map(\.piece)) }
         guard mayFall else {
             if !isSearching { _ = RugBook.shared.arrival(ids) }
             return
@@ -703,6 +704,8 @@ private struct RugFace: View {
     let out: CGFloat
     /// Also shown while a new picture is drawn, when it lies a little differently.
     @State private var last: RugImage?
+    /// Only the very first drawing takes long enough to show the bare shape.
+    @State private var isSlow = false
 
     private var key: String { RugPictures.key(piece, scale: scale, night: night) }
 
@@ -720,6 +723,11 @@ private struct RugFace: View {
                     RugFront(piece: piece).stroke(InkColor.drawnInk, lineWidth: 1.2)
                 }
                 .frame(width: 212, height: 100)
+                .opacity(isSlow ? 1 : 0)
+                .task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { isSlow = true } }
+                }
             }
         }
         .task(id: key) {

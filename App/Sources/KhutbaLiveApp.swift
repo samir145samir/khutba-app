@@ -37,17 +37,9 @@ struct KhutbaLiveApp: App {
         #endif
     }
 
-    @ViewBuilder private var root: some View {
-        #if !STORE
-        if local.active { LocalRoot() } else { RootTabs() }
-        #else
-        RootTabs()
-        #endif
-    }
-
     var body: some Scene {
         WindowGroup {
-            root
+            RootTabs()
                 .environmentObject(session)
                 .overlay { if !screenshotDemo { SplashOverlay() } }
                 .fullScreenCover(isPresented: Binding(get: { !onboarded && !screenshotDemo },
@@ -115,6 +107,11 @@ struct RootTabs: View {
     @ObservedObject private var updates = Updates.shared
     @ObservedObject private var stats = StatsQuestion.shared
     @EnvironmentObject private var session: LiveSession
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var displayScale
+    #if !STORE
+    @ObservedObject private var local = LocalMode.shared
+    #endif
 
     private let menu: [InkMenu<AppTab>.Item] = [.init(.live, "Live"), .init(.library, "Archive"), .init(.settings, "Settings")]
 
@@ -164,6 +161,7 @@ struct RootTabs: View {
                 // A khutbah that runs here goes on undisturbed, and no sample may follow it.
                 if session.isOpen { UserDefaults.standard.removeObject(forKey: "demoMode") } else { Task { await session.restart() } }
             }
+            .task(id: scheme) { await RugPictures.shared.warm(scale: displayScale, night: scheme == .dark) }
             #if DEBUG
             .onAppear {
                 // For the screenshots of the build.
@@ -176,14 +174,28 @@ struct RootTabs: View {
     /// The bar of iOS stays hidden; the menu of the app lies over the pages.
     private var pages: some View {
         TabView(selection: $router.tab) {
-            LiveView().toolbar(.hidden, for: .tabBar).tag(AppTab.live)
-            LibraryView().toolbar(.hidden, for: .tabBar).tag(AppTab.library)
+            Group {
+                #if !STORE
+                if local.active { LocalLivePage() } else { LiveView() }
+                #else
+                LiveView()
+                #endif
+            }
+            .toolbar(.hidden, for: .tabBar).tag(AppTab.live)
+            Group {
+                #if !STORE
+                if local.active { LocalArchive() } else { LibraryView() }
+                #else
+                LibraryView()
+                #endif
+            }
+            .toolbar(.hidden, for: .tabBar).tag(AppTab.library)
             SettingsView().toolbar(.hidden, for: .tabBar).tag(AppTab.settings)
         }
     }
 
     /// Not while the khutbah is on the screen, nor on a page further in.
-    private var showsMenu: Bool { router.tab == .live ? !session.isOpen : !router.hidesMenu }
+    private var showsMenu: Bool { router.tab == .live ? !session.isOpen && !router.liveHidesMenu : !router.hidesMenu }
 
     /// Never while a khutbah runs here, is read or can be taken up again, and
     /// not before a search has shown that there is none.
@@ -224,6 +236,7 @@ struct OnboardingView: View {
     let done: () -> Void
     @ObservedObject private var gate = LocationGate.shared
     @State private var asked = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
@@ -234,6 +247,11 @@ struct OnboardingView: View {
         }
         .onChange(of: gate.status) {
             if asked && !gate.undecided { done() }
+        }
+        // The tree is unpacked while the person reads here.
+        .task {
+            let night = scheme == .dark
+            await Task.detached(priority: .utility) { InkTreeKit.prepare(night: night) }.value
         }
     }
 }
@@ -271,11 +289,23 @@ private struct StatsCard: View {
     }
 }
 
+/// Whether the tree of the start screen is still being made.
+@MainActor
+final class StartPicture {
+    static let shared = StartPicture()
+    private(set) var isAwaited = false
+    private var isDone = false
+
+    func begins() { if !isDone { isAwaited = true } }
+    func isThere() { isDone = true; isAwaited = false }
+}
+
 /// Continues the launch screen: the same word on paper, then the paper fades
-/// away into the app.
+/// away into the app. While the start picture is not ready, a line runs below the word.
 struct SplashOverlay: View {
     @State private var gone = false
     @State private var removed = false
+    @State private var waits = false
 
     var body: some View {
         if !removed {
@@ -284,11 +314,22 @@ struct SplashOverlay: View {
                 Image("LaunchLogo")
             }
             .ignoresSafeArea()
+            .overlay {
+                if waits { InkRunningLine().frame(width: 96).offset(y: 64).transition(.opacity) }
+            }
             .opacity(gone ? 0 : 1)
             .allowsHitTesting(!gone)
             .accessibilityHidden(true)
             .task {
                 try? await Task.sleep(for: .milliseconds(450))
+                // The first picture is drawn once, and the words find their place: nobody has to watch that.
+                let start = StartPicture.shared
+                var left = 40
+                while start.isAwaited, left > 0 {
+                    if left == 38 { withAnimation(.easeOut(duration: 0.3)) { waits = true } }
+                    left -= 1
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
                 withAnimation(.easeOut(duration: 0.45)) { gone = true }
                 try? await Task.sleep(for: .milliseconds(500))
                 removed = true
