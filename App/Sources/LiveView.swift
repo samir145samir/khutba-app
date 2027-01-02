@@ -400,7 +400,8 @@ struct LiveView: View {
         GeometryReader { room in
             listens
                 .frame(width: room.size.width)
-                .offset(y: OliveBranchView.top * room.size.width / 402)
+                // On a short phone the words begin higher: the branch keeps clear of them.
+                .offset(y: OliveBranchView.top * room.size.width / 402 - (room.size.height < 700 ? 20 : 0))
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -690,6 +691,7 @@ extension View {
     /// A page that does not scroll leaves the room for Live, Archive, Settings.
     @MainActor func aboveMenu() -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: InkScreen.aboveMenu) }
+            .background(InkColor.paper.ignoresSafeArea())
     }
 }
 

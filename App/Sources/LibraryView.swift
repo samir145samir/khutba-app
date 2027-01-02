@@ -111,30 +111,19 @@ struct ManuscriptView: View {
     }
 
     private func page(_ m: Manuscript) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                OpenRugView(id: m.id, all: store.all.map(\.id))
-                beginning(m)
-                    .padding(.horizontal, Self.margin)
-                    .padding(.top, 6)
-                ForEach(m.items) { item in
-                    ItemCard(item: item, showArabic: showArabic, scale: textScale)
-                        .environment(\.readingLanguage, m.lang ?? "en")
+        ScrollViewReader { reader in
+            scroll(m)
+            #if DEBUG
+                .task {
+                    // For the screenshots of the build: the page opens at its end.
+                    guard UserDefaults.standard.bool(forKey: "showEndOfPage") else { return }
+                    for _ in 0..<4 {
+                        try? await Task.sleep(for: .milliseconds(700))
+                        reader.scrollTo("end", anchor: .bottom)
+                    }
                 }
-                ending(m).padding(.horizontal, Self.margin)
-            }
-            .padding(.bottom, 60)
-            .background {
-                GeometryReader { room in
-                    Color.clear.preference(key: PastRug.self, value: room.frame(in: .named("khutbah")).minY < -room.size.width * 0.56)
-                }
-            }
+            #endif
         }
-        .coordinateSpace(name: "khutbah")
-        .onPreferenceChange(PastRug.self) { past in MainActor.assumeIsolated { isPastRug = past } }
-        #if DEBUG
-        .picturedFromTheEnd()
-        #endif
         .ignoresSafeArea(edges: .top)
         .overlay(alignment: .top) {
             InkTopBar(back: { dismiss() }) { Button("Share") { showShare = true } }
@@ -154,6 +143,30 @@ struct ManuscriptView: View {
             let forced = UserDefaults.standard.bool(forKey: "openFirstManuscript")
             if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), !m.isWaiting, agreed || forced, !busy { await summarize() }
         }
+    }
+
+    private func scroll(_ m: Manuscript) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                OpenRugView(id: m.id, all: store.all.map(\.id))
+                beginning(m)
+                    .padding(.horizontal, Self.margin)
+                    .padding(.top, 6)
+                ForEach(m.items) { item in
+                    ItemCard(item: item, showArabic: showArabic, scale: textScale)
+                        .environment(\.readingLanguage, m.lang ?? "en")
+                }
+                ending(m).padding(.horizontal, Self.margin).id("end")
+            }
+            .padding(.bottom, 60)
+            .background {
+                GeometryReader { room in
+                    Color.clear.preference(key: PastRug.self, value: room.frame(in: .named("khutbah")).minY < -room.size.width * 0.56)
+                }
+            }
+        }
+        .coordinateSpace(name: "khutbah")
+        .onPreferenceChange(PastRug.self) { past in MainActor.assumeIsolated { isPastRug = past } }
     }
 
     @ViewBuilder private func waysToShare(_ m: Manuscript) -> some View {

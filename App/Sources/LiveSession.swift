@@ -1525,7 +1525,8 @@ final class LiveSession: ObservableObject {
                 let title = titles[i % titles.count]
                 let day = friday.addingTimeInterval(-Double(i) * 7 * 86_400)
                 ManuscriptStore.shared.save(Manuscript(id: "picture-\(i)", session: "picture", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
-                                                       segments: assembler.segments, summary: KhutbaSummary(title: title, summary: "", keyPoints: []),
+                                                       segments: assembler.segments, summary: KhutbaSummary(title: title, summary: lang == "de" ? "Der Imam erinnert daran, dass diese Welt nur ein Weg ist und jede gute Tat bleibt." : "The imam reminds us that this world is only a path and every good deed remains.",
+                                                                                                                     keyPoints: []),
                                                        summarizedCount: assembler.segments.count, lang: lang))
             }
             following = false; status = .noSession

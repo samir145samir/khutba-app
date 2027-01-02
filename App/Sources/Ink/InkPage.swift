@@ -32,6 +32,7 @@ struct InkPage<Picture: View, Details: View, Buttons: View>: View {
                         foot
                     }
                 }
+                .scrollIndicatorsFlash(onAppear: true)
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -118,8 +119,10 @@ struct InkSheet<Content: View>: View {
     var body: some View {
         ViewThatFits(in: .vertical) {
             inside
-            ScrollView { inside }
+            ScrollView { inside }.scrollIndicatorsFlash(onAppear: true)   // there is more below
         }
+        // Question and answers are to be seen at once: here the text grows less.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .background(InkColor.sheet.ignoresSafeArea(edges: .bottom))
         .geometryGroup()   // words and paper come in together
         .accessibilityElement(children: .contain)

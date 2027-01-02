@@ -364,15 +364,29 @@ struct CodeView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
+        ScrollViewReader { reader in
+            page.onChange(of: focused) {
+                guard focused else { return }
+                Task {
+                    // Once the keyboard is up the six places must not lie behind the button.
+                    try? await Task.sleep(for: .milliseconds(450))
+                    withAnimation(.easeOut(duration: 0.2)) { reader.scrollTo("places", anchor: .bottom) }
+                }
+            }
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Enter the code from the TV")
-                    .ink(.title)
+                    // A small phone has little room above the keyboard.
+                    .ink(UIScreen.main.bounds.height < 700 ? .question : .title)
                     .accessibilityAddTraits(.isHeader)
                 Text("The screen in the mosque shows it next to the QR code: six letters and numbers.")
                     .foregroundStyle(InkColor.quiet)
                     .padding(.top, 12)
-                field.padding(.top, 16)
+                field.padding(.top, 16).padding(.bottom, 10).id("places")
                 if let message {
                     Text(message).ink(.small).padding(.top, 12)
                 }
@@ -383,7 +397,7 @@ struct CodeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 28)
             .padding(.top, 20)
-            .padding(.bottom, 16)
+            .padding(.bottom, 6)
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .top, spacing: 0) {
