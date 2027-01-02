@@ -3,6 +3,7 @@ import KhutbaCore
 
 /// All khutbahs followed on this phone: a plain list, newest first.
 struct LibraryView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var store = ManuscriptStore.shared
     @ObservedObject private var router = Router.shared
     @State private var path: [String] = []
@@ -90,14 +91,15 @@ struct LibraryView: View {
     private func row(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(2)
+                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Spacer(minLength: 8)
                 Text(m.date.formatted(.dateTime.day().month(.twoDigits)))
                     .font(.footnote).foregroundStyle(Theme.secondary)
             }
             if let p = m.whereabouts {
-                Text(verbatim: p).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(verbatim: p).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
+            if m.isWaiting { WaitingLabel(id: m.id).font(.subheadline).foregroundStyle(Theme.text) }
         }
         .padding(.vertical, 6)
     }
@@ -125,7 +127,14 @@ struct ManuscriptView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         header(m)
-                        summaryCard(m)
+                        if m.isWaiting {
+                            WaitingNote(id: m.id)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(16)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        } else {
+                            summaryCard(m)
+                        }
                         if m.segments.count >= 5 { feedback(m) }
                         Text("Full text")
                             .font(.title3.weight(.semibold))
@@ -136,6 +145,7 @@ struct ManuscriptView: View {
                                 .environment(\.readingLanguage, m.lang ?? "en")
                                 .padding(.horizontal, -16)
                         }
+                        if let waiting = m.waiting, m.isWaiting { untranslated(waiting) }
                         Text("Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc.")
                             .font(.caption2).foregroundStyle(Theme.secondary).padding(.top, 8)
                         if m.session != nil {
@@ -178,7 +188,7 @@ struct ManuscriptView: View {
                     // Summaries are made once the khutbah is over (or on request).
                     let ended = Date().timeIntervalSince(m.updated) > 180
                     let forced = UserDefaults.standard.bool(forKey: "openFirstManuscript")
-                    if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), agreed || forced, !busy { await summarize() }
+                    if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), !m.isWaiting, agreed || forced, !busy { await summarize() }
                 }
             } else {
                 Text("This khutbah was deleted.").foregroundStyle(Theme.secondary)
@@ -186,6 +196,22 @@ struct ManuscriptView: View {
         }
         .navigationTitle("Khutbah")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The words of the imam, until their translation is there.
+    @ViewBuilder private func untranslated(_ pieces: [WrittenPiece]) -> some View {
+        Text("Not translated yet")
+            .font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+            .padding(.top, 6)
+        ForEach(pieces.filter { !$0.text.isEmpty }) { p in
+            let right = isArabicScript(p.text)
+            Text(verbatim: p.text)
+                .font(.system(size: 18 * textScale * unit))
+                .foregroundStyle(Theme.text)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
+        }
     }
 
     private var busy: Bool { summarizing || store.summarizing.contains(id) }

@@ -192,6 +192,10 @@ final class PhoneWriter {
     /// For the test run: why it did not listen early.
     var onNoEarly: ((String) -> Void)?
     var onWritten: ((String) -> Void)?
+    /// Keeps every written piece, before it is sent.
+    var journal: Journal?
+    /// Nobody reads along right now (no internet): late text is better than none.
+    var isPatient: () -> Bool = { false }
     /// Hears again, in Arabic, where the Turkish recogniser found no words.
     var secondEar: SecondEar?
     /// The server was told once why no verses are looked for (only the reason).
@@ -304,7 +308,11 @@ final class PhoneWriter {
         finished += 1
         guard !parts.isEmpty else { onEarly?(""); return }   // given up: nothing of it is sent
         for part in parts {
+            var part = part
+            journal?.add(part)
             onWritten?(part.said?.text ?? "")
+            // Half an hour of sound would fill the memory while the texts wait.
+            if part.said != nil, !maySendSound, !TestRun.enabled { part.forgetSound() }
             out.yield(part)
         }
     }
@@ -344,7 +352,8 @@ final class PhoneWriter {
                     waiting.removeFirst(); done([next.chunk]); continue
                 }
             } else {
-                if now - next.since > LocalSpeechPolicy.dropAfter || sinceEnd > 15 { waiting.removeFirst(); done([]); continue }
+                let patient = isPatient()
+                if now - next.since > (patient ? LocalSpeechPolicy.dropAfterOffline : LocalSpeechPolicy.dropAfter) || sinceEnd > (patient ? 25 : 15) { waiting.removeFirst(); done([]); continue }
                 if policy.way == .wait && endedAt == nil { return }   // the bell rings again
             }
             waiting.removeFirst()

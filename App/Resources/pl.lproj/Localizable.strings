@@ -300,3 +300,11 @@
 "There will probably be many mistakes now. Please move the phone closer to a loudspeaker." = "Teraz będzie prawdopodobnie dużo błędów. Połóż telefon bliżej głośnika.";
 "There will probably be many mistakes now." = "Teraz będzie prawdopodobnie dużo błędów.";
 "Not enough space. Please free up %@." = "Za mało miejsca. Zwolnij %@.";
+"No internet" = "Brak internetu";
+"Your phone keeps writing. The translation comes later." = "Telefon zapisuje dalej. Tłumaczenie pojawi się później.";
+"Your phone keeps writing." = "Telefon zapisuje dalej.";
+"Being translated" = "Trwa tłumaczenie";
+"Waiting for the translation" = "Czeka na tłumaczenie";
+"Everything is saved on your phone. The translation comes by itself as soon as you have internet and open this app." = "Wszystko jest zapisane w telefonie. Tłumaczenie pojawi się samo, gdy będziesz mieć internet i otworzysz aplikację.";
+"Not translated yet" = "Jeszcze nieprzetłumaczone";
+"The text stays saved. The translation comes when you have internet again." = "Tekst pozostaje zapisany. Tłumaczenie pojawi się, gdy wróci internet.";
