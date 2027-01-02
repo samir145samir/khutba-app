@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'app.khutbalive.ios'
+  ↪︎Find: Descendants matching type Button
+    ↪︎Find: Elements matching predicate '"Schriftgröße und Sprache" IN identifiers'

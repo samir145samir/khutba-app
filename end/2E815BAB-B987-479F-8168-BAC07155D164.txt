@@ -1,0 +1,86 @@
+Application, 0x106041680, pid: 17909, label: 'Open Khutbah' <App element pid: 17909>
+  Window (Main), 0x106040780, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4427925504.4>
+    Other, 0x1060408c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4477602304.5>
+      Other, 0x106040a00, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4519708544.6>
+        Other, 0x106040b40, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4427924480.7>
+          Other, 0x106040c80, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4475575744.8>
+            Other, 0x106040dc0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4476640704.9>
+              Other, 0x106040f00, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4477605376.10>
+                Other, 0x106041040, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4475668224.12>
+                  Other, 0x106041180, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4427928576.15>
+                    Other, 0x1060412c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4475351296.18>
+                      Other, 0x106041400, {{-20.0, -300.7}, {442.0, 1174.7}} <AX element pid: 17909, elementOrHash.elementID: 4475468224.21>
+                        Other, 0x106041540, {{-20.0, -300.7}, {442.0, 442.3}} <AX element pid: 17909, elementOrHash.elementID: 4475569024.27>
+                        Other, 0x106042300, {{18.0, 85.7}, {9.0, 9.0}} <AX element pid: 17909, elementOrHash.elementID: 4475608960.54>
+                        StaticText, 0x106042440, {{35.0, 72.7}, {51.7, 18.0}}, label: 'Khutba' <AX element pid: 17909, elementOrHash.elementID: 4475610752.55>
+                        StaticText, 0x106042580, {{35.0, 91.7}, {74.7, 15.7}}, label: '38 lesen mit' <AX element pid: 17909, elementOrHash.elementID: 4475612544.56>
+                        Button, 0x1060426c0, {{346.0, 68.0}, {44.0, 44.0}}, identifier: 'textformat.size', label: 'Schriftgröße und Sprache' <AX element pid: 17909, elementOrHash.elementID: 4475613440.57>
+                        CollectionView, 0x106042800, {{0.0, 118.7}, {402.0, 755.3}} <AX element pid: 17909, elementOrHash.elementID: 4519726592.58>
+                          Other, 0x106042940, {{0.0, -2408.3}, {402.0, 4683.0}} <AX element pid: 17909, elementOrHash.elementID: 4756228096.60>
+                          Cell, 0x106042a80, {{0.0, 54.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4753990400.61>
+                            Other, 0x106042bc0, {{0.0, 54.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4756232704.68>
+                              Other, 0x106042d00, {{0.0, 54.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4427479040.81>
+                                Other, 0x106042e40, {{0.0, 54.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4476093760.93>
+                            Other, 0x106042f80, {{0.0, 54.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4476090368.69>
+                              Other, 0x1060430c0, {{0.0, 54.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4903288832.82>
+                                Other, 0x106043200, {{0.0, 54.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4476095552.94>
+                                  StaticText, 0x106043340, {{182.3, 66.7}, {201.7, 23.0}}, label: 'بروا والديكم وصلوا أرحامكم' <AX element pid: 17909, elementOrHash.elementID: 4476094208.105>
+                                  StaticText, 0x106043480, {{26.0, 97.7}, {345.3, 50.0}}, label: 'Seid gut zu euren Eltern und haltet die Verbindung zu euren Verwandten.' <AX element pid: 17909, elementOrHash.elementID: 4476094656.106>
+                                  Other, 0x1060435c0, {{8.0, 62.7}, {4.0, 97.0}} <AX element pid: 17909, elementOrHash.elementID: 4476095104.107>
+                          Cell, 0x106043700, {{0.0, 159.7}, {402.0, 101.0}} <AX element pid: 17909, elementOrHash.elementID: 4753991680.62>
+                            Other, 0x106043840, {{0.0, 159.7}, {402.0, 101.0}} <AX element pid: 17909, elementOrHash.elementID: 4756234240.70>
+                              Other, 0x106043980, {{0.0, 159.7}, {402.0, 101.0}} <AX element pid: 17909, elementOrHash.elementID: 4427479936.83>
+                                Other, 0x106043ac0, {{0.0, 159.7}, {402.0, 101.0}} <AX element pid: 17909, elementOrHash.elementID: 4476096000.95>
+                            Other, 0x106043c00, {{0.0, 159.7}, {402.0, 101.0}} <AX element pid: 17909, elementOrHash.elementID: 4476090816.71>
+                              Other, 0x106043d40, {{0.0, 159.7}, {402.0, 101.0}} <AX element pid: 17909, elementOrHash.elementID: 4903290368.84>
+                                Other, 0x106043e80, {{0.0, 159.7}, {402.0, 101.0}} <AX element pid: 17909, elementOrHash.elementID: 4476097792.96>
+                                  StaticText, 0x102a6b5c0, {{233.3, 171.7}, {150.7, 23.0}}, label: 'وأحسنوا إلى جيرانكم' <AX element pid: 17909, elementOrHash.elementID: 4476096448.108>
+                                  StaticText, 0x102a6b980, {{26.0, 202.7}, {294.7, 24.0}}, label: 'Und seid gut zu euren Nachbarn.' <AX element pid: 17909, elementOrHash.elementID: 4476096896.109>
+                                  Other, 0x102a6bac0, {{8.0, 159.7}, {4.0, 71.0}} <AX element pid: 17909, elementOrHash.elementID: 4476097344.110>
+                          Cell, 0x102a6bc00, {{0.0, 260.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4753994240.63>
+                            Other, 0x102a6bd40, {{0.0, 260.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4756237312.72>
+                              Other, 0x102a6be80, {{0.0, 260.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4903601024.85>
+                                Other, 0x102a6b200, {{0.0, 260.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4476098240.97>
+                            Other, 0x102a6b840, {{0.0, 260.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4476091712.73>
+                              Other, 0x1060d0000, {{0.0, 260.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4903293440.86>
+                                Other, 0x1060d0140, {{0.0, 260.7}, {402.0, 105.0}} <AX element pid: 17909, elementOrHash.elementID: 4476100032.98>
+                                  StaticText, 0x1060d0280, {{81.7, 272.7}, {302.3, 23.0}}, label: 'فلنبدأ من اليوم بعمل صالح ولو كان صغيرا' <AX element pid: 17909, elementOrHash.elementID: 4476098688.111>
+                                  StaticText, 0x1060d03c0, {{26.0, 303.7}, {358.0, 50.0}}, label: 'Beginnen wir also heute mit einer guten Tat, auch wenn sie klein ist.' <AX element pid: 17909, elementOrHash.elementID: 4476099136.112>
+                                  Other, 0x1060d0500, {{8.0, 268.7}, {4.0, 97.0}} <AX element pid: 17909, elementOrHash.elementID: 4476099584.113>
+                          Cell, 0x1060d0640, {{0.0, 365.7}, {402.0, 335.0}} <AX element pid: 17909, elementOrHash.elementID: 4753995520.64>
+                            Other, 0x1060d0780, {{0.0, 365.7}, {402.0, 335.0}} <AX element pid: 17909, elementOrHash.elementID: 4756240384.74>
+                              Other, 0x1060d08c0, {{0.0, 365.7}, {402.0, 335.0}} <AX element pid: 17909, elementOrHash.elementID: 4903601920.87>
+                                Other, 0x1060d0a00, {{0.0, 365.7}, {402.0, 335.0}} <AX element pid: 17909, elementOrHash.elementID: 4476100480.99>
+                            Other, 0x1060d0b40, {{0.0, 365.7}, {402.0, 335.0}} <AX element pid: 17909, elementOrHash.elementID: 4476092416.75>
+                              Other, 0x1060d0c80, {{0.0, 365.7}, {402.0, 335.0}} <AX element pid: 17909, elementOrHash.elementID: 4903294976.88>
+                                Other, 0x1060d0dc0, {{0.0, 365.7}, {402.0, 335.0}} <AX element pid: 17909, elementOrHash.elementID: 4476104064.100>
+                                  Image, 0x1060d0f00, {{36.0, 388.7}, {14.0, 18.0}}, identifier: 'book.closed', label: 'book.closed' <AX element pid: 17909, elementOrHash.elementID: 4476100928.114>
+                                  StaticText, 0x1060d1040, {{57.0, 390.5}, {130.3, 14.3}}, label: 'Koran · An-Nahl 16:90' <AX element pid: 17909, elementOrHash.elementID: 4476101376.115>
+                                  StaticText, 0x1060d1180, {{207.7, 391.2}, {168.3, 13.0}}, label: 'Frank Bubenheim, Nadeem Elyas' <AX element pid: 17909, elementOrHash.elementID: 4476102272.116>
+                                  StaticText, 0x1060d12c0, {{47.7, 415.7}, {328.3, 90.7}}, label: '۞إِنَّ ٱللَّهَ يَأۡمُرُ بِٱلۡعَدۡلِ وَٱلۡإِحۡسَٰنِ وَإِيتَآيِٕ ذِي ٱلۡقُرۡبَىٰ وَيَنۡهَىٰ عَنِ ٱلۡفَحۡشَآءِ وَٱلۡمُنكَرِ وَٱلۡبَغۡيِۚ يَعِظُكُمۡ لَعَلَّكُمۡ تَذَكَّرُونَ' <AX element pid: 17909, elementOrHash.elementID: 4476102720.117>
+                                  StaticText, 0x1060d1400, {{34.0, 510.3}, {336.0, 146.3}}, label: 'Allah gebietet Gerechtigkeit, gütig zu sein und den Verwandten zu geben; Er verbietet das Schändliche, das Verwerfliche und die Gewalttätigkeit. Er ermahnt euch, auf daß ihr bedenken möget. (90)' <AX element pid: 17909, elementOrHash.elementID: 4476103168.118>
+                                  Other, 0x1060d1540, {{8.0, 365.7}, {4.0, 305.0}} <AX element pid: 17909, elementOrHash.elementID: 4476103616.119>
+                          Cell, 0x1060d1680, {{0.0, 700.7}, {402.0, 39.3}} <AX element pid: 17909, elementOrHash.elementID: 4904271872.65>
+                            Other, 0x1060d17c0, {{0.0, 700.7}, {402.0, 39.3}} <AX element pid: 17909, elementOrHash.elementID: 4904178176.76>
+                              Other, 0x1060d1900, {{0.0, 700.7}, {402.0, 39.3}} <AX element pid: 17909, elementOrHash.elementID: 4903602816.89>
+                                Other, 0x1060d1a40, {{0.0, 700.7}, {402.0, 39.3}} <AX element pid: 17909, elementOrHash.elementID: 4476104512.101>
+                            Other, 0x1060d1b80, {{0.0, 700.7}, {402.0, 39.3}} <AX element pid: 17909, elementOrHash.elementID: 4476092864.77>
+                              Other, 0x1060d1cc0, {{0.0, 700.7}, {402.0, 39.3}} <AX element pid: 17909, elementOrHash.elementID: 4903296512.90>
+                                Other, 0x1060d1e00, {{0.0, 700.7}, {402.0, 39.3}} <AX element pid: 17909, elementOrHash.elementID: 4476105856.102>
+                                  StaticText, 0x1060d1f40, {{0.0, 700.7}, {402.0, 39.3}}, label: 'Hört zu…' <AX element pid: 17909, elementOrHash.elementID: 4476105408.120>
+                          Cell, 0x1060d2080, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4904273152.66>
+                            Other, 0x1060d21c0, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4904179712.78>
+                              Other, 0x1060d2300, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4903603712.91>
+                                Other, 0x1060d2440, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4476106304.103>
+                            Other, 0x1060d2580, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4476093312.79>
+                              Other, 0x1060d26c0, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4903298048.92>
+                                Other, 0x1060d2800, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4476107200.104>
+                                  Other, 0x1060d2940, {{0.0, 740.0}, {402.0, 24.0}} <AX element pid: 17909, elementOrHash.elementID: 4476106752.121>
+                          Other, 0x1060d2a80, {{369.0, 146.7}, {30.0, 617.3}}, label: 'Vertikaler Rollbalken, 3 Seiten', value: 100 % <AX element pid: 17909, elementOrHash.elementID: 4491667456.67>
+                            Other, 0x1060d2bc0, {{396.0, 500.3}, {3.0, 260.7}} <AX element pid: 17909, elementOrHash.elementID: 4476078272.80>
+                          Other, 0x1060d2d00, {{369.0, 146.7}, {30.0, 617.3}}, label: 'Vertikaler Rollbalken, 3 Seiten', value: 100 % <AX element pid: 17909, elementOrHash.elementID: 4491667456.67>
+                            Other, 0x1060d2e40, {{396.0, 500.3}, {3.0, 260.7}} <AX element pid: 17909, elementOrHash.elementID: 4476078272.80>
+                        Button, 0x1060d2f80, {{99.7, 774.0}, {203.0, 54.0}}, label: 'Khutba beenden' <AX element pid: 17909, elementOrHash.elementID: 4475673152.59>
+              Other, 0x1060d30c0, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 17909, elementOrHash.elementID: 4476641152.11>
+                Other, 0x1060d3200, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 17909, elementOrHash.elementID: 4476647872.13>
+                Other, 0x1060d3340, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 17909, elementOrHash.elementID: 4477603840.14>
