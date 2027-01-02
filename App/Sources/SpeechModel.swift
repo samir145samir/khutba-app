@@ -4,6 +4,7 @@ import Foundation
 import KhutbaCore
 import Network
 import UIKit
+import UserNotifications
 
 /// "Your phone writes the text": the files for one language and the check
 /// whether this phone is fast enough. Without it a phone can only read khutbahs
@@ -40,7 +41,7 @@ final class SpeechModel: ObservableObject {
     /// The person wants to translate with this phone.
     @Published private(set) var wanted: Bool
     /// The files are on this phone (for the row "Delete download").
-    @Published private(set) var hasFiles = false
+    @Published private(set) var hasFiles = false { didSet { if hasFiles != oldValue { Push.shared.refresh() } } }
     /// A khutbah is recorded: no test may slow it down, and nothing is deleted.
     @Published private(set) var recording = false { didSet { if !recording && oldValue && state == .checking { step() } } }
 
@@ -102,6 +103,9 @@ final class SpeechModel: ObservableObject {
     static var sendsSound: Bool { SpeechPackage.of(Languages.currentSource) == nil || sendsTestSound }
     /// This phone can translate a khutbah now.
     static var canTranslate: Bool { writing != nil || sendsSound }
+    /// For the owner's notification "please load it": is it there? nil: this
+    /// phone needs none for its khutbahs or cannot use it.
+    static var loaded: Bool? { current.flatMap { $0.tooOld ? nil : $0.hasFiles } }
     /// What the person must have agreed to before.
     static var consentNeeded: Int { writing != nil ? SendConsent.textOnly : SendConsent.allSound }
     static func setRecording(_ on: Bool) { all.forEach { $0.recording = on } }
@@ -689,5 +693,22 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      completionHandler: @escaping () -> Void) {
         guard let model = SpeechModel.all.first(where: { SpeechLoader.name($0.package) == identifier }) else { completionHandler(); return }
         model.backgroundEvents(completionHandler)
+    }
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        Push.shared.got(token.map { String(format: "%02x", $0) }.joined())
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// While the app is open nothing slides over the khutbah. A message of the
+    /// owner waits in the list, the phone's own ones have done their work.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        notification.request.trigger is UNPushNotificationTrigger ? .list : []
     }
 }

@@ -1,8 +1,8 @@
 import SwiftUI
 import UserNotifications
 
-/// The two notifications of the app. The phone makes both itself: no push
-/// server, and nobody learns who gets them. Both are on as soon as the person
+/// The two notifications the phone makes itself: no push server, and nobody
+/// learns who gets them (the owner's own ones: Push.swift). Both are on as soon as the person
 /// allows notifications; each can be switched off in Settings.
 @MainActor
 final class Notices: ObservableObject {
