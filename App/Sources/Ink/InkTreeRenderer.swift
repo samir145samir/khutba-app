@@ -271,8 +271,17 @@ final class InkTreeKit {
         }
     }
 
-    /// What takes longest is kept: the sheets, the drawing and the programs for the card.
-    static func prepare(night: Bool) { _ = InkTreeKit(.tree, night: night) }
+    /// The tree is on the screen again after every khutbah. iOS may take it when memory is short.
+    private static let trees = NSCache<NSNumber, InkTreeKit>()
+    static func ready(night: Bool) -> InkTreeKit? { trees.object(forKey: night as NSNumber) }
+
+    /// Slow the first time: call it off the main thread.
+    static func tree(night: Bool) -> InkTreeKit? {
+        if let kit = ready(night: night) { return kit }
+        guard let kit = InkTreeKit(.tree, night: night) else { return nil }
+        trees.setObject(kit, forKey: night as NSNumber)
+        return kit
+    }
 
     private static func color(_ hex: UInt32) -> SIMD4<Float> {
         SIMD4<Float>(Float((hex >> 16) & 0xFF) / 255, Float((hex >> 8) & 0xFF) / 255, Float(hex & 0xFF) / 255, 1)

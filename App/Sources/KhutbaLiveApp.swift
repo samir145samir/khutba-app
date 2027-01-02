@@ -39,13 +39,12 @@ struct KhutbaLiveApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootTabs()
+            ZStack {
+                if onboarded || screenshotDemo { RootTabs().transition(.opacity) }
+                else { OnboardingView { withAnimation(.easeOut(duration: 0.35)) { onboarded = true } }.transition(.opacity) }
+            }
                 .environmentObject(session)
                 .overlay { if !screenshotDemo { SplashOverlay() } }
-                .fullScreenCover(isPresented: Binding(get: { !onboarded && !screenshotDemo },
-                                                      set: { _ in })) {
-                    OnboardingView { onboarded = true }
-                }
                 .task { await Updates.shared.check() }
                 .onOpenURL { Push.shared.open($0) }
                 .task(id: onboarded) {
@@ -109,6 +108,9 @@ struct RootTabs: View {
     @EnvironmentObject private var session: LiveSession
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.scenePhase) private var phase
+    /// What the search for a khutbah depends on, as it was when the settings were opened.
+    @State private var settingsBefore = ""
     #if !STORE
     @ObservedObject private var local = LocalMode.shared
     #endif
@@ -157,11 +159,17 @@ struct RootTabs: View {
             .overlay { if locked { UpdateScreen().transition(.opacity) } }
             .animation(.easeOut(duration: 0.25), value: locked)
             .onChange(of: router.tab) { before, _ in
+                if router.tab == .settings { settingsBefore = Self.searchSettings }
                 guard before == .settings else { return }
                 // A khutbah that runs here goes on undisturbed, and no sample may follow it.
-                if session.isOpen { UserDefaults.standard.removeObject(forKey: "demoMode") } else { Task { await session.restart() } }
+                if session.isOpen { UserDefaults.standard.removeObject(forKey: "demoMode") } else if settingsBefore != Self.searchSettings { Task { await session.restart() } }
             }
-            .task(id: scheme) { await RugPictures.shared.warm(scale: displayScale, night: scheme == .dark) }
+            // Again when the app comes back: iOS may have taken the pictures meanwhile.
+            .task(id: [scheme == .dark, phase == .active, translatesHere]) {
+                guard phase == .active, !translatesHere else { return }
+                await RugPictures.shared.warm(scale: displayScale, night: scheme == .dark, width: UIScreen.main.bounds.width,
+                                              newest: ManuscriptStore.shared.all.map(\.id))
+            }
             #if DEBUG
             .onAppear {
                 // For the screenshots of the build.
@@ -174,7 +182,7 @@ struct RootTabs: View {
     /// The bar of iOS stays hidden; the menu of the app lies over the pages.
     private var pages: some View {
         TabView(selection: $router.tab) {
-            Group {
+            ZStack {
                 #if !STORE
                 if local.active { LocalLivePage() } else { LiveView() }
                 #else
@@ -182,7 +190,7 @@ struct RootTabs: View {
                 #endif
             }
             .toolbar(.hidden, for: .tabBar).tag(AppTab.live)
-            Group {
+            ZStack {
                 #if !STORE
                 if local.active { LocalArchive() } else { LibraryView() }
                 #else
@@ -194,12 +202,25 @@ struct RootTabs: View {
         }
     }
 
+    private static var searchSettings: String {
+        let d = UserDefaults.standard
+        return ["targetLang", "sourceLang", "backendURL"].map { d.string(forKey: $0) ?? "" }.joined(separator: "|") + "|\(d.bool(forKey: "demoMode"))"
+    }
+
+    private var translatesHere: Bool {
+        #if !STORE
+        return local.active
+        #else
+        return false
+        #endif
+    }
+
     /// Not while the khutbah is on the screen, nor on a page further in.
     private var showsMenu: Bool { router.tab == .live ? !session.isOpen && !router.liveHidesMenu : !router.hidesMenu }
 
     /// Never while a khutbah runs here, is read or can be taken up again, and
     /// not before a search has shown that there is none.
-    private var locked: Bool { updates.must && session.mayLock }
+    private var locked: Bool { updates.must && session.mayLock && !translatesHere }
 
     private func answer(_ yes: Bool) { answered { SpeechModel.answer(yes) } }
 
@@ -236,6 +257,7 @@ struct OnboardingView: View {
     let done: () -> Void
     @ObservedObject private var gate = LocationGate.shared
     @State private var asked = false
+    @State private var prepared = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -246,12 +268,18 @@ struct OnboardingView: View {
             }
         }
         .onChange(of: gate.status) {
-            if asked && !gate.undecided { done() }
+            guard asked && !gate.undecided else { return }
+            // The start screen comes with its picture, not before it.
+            Task {
+                for _ in 0..<30 where !prepared { try? await Task.sleep(for: .milliseconds(100)) }
+                done()
+            }
         }
         // The tree is unpacked while the person reads here.
         .task {
             let night = scheme == .dark
-            await Task.detached(priority: .utility) { InkTreeKit.prepare(night: night) }.value
+            await Task.detached(priority: .userInitiated) { _ = InkTreeKit.tree(night: night) }.value
+            prepared = true
         }
     }
 }

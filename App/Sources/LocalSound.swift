@@ -169,7 +169,7 @@ final class LocalPlayer: ObservableObject {
     }
 
     func play(from second: Double? = nil) {
-        guard let player else { return }
+        guard let player, !LocalKhutbah.shared.isBusy else { return }   // the microphone listens
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)

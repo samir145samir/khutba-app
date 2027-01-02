@@ -506,6 +506,8 @@ final class Router: ObservableObject {
     @Published var hidesMenu = false
     /// The same for the khutbah that is translated on this iPhone.
     @Published var liveHidesMenu = false
+    /// Once after every start, not whenever the page comes back.
+    var hasAsked = false
 
     @MainActor static var nextQuestion: Question? {
         switch SpeechModel.ask {

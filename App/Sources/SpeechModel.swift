@@ -710,6 +710,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 }
 
 extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// The phone's own notes are about the khutbah: a tap leads to it.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard Notices.Kind(rawValue: response.notification.request.identifier) != nil else { return }
+        await MainActor.run { Router.shared.tab = .live }
+    }
+
     /// While the app is open nothing slides over the khutbah, only the forgotten
     /// pause is worth a banner. A message of the owner waits in the list, the
     /// phone's other ones have done their work.

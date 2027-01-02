@@ -9,6 +9,8 @@ struct OpenRugView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var displayScale
     @State private var last: RugImage?
+    /// Only the very first drawing takes long enough to show the bare shape.
+    @State private var isSlow = false
 
     /// all: the ids of all saved khutbahs, newest first. Then the rug is the
     /// same as in the stack, even if the archive was never opened.
@@ -33,7 +35,7 @@ struct OpenRugView: View {
     }
 
     private func picture(_ size: CGSize) -> some View {
-        let scale: CGFloat = max(1, (displayScale * size.width / CGFloat(RugSpread.width) * 100).rounded() / 100)
+        let scale: CGFloat = RugPictures.spreadScale(displayScale, size.width)
         let night = scheme == .dark
         let key = RugPictures.spreadKey(name, scale: scale, night: night)
         let shown: RugImage? = RugPictures.shared.ready(key) ?? last
@@ -41,8 +43,15 @@ struct OpenRugView: View {
             if let shown {
                 Image(uiImage: shown.image).resizable().transition(.opacity)
             } else {
-                OpenRugEdge().fill(InkColor.surface)
-                OpenRugEdge().stroke(InkColor.drawnInk, lineWidth: 1.2)
+                ZStack {
+                    OpenRugEdge().fill(InkColor.surface)
+                    OpenRugEdge().stroke(InkColor.drawnInk, lineWidth: 1.2)
+                }
+                .opacity(isSlow ? 1 : 0)
+                .task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { isSlow = true } }
+                }
             }
         }
         .frame(width: size.width, height: size.height)

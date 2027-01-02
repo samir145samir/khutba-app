@@ -31,6 +31,7 @@ final class LocalMode: ObservableObject {
     }
 
     func turn(_ on: Bool) {
+        guard !LocalKhutbah.shared.isBusy else { return }
         UserDefaults.standard.set(on, forKey: Self.key)
         if !on { Router.shared.liveHidesMenu = false }
         withAnimation(.easeOut(duration: 0.25)) { active = on && LocalTranslator.isThere }
@@ -155,12 +156,7 @@ struct LocalModeSection: View {
     @State private var askToDelete = false
 
     private var hears: Bool { SpeechModel.of("ar")?.state == .ready }
-    private var busy: Bool {
-        switch khutbah.state {
-        case .loading, .running, .ending: return true
-        case .idle, .failed: return session.wantsToHost
-        }
-    }
+    private var busy: Bool { khutbah.isBusy || session.wantsToHost }
     /// Switching off always works, unless a khutbah runs.
     private var ready: Bool { !busy && (mode.active || model.state == .ready && hears) }
 
@@ -213,9 +209,9 @@ struct LocalModeSection: View {
     }
 
     private var footer: String {
-        if !mode.active && model.state == .ready && !hears { return "Es fehlen noch die Sprachmodelle darüber. Lade sie, dann kannst du umschalten." }
+        if model.state == .ready && !hears { return "Es fehlen noch die Sprachmodelle darüber. Lade sie, dann kannst du umschalten." }
         if busy { return "Umschalten geht, wenn die laufende Khutbah beendet ist." }
-        return "Arabisch nach Deutsch, ohne Internet. Die App muss dabei offen bleiben. Solange das an ist, zeigt das Archiv die Khutbahs von diesem iPhone."
+        return "Arabisch nach Deutsch, ohne Internet. Die App muss dabei offen bleiben. Solange das an ist, zeigt das Archiv die Khutbahs von diesem iPhone. Die Sprachen oben und „Hall und Gemurmel entfernen“ gelten dann nicht."
     }
 
     @ViewBuilder private var button: some View {

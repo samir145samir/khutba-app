@@ -19,6 +19,8 @@ final class LockCard {
     private var last: Task<Void, Never>?
     /// The phone writes the khutbah itself, also without internet.
     var writes = false
+    /// Too hot, or the sound is too poor: no text comes, as the app says too.
+    var stalled = false
     /// By the person, in the app.
     var paused = false
     /// The prayer begins (LiveSession.endsAt).
@@ -91,6 +93,7 @@ final class LockCard {
         case .offline, .server, .noServer:
             return .init(title: String(localized: "Paused"), detail: khutbah, running: false)
         case .noPosition, .imprecise, nil:
+            if stalled { return .init(title: String(localized: "Paused"), detail: khutbah, running: false) }
             return .init(title: String(localized: "Translation is running"), detail: khutbah, running: true)
         }
     }

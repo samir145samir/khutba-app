@@ -72,7 +72,10 @@ private struct InkTreePicture: View {
         .task(id: night) { await load(night) }
         .onAppear {
             visible = true
-            if motif == .tree && kit == nil { StartPicture.shared.begins() }
+            if motif == .tree && kit == nil {
+                kit = InkTreeKit.ready(night: night)
+                if kit == nil { StartPicture.shared.begins() }
+            }
         }
         .onDisappear {
             visible = false
@@ -84,10 +87,10 @@ private struct InkTreePicture: View {
     }
 
     @MainActor private func load(_ night: Bool) async {
-        if let kit, kit.scene.night == night { return }
+        if let kit, kit.scene.night == night { StartPicture.shared.isThere(); return }
         let motif = self.motif
         let made: InkTreeKit? = await Task.detached(priority: .userInitiated) {
-            InkTreeKit(motif, night: night)
+            motif == .tree ? InkTreeKit.tree(night: night) : InkTreeKit(motif, night: night)
         }.value
         if Task.isCancelled { return }
         withAnimation(.easeOut(duration: 0.25)) {

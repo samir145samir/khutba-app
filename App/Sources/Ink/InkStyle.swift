@@ -544,6 +544,9 @@ struct InkPen: Shape {
 
     init(_ draw: @escaping @Sendable (CGRect, inout Path) -> Void) { self.draw = draw }
 
+    /// Whoever draws says by itself what turns with the direction of reading.
+    var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     func path(in rect: CGRect) -> Path {
         var path = Path()
         draw(rect, &path)

@@ -43,8 +43,6 @@ struct RugStackView: View {
     let onOpen: (String) -> Void
     let onDelete: (String) -> Void
     let onUndo: () -> Void
-    /// The seven seconds are over.
-    let onForget: () -> Void
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var displayScale
@@ -81,7 +79,7 @@ struct RugStackView: View {
         .background(InkColor.paper.ignoresSafeArea())
         .overlay(alignment: .bottom) {
             if let deleted {
-                RugUndoBar(id: deleted, onUndo: { withAnimation(settling) { onUndo() } }, onForget: onForget)
+                RugUndoBar(id: deleted, onUndo: { withAnimation(settling) { onUndo() } })
                     .padding(.horizontal, 28)
                     .padding(.bottom, 14)
                     .transition(.opacity)
@@ -234,7 +232,7 @@ struct RugStackView: View {
     }
 
     private func receive(_ plan: RugPlan, _ size: CGSize, _ reader: ScrollViewProxy) async {
-        if !isSearching { RugPictures.shared.remember(plan.rows.prefix(20).map(\.piece)) }
+        if !isSearching { RugPictures.shared.remember(plan.rows.prefix(20).map(\.piece), scale: displayScale, night: scheme == .dark) }
         guard mayFall else {
             if !isSearching { _ = RugBook.shared.arrival(ids) }
             return
@@ -854,7 +852,6 @@ private struct RugFalling: View {
 private struct RugUndoBar: View {
     let id: String
     let onUndo: () -> Void
-    let onForget: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -878,8 +875,6 @@ private struct RugUndoBar: View {
         .accessibilityElement(children: .contain)
         .task(id: id) {
             AccessibilityNotification.Announcement(String(localized: "Khutbah deleted")).post()
-            try? await Task.sleep(for: .seconds(7))
-            if !Task.isCancelled { withAnimation { onForget() } }
         }
     }
 }

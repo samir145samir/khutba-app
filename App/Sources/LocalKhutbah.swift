@@ -160,6 +160,9 @@ final class LocalWriting: ObservableObject {
 final class LocalKhutbah: ObservableObject {
     static let shared = LocalKhutbah()
     enum State: Equatable { case idle, loading, running, ending, failed(String) }
+    /// It needs the microphone, the models and its page.
+    var isBusy: Bool { state == .loading || state == .running || state == .ending }
+    static let noMicrophone = "Das Mikrofon ist nicht erlaubt."
 
     @Published private(set) var state = State.idle
     @Published private(set) var record = LocalRecord()
@@ -250,7 +253,7 @@ final class LocalKhutbah: ObservableObject {
         LocalPlayer.shared.close()
         UIApplication.shared.isIdleTimerDisabled = true
         if file == nil {
-            guard await AudioCapture.requestPermission() else { return fail("Das Mikrofon ist nicht erlaubt.") }
+            guard await AudioCapture.requestPermission() else { return fail(Self.noMicrophone) }
         }
 
         record = LocalRecord()

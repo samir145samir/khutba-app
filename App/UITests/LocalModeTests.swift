@@ -70,7 +70,8 @@ final class LocalModeTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         picture("local-menu")
         back.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
-        XCTAssertFalse(back.exists)
+        XCTAssertTrue(app.buttons["Textgröße und Ansicht"].waitForNonExistence(timeout: 10), "still the page of the phone")
     }
 }

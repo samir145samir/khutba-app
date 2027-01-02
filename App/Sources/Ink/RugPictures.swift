@@ -36,10 +36,11 @@ final class RugPictures {
 
     private let memory = NSCache<NSString, RugImage>()
     private let queue = OperationQueue()
+    private var other: Task<Void, Never>?
     private let folder: URL?
 
     private init() {
-        memory.totalCostLimit = 48 * 1024 * 1024
+        memory.totalCostLimit = 72 * 1024 * 1024
         queue.maxConcurrentOperationCount = 2
         queue.qualityOfService = .userInitiated
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -71,12 +72,27 @@ final class RugPictures {
     private static let topKey = "rugsOnTop"
 
     /// The rugs at the top of the stack, for the next start of the app.
-    func remember(_ pieces: [RugPiece]) {
+    /// The other look, day or night, is drawn into the folder, for when it changes.
+    func remember(_ pieces: [RugPiece], scale: CGFloat, night: Bool) {
         UserDefaults.standard.set(pieces.map { ["key": $0.key, "top": String(RugOutline($0).box.top)] }, forKey: Self.topKey)
+        other?.cancel()
+        other = Task {
+            try? await Task.sleep(for: .seconds(4))
+            let q = Double(scale)
+            for piece in pieces {
+                guard !Task.isCancelled, let file = folder?.appendingPathComponent(Self.key(piece, scale: scale, night: !night) + ".png") else { return }
+                if FileManager.default.fileExists(atPath: file.path) { continue }
+                let _: Bool? = await work {
+                    try? Self.image(RugPainter.draw(piece, scale: q, night: !night).merged())?.pngData()?.write(to: file, options: .atomic)
+                    return true
+                }
+            }
+        }
     }
 
     /// Takes them out of the folder before anybody opens the archive.
-    func warm(scale: CGFloat, night: Bool) async {
+    /// `width`: of the page, for the rugs of the newest khutbahs when they are opened.
+    func warm(scale: CGFloat, night: Bool, width: CGFloat, newest ids: [String]) async {
         let known = UserDefaults.standard.array(forKey: Self.topKey) as? [[String: String]] ?? []
         for rug in known {
             guard let name = rug["key"], let top = rug["top"].flatMap({ Double($0) }), !Task.isCancelled else { return }
@@ -84,6 +100,11 @@ final class RugPictures {
             guard ready(key) == nil, let file = folder?.appendingPathComponent(key + ".png"),
                   let image = await work({ Self.read(file) }) else { continue }
             keep(image, key, scale, top)
+        }
+        RugBook.shared.learn(ids)
+        for id in ids.prefix(3) {
+            if Task.isCancelled { return }
+            _ = await spread(RugBook.shared.name(id), scale: Self.spreadScale(scale, width), night: night)
         }
     }
 
@@ -102,6 +123,10 @@ final class RugPictures {
         return await picture(Self.key(piece, scale: scale, night: night), scale: scale, top: box.top) {
             RugPainter.draw(piece, scale: q, night: night).merged()
         }
+    }
+
+    static func spreadScale(_ display: CGFloat, _ width: CGFloat) -> CGFloat {
+        max(1, (display * width / CGFloat(RugSpread.width) * 100).rounded() / 100)
     }
 
     /// The rug of an open khutbah. scale: pixels for each of the 402 points of the draft.

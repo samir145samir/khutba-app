@@ -33,8 +33,7 @@ struct LibraryView: View {
             RugStackView(entries: entries, isEmpty: store.all.isEmpty, query: $query, deleted: store.lastDeleted?.id,
                          onOpen: { path = [$0] },
                          onDelete: { id in if let m = store.manuscript(id) { store.delete(m) } },
-                         onUndo: store.undoDelete,
-                         onForget: store.forgetDeleted)
+                         onUndo: store.undoDelete)
                 .inkRoomForMenu()
                 .background(InkColor.paper.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
@@ -65,6 +64,32 @@ struct LibraryView: View {
     }
 }
 
+/// The verses are looked up once, not with every tap on the page.
+@MainActor
+private final class MadeText {
+    private var segments: [TranslatedSegment]?
+    private var made: [TranscriptItem] = []
+    private var textOf: [Int] = []
+    private var text = ""
+
+    func items(_ m: Manuscript) -> [TranscriptItem] {
+        if segments != m.segments {
+            segments = m.segments
+            made = m.items
+        }
+        return made
+    }
+
+    func text(_ m: Manuscript) -> String {
+        let key = [m.segments.hashValue, m.summary?.hashValue ?? 0]
+        if textOf != key {
+            textOf = key
+            text = ManuscriptExport.text(m)
+        }
+        return text
+    }
+}
+
 private struct PastRug: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
@@ -88,6 +113,11 @@ struct ManuscriptView: View {
     @State private var showShare = false
     /// The text runs below "Back" and "Share": they get paper behind them.
     @State private var isPastRug = false
+
+    /// The page above the text as it was when the reader scrolled past it:
+    /// a summary that comes later must not push the text away.
+    @State private var held: Manuscript?
+    @State private var made = MadeText()
 
     private static let margin: CGFloat = 28
 
@@ -133,15 +163,18 @@ struct ManuscriptView: View {
         .sheet(isPresented: $showReport) {
             ReportView(session: m.session ?? "", lang: m.lang ?? "en", sentences: m.segments.suffix(6).map(\.english))
         }
-        .task(id: m.summary) {
-            pdfURL = ManuscriptExport.pdf(m)
-            if m.summary != nil { Analytics.track(.summaryViewed) }
+        .task(id: m.summary) { if m.summary != nil { Analytics.track(.summaryViewed) } }
+        .task(id: [m.summary?.hashValue ?? 0, m.segments.count]) {
+            // Takes a moment: not while the page slides in.
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled { pdfURL = ManuscriptExport.pdf(m) }
         }
         .task {
             // Summaries are made once the khutbah is over (or on request).
             let ended = Date().timeIntervalSince(m.updated) > 180
             let forced = UserDefaults.standard.bool(forKey: "openFirstManuscript")
-            if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), !m.isWaiting, agreed || forced, !busy { await summarize() }
+            if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), !m.isWaiting, agreed || forced, !busy,
+               m.segments.count >= ManuscriptStore.enoughForSummary || forced { await summarize(asked: false) }
         }
     }
 
@@ -149,10 +182,10 @@ struct ManuscriptView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 OpenRugView(id: m.id, all: store.all.map(\.id))
-                beginning(m)
+                beginning(isPastRug ? held ?? m : m)
                     .padding(.horizontal, Self.margin)
                     .padding(.top, 6)
-                ForEach(m.items) { item in
+                ForEach(made.items(m)) { item in
                     ItemCard(item: item, showArabic: showArabic, scale: textScale)
                         .environment(\.readingLanguage, m.lang ?? "en")
                 }
@@ -166,7 +199,12 @@ struct ManuscriptView: View {
             }
         }
         .coordinateSpace(name: "khutbah")
-        .onPreferenceChange(PastRug.self) { past in MainActor.assumeIsolated { isPastRug = past } }
+        .onPreferenceChange(PastRug.self) { past in
+            MainActor.assumeIsolated {
+                held = past ? store.manuscript(id) : nil
+                isPastRug = past
+            }
+        }
     }
 
     @ViewBuilder private func waysToShare(_ m: Manuscript) -> some View {
@@ -175,11 +213,11 @@ struct ManuscriptView: View {
                 .buttonStyle(InkDropStep())
                 .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedPDF); showShare = false })
         }
-        ShareLink(item: ManuscriptExport.text(m)) { Text("Share as text") }
+        ShareLink(item: made.text(m)) { Text("Share as text") }
             .buttonStyle(InkDropStep())
             .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText); showShare = false })
         Button("Copy text") {
-            UIPasteboard.general.string = ManuscriptExport.text(m)
+            UIPasteboard.general.string = made.text(m)
             showShare = false
         }
         .buttonStyle(InkDropStep(line: false))
@@ -224,7 +262,10 @@ struct ManuscriptView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var busy: Bool { summarizing || store.summarizing.contains(id) }
+    private var busy: Bool {
+        summarizing || store.summarizing.contains(id)
+            || isPastRug && held?.summary == nil && store.manuscript(id)?.summary != nil
+    }
 
     private func summary(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -240,6 +281,9 @@ struct ManuscriptView: View {
                     Button("Update summary") { Task { await summarize() } }.buttonStyle(InkWords())
                         .padding(.top, 4)
                 }
+            } else if !busy, m.segments.count < ManuscriptStore.enoughForSummary {
+                Text("The khutbah was too short for a summary.").ink(.body).foregroundStyle(InkColor.quiet)
+                    .padding(.top, 8)
             } else if !busy {
                 Text("A short summary with the main lessons of this khutbah.")
                     .ink(.body).foregroundStyle(InkColor.quiet)
@@ -335,11 +379,11 @@ struct ManuscriptView: View {
         }
     }
 
-    private func summarize() async {
+    private func summarize(asked: Bool = true) async {
         guard !summarizing else { return }
         summarizing = true
         summaryError = nil
-        do { try await store.summarize(id) } catch { summaryError = String(localized: "The summary could not be created. Try again later.") }
+        do { try await store.summarize(id) } catch { if asked { summaryError = String(localized: "The summary could not be created. Try again later.") } }
         summarizing = false
     }
 }

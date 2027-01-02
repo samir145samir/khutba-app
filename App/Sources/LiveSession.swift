@@ -97,14 +97,17 @@ final class LiveSession: ObservableObject {
     enum Nearby { case searching, khutbah, nothing
         /// No position, a vague one, or no internet.
         case unsure }
-    @Published private(set) var nearby: Nearby = .searching
+    @Published private(set) var nearby: Nearby = .searching { didSet { if nearby != .searching { foundNothing = nearby == .nothing } } }
     private var searchedAt = Date.distantPast
+    private var interruptedAt = Date.distantPast
+    /// The search before this one had found nothing: a locked app stays locked until the new one is done.
+    private var foundNothing = false
     /// Nobody here is, or could be, in the middle of a khutbah.
-    var mayLock: Bool { nearby == .nothing && !isRunning && !following && !wantsToHost && !interrupted && !isDemo }
+    var mayLock: Bool { (nearby == .nothing || nearby == .searching && foundNothing) && !isRunning && !following && !wantsToHost && !interrupted && !isDemo }
     private var mostListeners = 0
     private static let recordingKey = "recordingSince"
     /// Too much echo or murmur: the server translates nothing until it is better.
-    @Published private(set) var soundTooPoor = false
+    @Published private(set) var soundTooPoor = false { didSet { if soundTooPoor != oldValue { tellCard() } } }
     /// The text goes on, but may be wrong (SoundWatch).
     @Published private(set) var soundUnclear = false
     @Published private(set) var isDemo = false
@@ -122,7 +125,11 @@ final class LiveSession: ObservableObject {
         // No sound may be sent: the person has to know why no text comes.
         case hot, slow, failing
     }
-    @Published private(set) var onPhone: OnPhone = .off
+    @Published private(set) var onPhone: OnPhone = .off { didSet { if onPhone != oldValue { tellCard() } } }
+    private func tellCard() {
+        LockCard.shared.stalled = soundTooPoor || onPhone == .hot || onPhone == .failing
+        LockCard.shared.update(problem)
+    }
 
     private let assembler = TranscriptAssembler(quran: .shared)
     private let location = LocationProvider()
@@ -176,7 +183,9 @@ final class LiveSession: ObservableObject {
     private var reachedServer = false
     private var finishedAt = Date.distantPast
     /// Stopped, but the first sentences are still on their way.
-    private var awaitsManuscript = false
+    @Published private var awaitsManuscript = false
+    /// The khutbah is over, and its last words are on their way to the archive.
+    var savesLastWords: Bool { awaitsManuscript && !wantsToHost && heardWords }
     /// When the last words of the text on screen were spoken.
     private var lastActive = Date()
     /// Speech after this long is a new khutbah (the server says 20 minutes).
@@ -207,6 +216,7 @@ final class LiveSession: ObservableObject {
     init() {
         // Still set: the last recording was never stopped.
         let d = UserDefaults.standard, since = d.double(forKey: Self.recordingKey)
+        interruptedAt = Date(timeIntervalSince1970: since)
         interrupted = since > 0 && Date().timeIntervalSince1970 - since < 2 * 60 * 60
         d.removeObject(forKey: Self.recordingKey)
         Notices.shared.withdraw(.paused)   // a pause does not outlive the app
@@ -245,6 +255,7 @@ final class LiveSession: ObservableObject {
     func foreground() async {
         if micDenied && AudioCapture.isAllowed { micDenied = false }
         checkDay()
+        if interrupted, !wantsToHost, Date().timeIntervalSince(interruptedAt) > 2 * 60 * 60 { interrupted = false }
         LateTranslation.shared.wake()
         // The phone may be in a mosque now.
         if nearby != .khutbah && Date().timeIntervalSince(searchedAt) > 60 { nearby = .searching }
@@ -287,7 +298,7 @@ final class LiveSession: ObservableObject {
             // Too vague to tell mosques apart. Whoever records starts anyway:
             // better a khutbah of one's own than none.
             if here.horizontalAccuracy > 500 && !create {
-                problem = .imprecise
+                if client == nil { problem = .imprecise }
                 if client == nil { status = .noSession; nearby = .unsure }
                 return false
             }
@@ -349,7 +360,8 @@ final class LiveSession: ObservableObject {
                 client.setCanHost(true)
                 return true
             }
-            if e != .denied { problem = .noPosition }
+            // Whoever reads along already needs no position.
+            if e != .denied, create || client == nil { problem = .noPosition }
         } catch {
             if overtaken() { return true }
             testRun?.note("look", ["step": "failed", "error": (error as? URLError)?.code.rawValue ?? 0])
@@ -462,7 +474,7 @@ final class LiveSession: ObservableObject {
     /// The microphone listens from the first moment and keeps everything
     /// until the server is found, so no word waits for the network.
     func startRecording() async {
-        guard SpeechModel.canTranslate else { return }
+        guard SpeechModel.canTranslate, !wantsToHost else { return }
         finished = nil
         problem = nil
         guard await AudioCapture.requestPermission() else {
@@ -470,6 +482,7 @@ final class LiveSession: ObservableObject {
             if isRunning { readAlong() } else { micDenied = true }
             return
         }
+        guard !wantsToHost else { return }   // tapped twice
         micDenied = false
         let wasFollowing = following
         following = true
@@ -482,6 +495,9 @@ final class LiveSession: ObservableObject {
         lastWords = Date()
         soundTooPoor = false
         soundUnclear = false
+        // The next page first: starting the microphone holds everything up for a moment.
+        try? await Task.sleep(for: .milliseconds(50))
+        guard wantsToHost else { return }
         guard capture(uploading: false) else { wantsToHost = false; following = wasFollowing; return }
         interrupted = false
         mostListeners = 0
@@ -654,7 +670,7 @@ final class LiveSession: ObservableObject {
         if wantsToHost { stopRecording(); return }
         following = false
         finish(reason: nil)
-        if joinedByCode { leave() }
+        if joinedByCode { leave(); Task { await start() } }
     }
 
     /// The last words go to the server first; only then may another phone
@@ -674,6 +690,11 @@ final class LiveSession: ObservableObject {
         if problem == .call { problem = nil }
         finish(reason: reason)
         awaitsManuscript = finished?.manuscript == nil
+        let ended = startedAt
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(46))
+            if let self, self.startedAt == ended, !self.wantsToHost { self.awaitsManuscript = false }
+        }
         guard uploadsRunning > 0 else { client?.setCanHost(false); return }
         // Keeps running for a moment if the phone is locked right after Stop.
         let app = UIApplication.shared

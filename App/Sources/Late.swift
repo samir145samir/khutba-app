@@ -76,6 +76,7 @@ final class LateTranslation: ObservableObject {
         net.pathUpdateHandler = { path in
             let online = path.status == .satisfied
             Task { @MainActor in
+                if online && !LateTranslation.shared.isOnline { ManuscriptStore.shared.tryFailedAgain() }
                 LateTranslation.shared.isOnline = online
                 if online { LateTranslation.shared.wake() }
             }

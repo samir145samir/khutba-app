@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import KhutbaCore
 import UIKit
 
@@ -172,14 +173,19 @@ final class ManuscriptStore: ObservableObject {
         save(m)
     }
 
-    func forgetDeleted() { lastDeleted = nil }
-
     func delete(_ m: Manuscript) {
         lastDeleted = m
         deleted.insert(m.id)
         try? FileManager.default.removeItem(at: file(m.id))
         all.removeAll { $0.id == m.id }
+        Task {
+            try? await Task.sleep(for: .seconds(7))
+            if lastDeleted?.id == m.id { withAnimation { lastDeleted = nil } }
+        }
     }
+
+    /// The internet is back: what did not work may be tried again.
+    func tryFailedAgain() { if !failed.isEmpty { failed = [] } }
 
     /// Fewer sentences than this need no summary.
     static let enoughForSummary = 5

@@ -21,6 +21,7 @@ struct LiveView: View {
     @State private var showTextSize = false
     @State private var showReport = false
     @State private var askToEnd = false
+    @State private var catchesTap = false
     /// "Do Not Disturb", once after every start.
     @State private var showQuiet = false
     /// Statistics are off until the person agrees; asked once, after the first khutbah.
@@ -40,6 +41,7 @@ struct LiveView: View {
 
     /// The text is shown once someone chose to read or record.
     private var showTranscript: Bool { session.isOpen }
+    private var staysOn: Bool { showTranscript && (session.isRunning || session.wantsToHost || session.isDemo || session.items.isEmpty) }
 
     /// Without the location the khutbah is not found by itself; the code on
     /// the mosque's TV leads to it too.
@@ -47,7 +49,8 @@ struct LiveView: View {
         !showTranscript && !session.joinedByCode && (gate.blocked || gate.undecided || session.locationDenied)
     }
 
-    var body: some View {
+    /// The page and what it watches; the rest stands in `body` (Swift cannot work it all out at once).
+    private var page: some View {
         ZStack {
             InkColor.paper.ignoresSafeArea()
             if session.micDenied {
@@ -70,15 +73,30 @@ struct LiveView: View {
         .animation(.spring(duration: 0.6), value: showTranscript)
         .onChange(of: targetLang) { if showTranscript { session.changeLanguage() } }
         // A card that is on its way out no longer catches a tap.
+        .overlay { if catchesTap { Color.clear.contentShape(Rectangle()).ignoresSafeArea().accessibilityHidden(true) } }
+        .onChange(of: cardOpen) {
+            // The second tap of a double tap must not hit what lay below the card.
+            guard !cardOpen else { return }
+            catchesTap = true
+            Task { try? await Task.sleep(for: .milliseconds(450)); catchesTap = false }
+        }
         .overlay { cards.allowsHitTesting(cardOpen).animation(.spring(duration: 0.4), value: session.endsAt) }
+        // Someone else's translation is over: the screen may go dark again.
+        .onChange(of: session.isRunning) { UIApplication.shared.isIdleTimerDisabled = staysOn }
+        // A new khutbah begins on an empty page.
+        .onChange(of: session.items.isEmpty) { if session.items.isEmpty { place.follow() } }
+    }
+
+    var body: some View {
+        page
         // Nothing may lie over the countdown.
-        .onChange(of: session.endsAt) { if session.endsAt != nil { showTV = false; showTextSize = false } }
+        .onChange(of: session.endsAt) { if session.endsAt != nil { showTV = false; showReport = false; showTextSize = false } }
         .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = !session.writesForLater } }
         // Without internet the notice below it matters more, and "already running" would be wrong.
         .onChange(of: session.writesForLater) { _, offline in
             if offline { withAnimation(.spring(duration: 0.45)) { showQuiet = false } }
         }
-        .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
+        .fullScreenCover(item: Binding(get: { router.tab == .live ? session.finished.flatMap { $0.manuscript == nil ? nil : $0 } : nil },
                                        set: { if $0 == nil { session.dismissFinished() } })) { f in
             SavedView(finished: f, done: { leaveSaved() }, goOn: {
                 session.dismissFinished()
@@ -89,11 +107,12 @@ struct LiveView: View {
             })
         }
         .task(id: onboarded) {
-            guard onboarded else { return }
+            guard onboarded, !router.hasAsked else { return }
             // The first screen and the logo have to be gone.
             try? await Task.sleep(for: .milliseconds(1300))
             await Notices.shared.refresh()
             if !Task.isCancelled && !showTranscript, let next = Router.nextQuestion {
+                router.hasAsked = true
                 withAnimation(.spring(duration: 0.45)) { router.question = next }
             }
         }
@@ -102,13 +121,13 @@ struct LiveView: View {
         }
         .onChange(of: showTranscript, initial: true) { before, _ in
             // Reading must not switch the screen off.
-            UIApplication.shared.isIdleTimerDisabled = showTranscript
+            UIApplication.shared.isIdleTimerDisabled = staysOn
             place.follow()
             // The khutbah comes first; the question comes again at the next start.
             if showTranscript { router.question = nil }
             if !showTranscript { askToEnd = false; showQuiet = false; showTextSize = false }
             // The khutbah ended by itself: the saved one must not wait behind this sheet.
-            if before && !showTranscript { showTV = false }
+            if before && !showTranscript { showTV = false; showReport = false }
         }
         #if DEBUG
         .onAppear {
@@ -257,13 +276,20 @@ struct LiveView: View {
     }
 
     /// Something stands below the sentence: a reason, a problem, the update.
-    private var hasNotes: Bool { showsUpdate || session.problem != nil || stoppedWithoutText != nil }
+    private var hasNotes: Bool { showsUpdate || session.problem != nil || stoppedWithoutText != nil || session.savesLastWords }
 
     private var readyContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             translate
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
-            if let why = stoppedWithoutText {
+            if session.savesLastWords {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("The last sentences are still being saved.").ink(.small).foregroundStyle(InkColor.ink)
+                    InkRunningLine().frame(width: 120)
+                }
+                .padding(.leading, 30)
+                .padding(.top, 15)
+            } else if let why = stoppedWithoutText {
                 (Text(why) + Text(verbatim: " ") + Text("No text arrived, so nothing was saved."))
                     .ink(.small)
                     .foregroundStyle(InkColor.ink)
@@ -289,10 +315,11 @@ struct LiveView: View {
     private var resting: Bool { session.closed && !session.isRunning }
 
     private var sentence: LocalizedStringKey {
+        if resting { return "Khutbahs are translated on Fridays" }
         if session.interrupted { return "The app was closed. Tap to go on." }
         if session.isRunning { return "The khutbah is running" }
         if session.stoppedByOwner { return "The translation is paused right now" }
-        return session.closed ? "Khutbahs are translated on Fridays" : "Tap when the khutbah begins"
+        return "Tap when the khutbah begins"
     }
 
     /// The word and its sentence: a tap on either begins. VoiceOver reads the
@@ -386,15 +413,18 @@ struct LiveView: View {
     // MARK: Nobody has spoken yet: the branch listens
 
     private var waits: Bool {
-        session.items.isEmpty && session.wantsToHost && session.pendingArabic.isEmpty && !session.paused
+        session.items.isEmpty && session.wantsToHost && session.pendingArabic.isEmpty
     }
+
+    /// Not while the band above says that it is paused, or that a call has the microphone.
+    private var hears: Bool { !session.paused && session.problem != .call }
 
     /// Large text needs the whole page and scrolls: then the branch scrolls too.
     private var branchInList: Bool { typeSize >= .xxLarge }
 
     private var listens: OliveBranchView {
         let session = self.session
-        return OliveBranchView(level: { session.soundLevel }, moving: !cardOpen && !showTextSize)
+        return OliveBranchView(level: { session.soundLevel }, moving: !cardOpen && !showTextSize && !session.paused)
     }
 
     private var branch: some View {
@@ -414,11 +444,11 @@ struct LiveView: View {
                 .frame(height: 150)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .environment(\.layoutDirection, .leftToRight)   // it grows in from the right
-            WaitingText()
+            WaitingText().opacity(hears ? 1 : 0)
         } else {
             // Below the branch; on a tall phone a little lower, as in the design.
             let branchEnd = 372 * listRoom.width / 402 - listRoom.minY
-            WaitingText().padding(.top, max(0, branchEnd, listRoom.height * 0.565))
+            WaitingText().opacity(hears ? 1 : 0).padding(.top, max(0, branchEnd, listRoom.height * 0.565))
         }
     }
 
@@ -447,7 +477,7 @@ struct LiveView: View {
             }
         }
         switch session.status {
-        case .live: return session.isRunning ? "Live" : "Paused"
+        case .live: return session.isRunning ? "Live" : "Nobody is translating right now"
         case .waiting: return "Waiting for the khutbah"
         case .connecting: return "Connecting…"
         case .idle, .locating, .noSession: return "Looking for the khutbah near you"
@@ -659,7 +689,7 @@ struct LiveView: View {
             }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                BackToLiveText(place: place, covered: cardOpen) {
+                BackToLiveText(place: place, covered: cardOpen || showTextSize) {
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }

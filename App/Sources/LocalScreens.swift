@@ -80,6 +80,7 @@ struct LocalLiveView: View {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("localWords") private var words = true
     @AppStorage("localSound") private var sound = true
+    @ObservedObject private var updates = Updates.shared
     @State private var showMenu = false
     @State private var askToEnd = false
     @State private var place = ReadingPlace()
@@ -98,6 +99,8 @@ struct LocalLiveView: View {
         .animation(.spring(duration: 0.6), value: reading)
         .overlay { endCard.allowsHitTesting(askToEnd) }
         .onChange(of: reading) { askToEnd = false; showMenu = false; place.follow() }
+        // Live, Archive, Settings lie above this page: not over the open menu.
+        .onChange(of: showMenu) { Router.shared.liveHidesMenu = showMenu || reading }
         #if DEBUG
         .onAppear { if UserDefaults.standard.bool(forKey: "localStream") { k.stream() } }
         #endif
@@ -180,6 +183,10 @@ struct LocalLiveView: View {
             .ink(.small)
             .foregroundStyle(InkColor.quiet)
             .padding(.top, 14)
+            if k.state == .failed(LocalKhutbah.noMicrophone) {
+                Button("Open Settings") { LocationGate.shared.openSettings() }.buttonStyle(InkLink())
+            }
+            if updates.banner && !loading { UpdateBanner().padding(.top, 20) }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -242,8 +249,7 @@ struct LocalLiveView: View {
             if !reading && k.state != .loading {
                 Button {
                     closeMenu()
-                    // The menu has to be gone before the screen below it goes.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { LocalMode.shared.turn(false) }
+                    LocalMode.shared.turn(false)
                 } label: {
                     Text(verbatim: "Zur normalen Übersetzung")
                         .ink(.body)
@@ -412,7 +418,7 @@ struct LocalLiveView: View {
             .onChange(of: pending) { if place.mayFollow() { proxy.scrollTo("bottom", anchor: .bottom) } }
             .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .overlay(alignment: .bottom) {
-                BackToLiveText(place: place, covered: askToEnd) {
+                BackToLiveText(place: place, covered: askToEnd || showMenu) {
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
@@ -546,7 +552,7 @@ struct LocalSavedView: View {
     @ObservedObject private var k = LocalKhutbah.shared   // the sound becomes small or goes
     @Environment(\.dismiss) private var dismiss
 
-    private var sound: URL? { k.packing ? nil : LocalKhutbah.sound(url) }
+    private var sound: URL? { k.packing || k.isBusy ? nil : LocalKhutbah.sound(url) }
 
     var body: some View {
         let sound = self.sound

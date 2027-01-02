@@ -121,10 +121,18 @@ private struct DownloadRow: View {
             .accessibilityLabel(Text("Language models") + Text(verbatim: ", ") + Text(title))
     }
 
+    private var usedHere: Bool {
+        #if !STORE
+        return LocalMode.shared.active
+        #else
+        return false
+        #endif
+    }
+
     private var delete: some View {
         Button("Delete") { askToDelete = true }
             .buttonStyle(InkWords())
-            .disabled(speech.recording)   // it is being used
+            .disabled(speech.recording || usedHere)   // it is being used
             .accessibilityLabel("Delete the language models")
     }
 }
