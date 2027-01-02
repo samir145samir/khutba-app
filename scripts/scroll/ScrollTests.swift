@@ -63,8 +63,8 @@ final class ScrollTests: XCTestCase {
         // A slow finger on the first screen.
         for _ in 0..<3 { swipe("down", .slow) }
         picture("after-slow")
-        // Not once more: at the top that would load the page again.
-        for _ in 0..<3 { swipe("up", .slow) }
+        // At the top one more would load the page again.
+        for _ in 0..<4 where number("y") > 60 { swipe("up", .slow) }
         rest()
 
         // Down to the end, then up to the top.

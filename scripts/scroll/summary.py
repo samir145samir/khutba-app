@@ -9,15 +9,16 @@ out = pathlib.Path(sys.argv[1])
 
 
 def numbers(frames):
-    """Gaps between the frames of the page; the page's own share is 'work'."""
-    gaps = sorted(f[1] for f in frames)
+    """Gaps between the frames of the page; the page's own share is 'work'. 'late' is the part of the time (%)
+    in which a frame took longer than 34 ms. More than a second is a stall of the machine: the plain page has them too."""
+    gaps = sorted(f[1] for f in frames if f[1] <= 1000)
     if not gaps:
         return None
     pick = lambda p: gaps[min(len(gaps) - 1, int(len(gaps) * p))]
     time = sum(gaps)
     return {"seconds": round(time / 1000, 1), "fps": round(len(gaps) / time * 1000, 1), "median": pick(.5), "p95": pick(.95), "longest": gaps[-1],
             "over34": sum(g > 34 for g in gaps), "over50": sum(g > 50 for g in gaps), "over100": sum(g > 100 for g in gaps),
-            "over34PerSecond": round(sum(g > 34 for g in gaps) / time * 1000, 2), "workMedian": sorted(f[3] for f in frames)[len(frames) // 2], "workLongest": max(f[3] for f in frames)}
+            "late": round(sum(g for g in gaps if g > 34) / time * 100, 1), "stalls": len(frames) - len(gaps), "workMedian": sorted(f[3] for f in frames)[len(frames) // 2], "workLongest": max(f[3] for f in frames)}
 
 
 def summarise(file):
@@ -61,7 +62,7 @@ def summarise(file):
         far = max((f[2] - y) * sign for f in own)
         first = next((f[0] for f in own if (f[2] - y) * sign > 0), None)
         back = [[b[0], b[2], a[2]] for b, a in zip(own, own[1:]) if (a[2] - b[2]) * sign < -3 and 5 < a[2] < high - 120 and 5 < b[2] < high - 120]
-        s = {"name": name, "way": "up" if up else "down", "on": touch["on"], "t": touch["t"], "from": y, "moved": far, "startsAfter": first and first - touch["t"], **{k: v for k, v in numbers(own).items() if k in ("longest", "over34", "over50")}}
+        s = {"name": name, "way": "up" if up else "down", "on": touch["on"], "t": touch["t"], "from": y, "moved": far, "startsAfter": first and first - touch["t"], **{k: v for k, v in (numbers(own) or {}).items() if k in ("longest", "over34", "over50")}}
         if far < 60 and (y < high - 60 if sign > 0 else y > 60):
             s["problem"] = "the page did not follow"
         if back:
@@ -104,18 +105,18 @@ runs = {f.stem: summarise(f) for f in sorted(out.glob("*.jsonl"))}
 (out / "summary.json").write_text(json.dumps(runs, indent=1, ensure_ascii=False))
 
 md = ["# Scrolling in Safari", "", "Times in ms. 'plain' is a page with only text: what this machine can do at best.", "",
-      "| run | fps moving | median | p95 | longest | >34 | >50 | >34 per s | page code median/longest | screen pictures per s / longest |", "|---|---|---|---|---|---|---|---|---|---|"]
+      "| run | fps moving | median | p95 | longest | >34 | >50 | late % | stalls | page code median/longest | screen pictures per s / longest |", "|---|---|---|---|---|---|---|---|---|---|---|"]
 for name, r in runs.items():
     if not r.get("moving"):
         md.append(f"| {name} | {r.get('error', 'never moved')} |")
         continue
     m, s = r["moving"], r.get("screen") or {}
-    md.append(f"| {name} | {m['fps']} | {m['median']} | {m['p95']} | {m['longest']} | {m['over34']} | {m['over50']} | {m['over34PerSecond']} | {m['workMedian']}/{m['workLongest']} | {s.get('perSecond', '?')} / {s.get('longest', '?')} |")
+    md.append(f"| {name} | {m['fps']} | {m['median']} | {m['p95']} | {m['longest']} | {m['over34']} | {m['over50']} | {m['late']} | {m['stalls']} | {m['workMedian']}/{m['workLongest']} | {s.get('perSecond', '?')} / {s.get('longest', '?')} |")
 for name, r in runs.items():
     if not r.get("moving"):
         continue
-    md += ["", f"## {name}", "", f"{r['device']['w']} x {r['device']['h']}, page {r['pageHeight']} px high, opened {r['opened']} time(s)", "", "| part (while moving) | seconds | fps | p95 | longest | >34 | >50 |", "|---|---|---|---|---|---|---|"]
-    md += [f"| {p['part']} | {p['seconds']} | {p['fps']} | {p['p95']} | {p['longest']} | {p['over34']} | {p['over50']} |" for p in r["parts"]]
+    md += ["", f"## {name}", "", f"{r['device']['w']} x {r['device']['h']}, page {r['pageHeight']} px high, opened {r['opened']} time(s)", "", "| part (while moving) | seconds | fps | p95 | longest | >34 | >50 | late % |", "|---|---|---|---|---|---|---|---|"]
+    md += [f"| {p['part']} | {p['seconds']} | {p['fps']} | {p['p95']} | {p['longest']} | {p['over34']} | {p['over50']} | {p['late']} |" for p in r["parts"]]
     bad = [s for s in r["swipes"] if "problem" in s or "back" in s]
     md += ["", f"Swipes: {len(r['swipes'])}, with a problem: {len(bad)}"] + [f"- {s['name']} at {s.get('from')}: {s.get('problem') or 'jumped back ' + str(s['back'])}" for s in bad]
     seen = {}
