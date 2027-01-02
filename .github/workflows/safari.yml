@@ -3,8 +3,20 @@ name: Safari check
 # The reading page in the iPhone's Safari during a (fake) khutbah: three
 # pictures as an artifact and on the branch "safari-output". Start by hand or
 # by changing the page.
+#
+# With page=start: how smoothly the start page scrolls under a finger
+# (scripts/scroll), by day and by night, on a small and a current iPhone.
+# Results on the branch "start-output", one folder for each name:
+#   gh api -X POST repos/<repo>/actions/workflows/safari.yml/dispatches -f ref=<branch> \
+#     -f 'inputs[page]=start' -f 'inputs[name]=new'
 on:
   workflow_dispatch:
+    inputs:
+      page: { description: "reading or start", type: choice, options: [reading, start], default: reading }
+      name: { description: "start: folder for the results", default: latest }
+      version: { description: "start: commit or branch whose page is tested (empty: this one)", default: "" }
+      folder: { description: "start: folder that is served", default: backend/public }
+      path: { description: "start: page in it", default: / }
   push:
     branches: [main]
     paths: [".github/workflows/safari.yml", "backend/public/assets/live.*", "backend/public/assets/quran.js", "backend/src/web.ts"]
@@ -14,6 +26,7 @@ permissions:
 
 jobs:
   safari:
+    if: ${{ inputs.page != 'start' }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -53,3 +66,49 @@ jobs:
           git config user.email "ci@users.noreply.github.com"
           git add -A && git commit -qm "Safari pictures for ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" safari-output
+
+  scroll:
+    if: ${{ inputs.page == 'start' }}
+    strategy:
+      fail-fast: false
+      matrix: { size: [small, current] }
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.version || github.sha }}", path: tested }
+      - name: Swipe through the page
+        env: { FOLDER: "${{ inputs.folder }}", PAGE: "${{ inputs.path }}" }
+        run: |
+          if [ -f tested/backend/site/build.mjs ]; then node tested/backend/site/build.mjs; fi
+          for tool in xcodegen ffmpeg; do command -v $tool || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q $tool; done
+          scripts/scroll/run.sh "tested/$FOLDER" "$PAGE" ${{ matrix.size }} out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "scroll-${{ matrix.size }}", path: out }
+
+  scroll-results:
+    needs: scroll
+    if: ${{ !cancelled() && inputs.page == 'start' }}
+    concurrency: start-output
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: scroll-*, path: results, merge-multiple: true }
+      - name: Publish (branch start-output)
+        env: { NAME: "${{ inputs.name }}", VERSION: "${{ inputs.version || github.sha }}" }
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg) > /dev/null
+          python3 scripts/scroll/summary.py results | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$VERSION" > results/COMMIT
+          [[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || NAME=latest
+          url="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git"
+          # The other names stay, so versions can be compared.
+          git clone -q --depth 1 -b start-output "$url" /tmp/all || mkdir -p /tmp/all
+          rm -rf /tmp/all/.git "/tmp/all/$NAME" && mv results "/tmp/all/$NAME" && cd /tmp/all
+          git init -q -b start-output
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A; git commit -qm "Scroll test $NAME: ${VERSION::12}"
+          git push -qf "$url" start-output
