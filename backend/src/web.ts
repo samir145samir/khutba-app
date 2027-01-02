@@ -92,11 +92,13 @@ ${headTags(title, text, lang)}
 <link rel="stylesheet" href="/assets/live.css"></head>
 <body class="${at.tv ? "tv " : ""}blank">
 <header><i id="dot" class="dot"></i><div class="name"><b>Open Khutbah</b><span id="status" aria-live="polite"></span></div>${at.tv && at.code ? `<button type="button" id="pairbtn"></button>` : ""}
-<select id="lang" aria-label="Language"></select>${at.tv ? `<div class="join"><div><span data-w="scan"></span><span class="addr"></span></div><div class="qr"></div></div>` : ""}</header>
+${at.tv ? `<button type="button" id="setbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 4.9L10.2 1.8L13.8 1.8L13.9 4.9L15.7 5.6L18.0 3.5L20.5 6.0L18.4 8.3L19.1 10.1L22.2 10.2L22.2 13.8L19.1 13.9L18.4 15.7L20.5 18.0L18.0 20.5L15.7 18.4L13.9 19.1L13.8 22.2L10.2 22.2L10.1 19.1L8.3 18.4L6.0 20.5L3.5 18.0L5.6 15.7L4.9 13.9L1.8 13.8L1.8 10.2L4.9 10.1L5.6 8.3L3.5 6.0L6.0 3.5L8.3 5.6Z"/><circle cx="12" cy="12" r="3.2"/></svg><span></span></button><div class="join"><div><span data-w="scan"></span><span class="addr"></span></div><div class="qr"></div></div>` : `<select id="lang" aria-label="Language"></select>`}</header>
 <div id="notice" role="status" hidden></div>
 ${at.tv ? `<section class="wait"><div class="qr"></div><div><h1 data-w="tv1"></h1><p data-w="tv2"></p><p class="addr"></p></div></section>
 <section class="pair"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50"/><path d="M29 52l14 14 29-31"/></svg><h1 id="ph"></h1><p id="pp"></p><div id="pcode" dir="ltr"><span></span><span></span></div>
-<div class="row"><p id="pleft"></p><div><button type="button" id="pdone"></button><button type="button" id="pclear"></button></div></div></section>`
+<div class="row"><p id="pleft"></p><div><button type="button" id="pdone"></button><button type="button" id="pclear"></button></div></div></section>
+<div id="set" role="group" hidden><div><span id="dsize"></span><button type="button" id="dless">A−</button><button type="button" id="dmore">A+</button></div>
+<div><label for="lang" id="dlang"></label><select id="lang"></select></div><div><label for="lang2" id="dsecond"></label><select id="lang2"></select></div><button type="button" id="ddone"></button></div>`
     : `<section class="empty"><h1 data-w="wait1"></h1><p data-w="wait2"></p></section>`}
 <main id="list" aria-live="off"></main>
 <button id="jump" data-w="jump" hidden></button>
