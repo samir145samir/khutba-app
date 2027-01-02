@@ -118,6 +118,8 @@
 
   /** The direction comes from the script (Kurdish is written in both). */
   function para(cls, text, x, l) { var p = el("div", cls, text); p.dir = RTL[l] || (arabic(text) && !/[A-Za-z]/.test(text)) ? "rtl" : "ltr"; if (l) p.lang = l; return p; }
+  /** The words the imam is saying. The beads beside them go on although it is drawn anew. */
+  function saying(text) { var p = original(text, "pend"); p.style.setProperty("--at", -(Date.now() % 4400) + "ms"); return p; }
   function original(text, cls) { return para(cls || "or", text, null, arabic(text) ? "ar" : ""); }
 
   function draw(item) {
@@ -135,7 +137,7 @@
       });
       return d;
     }
-    d = el("div", "it" + (item.type === "ai-verse" ? " q" : ""));
+    d = el("div", "it" + (item.type === "ai-verse" ? " q ai" : ""));
     if (item.type === "ai-verse") { var t = el("div", "tag"); t.appendChild(el("b", "", w("aiVerse"))); d.appendChild(t); }
     var same = lang === "ar" && arabic(item.arabic);
     if (item.arabic && (!same || !item.text)) d.appendChild(original(item.arabic, item.type === "ai-verse" ? "ayah" : "or"));
@@ -172,7 +174,7 @@
   }
   /** The Arabic of a verse stands once, above the first language. */
   function drawHalf(p, l, top) {
-    var d = el("div", "it" + (p.plain ? "" : " q") + (p.fresh ? " cur" : "")), it = p.items[0];
+    var d = el("div", "it" + (p.plain ? "" : p.items[0].type === "verses" ? " q" : " q ai") + (p.fresh ? " cur" : "")), it = p.items[0];
     if (p.plain) { d.appendChild(para("tr", p.items.map(function (x) { return (top ? x.text : x.second || x.text) || x.arabic; }).join(" "), null, l)); return d; }
     var v = it.type === "verses" ? verified(l) : null, tag = el("div", "tag");
     tag.appendChild(el("b", "", v ? w("quran", l) + " · " + where(it.verses) : w("aiVerse", l)));
@@ -230,10 +232,10 @@
     if (!TV) list.style.minHeight = list.offsetHeight + "px";   // the page keeps its place meanwhile
     list.textContent = "";
     items.forEach(function (it) { var e = draw(it); if (it.fresh) e.className += " cur"; list.appendChild(e); });
-    if (pending && live && !TV) { var p = original(pending, "pend"); list.appendChild(p); }
+    if (pending && live && !TV) { list.appendChild(saying(pending)); }
     if (!TV) list.style.minHeight = "";
     status();
-    if (!TV && follow) toEnd(false);
+    if (!TV && follow && segs.length) toEnd(false);
   }
 
   /** TV: the newest sentences as large as they fit, older ones only if there
@@ -335,7 +337,8 @@
     if (pairing) n = "";
     notice.hidden = !n;
     var tells = n ? both(n).join(" · ") : "";
-    if (notice.textContent !== tells) notice.textContent = tells;
+    notice.className = n;
+    if (notice.textContent !== tells) say(notice, tells);
     notice.dir = WORDS[lang] && RTL[lang] ? "rtl" : "ltr";
     if ($("rep")) $("rep").hidden = !segs.length;
     if (jump) jump.hidden = follow || !segs.length;
@@ -344,6 +347,14 @@
     if (TV && segs.length && !pairing) fit();   // a warning takes room
   }
 
+  /** On a phone the first sentence stands out. */
+  function say(e, text) {
+    var m = TV ? null : /^(.+?[.!?؟])(\s+)(.+)$/.exec(text);
+    e.textContent = "";
+    if (TV || !text) { e.textContent = text; return; }
+    e.appendChild(el("b", "", m ? m[1] : text));
+    if (m) { e.appendChild(document.createTextNode(m[2])); e.appendChild(el("span", "", m[3])); }
+  }
   function lines(e, texts) {
     if (texts.length < 2) { e.removeAttribute("data-t"); e.textContent = texts[0]; return; }
     if (e.getAttribute("data-t") === texts.join("|")) return;
@@ -400,7 +411,7 @@
         if (!TV) {
           var p = list.querySelector(".pend");
           if (p) list.removeChild(p);
-          if (pending) list.appendChild(original(pending, "pend"));
+          if (pending) list.appendChild(saying(pending));
           if (follow) toEnd(false);
         }
       } else if (m.type === "stats") {
@@ -595,12 +606,12 @@
   // MARK: Report a khutbah
 
   function setUpReport() {
-    var box = $("report"), opts = $("ropts"), send = $("rsend"), say = $("rsay"), chosen = "";
+    var box = $("report"), opts = $("ropts"), send = $("rsend"), answer = $("rsay"), form = box.querySelector("form"), chosen = "";
     function open(yes) {
       box.hidden = !yes;
       if (!yes) { $("rep").focus(); return; }
-      chosen = ""; send.disabled = true; send.hidden = false; say.textContent = ""; $("rnote").value = ""; $("rclose").setAttribute("data-w", "rCancel");
-      opts.textContent = ""; opts.dir = lang === "ar" ? "rtl" : "ltr";
+      chosen = ""; send.disabled = true; send.hidden = false; answer.textContent = ""; form.className = ""; $("rnote").value = ""; $("rclose").setAttribute("data-w", "rCancel");
+      opts.textContent = ""; opts.dir = answer.dir = lang === "ar" ? "rtl" : "ltr";
       ["wrong", "abuse", "consent", "other"].forEach(function (k) {
         var l = el("label"), i = el("input"); i.type = "radio"; i.name = "reason";
         i.onchange = function () { chosen = k; send.disabled = false; };
@@ -612,7 +623,7 @@
     $("rep").onclick = function () { open(true); };
     $("rclose").onclick = function () { open(false); };
     box.addEventListener("keydown", function (e) { if (e.key === "Escape") open(false); });
-    box.querySelector("form").onsubmit = function (e) {
+    form.onsubmit = function (e) {
       e.preventDefault();
       if (!chosen || !sid) return;
       send.disabled = true;
@@ -620,7 +631,7 @@
       r.open("POST", "/v1/report"); r.setRequestHeader("content-type", "application/json"); r.setRequestHeader("x-device-id", device);
       r.onload = r.onerror = function () {
         var ok = r.status === 200;
-        say.textContent = w(ok ? "rThanks" : "rFail"); send.disabled = ok; send.hidden = ok;
+        say(answer, w(ok ? "rThanks" : "rFail")); send.disabled = ok; send.hidden = ok; if (ok) form.className = "sent";
         if (ok) { $("rclose").setAttribute("data-w", "rClose"); status(); }
       };
       r.send(JSON.stringify({ session: sid, reason: chosen, note: $("rnote").value, lang: lang, text: segs.slice(-6).map(function (s) { return s.english; }) }));
@@ -714,6 +725,13 @@
     address(); setUpSetting();
     if ($("pairbtn")) { setUpPairing(); if (pair && !pair.on) done(); }
     window.addEventListener("resize", fit);
+    // Letters that come late have another width: measure again. The fonts of
+    // the Arabic are asked for now, so that they are here before the khutbah.
+    if (document.fonts && document.fonts.load) {
+      ["600 20px Instrument", "20px Naskh", "20px 'Amiri Quran'"].forEach(function (f) {
+        document.fonts.load(f, /^6/.test(f) ? "a" : "\u0628").then(function () { if (segs.length && !pairing) fit(); }, function () { /* the other fonts stay */ });
+      });
+    }
     if (navigator.wakeLock) { var keep = function () { navigator.wakeLock.request("screen").catch(function () {}); }; keep(); document.addEventListener("visibilitychange", function () { if (!document.hidden) keep(); }); }
   }
   document.addEventListener("visibilitychange", function () { away(); if (!document.hidden) { find(); if (sid && !ws) connect(); else pulse(); } });

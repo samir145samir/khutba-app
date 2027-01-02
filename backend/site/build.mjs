@@ -23,8 +23,8 @@ const polish = JSON.parse(fs.readFileSync(path.join(here, "strings.pl.json"), "u
 // Polish letters: the main font files do not have them.
 const POLISH_FONTS = [["Atkinson", "atk-400-pl", 400], ["Atkinson", "atk-700-pl", 700], ["Kufi", "reem-600-pl", 600]]
   .map(([name, file, weight]) => `@font-face{font-family:${name};src:url(/assets/${file}.woff2) format("woff2");font-weight:${weight};unicode-range:U+0104-0107,U+0118-0119,U+0141-0144,U+015A-015B,U+0179-017C}\n`).join("");
-/** Pictures in this language, else the English ones. */
-const pics = (name, lang) => (fs.existsSync(path.join(pub, `assets/${name}-${lang}.jpg`)) ? lang : "en");
+/** Pictures in this language, else the English ones. Messengers need the shared one as JPEG; the app's come by day and by night. */
+const pics = (name, lang) => ((name === "share" ? [".jpg"] : [".webp", "-night.webp"]).every((end) => fs.existsSync(path.join(pub, `assets/${name}-${lang}${end}`))) ? lang : "en");
 if (reading.length !== 27) throw new Error(`27 languages expected on the start page, found ${reading.length}`);
 const demo = JSON.parse(template.match(/const SUBS=(\[.*?\]), ENV=/)[1]);
 

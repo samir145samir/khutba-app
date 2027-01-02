@@ -5,9 +5,9 @@
   "Open Khutbah · Cuma hutbesi canlı olarak kendi dilinde"
  ],
  "sceneLabel": [
-  "Eine Khutba in einer Moschee. Ein Besucher versteht kein Arabisch und liest die Übersetzung auf seinem Handy.",
-  "A khutbah in a mosque. A visitor does not understand Arabic and reads the translation on his phone.",
-  "Bir camide hutbe. Arapça bilmeyen bir ziyaretçi çeviriyi telefonundan okuyor."
+  "Ein Gebetsteppich hängt über dem Ast eines alten Olivenbaums und bewegt sich mit der Stimme des Imams. Ein roter Faden führt von ihm zu einem Handy, das die Khutba übersetzt.",
+  "A prayer rug hangs over the branch of an old olive tree and moves with the imam’s voice. A red thread leads from it to a phone that translates the khutbah.",
+  "Yaşlı bir zeytin ağacının dalında bir seccade asılı ve imamın sesiyle kıpırdıyor. Ondan çıkan kırmızı bir iplik, hutbeyi çeviren bir telefona uzanıyor."
  ],
  "forMosques": [
   "Für Moscheen",
@@ -59,15 +59,20 @@
   "Listening…",
   "Dinliyor…"
  ],
- "tabLive": [
-  "Live",
-  "Live",
-  "Canlı"
+ "reading": [
+  "37 lesen mit",
+  "37 people reading",
+  "37 kişi okuyor"
  ],
- "tabArchive": [
-  "Archiv",
-  "Archive",
-  "Arşiv"
+ "pause": [
+  "Pause",
+  "Pause",
+  "Duraklat"
+ ],
+ "stop": [
+  "Khutba beenden",
+  "End khutbah",
+  "Hutbeyi bitir"
  ],
  "scroll": [
   "Weiter scrollen",

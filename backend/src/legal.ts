@@ -2,6 +2,7 @@
  *  the website. Who runs it is a Cloudflare secret (OPERATOR, "name|street|town"):
  *  this code is public and keeps every old version forever. */
 
+import { INK_HEAD, LOGO } from "./pages";
 import type { Env } from "./providers";
 import { LANGS, QURAN_SOURCES } from "./web";
 
@@ -14,19 +15,37 @@ function pick(request: Request): Lang {
   return /^de\b/i.test(request.headers.get("accept-language") ?? "") ? "de" : "en";
 }
 
+// The same words as the page titles; the current page carries the red thread.
+const PAGES: Record<Lang, [path: string, title: string][]> = {
+  de: [["/hilfe", "Hilfe"], ["/datenschutz", "Datenschutz"], ["/nutzungsbedingungen", "Nutzungsbedingungen"], ["/impressum", "Impressum"], ["/quellen", "Quellen und Lizenzen"]],
+  en: [["/support?lang=en", "Help"], ["/privacy?lang=en", "Privacy"], ["/terms?lang=en", "Terms of use"], ["/imprint?lang=en", "Imprint"], ["/sources?lang=en", "Sources and licences"]],
+};
+
 function page(lang: Lang, title: string, body: string): Response {
   const other = lang === "de" ? "en" : "de";
   const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${title} · Open Khutbah</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><meta name="theme-color" content="#0a0f0d"><style>
-@font-face{font-family:Atkinson;src:url(/assets/atk-400.woff2) format("woff2");font-weight:400}
-@font-face{font-family:Atkinson;src:url(/assets/atk-700.woff2) format("woff2");font-weight:700}
-*{box-sizing:border-box}body{margin:0;background:#0a0f0d;color:#e9eeeb;font:18px/1.6 Atkinson,-apple-system,system-ui,sans-serif}
-main,header{max-width:680px;margin:0 auto;padding:0 22px}header{display:flex;align-items:center;justify-content:space-between;padding-top:26px}
-header img{height:34px;display:block}header a{color:#a9b5ae}main{padding-bottom:90px}
-h1{font-size:clamp(32px,7vw,46px);line-height:1.12;letter-spacing:-.02em;margin:56px 0 18px}h2{font-size:22px;line-height:1.3;margin:46px 0 8px}
-p,ul{margin:0 0 14px}ul{padding-left:20px}li{margin:6px 0}a{color:#4fd488}.s{color:#a9b5ae}
-table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:16.5px}td{padding:12px 0;border-top:1px solid #24302a;vertical-align:top}td:first-child{width:36%;padding-right:16px;font-weight:700}
-</style></head><body><header><a href="/"><img src="/assets/logo-light.png" alt="Open Khutbah"></a><a href="?lang=${other}" hreflang="${other}">${other === "de" ? "Deutsch" : "English"}</a></header><main>${body}</main></body></html>`;
+<title>${title} · Open Khutbah</title>${INK_HEAD}<style>
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+.in{max-width:1000px;margin:0 auto;padding:0 28px;position:relative}
+header{display:flex;align-items:center;justify-content:space-between;padding-top:calc(26px + env(safe-area-inset-top))!important}
+header img{display:block;width:76px;height:auto}.lang{display:flex;align-items:center;min-height:44px;font-size:17px;font-weight:560;text-decoration:none}
+.twig{display:block;position:absolute;z-index:-1;top:96px;right:0;width:min(212px,56vw);pointer-events:none}.twig img{display:block;width:100%;height:auto}
+h1{font-size:clamp(38px,5.4vw,60px);line-height:1.06;font-weight:540;letter-spacing:-.035em;margin:150px 0 24px;text-wrap:balance;hyphens:auto;overflow-wrap:break-word}
+h2{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:52px 0 10px;text-wrap:balance}
+p,ul{margin:0 0 16px}ul{padding-left:20px}li{margin:8px 0}li::marker{color:var(--soft)}b{font-weight:650}
+a{color:var(--ink);text-decoration-thickness:1px;text-underline-offset:.22em}a:hover{text-decoration-thickness:2px}a:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.s{color:var(--soft)}.s a{color:inherit}
+table{width:100%;border-collapse:collapse;margin:14px 0 22px}tr{border-top:1px solid var(--line)}tr:last-child{border-bottom:1px solid var(--line)}td{display:block;font-size:17px;line-height:1.5;color:var(--soft);overflow-wrap:anywhere}td a{color:inherit}
+td:first-child{padding-top:13px;font-size:18px;font-weight:560;color:var(--ink)}td:last-child{padding-bottom:13px}:lang(ar),:lang(fa),:lang(ur),:lang(ps){font-family:Naskh,var(--sans)}
+footer.in{margin-top:88px;padding-bottom:calc(48px + env(safe-area-inset-bottom))}footer a{display:flex;align-items:center;min-height:56px;border-top:1px solid var(--line);text-decoration:none;position:relative}footer a:last-child{border-bottom:1px solid var(--line)}
+footer a[aria-current]{font-weight:600}footer a[aria-current]::before{content:"";position:absolute;left:-14px;top:15px;bottom:15px;width:2px;background:var(--red)}
+@media (min-width:640px){td{display:table-cell;padding:13px 0!important;vertical-align:top}td:first-child{width:40%;padding-right:20px!important}.twig{width:300px}h1{margin-top:170px}}
+/* Wide: the heading stands beside its text, so the lines stay short. */
+@media (min-width:900px){main{display:grid;grid-template-columns:260px minmax(0,1fr);column-gap:56px}main>*{grid-column:2}h1{grid-column:1/-1;margin:130px 0 44px;max-width:min(620px,58vw)}h2{grid-column:1;font-size:20px;margin:44px 0 16px;padding-top:2px}h2+*{margin-top:44px}.twig{width:clamp(260px,29vw,420px);top:84px}
+footer nav{display:flex;flex-wrap:wrap;gap:0 32px;border-top:1px solid var(--line);padding-top:14px}footer a,footer a:last-child{border:0;font-size:17px}footer a[aria-current]::before{left:0;right:0;top:auto;bottom:12px;width:auto;height:2px}}
+</style></head><body><picture class="twig"><source srcset="/assets/ink/twig-night.webp" media="(prefers-color-scheme:dark)"><img src="/assets/ink/twig.webp" width="675" height="393" alt=""></picture>
+<header class="in"><a href="/">${LOGO}</a><a class="lang" href="?lang=${other}" hreflang="${other}">${other === "de" ? "Deutsch" : "English"}</a></header><main class="in">${body}</main>
+<footer class="in"><nav aria-label="Open Khutbah">${PAGES[lang].map(([path, name]) => `<a href="${path}"${name === title ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></footer></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "accept-language" } });
 }
 
