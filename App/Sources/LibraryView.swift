@@ -90,6 +90,12 @@ private final class MadeText {
     }
 }
 
+/// The title, the summary and the question below it have left the screen.
+private struct PastHead: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 private struct PastRug: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
@@ -117,6 +123,7 @@ struct ManuscriptView: View {
     /// The page above the text as it was when the reader scrolled past it:
     /// a summary that comes later must not push the text away.
     @State private var held: Manuscript?
+    @State private var headHeight: CGFloat = .infinity
     @State private var made = MadeText()
 
     private static let margin: CGFloat = 28
@@ -182,7 +189,8 @@ struct ManuscriptView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 OpenRugView(id: m.id, all: store.all.map(\.id))
-                beginning(isPastRug ? held ?? m : m)
+                beginning(held ?? m)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
                     .padding(.horizontal, Self.margin)
                     .padding(.top, 6)
                 ForEach(made.items(m)) { item in
@@ -195,15 +203,16 @@ struct ManuscriptView: View {
             .background {
                 GeometryReader { room in
                     Color.clear.preference(key: PastRug.self, value: room.frame(in: .named("khutbah")).minY < -room.size.width * 0.56)
+                    Color.clear.preference(key: PastHead.self, value: room.frame(in: .named("khutbah")).minY < -OpenRugView.height(room.size.width) - headHeight - 6)
                 }
             }
         }
         .coordinateSpace(name: "khutbah")
         .onPreferenceChange(PastRug.self) { past in
-            MainActor.assumeIsolated {
-                held = past ? store.manuscript(id) : nil
-                isPastRug = past
-            }
+            MainActor.assumeIsolated { isPastRug = past }
+        }
+        .onPreferenceChange(PastHead.self) { past in
+            MainActor.assumeIsolated { held = past ? store.manuscript(id) : nil }
         }
     }
 
@@ -264,7 +273,7 @@ struct ManuscriptView: View {
 
     private var busy: Bool {
         summarizing || store.summarizing.contains(id)
-            || isPastRug && held?.summary == nil && store.manuscript(id)?.summary != nil
+            || held != nil && held?.summary == nil && store.manuscript(id)?.summary != nil
     }
 
     private func summary(_ m: Manuscript) -> some View {

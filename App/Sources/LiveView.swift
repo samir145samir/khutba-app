@@ -315,7 +315,7 @@ struct LiveView: View {
     private var resting: Bool { session.closed && !session.isRunning }
 
     private var sentence: LocalizedStringKey {
-        if resting { return "Khutbahs are translated on Fridays" }
+        if resting { return session.stoppedByOwner ? "The translation is paused right now" : "Khutbahs are translated on Fridays" }
         if session.interrupted { return "The app was closed. Tap to go on." }
         if session.isRunning { return "The khutbah is running" }
         if session.stoppedByOwner { return "The translation is paused right now" }

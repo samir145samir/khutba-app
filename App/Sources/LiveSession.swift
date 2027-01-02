@@ -498,7 +498,8 @@ final class LiveSession: ObservableObject {
         // The next page first: starting the microphone holds everything up for a moment.
         try? await Task.sleep(for: .milliseconds(50))
         guard wantsToHost else { return }
-        guard capture(uploading: false) else { wantsToHost = false; following = wasFollowing; return }
+        // The server may have made this phone the recording one meanwhile.
+        guard pipe != nil || capture(uploading: false) else { wantsToHost = false; following = wasFollowing; return }
         interrupted = false
         mostListeners = 0
         hasPass = false
@@ -605,7 +606,10 @@ final class LiveSession: ObservableObject {
             let live = journal.box.archive != nil && journal.box.archive == archiveID ? earlier + assembler.segments : []
             let id = ManuscriptStore.shared.keepWaiting(journal.box, live: live)
             journal.delete()
-            guard let id else { return }
+            guard let id else {
+                if !wantsToHost { awaitsManuscript = false }   // too little to keep
+                return
+            }
             if awaitsManuscript, !wantsToHost {
                 awaitsManuscript = false
                 finished = Finished(manuscript: id, reason: finished?.reason, readers: mostListeners)
@@ -692,7 +696,7 @@ final class LiveSession: ObservableObject {
         awaitsManuscript = finished?.manuscript == nil
         let ended = startedAt
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(46))
+            try? await Task.sleep(for: .seconds(25))
             if let self, self.startedAt == ended, !self.wantsToHost { self.awaitsManuscript = false }
         }
         guard uploadsRunning > 0 else { client?.setCanHost(false); return }

@@ -42,7 +42,7 @@ final class WalkTests: XCTestCase {
                     same.tap()
                     usleep(900_000)
                     let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-                    if alert.exists { alert.buttons.element(boundBy: 0).tap(); sleep(1) }
+                    if alert.exists { alert.buttons.element(boundBy: alert.buttons.count - 1).tap(); sleep(1) }
                     XCTAssertTrue(same.exists && same.isHittable, "\(name), tap \(turn): the app left the page")
                     for page in menu { XCTAssertTrue(app.buttons[page].isHittable, "\(name), tap \(turn): \(page) is gone") }
                 }
