@@ -7,6 +7,12 @@
  * Each screen has a number of its own (not the mosque's fixed code, which many
  * people know). Its key stays in the browser of the TV.
  */
+import { LANGS } from "./web";
+
+/** How a paired screen looks. Set on the screen or on one of its phones; the
+ *  later one counts. Sizes in % of the height, for one and for two languages;
+ *  0: the page finds it by itself. */
+export interface Look { lang: string; second: string; one: number; two: number; at: number }
 
 interface Pair {
   at: string;          // the fixed code of the place (directory.ts, "p:")
@@ -14,6 +20,7 @@ interface Pair {
   phones: string[];    // hashes of the phones' ids
   last: number;
   digits?: string;     // the code on the screen right now
+  look?: Look;
 }
 interface Offer { id: string; until: number }
 
@@ -32,6 +39,14 @@ function sixDigits(): string {
   const n = new Uint32Array(1);
   do crypto.getRandomValues(n); while (n[0] >= 4_294_000_000);
   return String(n[0] % 1_000_000).padStart(6, "0");
+}
+
+/** Null: not something a screen can show. */
+function readLook(l: any): Omit<Look, "at"> | null {
+  const known = (x: unknown): x is string => typeof x === "string" && LANGS.some((k) => k[0] === x);
+  const size = (x: unknown): x is number => x === 0 || (typeof x === "number" && x >= 2 && x <= 10);
+  if (!l || !known(l.lang) || !(l.second === "" || known(l.second)) || !size(l.one) || !size(l.two)) return null;
+  return { lang: l.lang, second: l.second === l.lang ? "" : l.second, one: l.one, two: l.two };
 }
 
 export class Pairing {
@@ -90,6 +105,17 @@ export class Pairing {
     await this.store.delete(`pc:${digits}`);
     await this.store.put(`pk:${o.id}`, { ...p, digits: undefined, phones: [...p.phones.filter((x) => x !== h), h], last: Date.now() } satisfies Pair);
     return { id: o.id };
+  }
+
+  /** The look of these screens from now on. */
+  async setLook(ids: string[], wish: unknown): Promise<Look | null> {
+    const l = readLook(wish);
+    if (!l) return null;
+    const pairs = (await Promise.all(ids.map(async (id) => [id, await this.get(id)] as const))).filter((x): x is [string, Pair] => !!x[1]);
+    // Every change gets a later number, also within one millisecond.
+    const look: Look = { ...l, at: Math.max(Date.now(), ...pairs.map(([, p]) => (p.look?.at ?? 0) + 1)) };
+    for (const [id, p] of pairs) await this.store.put(`pk:${id}`, { ...p, look } satisfies Pair);
+    return look;
   }
 
   /** The screen forgets all its phones. */

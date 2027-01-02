@@ -958,12 +958,7 @@ struct TVLinkSheet: View {
                     Button("Done") { dismiss() }.buttonStyle(MainButton())
                 }
             case .connected:
-                connected("This phone is connected", "The TV shows only text from connected phones.") {
-                    Button("Connect another TV") { page = .address }
-                        .font(.headline)
-                        .foregroundStyle(Theme.accent)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                }
+                TVLookPage { page = .address }
             }
         }
         // Even larger, the address and the field for the code would only be
