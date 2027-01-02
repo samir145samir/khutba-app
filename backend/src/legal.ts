@@ -221,8 +221,7 @@ export function sourcesPage(request: Request): Response {
 <tr><td>QR Code Generator</td><td>Copyright (c) 2009 Kazuhiko Arase, MIT</td></tr>
 <tr><td>Amiri Quran</td><td>Copyright 2010-2022 The Amiri Project Authors, <a href="/assets/OFL.txt">OFL 1.1</a></td></tr>
 <tr><td>Noto Naskh Arabic</td><td>Copyright 2022 The Noto Project Authors, <a href="/assets/OFL.txt">OFL 1.1</a></td></tr>
-<tr><td>Atkinson Hyperlegible</td><td>Copyright 2020 Braille Institute of America, Inc., <a href="/assets/OFL.txt">OFL 1.1</a></td></tr>
-<tr><td>Reem Kufi</td><td>Copyright 2015-2022 The Reem Kufi Project Authors, <a href="/assets/OFL.txt">OFL 1.1</a></td></tr></table>
+<tr><td>Instrument Sans</td><td>Copyright 2022 The Instrument Sans Project Authors, <a href="/assets/instrument-OFL.txt">OFL 1.1</a></td></tr></table>
 <h2>MIT</h2><p class="s" lang="en">${MIT}</p>`;
   return de ? page(lang, "Quellen und Lizenzen", `
 <h1>Quellen und Lizenzen</h1>

@@ -31,7 +31,8 @@
 /* Why we need your location: the drawing (site/map.mjs). */
 .mapb{grid-column:1/-1;margin:14px calc(var(--pad)*-1)}.mapb>div{position:relative;margin:0 auto}.mapb .mapn{max-width:470px}.mapb .mapw{display:none}
 .mapb svg{position:absolute;inset:0;width:100%;height:100%;fill:none;overflow:visible}
-.rg{position:absolute;background:url(/assets/ink/rug.webp) 0 0/100% 100% no-repeat}.rg.rr{background-image:url(/assets/ink/rug-red.webp)}
+/* .near: the rugs load when the reader comes closer. */
+.rg{position:absolute;background:0 0/100% 100% no-repeat}.near .rg{background-image:url(/assets/ink/rug.webp)}.near .rg.rr{background-image:url(/assets/ink/rug-red.webp)}
 .rg.ro{opacity:.34}
 .mapb .wl{fill:var(--draw)}.mapb .dr{stroke:var(--paper);stroke-width:.8;stroke-linecap:round}.mapb .pale{opacity:.5}
 .ph .bd{fill:var(--paper);stroke:var(--ink);stroke-width:2.2}.ph .sp{stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}.ph .tx{stroke:var(--soft);stroke-width:1.9;stroke-linecap:round}.ph .nw{stroke:var(--thread);stroke-width:2.6;stroke-linecap:round}

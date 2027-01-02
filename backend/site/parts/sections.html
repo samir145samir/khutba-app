@@ -94,6 +94,8 @@
 </footer>
 <audio id="au" preload="none"></audio>
 <script>
+{const m=document.getElementById('map'),go=()=>m.classList.add('near');
+ if('IntersectionObserver' in window){const io=new IntersectionObserver(x=>{if(x.some(e=>e.isIntersecting)){go();io.disconnect()}},{rootMargin:'900px 0px'});io.observe(m)}else go()}
 // The map and the thread beside the steps move only while they are on screen.
 if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion:reduce)').matches)for(const [id,at] of [['map',.3],['steps',.25]]){
  const e=document.getElementById(id);e.classList.add('held');

@@ -20,9 +20,6 @@ const template = fs.readFileSync(path.join(here, "index.template.html"), "utf8")
 const strings = JSON.parse(fs.readFileSync(path.join(here, "strings.json"), "utf8"));
 const reading = [...web.slice(web.indexOf("export const LANGS"), web.indexOf("];")).matchAll(/\["([a-z]{2})", "([^"]+)"\]/g)].map((m) => [m[1], m[2]]);
 const polish = JSON.parse(fs.readFileSync(path.join(here, "strings.pl.json"), "utf8"));
-// Polish letters: the main font files do not have them.
-const POLISH_FONTS = [["Atkinson", "atk-400-pl", 400], ["Atkinson", "atk-700-pl", 700], ["Kufi", "reem-600-pl", 600]]
-  .map(([name, file, weight]) => `@font-face{font-family:${name};src:url(/assets/${file}.woff2) format("woff2");font-weight:${weight};unicode-range:U+0104-0107,U+0118-0119,U+0141-0144,U+015A-015B,U+0179-017C}\n`).join("");
 /** Pictures in this language, else the English ones. Messengers need the shared one as JPEG; the app's come by day and by night. */
 const pics = (name, lang) => ((name === "share" ? [".jpg"] : [".webp", "-night.webp"]).every((end) => fs.existsSync(path.join(pub, `assets/${name}-${lang}${end}`))) ? lang : "en");
 if (reading.length !== 27) throw new Error(`27 languages expected on the start page, found ${reading.length}`);
@@ -42,7 +39,7 @@ const ctaState = setting("APP_STORE_STATE"), ctaUrl = setting("APP_STORE_URL"), 
 LANGS.forEach((lang, i) => {
   const s = Object.fromEntries(Object.entries(strings).map(([k, v]) => [k, lang === "pl" ? polish[k] : v[i]]));
   Object.assign(s, {
-    lang, pics: pics("app-live", lang), fonts: lang === "pl" ? POLISH_FONTS : "", path: lang === "de" ? "/" : `/${lang}/`,
+    lang, pics: pics("app-live", lang), path: lang === "de" ? "/" : `/${lang}/`,
     head: head(lang, s.h1.replace(/\.$/, ""), `${s.h1sub} ${s.endsub}`),
     switch: LANGS.filter((l) => l !== lang).map((l) => `<a class="sw" lang="${l}" hreflang="${l}" href="${l === "de" ? "/?l=de" : `/${l}/`}" aria-label="${NAMES[l]}">${l.toUpperCase()}</a>`).join(""),
     langlist: reading.map(([c, n]) => `<bdi lang="${c}">${n}</bdi>`).join(""),

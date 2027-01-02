@@ -75,7 +75,7 @@ function onScroll(){if(!A)return;const y=Math.max(0,-stage.getBoundingClientRect
  if(SCROLLP>.4&&clock()<6&&!withAudio&&fixed===null)start=performance.now()-12000}
 
 // The red thread: twisted wool along a soft curve, from the corner of the rug to the newest line on the phone.
-let drawn=0,lineY=0;const [yBody,yTwist,yHair]=yarn.children,fibre=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
+let drawn=0,lineY=0,wool='';const [yBody,yTwist,yHair]=yarn.children,fibre=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
 function thread(t,dt){const{W,H,s,oy,wide}=A,c=tree?tree.corner(t):[280,529],x0=W-(402-c[0])*s,y0=oy+c[1]*s-3,k=phone.k,px=phone.x+13*k;
  const cur=feed.lastElementChild;let goal=phone.y+(cur?123+feed.parentNode.offsetHeight-(parseFloat(feed.style.bottom)||0):500)*k;lineY=lineY&&!reduce?lineY+(goal-lineY)*Math.min(1,dt*5):goal;
  const xr=W-154*s,pts=[[x0,y0]];
@@ -88,13 +88,14 @@ function thread(t,dt){const{W,H,s,oy,wide}=A,c=tree?tree.corner(t):[280,529],x0=
   while(d&&next<=len+d){const u=(next-len)/d,X=L[0]+dx*u,Y=L[1]+dy*u,tx=dx/d,ty=dy/d;twist+=`M${f(X-ty*2-tx*1.9)} ${f(Y+tx*2-ty*1.9)}L${f(X+ty*2+tx*1.9)} ${f(Y-tx*2+ty*1.9)}`;
    if(fibre(i)<.3){const m=fibre(i+9)<.5?-1:1,l=2.3+1.7*fibre(i+5),b=(fibre(i+3)-.5)*5;hair+=`M${f(X+ty*1.4*m)} ${f(Y-tx*1.4*m)}L${f(X+ty*l*m+tx*b)} ${f(Y-tx*l*m+ty*b)}`}next+=5.1;i++}
   len+=d;L=p}
- yBody.setAttribute('d',body);yTwist.setAttribute('d',twist);yHair.setAttribute('d',hair)}
+ if(body===wool)return;wool=body;yBody.setAttribute('d',body);yTwist.setAttribute('d',twist);yHair.setAttribute('d',hair)}
 
 // The tree: a still picture first, then the living one (tree.js), loaded when the page stands.
-let tree=null,shown='',t0=0,fine=1.8,slow=[];const canvas=$('tree');
+let tree=null,ink=null,shown='',t0=0,fine=1.8,slow=[];const canvas=$('tree');
 async function paintTree(){if(!window.InkTree)return;const{W,H,s,oy}=A,key=[W,H,s.toFixed(3),oy.toFixed(1),nightly.matches,fine].join();if(key===shown)return;
  if(shown.split(',').slice(0,5).join()!==key.split(',').slice(0,5).join())canvas.classList.remove('on');shown=key;
- const made=tree||InkTree(canvas),h=Math.ceil(made.LOW*s+oy);let dpr=Math.min(devicePixelRatio||1,fine>1.5?2.5:1.6);dpr=Math.min(dpr,Math.sqrt(5.5e6/(W*h)));
+ const made=ink||(ink=InkTree(canvas)), // one only: a new size stops the work on the old one
+  h=Math.ceil(made.LOW*s+oy);let dpr=Math.min(devicePixelRatio||1,fine>1.5?2.5:1.6);dpr=Math.min(dpr,Math.sqrt(5.5e6/(W*h)));
  if(!await made.fit({w:W,h,s,oy,dpr,night:nightly.matches,fine}))return;
  canvas.style.height=h+'px';if(!tree){tree=made;t0=performance.now()/1000-made.T0}tree.draw(reduce||fixed!==null?made.T0:performance.now()/1000-t0,0);canvas.classList.add('on')}
 let lastT=0,lastDraw=0;

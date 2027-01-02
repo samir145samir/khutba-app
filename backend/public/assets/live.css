@@ -72,7 +72,7 @@ body.blank:not(.tv) #ai{display:none}
 
 /* Nothing to read yet, or nothing here at all. */
 body.blank:not(.tv){min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
-.empty{display:none;position:relative;padding:0 28px 30px var(--side)}
+.empty{display:none;position:relative;overflow:hidden;padding:0 28px 30px var(--side)}
 .blank .empty{display:block;flex:1 0 auto}
 .empty img{display:block;margin-left:auto;margin-right:-28px;width:auto;height:min(40vh,78vw,480px);transform-origin:100% 20%;animation:air 9s ease-in-out infinite alternate}
 @keyframes air{from{transform:rotate(-.5deg)}to{transform:rotate(.7deg)}}
