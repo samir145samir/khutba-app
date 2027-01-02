@@ -1,25 +1,25 @@
-<div class="story" id="story"><section class="stage" aria-label="{{sceneLabel}}">
-<div class="scene" id="scene" aria-hidden="true">
- <picture><source media="(min-aspect-ratio:1/1) and (prefers-color-scheme:dark)" srcset="/assets/tree-still-wide-night.webp"><source media="(min-aspect-ratio:1/1)" srcset="/assets/tree-still-wide.webp"><source media="(prefers-color-scheme:dark)" srcset="/assets/tree-still-tall-night.webp"><img class="still" src="/assets/tree-still-tall.webp" alt="" fetchpriority="high"></picture>
- <canvas id="tree"></canvas>
-</div>
-<div class="first" id="first">
- <div class="top"><picture><source media="(prefers-color-scheme:dark)" srcset="/assets/ink/logo-night.png"><img src="/assets/ink/logo.png" alt="Open Khutbah" width="76" height="44"></picture><nav class="tnav"><a class="nav" href="#moscheen">{{forMosques}}</a>{{switch}}</nav></div>
- <div class="car" id="car" lang="ar" dir="rtl" aria-hidden="true"></div>
- <div class="head" id="head"><h1>{{h1}}</h1><p>{{h1sub}}</p></div>
- <div class="act" id="act"><button class="snd play" id="play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg><span>{{play}}</span></button><button class="snd mute" id="mute"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path id="nowave" d="M17 9.5l5 5M22 9.5l-5 5" style="display:none"/></svg><span id="mutet">{{mute}}</span></button>
- <div class="hint" id="hint">{{scroll}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6.5 13.5L12 19l5.5-5.5"/></svg></div></div>
-</div>
-<div class="second" id="end">
- <div class="say"><h2>{{end}}</h2><p>{{endsub}}</p></div>
- <div class="iph" id="iph" role="img" aria-label="{{phoneLabel}}"><div class="scrn" id="scrn" aria-hidden="true">
+<div class="story" id="story"><section class="stage" id="stage" aria-label="{{sceneLabel}}">
+<div class="room" id="room" aria-hidden="true"><div id="scene"><picture><source media="(min-aspect-ratio:1/1) and (prefers-color-scheme:dark)" srcset="/assets/mosque/room-wide-night.webp"><source media="(min-aspect-ratio:1/1)" srcset="/assets/mosque/room-wide.webp"><source media="(prefers-color-scheme:dark)" srcset="/assets/mosque/room-tall-night.webp"><img id="roomi" src="/assets/mosque/room-tall.webp" alt="" fetchpriority="high"></picture>
+ <div class="karm" id="karm"><picture><source media="(prefers-color-scheme:dark)" srcset="/assets/mosque/imam-arm-night.webp"><img src="/assets/mosque/imam-arm.webp" alt="" decoding="async" ></picture></div><div class="khead" id="khead"><picture><source media="(prefers-color-scheme:dark)" srcset="/assets/mosque/imam-head-night.webp"><img src="/assets/mosque/imam-head.webp" alt="" decoding="async" ></picture></div></div></div>
+<div class="sky" id="sky"></div>
+<div class="car" id="car" lang="ar" dir="rtl" aria-hidden="true"></div>
+<div class="man" id="man" aria-hidden="true"><div class="mbody" id="mbody"><picture><source media="(prefers-color-scheme:dark)" srcset="/assets/mosque/man-body-night.webp"><img src="/assets/mosque/man-body.webp" alt="" decoding="async" ></picture></div><div class="mhead" id="mhead"><picture><source media="(prefers-color-scheme:dark)" srcset="/assets/mosque/man-head-night.webp"><img src="/assets/mosque/man-head.webp" alt="" decoding="async" ></picture></div></div>
+<div class="dim" id="dim"></div>
+<div class="iph" id="iph" role="img" aria-label="{{phoneLabel}}"><div class="rise"><div class="scrn" id="scrn" aria-hidden="true">
   <div class="sbar"><span>9:41</span><i><b></b></i></div>
   <div class="ahd"><span><b>Masjid Al-Iman</b>{{reading}}</span><span class="aa"><small>A</small>A</span></div>
   <div class="afeed"><div id="feed"></div></div>
   <div class="lis"><i></i><i></i><i></i><span>{{listening}}</span></div>
   <div class="abtn"><span><svg width="14" height="18" viewBox="0 0 14 18" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M3.1 2.4L2.9 15.6M10.9 2.3l.2 13.2"/></svg>{{pause}}</span><span>{{stop}}</span></div>
- </div></div>
- <div class="once"><button class="again" id="again">{{again}}</button></div>
+ </div><div class="hands" id="hands" aria-hidden="true"><picture><source media="(prefers-color-scheme:dark)" srcset="/assets/mosque/hands-night.webp"><img src="/assets/mosque/hands.webp" alt="" decoding="async" ></picture></div></div></div>
+<div class="sill" id="sill"></div>
+<div class="fade ft" id="ft">
+ <div class="top"><picture><source media="(prefers-color-scheme:dark)" srcset="/assets/ink/logo-night.png"><img src="/assets/ink/logo.png" alt="Open Khutbah" width="76" height="44"></picture><nav class="tnav"><a class="nav" href="#moscheen">{{forMosques}}</a>{{switch}}</nav></div>
+ <div class="head" id="head"><h1>{{h1}}</h1><p>{{h1sub}}</p></div>
 </div>
-<svg class="yarn" id="yarn" aria-hidden="true"><path/><path/><path/></svg>
+<div class="fade fb" id="fb">
+ <div class="act" id="act"><button class="snd play" id="play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg><span>{{play}}</span></button><button class="snd mute" id="mute"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path id="nowave" d="M17 9.5l5 5M22 9.5l-5 5" style="display:none"/></svg><span id="mutet">{{mute}}</span></button>
+ <div class="hint" id="hint">{{scroll}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6.5 13.5L12 19l5.5-5.5"/></svg></div></div>
+</div>
 </section></div>
+<section class="say"><h2>{{end}}</h2><p>{{endsub}}</p></section>

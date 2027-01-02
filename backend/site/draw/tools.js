@@ -1,0 +1,43 @@
+
+const TAU=Math.PI*2;
+const R=(()=>{const a=new Float32Array(4096);let s=90210;for(let i=0;i<4096;i++){s=(s*1664525+1013904223)>>>0;a[i]=s/4294967296}return a})();
+const h2=(i,j)=>R[(i*157+j*1201)&4095],sm=f=>f*f*(3-2*f),kl=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,f)=>a+(b-a)*f;
+const n2=(a,b)=>{const i=Math.floor(a),j=Math.floor(b),u=sm(a-i),v=sm(b-j);return mix(mix(h2(i,j),h2(i+1,j),u),mix(h2(i,j+1),h2(i+1,j+1),u),v)};
+// Chance that is the same on every visit
+const random=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+// Grain of the paper: 0..1, evenly spread, can be tiled
+let GRAIN;const grain=()=>{if(GRAIN)return GRAIN;const n=512,a=new Float32Array(n*n),w=(x,y,m,o)=>{const i=Math.floor(x),j=Math.floor(y),u=sm(x-i),v=sm(y-j),g=(p,r)=>h2((p%m)+o,(r%m)+o*3);return mix(mix(g(i,j),g(i+1,j),u),mix(g(i,j+1),g(i+1,j+1),u),v)};
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)a[y*n+x]=w(x/2,y/2,256,0)*.45+w(x/4,y/4,128,31)*.4+w(x/16,y/16,32,77)*.3;
+ const H=new Uint32Array(1024);for(const v of a)H[kl(v/1.15*1023|0,0,1023)]++;let c=0;const L=new Float32Array(1024);for(let i=0;i<1024;i++){c+=H[i];L[i]=c/a.length}for(let i=0;i<a.length;i++)a[i]=L[kl(a[i]/1.15*1023|0,0,1023)];return GRAIN=a};
+// A curve through points [x, y, width]
+const curve=(p,st)=>{const o=[];for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],d=p[i+2]||c,l=Math.hypot(c[0]-b[0],c[1]-b[1]),n=Math.max(2,Math.ceil(l/st));for(let k=0;k<n;k++){const t=k/n,t2=t*t,t3=t2*t,r=[];for(let m=0;m<3;m++)r[m]=.5*(2*b[m]+(c[m]-a[m])*t+(2*a[m]-5*b[m]+4*c[m]-d[m])*t2+(3*b[m]-a[m]-3*c[m]+d[m])*t3);r[2]=Math.max(.2,r[2]);o.push(r)}}o.push(p[p.length-1].slice());return o};
+const TMP=document.createElement('canvas'),TX=TMP.getContext('2d',{willReadFrequently:true});
+// One sheet: how much ink lies on every dot
+class Sheet{
+ constructor(w,h,q,ox=0,oy=0){this.q=q;this.ox=ox;this.oy=oy;this.cw=w;this.ch=h;this.w=Math.ceil(w*q);this.h=Math.ceil(h*q);this.a=new Float32Array(this.w*this.h)}
+ _box(p,m){const q=this.q;let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const r of p){const e=(r[2]||0)/2+m;a=Math.min(a,r[0]-e);b=Math.min(b,r[1]-e);c=Math.max(c,r[0]+e);d=Math.max(d,r[1]+e)}a=kl(Math.floor((a-this.ox)*q),0,this.w);b=kl(Math.floor((b-this.oy)*q),0,this.h);c=kl(Math.ceil((c-this.ox)*q),0,this.w);d=kl(Math.ceil((d-this.oy)*q),0,this.h);return[a,b,c-a,d-b]}
+ _ink(i,v,cut){this.a[i]=cut?this.a[i]*(1-v):1-(1-this.a[i])*(1-v)}
+ // Brush: wet = ink at the start, dry = how fast it runs out, bristle = traces of the hairs, rough = grain of the paper
+ brush(p,o={}){const{tone=1,wet=1.15,dry=.7,bristle=.45,rough=.55,s=1,round=0,edge=1,pow=1.4,cut=0,light=0,at=-.35,fine=.5,side=0}=o,q=this.q,K=curve(p,.8/q),n=K.length,[bx,by,bw,bh]=this._box(K,3);if(bw<=0||bh<=0)return this;
+  let wm=0,total=0;for(let i=0;i<n;i++){wm=Math.max(wm,K[i][2]*1.07);if(i)total+=Math.hypot(K[i][0]-K[i-1][0],K[i][1]-K[i-1][1])}const J=Math.max(1,Math.ceil(wm*q*1.25)),J1=J+1,n1=Math.ceil(total/46)+2,n9=Math.ceil(total/90)+2,T1=new Float32Array(J1*n1),T2=new Float32Array(J1*n9);
+  for(let j=0;j<=J;j++){const u=(-1+2*j/J)*wm;for(let k=0;k<n1;k++)T1[k*J1+j]=(n2(u*fine+s*19+50,k+s)-.5)*bristle*2;for(let k=0;k<n9;k++)T2[k*J1+j]=(n2(u*fine*2.3+s*29+90,k+s*2)-.5)*bristle*.7}
+  const D=new Float32Array(bw*bh),lo=new Int32Array(bh).fill(bw),hi=new Int32Array(bh);let len=0;for(let i=0;i<n;i++){const k=K[i],e=K[Math.min(n-1,i+2)],f=K[Math.max(0,i-2)];if(i)len+=Math.hypot(k[0]-K[i-1][0],k[1]-K[i-1][1]);const tx=e[0]-f[0],ty=e[1]-f[1],l=Math.hypot(tx,ty)||1,nx=-ty/l,ny=tx/l,f0=i/n,w=round?k[2]:k[2]*(.93+.14*n2(len/22,s*7.3)),st=Math.max(1,wm/Math.max(w,.3)),r1=1-edge*(.13*n2(len/13,s*3+11)+.09*n2(len/2.3,s*3+21)),r2=1-edge*(.13*n2(len/13,s*3+47)+.09*n2(len/2.3,s*3+57)),load=wet-dry*Math.pow(f0,pow)+.22*(n2(len/34,s*5+3)-.5)-side*.12,
+    a1=Math.floor(len/46),f1=sm(len/46-a1),a2=Math.floor(len/90),f2=sm(len/90-a2),o1=a1*J1,o2=a2*J1,bf=.55+.6*f0,se=side*(ny*.78+nx*.62),lf=light*Math.sin(Math.PI*f0),hx=nx*w/2*q,hy=ny*w/2*q,ox=(k[0]-this.ox)*q-bx,oy=(k[1]-this.oy)*q-by,rnd=w>4&&!round;
+   for(let jf=0;jf<=J+.5;jf+=st){const j=Math.min(J,jf+.5|0),u=-1+2*j/J;if(rnd&&(u>0?u>r1:-u>r2))continue;const X=ox+hx*u,Y=oy+hy*u;if(X<0||Y<0||X>=bw-1||Y>=bh-1)continue;const u2=u*u;let d=load+(T1[o1+j]*(1-f1)+T1[o1+J1+j]*f1)*bf+T2[o2+j]*(1-f2)+T2[o2+J1+j]*f2-.25*u2*u2+se*u;if(light){const v=(u-at)/.2;d-=lf*Math.exp(-v*v)}
+    const c=(Y|0)*bw+(X|0);if(d>D[c]){D[c]=d;const a=X|0,b=Y|0;if(a<lo[b])lo[b]=a;if(a>hi[b])hi[b]=a}}}
+  const G=grain();for(let y=1;y<bh-1;y++)for(let x=Math.max(1,Math.min(lo[y-1],lo[y],lo[y+1])-1),xe=Math.min(bw-2,Math.max(hi[y-1],hi[y],hi[y+1])+1);x<=xe;x++){const c=y*bw+x;let d=D[c]*.28+(D[c-1]+D[c+1]+D[c-bw]+D[c+bw])*.13+(D[c-bw-1]+D[c-bw+1]+D[c+bw-1]+D[c+bw+1])*.05;if(d<.12)continue;const cx=(x+bx)/q+this.ox,cy=(y+by)/q+this.oy,g=G[((cy*2+4096&511)<<9)+(cx*2+4096&511)];let v=(d-g*rough-.12)/.3;if(v<=0)continue;if(v>1)v=1;v*=tone*(cut?1:.9+.1*n2(cx/9+s,cy/9)-(g>.62?.14*(g-.62):0));const i=(y+by)*this.w+x+bx;this.a[i]=cut?this.a[i]*(1-v):1-(1-this.a[i])*(1-v)}return this}
+ _mask(b,f){const q=this.q;if(TMP.width<b[2]||TMP.height<b[3]){TMP.width=Math.max(TMP.width,b[2]);TMP.height=Math.max(TMP.height,b[3])}TX.setTransform(1,0,0,1,0,0);TX.clearRect(0,0,b[2],b[3]);TX.setTransform(q,0,0,q,-b[0]-this.ox*q,-b[1]-this.oy*q);TX.fillStyle='#000';TX.beginPath();f(TX);TX.fill();return TX.getImageData(0,0,b[2],b[3]).data}
+ // Pen: a thin line with pressure
+ pen(p,{tone=1,rough=.25,s=1,cut=0}={}){const K=curve(p,1.5),b=this._box(K,2);if(b[2]<1||b[3]<1)return this;const A=[],B=[];K.forEach((k,i)=>{const e=K[Math.min(K.length-1,i+1)],f=K[Math.max(0,i-1)],l=Math.hypot(e[0]-f[0],e[1]-f[1])||1,w=k[2]/2*(.8+.4*n2(i/5,s*9));const nx=-(e[1]-f[1])/l*w,ny=(e[0]-f[0])/l*w;A.push([k[0]+nx,k[1]+ny]);B.unshift([k[0]-nx,k[1]-ny])});
+  const M=this._mask(b,x=>{A.concat(B).forEach((r,i)=>i?x.lineTo(...r):x.moveTo(...r));x.closePath()}),G=grain(),q=this.q;for(let y=0;y<b[3];y++)for(let x=0;x<b[2];x++){const m=M[(y*b[2]+x)*4+3];if(m){const g=G[(((y+b[1])*2/q+this.oy*2+4096&511)<<9)+((x+b[0])*2/q+this.ox*2+4096&511)];this._ink((y+b[1])*this.w+x+b[0],m/255*tone*(1-rough*g),cut)}}return this}
+ // Wash: an area with a darker, dried rim
+ wash(P,{tone=.2,rim=.3,r=3,mottle=.5,s=1,cut=0}={}){const q=this.q,b=this._box(P.flat(),r+2);if(b[2]<1||b[3]<1)return this;const M=this._mask(b,x=>P.forEach(p=>{p.forEach((c,i)=>{const d=p[(i+1)%p.length],mx=(c[0]+d[0])/2,my=(c[1]+d[1])/2;i?x.quadraticCurveTo(c[0],c[1],mx,my):x.moveTo(mx,my)});x.quadraticCurveTo(p[0][0],p[0][1],(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2);x.closePath()})),W=b[2],H=b[3],k=Math.max(1,Math.round(r*q/2));
+  let A=new Float32Array(W*H),B=new Float32Array(W*H);for(let i=0;i<A.length;i++)A[i]=M[i*4+3]/255;const O=A.slice();for(let z=0;z<2;z++){for(let y=0;y<H;y++){let c=0;for(let x=-k;x<W;x++){if(x+k<W)c+=A[y*W+x+k];if(x-k-1>=0)c-=A[y*W+x-k-1];if(x>=0)B[y*W+x]=c/(2*k+1)}}for(let x=0;x<W;x++){let c=0;for(let y=-k;y<H;y++){if(y+k<H)c+=B[(y+k)*W+x];if(y-k-1>=0)c-=B[(y-k-1)*W+x];if(y>=0)A[y*W+x]=c/(2*k+1)}}}
+  const G=grain();for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,m=O[i];if(!m)continue;const cx=(x+b[0])/q+this.ox,cy=(y+b[1])/q+this.oy,g=G[((cy*2+4096&511)<<9)+(cx*2+4096&511)],e=kl((1-A[i])*2);this._ink((y+b[1])*this.w+x+b[0],kl(m*(tone*(1-mottle+mottle*2*n2(cx/38+s*3,cy/38+s)+(g-.5)*.25)+rim*e*e*(.4+.9*n2(cx/14,cy/14+s)))),cut)}return this}
+ image(c){const k=document.createElement('canvas');k.width=this.w;k.height=this.h;const x=k.getContext('2d'),I=x.createImageData(this.w,this.h),d=I.data,[r,g,b]=c;for(let i=0,j=0;i<this.a.length;i++,j+=4){d[j]=r;d[j+1]=g;d[j+2]=b;d[j+3]=this.a[i]*255+.5}x.putImageData(I,0,0);k.cw=this.w/this.q;k.ch=this.h/this.q;k.ox=this.ox;k.oy=this.oy;return k}
+}
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+// Cuts off the empty margin
+const crop=(c,q)=>{const w=c.width,h=c.height,d=new Uint32Array(c.getContext('2d').getImageData(0,0,w,h).data.buffer);let a=w,b=h,e=0,f=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[y*w+x]>>>24>2){if(x<a)a=x;if(x>e)e=x;if(y<b)b=y;if(y>f)f=y}if(e<a){a=b=0;e=f=1}a=Math.max(0,a-1);b=Math.max(0,b-1);e=Math.min(w-1,e+1);f=Math.min(h-1,f+1);const k=document.createElement('canvas');k.width=e-a+1;k.height=f-b+1;k.getContext('2d').drawImage(c,-a,-b);k.cw=k.width/q;k.ch=k.height/q;k.kx=a/q;k.ky=b/q;k.ax=(c.ax||0)-k.kx;k.ay=(c.ay||0)-k.ky;k.ox=(c.ox||0)+k.kx;k.oy=(c.oy||0)+k.ky;return k};
+const blank=(w,h,q)=>{const c=document.createElement('canvas');c.width=Math.ceil(w*q);c.height=Math.ceil(h*q);return c};
+const place=(x,q,X,Y,w,f)=>{const C=Math.cos(w)*q*f,S=Math.sin(w)*q*f;x.setTransform(C,S,-S,C,X*q,Y*q)};
