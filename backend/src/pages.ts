@@ -238,6 +238,11 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
 .act{height:44px;padding:0 16px;font:600 15px -apple-system,system-ui,sans-serif;border-radius:10px;border:0;background:#2c2c2e;color:#f2f2f7}
 .rp{padding:14px 0;border-top:1px solid #2c2c2e}.rp:first-of-type{border-top:0}.rp b{font-size:16px}.rp small{display:block;color:#8e8e93;font-size:13px;margin:2px 0 8px}
 .rp blockquote{margin:8px 0;padding:0 0 0 12px;border-left:3px solid #3a3a3c;color:#d1d1d6;font-size:15px;overflow-wrap:anywhere}.rp .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.nf label{display:block;font-size:13px;color:#8e8e93;margin:16px 0 6px}.nf label:first-child{margin-top:0}
+.nf input[type=text],.nf textarea{display:block;width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid #38383a;background:#000;color:#f2f2f7;resize:vertical}
+.opt{display:flex!important;gap:12px;align-items:center;min-height:46px;margin:0!important;border-top:1px solid #2c2c2e;font-size:16px!important;color:#f2f2f7!important}.opt:first-of-type{border-top:0}.opt span{flex:1}.opt b{color:#8e8e93;font-weight:500;font-variant-numeric:tabular-nums}.opt input{width:20px;height:20px;margin:0;accent-color:#30d158}
+.wide{display:block;width:100%;min-height:50px;margin-top:10px;padding:8px 12px;font:600 16px -apple-system,system-ui,sans-serif;border:0;border-radius:12px;background:#2c2c2e;color:#f2f2f7}.wide.go{background:#30d158;color:#000}.wide:disabled{opacity:.45}
+.nl{padding:12px 0;border-top:1px solid #2c2c2e}.nl:first-child{border-top:0;padding-top:0}.nl small{display:block;color:#8e8e93;font-size:13px}.nl p{margin:2px 0 0;overflow-wrap:anywhere}
 #err{color:#ff453a;font-size:14px;margin-top:10px;min-height:20px}
 @media (max-width:640px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.cols{height:120px}.axis span:nth-child(even){visibility:hidden}}
 </style></head><body><main>
@@ -252,6 +257,7 @@ button.red{background:#ff453a!important;color:#000!important}button.sure{backgro
  <div class="card"><div class="seg" id="gd"></div><div id="fd"><p class="q" style="margin:14px 0 10px">Für Eid oder einen Test kannst du einzelne Tage dazunehmen.</p><div class="days"><input id="od" type="date" aria-label="Tag"><button id="oa" type="button">Tag öffnen</button></div><div id="ol"></div></div></div>
  <h2>Updates</h2><p class="q">Du entscheidest bei jeder Version, was Leute mit einer älteren sehen. Neue Versionen starten mit „Pflicht“, sobald alle sie laden können.</p>
  <div class="card" id="gu"></div>
+ <div id="nw" style="display:none"><h2>Mitteilung senden</h2><p class="q" id="nq"></p><div class="card" id="nc"></div></div>
  <h2>Wächst es?</h2><p class="q">Leser und Moscheen an den letzten Freitagen</p>
  <div class="card"><div class="cols" id="fr"></div><div class="axis" id="fra"></div><div class="sub2" id="frs"></div></div>
  <h2>Kommen die Leute wieder?</h2><p class="q">Leser am letzten Freitag, nach ihrem letzten Mitlesen</p>
@@ -328,8 +334,56 @@ $("dash").onclick=async e=>{
 $("oa").onclick=()=>{if($("od").value)openDay($("od").value,true)};
 $("ol").onclick=e=>{const d=e.target.dataset?.d;if(d)openDay(d,false)};
 $("od").value=new Date().toLocaleDateString("en-CA");
+// A notification to the phones: write, look at it in all languages, send. What
+// is typed stays while the page refreshes itself.
+let N=null,draft=null,note="";const typed={title:"",body:"",to:"old"};
+const NT={old:"Alle mit einer älteren Version",model:"Alle, denen das Modell fehlt",all:"Alle"},NL={de:"Deutsch",en:"Englisch",tr:"Türkisch",pl:"Polnisch",ar:"Arabisch"};
+const NB={running:"Gerade wird eine gesendet.",today:"Heute schon gesendet. Die nächste geht morgen.",friday:"Freitags zwischen 11 und 15 Uhr geht keine Mitteilung raus."};
+const phones=n=>nf.format(n)+" iPhone"+(n===1?"":"s");
+function pushCard(fresh){
+ if(!N){$("nw").style.display="none";return}
+ $("nw").style.display="";
+ $("nq").textContent=N.blocked?NB[N.blocked]:draft?"Jeder bekommt sie in der Sprache seiner App.":"Kommt auf den Sperrbildschirm. Tippt jemand darauf, öffnet sich die App.";
+ // Not while somebody types or is about to send.
+ if(!fresh&&$("nc").childElementCount&&($("nc").contains(document.activeElement)||$("nc").querySelector(".sure,:disabled.busy")))return;
+ const L=N.last,last=L?'<div class="nl"'+(N.blocked&&!draft?'':' style="margin-top:18px"')+'><b>'+esc(L.title)+'</b><small>'+new Date(L.at).toLocaleString("de-DE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+' · '+NT[L.to]+'</small>'
+  +(L.error?'<p class="bad">Nicht gesendet: Apple lehnt unseren Schlüssel ab ('+esc(L.error)+').</p>':'<div class="kv" style="border:0"><span>Von Apple angenommen</span><b class="ok">'+nf.format(L.ok)+'</b></div>'+(L.gone?'<div class="kv"><span>Nicht mehr erreichbar, zum Beispiel App gelöscht</span><b>'+nf.format(L.gone)+'</b></div>':"")+(L.failed?'<div class="kv"><span>Hat nicht geklappt</span><b class="warn">'+nf.format(L.failed)+'</b></div>':"")+(L.done?"":'<p class="q" style="margin:4px 0 0">Wird noch gesendet …</p>'))+'</div>':"";
+ const err=note?'<p class="'+(note.startsWith("✓")?"ok":"bad")+'" role="status" style="margin:12px 0 0;font-size:14px">'+esc(note)+'</p>':"";
+ if(draft){
+  const n=N.counts[typed.to];
+  $("nc").innerHTML=Object.keys(NL).map(l=>'<div class="nl"><small>'+NL[l]+'</small><div lang="'+l+'" dir="'+(l==="ar"?"rtl":"ltr")+'"><b>'+esc(draft.texts[l].title)+'</b><p>'+esc(draft.texts[l].body)+'</p></div></div>').join("")
+   +(N.own?'<button type="button" class="wide" data-n="test">Erst nur an mein iPhone</button>':'<button type="button" class="wide" data-n="link">Mein iPhone für Proben verbinden</button>')
+   +'<button type="button" class="wide go" data-n="send"'+(N.blocked||!n?" disabled":"")+'>An '+phones(n)+' senden</button><button type="button" class="wide" data-n="back">Text ändern</button>'+err+'<p class="q" style="margin:12px 0 0;text-align:center">Gesendet ist gesendet, zurückholen geht nicht.</p>';
+  return;
+ }
+ $("nc").innerHTML=(N.ready?"":'<p class="warn" style="margin:0 0 14px">Es fehlt noch der Push-Schlüssel von Apple. Bis dahin kannst du nichts senden.</p>')
+  +'<form class="nf" id="nform" style="max-width:none;margin:0"><label for="nt">Überschrift</label><input type="text" id="nt" maxlength="60" value="'+esc(typed.title)+'"><label for="nb">Text</label><textarea id="nb" rows="3" maxlength="200">'+esc(typed.body)+'</textarea><label>An wen?</label>'
+  +Object.keys(NT).map(t=>'<label class="opt"><input type="radio" name="nto" value="'+t+'"'+(typed.to===t?" checked":"")+'><span>'+NT[t]+'</span><b>'+nf.format(N.counts[t])+'</b></label>').join("")
+  +'<button class="wide go">Weiter</button></form>'+err+last;
+}
+async function pushAsk(path,body){
+ const r=await fetch("/v1/admin/"+path,{method:"POST",headers:{"x-admin-key":key,"content-type":"application/json"},body:JSON.stringify(body||{})}).catch(()=>null);
+ const j=r?await r.json().catch(()=>({})):{};
+ if(r?.ok)return j;
+ const W={"bad text":"Bitte Überschrift und Text ausfüllen.","translation failed":"Die Übersetzung hat nicht geklappt. Bitte noch einmal.","old draft":"Der Entwurf ist zu alt. Tippe auf „Text ändern“ und dann auf „Weiter“.","no key":"Es fehlt noch der Push-Schlüssel von Apple.","no phone":"Dein iPhone ist nicht mehr verbunden. Bitte neu verbinden.","nobody":"Niemand passt zu dieser Auswahl.","refused":"Apple hat abgelehnt: "+(j.why||""),"not now":NB[j.why]};
+ note=W[j.error]||"Hat nicht geklappt. Bitte noch einmal.";return null;
+}
+$("nc").oninput=e=>{if(e.target.id==="nt")typed.title=e.target.value;if(e.target.id==="nb")typed.body=e.target.value;if(e.target.name==="nto")typed.to=e.target.value};
+$("nc").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;b.classList.add("busy");b.textContent="Wird übersetzt …";note="";draft=await pushAsk("push-draft",{title:typed.title,body:typed.body});pushCard(true)};
+$("nc").onclick=async e=>{
+ const b=e.target.closest?.("[data-n]");if(!b)return;const a=b.dataset.n;
+ if(a==="back"){draft=null;note="";pushCard(true);return}
+ // The same button once more, yellow: like stopping and removing.
+ if(a==="send"&&!b.classList.contains("sure")){const t=b.textContent;b.classList.add("sure");b.textContent="Wirklich an "+phones(N.counts[typed.to])+" senden?";setTimeout(()=>{if(b.isConnected&&!b.disabled){b.classList.remove("sure");b.textContent=t}},5000);return}
+ b.disabled=true;b.classList.add("busy");note="";
+ if(a==="test"){if(await pushAsk("push-test",{id:draft.id}))note="✓ Probe ist unterwegs. Sperr dein iPhone, damit du sie siehst."}
+ if(a==="link"){const r=await pushAsk("push-link");if(r){location.href=r.url;note="✓ Geht nur auf deinem iPhone. Die App öffnet sich und verbindet sich. Komm danach hierher zurück."}}
+ if(a==="send"){const r=await pushAsk("push-send",{id:draft.id,to:typed.to});if(r){N=r;draft=null;typed.title=typed.body=""}}
+ pushCard(true);
+};
+document.addEventListener("visibilitychange",()=>{if(key&&document.visibilityState==="visible")load()});
 function render(D){
- days(D.openDays);guard(D.guard);
+ days(D.openDays);guard(D.guard);N=D.push||null;pushCard();
  const S=D.stats,F=S.fridays||[],last=F[F.length-1]||{readers:0,mosques:0,day:""},prev=F[F.length-2]||{readers:0},T=S.today||{};
  const costOf=day=>(D.costs||[]).find(c=>c.day===day)?.usd||0;
  $("upd").textContent="Stand "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});

@@ -23,6 +23,8 @@ export interface Env {
   SESSIONS?: any;
   DIRECTORY?: any;
   STATS?: any;
+  /** Notifications of the owner (push.ts). */
+  PUSH?: any;
   /** Files in public/ (start page). */
   ASSETS?: any;
   /** Workers AI (Cloudflare's own models). */
@@ -434,6 +436,25 @@ export async function translateBatch(env: Env, segments: Segment[], lang: string
   const lines = segments.map((s, i) => ({ arabic: s.arabic, isQuran: s.isQuran, english: typeof arr[i] === "string" && arr[i].trim() ? arr[i].trim() : s.english }));
   if (!usesArabicScript(lang)) await removeArabicScript(env, model, lines, meter, lang);
   return lines.map((l) => l.english);
+}
+
+/** A notification of the owner (push.ts), from German into the languages of the app. */
+export async function translateNotice(env: Env, title: string, body: string, langs: string[], meter?: Meter): Promise<Record<string, { title: string; body: string }>> {
+  const content = await chat(env, {
+    model: env.TRANSLATE_MODEL ?? "openai/gpt-oss-120b",
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: `You translate a push notification of the app "Open Khutbah" from German into ${langs.map((l) => `${languageName(l)} ("${l}")`).join(", ")}. The app translates Friday sermons live; "Modell" is the speech recognition that people download once in the app. Translate faithfully, add nothing, keep it as short as the original, and address the reader in the friendly, simple way apps do in each language. Never translate the name "Open Khutbah". Reply with JSON only: {${langs.map((l) => `"${l}":{"title":"...","body":"..."}`).join(",")}}` },
+      { role: "user", content: JSON.stringify({ title, body }) },
+    ],
+  }, meter);
+  const got = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1));
+  return Object.fromEntries(langs.map((l) => {
+    const t = String(got[l]?.title ?? "").trim(), b = String(got[l]?.body ?? "").trim();
+    // Nobody gets half a message or one in the wrong language.
+    if (!t || !b) throw new Error(`notice: no ${l}`);
+    return [l, { title: t.slice(0, 120), body: b.slice(0, 400) }];
+  }));
 }
 
 export const usesArabicScript = (lang: string) => RTL_OR_ARABIC_SCRIPT.has(lang);
