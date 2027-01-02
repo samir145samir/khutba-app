@@ -16,6 +16,8 @@
  *   GET  /v1/code?c=ABC123       code on the TV -> session (running now?)
  *   POST /v1/screen              { lat, lon } -> fixed code for the TV of this mosque
  *   POST /v1/tv/code|state|done|clear   the TV: code for pairing a phone (pairing.ts)
+ *   POST /v1/tv/show             { look } the TV: its size and languages were changed there
+ *   POST /v1/tv/look             { look? } a paired phone reads or changes them
  *   POST /v1/tv/pair             { code } the phone types it in
  *   POST /v1/pass                { session, passes } this phone translates here (pass.ts)
  *   POST /v1/report              { session, reason, note, lang } report a khutbah
@@ -340,7 +342,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
 
     // A phone is paired with the TV, so that nobody else can write on it.
-    const tv = url.pathname.match(/^\/v1\/tv\/(code|state|done|clear|pair)$/);
+    const tv = url.pathname.match(/^\/v1\/tv\/(code|state|done|clear|pair|show|look)$/);
     if (tv && request.method === "POST" && directory) {
       const ip = request.headers.get("cf-connecting-ip") ?? "";
       if (env.RATE_LIMITER) { const { success } = await env.RATE_LIMITER.limit({ key: `tv-${tv[1]}:${ip || "x"}` }); if (!success) return json({ error: "rate limited" }, 429); }

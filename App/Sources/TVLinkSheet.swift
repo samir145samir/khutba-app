@@ -28,10 +28,7 @@ struct TVLinkSheet: View {
                     Button("Done") { dismiss() }.buttonStyle(InkButton(.main))
                 }
             case .connected:
-                connected("This phone is connected", "The TV shows only text from connected phones.") {
-                    Button("Connect another TV") { page = .address }.buttonStyle(InkButton(.quiet))
-                }
-                .safeAreaInset(edge: .top, spacing: 0) { InkTopBar(back: { dismiss() }) }
+                TVLookPage(back: { dismiss() }) { page = .address }
             }
         }
         // Even larger, the address and the field for the code would only be

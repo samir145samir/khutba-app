@@ -258,7 +258,9 @@
 "Tap “Translate” when the khutbah begins. The text then appears on the TV." = "اضغط على «ترجمة» عندما تبدأ الخطبة، فيظهر النص على الشاشة.";
 "The text now appears on the TV." = "يظهر النص الآن على الشاشة.";
 "This phone is connected" = "هذا الهاتف مرتبط";
-"The TV shows only text from connected phones." = "لا تعرض الشاشة إلا نص الهواتف المرتبطة.";
+"Second language" = "اللغة الثانية";
+"None" = "بدون";
+"Smaller letters show more text, and it stays longer." = "الخط الأصغر يعرض نصًا أكثر ويبقى مدة أطول.";
 "Connect another TV" = "ربط شاشة أخرى";
 "Code from the TV" = "الرمز الظاهر على الشاشة";
 "This code is wrong or too old. Check the TV and try again." = "الرمز خاطئ أو انتهت صلاحيته. انظر إلى الشاشة وحاول مرة أخرى.";

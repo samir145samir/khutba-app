@@ -156,6 +156,11 @@ export class Session extends DurableObject<Env> {
       return json({ sec: (await this.work())[device] ?? 0, alone: device === (await this.hostDevice()) && !(await this.ctx.storage.get("mixed")) });
     }
     if (!sid && action === "guard") return this.guard(url.searchParams.get("device") ?? "", url.searchParams.has("spare"));
+    // A paired phone changed how its screens look.
+    if (!sid && action === "look") {
+      for (const w of this.openSockets()) if (this.att(w)?.tv) this.safeSend(w, { type: "look", look: JSON.parse(url.searchParams.get("look") ?? "null") });
+      return json({ ok: true });
+    }
     if (!sid && action === "excerpt") return json({ text: this.segmentsIn(await this.state(), readingLang(url.searchParams.get("lang"))).slice(-6).map((s) => s.english.slice(0, 600)) });
     if (this.gone && action === "ws") {
       const pair = new WebSocketPair();

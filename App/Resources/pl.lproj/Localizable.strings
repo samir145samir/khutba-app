@@ -260,7 +260,9 @@
 "Tap “Translate” when the khutbah begins. The text then appears on the TV." = "Dotknij „Tłumacz”, gdy zacznie się chutba. Tekst pojawi się na telewizorze.";
 "The text now appears on the TV." = "Tekst pojawia się teraz na telewizorze.";
 "This phone is connected" = "Ten telefon jest połączony";
-"The TV shows only text from connected phones." = "Telewizor pokazuje tylko tekst z połączonych telefonów.";
+"Second language" = "Drugi język";
+"None" = "Brak";
+"Smaller letters show more text, and it stays longer." = "Mniejsze litery pokazują więcej tekstu, który dłużej zostaje na ekranie.";
 "Connect another TV" = "Połącz inny telewizor";
 "Code from the TV" = "Kod z telewizora";
 "This code is wrong or too old. Check the TV and try again." = "Kod jest błędny lub wygasł. Sprawdź na telewizorze i spróbuj ponownie.";
