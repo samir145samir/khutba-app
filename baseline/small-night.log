@@ -1,0 +1,561 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project /Users/runner/work/khutba-app/khutba-app/scripts/scroll/Scroll.xcodeproj -scheme Scroll -destination id=315F8DDD-E27D-40CB-94DD-508E63EE9AB2 -derivedDataPath /tmp/scroll
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:315F8DDD-E27D-40CB-94DD-508E63EE9AB2, OS:26.5, name:Small iPhone }
+{ platform:iOS Simulator, arch:x86_64, id:315F8DDD-E27D-40CB-94DD-508E63EE9AB2, OS:26.5, name:Small iPhone }
+2027-01-02 11:50:49.234336+0000 ScrollTests-Runner[32203:95126] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+objc[32203]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1079f8310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x107a2c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Suite 'All tests' started at 2027-01-02 11:50:55.286.
+Test Suite 'ScrollTests.xctest' started at 2027-01-02 11:50:55.287.
+Test Suite 'ScrollTests' started at 2027-01-02 11:50:55.287.
+Test Case '-[ScrollTests.ScrollTests testScroll]' started.
+    t =     0.00s Start Test at 2027-01-02 11:50:55.288
+    t =     0.00s Set Up
+    t =     0.01s Opening default application for URL http://127.0.0.1:8080/
+    t =     0.26s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:50:55.815669+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.155876+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.191631+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.242191+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.442063+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.507294+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.525284+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.648778+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.678994+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.776362+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.794521+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.842278+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.858532+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.911801+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:58.950558+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.252168+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.270574+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.757097+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.807754+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.837299+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.840905+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.845682+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.856977+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.873683+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.877164+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.890608+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:50:59.893749+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:00.010102+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.093811+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.449113+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.581191+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.721838+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.791601+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.880636+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.939813+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:01.951874+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.009000+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.043065+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.342246+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.492093+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.621728+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.645693+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.690896+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.789795+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.848618+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.859497+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.909050+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.920608+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:02.957244+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.111221+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.126822+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.178329+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.216860+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.491231+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.577627+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.744948+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.845352+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.857456+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.895762+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.921067+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:03.955916+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:10.472779+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-slow should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    15.22s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.30] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    15.22s     Wait for com.apple.mobilesafari to idle
+    t =    15.22s     Find the Application 'com.apple.mobilesafari'
+    t =    15.43s     Check for interrupting elements affecting "Safari" Application
+    t =    15.54s     Synthesize event
+    t =    15.56s         Find the Application 'com.apple.mobilesafari'
+    t =    15.67s         Find the Application 'com.apple.mobilesafari'
+    t =    15.75s         Find the Application 'com.apple.mobilesafari'
+    t =    15.87s         Find the Application 'com.apple.mobilesafari'
+    t =    15.95s         Find the Application 'com.apple.mobilesafari'
+    t =    16.94s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:13.783953+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-slow should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    18.77s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.30] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    18.77s     Wait for com.apple.mobilesafari to idle
+    t =    18.77s     Find the Application 'com.apple.mobilesafari'
+    t =    18.83s     Check for interrupting elements affecting "Safari" Application
+    t =    18.90s     Synthesize event
+    t =    18.90s         Find the Application 'com.apple.mobilesafari'
+    t =    18.96s         Find the Application 'com.apple.mobilesafari'
+    t =    19.01s         Find the Application 'com.apple.mobilesafari'
+    t =    19.06s         Find the Application 'com.apple.mobilesafari'
+    t =    19.12s         Find the Application 'com.apple.mobilesafari'
+    t =    20.05s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:16.892422+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-slow should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    21.67s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.30] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    21.67s     Wait for com.apple.mobilesafari to idle
+    t =    21.68s     Find the Application 'com.apple.mobilesafari'
+    t =    21.77s     Check for interrupting elements affecting "Safari" Application
+    t =    21.86s     Synthesize event
+    t =    21.86s         Find the Application 'com.apple.mobilesafari'
+    t =    21.92s         Find the Application 'com.apple.mobilesafari'
+    t =    22.00s         Find the Application 'com.apple.mobilesafari'
+    t =    22.11s         Find the Application 'com.apple.mobilesafari'
+    t =    22.23s         Find the Application 'com.apple.mobilesafari'
+    t =    23.18s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:20.959675+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-slow should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    25.72s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    25.72s     Wait for com.apple.mobilesafari to idle
+    t =    25.74s     Find the Application 'com.apple.mobilesafari'
+    t =    25.82s     Check for interrupting elements affecting "Safari" Application
+    t =    25.92s     Synthesize event
+    t =    25.92s         Find the Application 'com.apple.mobilesafari'
+    t =    26.00s         Find the Application 'com.apple.mobilesafari'
+    t =    26.08s         Find the Application 'com.apple.mobilesafari'
+    t =    26.15s         Find the Application 'com.apple.mobilesafari'
+    t =    26.23s         Find the Application 'com.apple.mobilesafari'
+    t =    27.19s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:24.127033+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-slow should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    30.06s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    30.06s     Wait for com.apple.mobilesafari to idle
+    t =    30.07s     Find the Application 'com.apple.mobilesafari'
+    t =    30.16s     Check for interrupting elements affecting "Safari" Application
+    t =    30.26s     Synthesize event
+    t =    30.26s         Find the Application 'com.apple.mobilesafari'
+    t =    30.36s         Find the Application 'com.apple.mobilesafari'
+    t =    30.46s         Find the Application 'com.apple.mobilesafari'
+    t =    30.56s         Find the Application 'com.apple.mobilesafari'
+    t =    30.65s         Find the Application 'com.apple.mobilesafari'
+    t =    31.62s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:28.466928+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-slow should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    33.45s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    33.45s     Wait for com.apple.mobilesafari to idle
+    t =    33.46s     Find the Application 'com.apple.mobilesafari'
+    t =    33.55s     Check for interrupting elements affecting "Safari" Application
+    t =    33.64s     Synthesize event
+    t =    33.64s         Find the Application 'com.apple.mobilesafari'
+    t =    33.73s         Find the Application 'com.apple.mobilesafari'
+    t =    33.81s         Find the Application 'com.apple.mobilesafari'
+    t =    33.88s         Find the Application 'com.apple.mobilesafari'
+    t =    33.96s         Find the Application 'com.apple.mobilesafari'
+    t =    34.96s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:31.897948+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:32.541476+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:32.610639+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:32.677805+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    37.55s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    37.55s     Wait for com.apple.mobilesafari to idle
+    t =    37.55s     Find the Application 'com.apple.mobilesafari'
+    t =    37.65s     Check for interrupting elements affecting "Safari" Application
+    t =    37.80s     Synthesize event
+    t =    37.81s         Find the Application 'com.apple.mobilesafari'
+    t =    37.90s         Find the Application 'com.apple.mobilesafari'
+    t =    38.07s         Find the Application 'com.apple.mobilesafari'
+    t =    38.20s         Find the Application 'com.apple.mobilesafari'
+    t =    38.34s         Find the Application 'com.apple.mobilesafari'
+    t =    38.95s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:36.740197+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:36.756161+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:36.796848+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-fast should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    41.54s Press Application 'com.apple.mobilesafari'[0.70, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.70, 0.30] with velocity of 3500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    41.54s     Wait for com.apple.mobilesafari to idle
+    t =    41.54s     Find the Application 'com.apple.mobilesafari'
+    t =    41.64s     Check for interrupting elements affecting "Safari" Application
+    t =    41.72s     Synthesize event
+    t =    41.73s         Find the Application 'com.apple.mobilesafari'
+    t =    41.80s         Find the Application 'com.apple.mobilesafari'
+    t =    41.88s         Find the Application 'com.apple.mobilesafari'
+    t =    41.96s         Find the Application 'com.apple.mobilesafari'
+    t =    42.04s         Find the Application 'com.apple.mobilesafari'
+    t =    42.51s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:40.939361+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:41.050224+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:41.056785+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    45.78s Press Application 'com.apple.mobilesafari'[0.30, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.30, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    45.78s     Wait for com.apple.mobilesafari to idle
+    t =    45.79s     Find the Application 'com.apple.mobilesafari'
+    t =    45.87s     Check for interrupting elements affecting "Safari" Application
+    t =    45.96s     Synthesize event
+    t =    45.96s         Find the Application 'com.apple.mobilesafari'
+    t =    46.02s         Find the Application 'com.apple.mobilesafari'
+    t =    46.12s         Find the Application 'com.apple.mobilesafari'
+    t =    46.18s         Find the Application 'com.apple.mobilesafari'
+    t =    46.25s         Find the Application 'com.apple.mobilesafari'
+    t =    46.80s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:44.372919+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:44.505725+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:44.512169+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    49.24s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    49.24s     Wait for com.apple.mobilesafari to idle
+    t =    49.24s     Find the Application 'com.apple.mobilesafari'
+    t =    49.33s     Check for interrupting elements affecting "Safari" Application
+    t =    49.43s     Synthesize event
+    t =    49.43s         Find the Application 'com.apple.mobilesafari'
+    t =    49.52s         Find the Application 'com.apple.mobilesafari'
+    t =    49.62s         Find the Application 'com.apple.mobilesafari'
+    t =    49.69s         Find the Application 'com.apple.mobilesafari'
+    t =    49.76s         Find the Application 'com.apple.mobilesafari'
+    t =    50.29s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:47.782650+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:47.794227+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:47.799393+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-fast should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    52.53s Press Application 'com.apple.mobilesafari'[0.70, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.70, 0.30] with velocity of 3500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    52.53s     Wait for com.apple.mobilesafari to idle
+    t =    52.54s     Find the Application 'com.apple.mobilesafari'
+    t =    52.60s     Check for interrupting elements affecting "Safari" Application
+    t =    52.67s     Synthesize event
+    t =    52.68s         Find the Application 'com.apple.mobilesafari'
+    t =    52.75s         Find the Application 'com.apple.mobilesafari'
+    t =    52.84s         Find the Application 'com.apple.mobilesafari'
+    t =    52.90s         Find the Application 'com.apple.mobilesafari'
+    t =    52.96s         Find the Application 'com.apple.mobilesafari'
+    t =    53.38s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:51.383123+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:51.456750+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:51.468339+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    56.22s Press Application 'com.apple.mobilesafari'[0.30, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.30, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    56.22s     Wait for com.apple.mobilesafari to idle
+    t =    56.22s     Find the Application 'com.apple.mobilesafari'
+    t =    56.28s     Check for interrupting elements affecting "Safari" Application
+    t =    56.34s     Synthesize event
+    t =    56.34s         Find the Application 'com.apple.mobilesafari'
+    t =    56.40s         Find the Application 'com.apple.mobilesafari'
+    t =    56.47s         Find the Application 'com.apple.mobilesafari'
+    t =    56.53s         Find the Application 'com.apple.mobilesafari'
+    t =    56.60s         Find the Application 'com.apple.mobilesafari'
+    t =    57.12s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:51:54.620334+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:54.643196+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:51:54.648799+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    59.37s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    59.37s     Wait for com.apple.mobilesafari to idle
+    t =    59.38s     Find the Application 'com.apple.mobilesafari'
+    t =    59.47s     Check for interrupting elements affecting "Safari" Application
+    t =    59.55s     Synthesize event
+    t =    59.55s         Find the Application 'com.apple.mobilesafari'
+    t =    59.63s         Find the Application 'com.apple.mobilesafari'
+    t =    59.73s         Find the Application 'com.apple.mobilesafari'
+    t =    59.81s         Find the Application 'com.apple.mobilesafari'
+    t =    59.91s         Find the Application 'com.apple.mobilesafari'
+    t =    60.47s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:00.877215+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:04.439183+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:04.461022+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-fast should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    69.22s Press Application 'com.apple.mobilesafari'[0.70, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.70, 0.30] with velocity of 3500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    69.22s     Wait for com.apple.mobilesafari to idle
+    t =    69.22s     Find the Application 'com.apple.mobilesafari'
+    t =    80.10s     Check for interrupting elements affecting "Safari" Application
+    t =    80.30s     Synthesize event
+    t =    80.30s         Find the Application 'com.apple.mobilesafari'
+    t =    80.38s         Find the Application 'com.apple.mobilesafari'
+    t =    80.44s         Find the Application 'com.apple.mobilesafari'
+    t =    80.51s         Find the Application 'com.apple.mobilesafari'
+    t =    80.58s         Find the Application 'com.apple.mobilesafari'
+    t =    81.00s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:19.019263+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:19.236457+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:19.258907+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    84.32s Press Application 'com.apple.mobilesafari'[0.30, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.30, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    84.32s     Wait for com.apple.mobilesafari to idle
+    t =    84.32s     Find the Application 'com.apple.mobilesafari'
+    t =    84.40s     Check for interrupting elements affecting "Safari" Application
+    t =    84.49s     Synthesize event
+    t =    84.49s         Find the Application 'com.apple.mobilesafari'
+    t =    84.57s         Find the Application 'com.apple.mobilesafari'
+    t =    84.67s         Find the Application 'com.apple.mobilesafari'
+    t =    84.73s         Find the Application 'com.apple.mobilesafari'
+    t =    84.81s         Find the Application 'com.apple.mobilesafari'
+    t =    85.39s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:21.392234+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:21.412212+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:22.032175+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:22.648765+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:22.769873+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:22.775939+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    87.50s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    87.50s     Wait for com.apple.mobilesafari to idle
+    t =    87.51s     Find the Application 'com.apple.mobilesafari'
+    t =    87.58s     Check for interrupting elements affecting "Safari" Application
+    t =    87.67s     Synthesize event
+    t =    87.67s         Find the Application 'com.apple.mobilesafari'
+    t =    87.83s         Find the Application 'com.apple.mobilesafari'
+    t =    87.94s         Find the Application 'com.apple.mobilesafari'
+    t =    88.02s         Find the Application 'com.apple.mobilesafari'
+    t =    88.13s         Find the Application 'com.apple.mobilesafari'
+    t =    88.71s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:26.439857+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:26.503698+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-fast should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    91.24s Press Application 'com.apple.mobilesafari'[0.70, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.70, 0.76] with velocity of 3500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    91.24s     Wait for com.apple.mobilesafari to idle
+    t =    91.25s     Find the Application 'com.apple.mobilesafari'
+    t =    91.38s     Check for interrupting elements affecting "Safari" Application
+    t =    91.49s     Synthesize event
+    t =    91.50s         Find the Application 'com.apple.mobilesafari'
+    t =    91.58s         Find the Application 'com.apple.mobilesafari'
+    t =    91.64s         Find the Application 'com.apple.mobilesafari'
+    t =    91.72s         Find the Application 'com.apple.mobilesafari'
+    t =    91.81s         Find the Application 'com.apple.mobilesafari'
+    t =    92.29s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:30.313692+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:30.440758+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    95.16s Press Application 'com.apple.mobilesafari'[0.30, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.30, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    95.16s     Wait for com.apple.mobilesafari to idle
+    t =    95.43s     Find the Application 'com.apple.mobilesafari'
+    t =    95.56s     Check for interrupting elements affecting "Safari" Application
+    t =    95.75s     Synthesize event
+    t =    95.76s         Find the Application 'com.apple.mobilesafari'
+    t =    95.89s         Find the Application 'com.apple.mobilesafari'
+    t =    96.00s         Find the Application 'com.apple.mobilesafari'
+    t =    96.09s         Find the Application 'com.apple.mobilesafari'
+    t =    96.19s         Find the Application 'com.apple.mobilesafari'
+    t =    96.77s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:34.624459+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:34.746469+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =    99.47s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    99.47s     Wait for com.apple.mobilesafari to idle
+    t =    99.47s     Find the Application 'com.apple.mobilesafari'
+    t =    99.58s     Check for interrupting elements affecting "Safari" Application
+    t =    99.72s     Synthesize event
+    t =    99.72s         Find the Application 'com.apple.mobilesafari'
+    t =    99.83s         Find the Application 'com.apple.mobilesafari'
+    t =    99.93s         Find the Application 'com.apple.mobilesafari'
+    t =   100.00s         Find the Application 'com.apple.mobilesafari'
+    t =   100.12s         Find the Application 'com.apple.mobilesafari'
+    t =   100.70s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:38.189906+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:38.350216+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-fast should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   103.07s Press Application 'com.apple.mobilesafari'[0.70, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.70, 0.76] with velocity of 3500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   103.07s     Wait for com.apple.mobilesafari to idle
+    t =   103.50s     Find the Application 'com.apple.mobilesafari'
+    t =   103.58s     Check for interrupting elements affecting "Safari" Application
+    t =   103.69s     Synthesize event
+    t =   103.69s         Find the Application 'com.apple.mobilesafari'
+    t =   103.78s         Find the Application 'com.apple.mobilesafari'
+    t =   103.88s         Find the Application 'com.apple.mobilesafari'
+    t =   103.97s         Find the Application 'com.apple.mobilesafari'
+    t =   104.07s         Find the Application 'com.apple.mobilesafari'
+    t =   104.55s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:42.545946+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:43.227517+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   107.95s Press Application 'com.apple.mobilesafari'[0.30, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.30, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   107.95s     Wait for com.apple.mobilesafari to idle
+    t =   108.19s     Find the Application 'com.apple.mobilesafari'
+    t =   108.35s     Check for interrupting elements affecting "Safari" Application
+    t =   108.48s     Synthesize event
+    t =   108.49s         Find the Application 'com.apple.mobilesafari'
+    t =   108.61s         Find the Application 'com.apple.mobilesafari'
+    t =   108.72s         Find the Application 'com.apple.mobilesafari'
+    t =   108.82s         Find the Application 'com.apple.mobilesafari'
+    t =   108.93s         Find the Application 'com.apple.mobilesafari'
+    t =   109.53s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:47.075275+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:48.070907+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   114.64s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   114.64s     Wait for com.apple.mobilesafari to idle
+    t =   114.65s     Find the Application 'com.apple.mobilesafari'
+    t =   114.75s     Check for interrupting elements affecting "Safari" Application
+    t =   114.87s     Synthesize event
+    t =   114.87s         Find the Application 'com.apple.mobilesafari'
+    t =   114.98s         Find the Application 'com.apple.mobilesafari'
+    t =   115.10s         Find the Application 'com.apple.mobilesafari'
+    t =   115.21s         Find the Application 'com.apple.mobilesafari'
+    t =   115.32s         Find the Application 'com.apple.mobilesafari'
+    t =   115.92s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:54.057738+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:54.200456+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-fast should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   118.92s Press Application 'com.apple.mobilesafari'[0.70, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.70, 0.76] with velocity of 3500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   118.92s     Wait for com.apple.mobilesafari to idle
+    t =   118.92s     Find the Application 'com.apple.mobilesafari'
+    t =   119.00s     Check for interrupting elements affecting "Safari" Application
+    t =   119.07s     Synthesize event
+    t =   119.08s         Find the Application 'com.apple.mobilesafari'
+    t =   119.14s         Find the Application 'com.apple.mobilesafari'
+    t =   119.25s         Find the Application 'com.apple.mobilesafari'
+    t =   119.36s         Find the Application 'com.apple.mobilesafari'
+    t =   119.48s         Find the Application 'com.apple.mobilesafari'
+    t =   119.97s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:57.958209+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:52:58.096865+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   122.83s Press Application 'com.apple.mobilesafari'[0.30, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.30, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   122.83s     Wait for com.apple.mobilesafari to idle
+    t =   122.84s     Find the Application 'com.apple.mobilesafari'
+    t =   122.94s     Check for interrupting elements affecting "Safari" Application
+    t =   123.02s     Synthesize event
+    t =   123.02s         Find the Application 'com.apple.mobilesafari'
+    t =   123.11s         Find the Application 'com.apple.mobilesafari'
+    t =   123.19s         Find the Application 'com.apple.mobilesafari'
+    t =   123.25s         Find the Application 'com.apple.mobilesafari'
+    t =   123.33s         Find the Application 'com.apple.mobilesafari'
+    t =   123.89s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:52:59.986508+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:01.113612+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:01.733144+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:01.931588+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:01.953403+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__goto?y=0 should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:02.571110+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:03.192056+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   127.96s Find the Application 'com.apple.mobilesafari'
+2027-01-02 11:53:03.410023+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=flicks-down should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:05.476217+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:06.095580+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:06.731328+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:07.380727+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:07.996655+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   132.72s Find the Application 'com.apple.mobilesafari'
+2027-01-02 11:53:08.068286+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=flicks-up should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:09.586257+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:10.446332+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:11.808976+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:12.465391+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   137.22s Find the Application 'com.apple.mobilesafari'
+2027-01-02 11:53:12.661717+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=flicks-turn should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:14.725779+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:15.384621+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:15.395209+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__goto?y=5328 should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:16.019520+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:16.639043+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   141.37s Find the Application 'com.apple.mobilesafari'
+2027-01-02 11:53:16.743470+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=flicks-down should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:18.192576+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:19.005278+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:19.669125+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:20.282562+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:20.889852+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   145.64s Find the Application 'com.apple.mobilesafari'
+2027-01-02 11:53:21.006563+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=flicks-up should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:22.346728+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:22.966698+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:23.625254+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:24.231983+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:24.835892+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:25.449914+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   150.17s Find the Application 'com.apple.mobilesafari'
+2027-01-02 11:53:25.519092+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=flicks-turn should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:27.110775+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:27.723553+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:28.337140+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:28.958439+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:29.572353+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:30.181529+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:30.191672+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:30.197181+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:30.204649+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__goto?y=1903 should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:30.819415+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:31.432214+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:31.517854+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal-row should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   156.23s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   156.23s     Wait for com.apple.mobilesafari to idle
+    t =   156.24s     Find the Application 'com.apple.mobilesafari'
+    t =   156.31s     Check for interrupting elements affecting "Safari" Application
+    t =   156.38s     Synthesize event
+    t =   156.38s         Find the Application 'com.apple.mobilesafari'
+    t =   156.44s         Find the Application 'com.apple.mobilesafari'
+    t =   156.52s         Find the Application 'com.apple.mobilesafari'
+    t =   156.58s         Find the Application 'com.apple.mobilesafari'
+    t =   156.64s         Find the Application 'com.apple.mobilesafari'
+    t =   157.17s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:53:36.066005+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:36.708550+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:36.724472+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal-row should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   161.45s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   161.46s     Wait for com.apple.mobilesafari to idle
+    t =   161.46s     Find the Application 'com.apple.mobilesafari'
+    t =   161.57s     Check for interrupting elements affecting "Safari" Application
+    t =   161.65s     Synthesize event
+    t =   161.66s         Find the Application 'com.apple.mobilesafari'
+    t =   161.74s         Find the Application 'com.apple.mobilesafari'
+    t =   161.82s         Find the Application 'com.apple.mobilesafari'
+    t =   161.92s         Find the Application 'com.apple.mobilesafari'
+    t =   162.02s         Find the Application 'com.apple.mobilesafari'
+    t =   162.59s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:53:40.670959+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:41.302633+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:41.309941+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal-row should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   166.04s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.50, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   166.04s     Wait for com.apple.mobilesafari to idle
+    t =   166.44s     Find the Application 'com.apple.mobilesafari'
+    t =   166.52s     Check for interrupting elements affecting "Safari" Application
+    t =   166.60s     Synthesize event
+    t =   166.60s         Find the Application 'com.apple.mobilesafari'
+    t =   166.66s         Find the Application 'com.apple.mobilesafari'
+    t =   166.72s         Find the Application 'com.apple.mobilesafari'
+    t =   166.80s         Find the Application 'com.apple.mobilesafari'
+    t =   166.85s         Find the Application 'com.apple.mobilesafari'
+    t =   167.49s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:53:45.487611+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:46.116009+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:46.154419+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:46.158888+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__goto?y=1903 should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:46.768030+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:47.386405+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:47.398653+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=down-normal-row-aslant should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   172.13s Press Application 'com.apple.mobilesafari'[0.50, 0.76] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.72, 0.30] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   172.13s     Wait for com.apple.mobilesafari to idle
+    t =   172.40s     Find the Application 'com.apple.mobilesafari'
+    t =   172.52s     Check for interrupting elements affecting "Safari" Application
+    t =   172.63s     Synthesize event
+    t =   172.63s         Find the Application 'com.apple.mobilesafari'
+    t =   172.72s         Find the Application 'com.apple.mobilesafari'
+    t =   172.81s         Find the Application 'com.apple.mobilesafari'
+    t =   172.93s         Find the Application 'com.apple.mobilesafari'
+    t =   173.03s         Find the Application 'com.apple.mobilesafari'
+    t =   173.60s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:53:52.399051+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:53.054779+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:53.063723+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal-row-aslant should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   177.78s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.72, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   177.78s     Wait for com.apple.mobilesafari to idle
+    t =   177.79s     Find the Application 'com.apple.mobilesafari'
+    t =   177.88s     Check for interrupting elements affecting "Safari" Application
+    t =   177.98s     Synthesize event
+    t =   177.98s         Find the Application 'com.apple.mobilesafari'
+    t =   178.04s         Find the Application 'com.apple.mobilesafari'
+    t =   178.12s         Find the Application 'com.apple.mobilesafari'
+    t =   178.21s         Find the Application 'com.apple.mobilesafari'
+    t =   178.33s         Find the Application 'com.apple.mobilesafari'
+    t =   178.90s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:53:57.062768+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:57.673286+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:53:57.687698+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__mark?name=up-normal-row-aslant should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   182.41s Press Application 'com.apple.mobilesafari'[0.50, 0.30] for 0.0 seconds, then drag to Application 'com.apple.mobilesafari'[0.72, 0.76] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   182.41s     Wait for com.apple.mobilesafari to idle
+    t =   182.43s     Find the Application 'com.apple.mobilesafari'
+    t =   182.54s     Check for interrupting elements affecting "Safari" Application
+    t =   182.64s     Synthesize event
+    t =   182.64s         Find the Application 'com.apple.mobilesafari'
+    t =   182.72s         Find the Application 'com.apple.mobilesafari'
+    t =   182.79s         Find the Application 'com.apple.mobilesafari'
+    t =   182.90s         Find the Application 'com.apple.mobilesafari'
+    t =   182.99s         Find the Application 'com.apple.mobilesafari'
+    t =   183.56s     Wait for com.apple.mobilesafari to idle
+2027-01-02 11:54:01.671895+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:54:02.289269+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:54:02.995236+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+2027-01-02 11:54:03.630171+0000 ScrollTests-Runner[32203:95126] [CFNetwork Performance Diagnostic] __delegate_identifier__:Performance Diagnostics__:::____message__:Synchronous URL loading of http://127.0.0.1:8080/__state should not occur on this application's main thread as it may lead to UI unresponsiveness. Please switch to an asynchronous networking API such as URLSession.
+    t =   188.36s Tear Down
+Test Case '-[ScrollTests.ScrollTests testScroll]' passed (188.385 seconds).
+Test Suite 'ScrollTests' passed at 2027-01-02 11:54:03.676.
+	 Executed 1 test, with 0 failures (0 unexpected) in 188.385 (188.389) seconds
+Test Suite 'ScrollTests.xctest' passed at 2027-01-02 11:54:03.680.
+	 Executed 1 test, with 0 failures (0 unexpected) in 188.385 (188.393) seconds
+Test Suite 'All tests' passed at 2027-01-02 11:54:03.681.
+	 Executed 1 test, with 0 failures (0 unexpected) in 188.385 (188.395) seconds
+2027-01-02 11:54:38.390 xcodebuild[31436:93108] [MT] IDETestOperationsObserverDebug: 240.649 elapsed -- Testing started completed.
+2027-01-02 11:54:38.390 xcodebuild[31436:93108] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 11:54:38.390 xcodebuild[31436:93108] [MT] IDETestOperationsObserverDebug: 240.649 sec, +240.649 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/scroll/Logs/Test/Test-Scroll-2027.01.02_11-50-31-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
