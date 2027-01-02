@@ -199,6 +199,27 @@ enum Directory {
         }
     }
 
+    enum TVProblem: Error { case notConnected }
+
+    /// How this phone's TV looks, or a change to it. Nil: nobody chose anything yet.
+    static func tvLook(_ config: ServerConfig, change: TVLook?) async throws -> TVLook? {
+        guard let url = config.baseURL?.appendingPathComponent("v1/tv/look") else { throw URLError(.badURL) }
+        struct Body: Codable { var look: TVLook? }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(config.token, forHTTPHeaderField: "X-App-Token")
+        req.setValue(config.deviceID, forHTTPHeaderField: "X-Device-ID")
+        req.httpBody = try JSONEncoder().encode(Body(look: change))
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        switch (resp as? HTTPURLResponse)?.statusCode {
+        case 200: return try JSONDecoder().decode(Body.self, from: data).look
+        case 410: throw TVProblem.notConnected   // the TV has forgotten its phones
+        default: throw URLError(.badServerResponse)
+        }
+    }
+
     /// The khutbah in which a paired phone records, at the place of the one it
     /// reads right now. No position needed.
     static func own(_ config: ServerConfig, near session: String) async throws -> LocateResult {

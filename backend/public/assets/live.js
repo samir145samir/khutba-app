@@ -420,6 +420,7 @@
         status();
       } else if (m.type === "reset") { if (TV || !segs.length) { clear(); render(); } else { over = true; pending = ""; render(); } }
       else if (m.type === "sound") { badSound = !m.ok; status(); }
+      else if (m.type === "look") looks(m.look);
       else if (m.type === "notice") { if (m.stopped) stopped = true; else limit = true; status(); }
       else if (m.type === "gone") { forgotten = true; live = false; status(); }
     };
@@ -475,12 +476,12 @@
     try { history.replaceState(null, "", "/tv/" + CODE + location.search); } catch (e) { /* stays */ }
     drop(); sid = null; clear(); forgotten = false; address(); render(); find();
   }
-  function ask(what, done) {
+  function ask(what, done, look) {
     var r = new XMLHttpRequest();
     r.open("POST", "/v1/tv/" + what); r.setRequestHeader("content-type", "application/json"); r.setRequestHeader("x-device-id", device);
     r.timeout = 15000;
     r.onload = r.onerror = r.ontimeout = function () { var a = null; try { a = JSON.parse(r.responseText); } catch (e) { /* no answer */ } done(r.status === 200 ? a : null, r.status); };
-    r.send(JSON.stringify({ code: CODE, id: pair ? pair.id : "", key: pair ? pair.key : "" }));
+    r.send(JSON.stringify({ code: CODE, id: pair ? pair.id : "", key: pair ? pair.key : "", look: look }));
   }
   function newCode() {
     digits = ""; failed = false; status();
@@ -560,13 +561,17 @@
   // MARK: A fixed address waits for the next khutbah
 
   function find() {
-    if (!CODE || live) return;
+    // A paired screen also asks during the khutbah: a phone may have changed
+    // its look while the line was down.
+    if (!CODE || (live && !(pair && pair.on))) return;
     var here = CODE;
     var r = new XMLHttpRequest();
     r.open("GET", "/v1/code?c=" + CODE);
     r.onload = function () {
       var a; try { a = JSON.parse(r.responseText); } catch (e) { return; }
-      if (r.status !== 200 || here !== CODE || live) return;
+      if (r.status !== 200 || here !== CODE) return;
+      if (pair && pair.on && a.code !== null) { if (a.look && !unsent) looks(a.look); else tellLook(); }
+      if (live) return;
       // The server knows nothing of this pairing any more.
       if (pair && pair.on && a.code === null) { follows(false); return; }
       if (TV && linked !== (a.phones || 0) && !pairing) { linked = a.phones || 0; status(); }
@@ -583,9 +588,12 @@
   }
   function rhythm() {
     var d = new Date(), noon = d.getDay() === 5 && d.getHours() >= 11 && d.getHours() < 17;
+    // Somebody is setting the size on the phone and looks at the screen.
+    if (pair && pair.on) return Date.now() - chosen < 300000 ? 3000 : 15000;
     return noon ? (TV ? 15000 : 30000) : 60000;
   }
-  function wait() { setTimeout(function () { if (!document.hidden) find(); wait(); }, rhythm()); }
+  // Looked at anew every second: after connecting a phone it goes faster at once.
+  function wait() { var last = Date.now(); setInterval(function () { if (Date.now() - last < rhythm()) return; last = Date.now(); if (!document.hidden) find(); }, 1000); }
 
   setInterval(function () {
     status();
@@ -641,6 +649,25 @@
 
   // MARK: TV: size and languages, set on the screen itself
 
+  /** A paired screen: the same can be set on its phones, and the later change
+   *  counts. "kl-look-tv": the number of the last one this screen knows. */
+  var unsent = false, telling = null, chosen = 0;   // chosen: when the last change from a phone came
+  function changed() { unsent = true; clearTimeout(telling); telling = setTimeout(tellLook, 500); }
+  function tellLook() {
+    clearTimeout(telling);
+    if (!pair || !pair.on) return;
+    unsent = false;
+    ask("show", function (a, status) { if (a && a.look) store("kl-look-tv", String(a.look.at)); else if (status !== 400) unsent = true; },
+      { lang: lang, second: second, one: +store("kl-size-tv") || 0, two: +store("kl-size2-tv") || 0 });
+  }
+  function looks(a) {
+    if (!TV || !a || !known(a.lang) || a.at <= (+store("kl-look-tv") || 0)) return;
+    clearTimeout(telling); unsent = false; chosen = Date.now();
+    store("kl-look-tv", String(a.at)); store("kl-size-tv", a.one ? String(a.one) : ""); store("kl-size2-tv", a.two ? String(a.two) : "");
+    var two = known(a.second) && a.second !== a.lang ? a.second : "";
+    if (a.lang !== lang || two !== second) { sel.value = a.lang; reads(a.lang, two); } else render();
+  }
+
   function reads(l, two) {
     lang = l; second = two; store(LANG_KEY, lang); if (TV) store(SECOND_KEY, second);
     // What was chosen here counts from now on, not what the address says.
@@ -671,7 +698,7 @@
     STEPS.forEach(function (x, i) { if (x <= now + 0.01) at = i; });
     var to = STEPS[Math.max(0, Math.min(STEPS.length - 1, at + by))];
     store(sizeKey(), !second && to === 8 ? "" : String(to));
-    render();
+    render(); changed();
   }
   function drawSetting() {
     $("setbtn").lastChild.textContent = w("dOpen"); $("set").hidden = !setting;
@@ -687,7 +714,7 @@
   function setUpSetting() {
     var two = $("lang2"), none = el("option"); none.value = ""; two.appendChild(none);
     LANGS.forEach(function (l) { var o = el("option", "", l[1]); o.value = l[0]; two.appendChild(o); });
-    two.onchange = function () { reads(lang, two.value); };
+    two.onchange = function () { reads(lang, two.value); changed(); };
     $("setbtn").onclick = function () { openSetting(true); };
     $("ddone").onclick = function () { openSetting(false); };
     $("dless").onclick = function () { resize(-1); if ($("dless").disabled) $("dmore").focus(); };
@@ -720,7 +747,7 @@
   var sel = $("lang");
   LANGS.forEach(function (l) { var o = el("option", "", l[1]); o.value = l[0]; sel.appendChild(o); });
   sel.value = lang;
-  sel.onchange = function () { reads(sel.value, second === sel.value ? "" : second); };
+  sel.onchange = function () { reads(sel.value, second === sel.value ? "" : second); if (TV) changed(); };
   if (TV) {
     address(); setUpSetting();
     if ($("pairbtn")) { setUpPairing(); if (pair && !pair.on) done(); }
