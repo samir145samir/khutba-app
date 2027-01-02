@@ -622,14 +622,14 @@ final class Router: ObservableObject {
     @Published var tab: AppTab = UserDefaults.standard.string(forKey: "initialTab") == "library" ? .library : .live
     @Published var manuscript: String?
     /// Questions after the first start, one after the other. They lie over the tab bar too.
-    enum Question { case language, download, notices }
+    enum Question { case language, download, notices, updates }
     @Published var question: Question?
 
     @MainActor static var nextQuestion: Question? {
         switch SpeechModel.ask {
         case .language: return .language
         case .download: return .download
-        case nil: return Notices.shared.shouldAsk ? .notices : nil
+        case nil: return Notices.shared.shouldAsk ? .notices : Push.shared.shouldAsk ? .updates : nil
         }
     }
 

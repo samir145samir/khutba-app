@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "sim": "node sim/sim.mjs",
-    "limits": "node --experimental-strip-types sim/limits.mjs && node sim/guard.mjs && node sim/pairing.mjs && node sim/trust.mjs && node sim/verses.mjs && node sim/late.mjs",
+    "limits": "node --experimental-strip-types sim/limits.mjs && node sim/guard.mjs && node sim/pairing.mjs && node sim/trust.mjs && node sim/verses.mjs && node sim/late.mjs && node sim/push.mjs",
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler deploy"
   },

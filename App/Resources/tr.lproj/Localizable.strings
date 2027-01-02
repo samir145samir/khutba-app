@@ -231,7 +231,12 @@
 "When the translation stops" = "Çeviri durduğunda";
 "Fridays at %@" = "Cuma günleri saat %@";
 "Notifications are off for Open Khutbah in the iPhone settings." = "iPhone ayarlarında Open Khutbah için bildirimler kapalı.";
-"Both are on as soon as you allow notifications. They come from your phone, not from our server." = "Bildirimlere izin verdiğinde ikisi de açılır. Bildirimler bizim sunucumuzdan değil, kendi telefonundan gelir.";
+"The first two come from your phone. Important updates are sent by us. If you switch them off, we delete the push address." = "İlk ikisi kendi telefonundan gelir. Önemli güncellemeleri biz göndeririz. Kapatırsan bildirim adresini sileriz.";
+"Important updates" = "Önemli güncellemeler";
+"Also for important updates?" = "Önemli güncellemelerde de yazalım mı?";
+"Then we write to you when you need to load something before Friday. For this we store a push address of your iPhone." = "Cumadan önce bir şey indirmen gerekirse sana yazarız. Bunun için iPhone’unun bildirim adresini saklarız.";
+"Yes, write to me" = "Evet, bana yazın";
+"No thanks" = "Hayır, teşekkürler";
 "Your translation has stopped" = "Çevirin durdu";
 "Open the app and it goes on." = "Open Khutbah'ı aç, çeviri devam eder.";
 "Jumu'a mubarak" = "Hayırlı cumalar";
