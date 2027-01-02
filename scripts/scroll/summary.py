@@ -3,6 +3,7 @@
 import bisect
 import json
 import pathlib
+import subprocess
 import sys
 
 out = pathlib.Path(sys.argv[1])
@@ -83,35 +84,46 @@ def summarise(file):
               "moving": numbers(moving), "still": numbers([f for f in frames if id(f) not in moved]),
               "parts": parts, "swipes": swipes, "events": [x for x in events if x["type"] != "touch"]}
 
-    # What the screen showed while the page moved. The video has one picture for each new screen.
-    file = file.with_suffix(".pts")
-    if video and file.exists():
-        moves = [f[0] for f in moving]
-        shown = [video + float(p) * 1000 for p in file.read_text().split()]
-        gaps = [b - a for a, b in zip(shown, shown[1:]) if near(moves, a) and near(moves, b)]
-        if gaps:
-            gaps.sort()
-            result["screen"] = {"perSecond": round(len(gaps) / sum(gaps) * 1000, 1), "median": round(gaps[len(gaps) // 2]), "p95": round(gaps[int(len(gaps) * .95)]), "longest": round(gaps[-1]),
-                                "over50": sum(g > 50 for g in gaps), "over100": sum(g > 100 for g in gaps)}
+    # What the screen showed: the video has one picture for each change.
+    pts, film = file.with_suffix(".pts"), file.with_suffix(".mp4")
+    if video and marks and pts.exists():
+        shown = [video + float(p) * 1000 for p in pts.read_text().split()]
+        result["blank"] = blank(film, shown, marks[0]["t"], marks[-1]["t"] + 5000, video) if film.exists() else None
     return result
 
 
-def near(moves, t):
-    i = bisect.bisect_left(moves, t)
-    return any(0 <= j < len(moves) and abs(moves[j] - t) < 60 for j in (i - 1, i))
+def blank(film, shown, start, end, video):
+    """Times in which more than 60 % of the screen was one empty area: Safari had not painted it yet."""
+    w, h = 100, 200
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(film), "-vf", f"scale={w}:{h},format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True).stdout
+    found = []
+    for i in range(min(len(raw) // (w * h), len(shown) - 1)):
+        if not start < shown[i] < end:
+            continue
+        rows, most, now = range(18, 180), 0, 0  # without the bars of the phone and of Safari
+        for y in rows:
+            row = raw[(i * h + y) * w + 3:(i * h + y) * w + 94]
+            now = now + 1 if max(row) - min(row) < 14 else 0
+            most = max(most, now)
+        if most > .6 * len(rows):
+            if found and shown[i] - found[-1]["end"] < 150:
+                found[-1].update(end=shown[i + 1], empty=max(found[-1]["empty"], round(most / len(rows) * 100)))
+            else:
+                found.append({"start": shown[i], "end": shown[i + 1], "empty": round(most / len(rows) * 100)})
+    return [{"video": round((f["start"] - video) / 1000, 2), "ms": round(f["end"] - f["start"]), "empty": f["empty"]} for f in found]
 
 
 runs = {f.stem: summarise(f) for f in sorted(out.glob("*.jsonl"))}
 (out / "summary.json").write_text(json.dumps(runs, indent=1, ensure_ascii=False))
 
 md = ["# Scrolling in Safari", "", "Times in ms. 'plain' is a page with only text: what this machine can do at best.", "",
-      "| run | fps moving | median | p95 | longest | >34 | >50 | late % | stalls | page code median/longest | screen pictures per s / longest |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+      "| run | fps moving | median | p95 | longest | >34 | >50 | late % | stalls | page code median/longest | blank times / ms |", "|---|---|---|---|---|---|---|---|---|---|---|"]
 for name, r in runs.items():
     if not r.get("moving"):
         md.append(f"| {name} | {r.get('error', 'never moved')} |")
         continue
-    m, s = r["moving"], r.get("screen") or {}
-    md.append(f"| {name} | {m['fps']} | {m['median']} | {m['p95']} | {m['longest']} | {m['over34']} | {m['over50']} | {m['late']} | {m['stalls']} | {m['workMedian']}/{m['workLongest']} | {s.get('perSecond', '?')} / {s.get('longest', '?')} |")
+    m, b = r["moving"], r.get("blank")
+    md.append(f"| {name} | {m['fps']} | {m['median']} | {m['p95']} | {m['longest']} | {m['over34']} | {m['over50']} | {m['late']} | {m['stalls']} | {m['workMedian']}/{m['workLongest']} | {'?' if b is None else f"{len(b)} / {sum(x['ms'] for x in b)}"} |")
 for name, r in runs.items():
     if not r.get("moving"):
         continue
@@ -119,6 +131,7 @@ for name, r in runs.items():
     md += [f"| {p['part']} | {p['seconds']} | {p['fps']} | {p['p95']} | {p['longest']} | {p['over34']} | {p['over50']} | {p['late']} |" for p in r["parts"]]
     bad = [s for s in r["swipes"] if "problem" in s or "back" in s]
     md += ["", f"Swipes: {len(r['swipes'])}, with a problem: {len(bad)}"] + [f"- {s['name']} at {s.get('from')}: {s.get('problem') or 'jumped back ' + str(s['back'])}" for s in bad]
+    md += ["", "Blank screen (see the video):"] + [f"- at {b['video']} s for {b['ms']} ms, {b['empty']} % empty" for b in r.get("blank") or []]
     seen = {}
     sizes = [x["h"] for x in r["events"] if x["type"] == "resize"]
     for x in (x for x in r["events"] if x["type"] != "resize"):

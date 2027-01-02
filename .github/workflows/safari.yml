@@ -100,6 +100,7 @@ jobs:
       - name: Publish (branch start-output)
         env: { NAME: "${{ inputs.name }}", VERSION: "${{ inputs.version || github.sha }}" }
         run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg) > /dev/null
           python3 scripts/scroll/summary.py results | tee -a "$GITHUB_STEP_SUMMARY"
           echo "$VERSION" > results/COMMIT
           [[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || NAME=latest
