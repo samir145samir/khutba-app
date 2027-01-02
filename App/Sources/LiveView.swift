@@ -899,10 +899,11 @@ struct ItemCard: View {
     }
 
     private func box<H: View, C: View>(@ViewBuilder _ head: () -> H, @ViewBuilder content: () -> C) -> some View {
-        InkVerseBlock {
+        let top = head(), inside = content()
+        return InkVerseBlock {
             VStack(alignment: .leading, spacing: 8) {
-                head().foregroundStyle(InkColor.ink)
-                content()
+                top.foregroundStyle(InkColor.ink)
+                inside
             }
         }
         .padding(.leading, 28)
