@@ -66,7 +66,9 @@ final class TVLinkTests: XCTestCase {
         XCTAssertEqual(try tv("joined"), "Handy verbunden")
 
         // How the TV looks: a second language from here, the size from there.
-        app.buttons["Fertig"].tap()
+        // The settings below have a button with the same word.
+        let ready = app.buttons.matching(identifier: "Fertig").allElementsBoundByIndex.first { $0.isHittable }
+        try XCTUnwrap(ready, "no button to close the page").tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         let second = app.buttons["Zweite Sprache"]
