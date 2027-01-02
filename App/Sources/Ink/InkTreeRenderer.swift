@@ -186,6 +186,7 @@ final class InkTreeSheet {
         page.setBlendMode(.copy)
         page.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let raw = page.data else { return nil }
+        defer { withExtendedLifetime(page) {} }
 
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: two ? .rg8Unorm : .rgba8Unorm, width: w, height: h, mipmapped: true)
         d.usage = .shaderRead
@@ -361,7 +362,10 @@ final class InkTreeKit {
         guard !waiting.isEmpty, let blit = commands.makeBlitCommandEncoder() else { return }
         for s in waiting {
             blit.generateMipmaps(for: s.texture)
-            s.hasSmallSizes = true
+        }
+        commands.addCompletedHandler { done in
+            guard done.status == .completed else { return }
+            DispatchQueue.main.async { waiting.forEach { $0.hasSmallSizes = true } }
         }
         blit.endEncoding()
     }

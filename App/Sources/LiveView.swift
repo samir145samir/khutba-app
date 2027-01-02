@@ -34,6 +34,7 @@ struct LiveView: View {
     @State private var wordsHeight: CGFloat = 132
     @State private var titleHeight: CGFloat = 106
     @ObservedObject private var router = Router.shared
+    @ObservedObject private var stats = StatsQuestion.shared
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.layoutDirection) private var direction
 
@@ -239,13 +240,19 @@ struct LiveView: View {
 
     /// The trunk stands where no words begin, also when they begin at the right.
     private func tree(textHeight: CGFloat) -> some View {
-        OliveTreeView(textHeight: textHeight, moving: router.question == nil && !showCode && !showDownload && !showConsent)
+        OliveTreeView(textHeight: textHeight, moving: !covered)
             .scaleEffect(x: direction == .rightToLeft ? -1 : 1)
     }
 
     /// Also in place of the locked screen, when nobody can say whether a khutbah runs here.
     private var showsUpdate: Bool {
         !session.isRunning && (updates.banner || updates.must && (gate.blocked || session.nearby == .unsure || session.nearby == .khutbah))
+    }
+
+    /// A page or a card lies over the tree: then it need not move.
+    private var covered: Bool {
+        router.question != nil || showCode || showDownload || showConsent || showTV || showReport
+            || stats.isAsked || session.finished?.manuscript != nil || updates.must && session.mayLock
     }
 
     /// Something stands below the sentence: a reason, a problem, the update.

@@ -64,7 +64,7 @@ private struct InkTreePicture: View {
                                still: reduceMotion, asleep: phase == .background, slow: power.saving)
                     .id(ObjectIdentifier(kit))
                     .transition(.opacity)
-            } else if broken {
+            } else if broken || kit != nil {   // no Metal, or day just became night
                 InkTreeStill(motif: motif, night: night, textHeight: textHeight)
             }
         }
@@ -143,7 +143,8 @@ private struct InkTreeSurface: UIViewRepresentable {
         painter.textHeight = Double(textHeight)
         painter.still = still
         painter.asleep = asleep
-        view.preferredFramesPerSecond = slow ? 30 : 60
+        // The branch can move for an hour while the phone waits for the imam.
+        view.preferredFramesPerSecond = slow || motif == .branch ? 30 : 60
         view.enableSetNeedsDisplay = !running
         view.isPaused = !running
         if !running { view.setNeedsDisplay() }
