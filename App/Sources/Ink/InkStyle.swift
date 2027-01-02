@@ -66,12 +66,14 @@ struct InkRole {
     /// Uses the font for titles, whose lines stand closer.
     var title = false
 
+    // The largest sizes keep long words such as "Sprachmodelle" whole on a small phone.
+
     /// "Translate" on the first screen.
     static let display = InkRole(size: 50, weight: 540, tracking: -0.035, style: .largeTitle, largest: 74, title: true)
-    static let title = InkRole(size: 38, weight: 540, tracking: -0.035, style: .largeTitle, largest: 62, title: true)
-    static let heading = InkRole(size: 24, weight: 560, tracking: -0.02, style: .title2, largest: 54, title: true)
+    static let title = InkRole(size: 38, weight: 540, tracking: -0.035, style: .largeTitle, largest: 46, title: true)
+    static let heading = InkRole(size: 24, weight: 560, tracking: -0.02, style: .title2, largest: 44, title: true)
     /// A large heading, as in the question before something is deleted.
-    static let question = InkRole(size: 30, weight: 540, tracking: -0.03, style: .title1, largest: 58, title: true)
+    static let question = InkRole(size: 30, weight: 540, tracking: -0.03, style: .title1, largest: 45, title: true)
     static let body = InkRole(size: 18, weight: 400)
     static let strong = InkRole(size: 18, weight: 620)
     static let lead = InkRole(size: 20, weight: 400, line: 1.35, style: .title3)
@@ -80,8 +82,8 @@ struct InkRole {
     static let note = InkRole(size: 15, weight: 400, line: 1.33, style: .subheadline)
     /// The newest sentence of the khutbah.
     static let live = InkRole(size: 20, weight: 520, tracking: -0.005, line: 1.35, style: .title3)
-    static let mainButton = InkRole(size: 19, weight: 600, tracking: -0.01, line: 1.2)
-    static let button = InkRole(size: 18, weight: 600, tracking: -0.01, line: 1.2)
+    static let mainButton = InkRole(size: 19, weight: 600, tracking: -0.01, line: 1.2, largest: 38)
+    static let button = InkRole(size: 18, weight: 600, tracking: -0.01, line: 1.2, largest: 38)
     static let second = InkRole(size: 18, weight: 560, line: 1.2)
     static let choice = InkRole(size: 24, weight: 480, tracking: -0.015, line: 1.2, style: .title2)
     static let chosen = InkRole(size: 24, weight: 620, tracking: -0.015, line: 1.2, style: .title2)
@@ -285,6 +287,7 @@ struct InkTopButton: ButtonStyle {
         configuration.label
             .ink(.second)
             .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .foregroundStyle(InkColor.ink)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())

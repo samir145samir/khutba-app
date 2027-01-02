@@ -9,7 +9,7 @@ struct LocationPrimerView: View {
 
     var body: some View {
         GuideScreen(title: "We need your location.", button: "Continue", action: onContinue) {
-            InkMosqueRows()
+            InkMosqueRows().inkPaleBehindClock()
         } details: {
             Text("So everyone in your mosque can share one translation. That keeps the app free.")
             (Text("Only while you use the app.") + Text(verbatim: " ")
@@ -32,7 +32,7 @@ struct LocationOffView: View {
     var body: some View {
         GuideScreen(title: "Location is off.", button: "Turn on location", action: openSettings,
                     second: "Enter the code from the TV", secondAction: enterCode) {
-            InkPicture(.quietRows)
+            InkPicture(.quietRows).inkPaleBehindClock()
         } details: {
             Text("Without it the app cannot find your mosque.")
         }

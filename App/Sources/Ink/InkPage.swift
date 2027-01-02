@@ -49,6 +49,7 @@ struct InkPage<Picture: View, Details: View, Buttons: View>: View {
             }
         }
         .background(InkColor.paper.ignoresSafeArea())
+        .geometryGroup()   // words and paper come in together
     }
 
     private var words: some View {
@@ -90,6 +91,12 @@ private struct InkAboveEdge: ViewModifier {
 }
 
 enum InkScreen {
+    /// The height of the clock and what surrounds it.
+    @MainActor static var topEdge: CGFloat {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.keyWindow?.safeAreaInsets.top ?? 59
+    }
+
     /// What iOS keeps free at the bottom: 0 on phones with a home button.
     @MainActor static var bottomEdge: CGFloat {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
@@ -114,6 +121,7 @@ struct InkSheet<Content: View>: View {
             ScrollView { inside }
         }
         .background(InkColor.sheet.ignoresSafeArea(edges: .bottom))
+        .geometryGroup()   // words and paper come in together
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
@@ -209,6 +217,8 @@ struct InkMenu<Page: Hashable>: View {
     @Binding var chosen: Page
     /// Paper behind it, for pages that scroll below.
     var onPaper = false
+    /// On a narrow phone the words stand closer, clear of the trunk.
+    private var gap: CGFloat { UIScreen.main.bounds.width < 390 ? 11 : 14 }
 
     /// From the edge of the screen up to the top of the menu, and a little air.
     static var room: CGFloat { 122 }
@@ -220,8 +230,7 @@ struct InkMenu<Page: Hashable>: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 14)
+        .padding(.horizontal, 28 - gap)
         .padding(.bottom, InkScreen.bottomEdge > 0 ? 26 : 12)
         .background { if onPaper { InkColor.paper.ignoresSafeArea(edges: .bottom) } }
     }
@@ -234,7 +243,7 @@ struct InkMenu<Page: Hashable>: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(on ? InkColor.ink : InkColor.quiet)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, gap)
                 .frame(minHeight: 50)
                 .contentShape(Rectangle())
         }

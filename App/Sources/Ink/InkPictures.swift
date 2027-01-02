@@ -283,8 +283,10 @@ struct InkNoticeBand: View {
             .padding(.bottom, 14)
             .padding(.trailing, 24)
         }
+        // Larger, the warning would push the khutbah and the buttons off the screen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .foregroundStyle(InkColor.onInk)
-        .background(InkColor.ink)
+        .background(InkColor.ink, ignoresSafeAreaEdges: [])
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
     }
@@ -334,7 +336,7 @@ struct InkToLatest: View {
             }
             .padding(.vertical, 6)
             .frame(minHeight: 54)
-            .background(InkColor.paper)
+            .background(InkColor.paper, ignoresSafeAreaEdges: [])
             .overlay(alignment: .top) { InkLine() }
             .contentShape(Rectangle())
         }

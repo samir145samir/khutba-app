@@ -67,7 +67,7 @@ struct DownloadView: View {
 
     var body: some View {
         GuideScreen(title: title, button: button, action: act, second: second, secondAction: secondAct) {
-            InkLoom(stage: stage, largest: isLoading ? 250 : 172)
+            InkLoom(stage: stage, largest: isLoading ? 250 : 172).inkPaleBehindClock()
         } details: {
             Text(words)
             if let line = speech.stateLine {
@@ -167,7 +167,7 @@ struct DownloadCard: View {
     var body: some View {
         GuideScreen(title: "Load the language models once", button: "Download", action: load,
                     second: "Not now", secondAction: notNow) {
-            InkLoom(stage: .empty, largest: 172)
+            InkLoom(stage: .empty, largest: 172).inkPaleBehindClock()
         } details: {
             Text(SpeechDownload.shared.loadText)
             OtherLanguageHint()

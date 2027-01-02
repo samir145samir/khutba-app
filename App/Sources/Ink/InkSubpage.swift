@@ -53,12 +53,12 @@ struct InkTopBar<Steps: View>: View {
             Button("Back", action: back)
                 .buttonStyle(InkTopButton())
                 .padding(.horizontal, 12)
-                .background(InkColor.paper)
+                .background(InkColor.paper, ignoresSafeAreaEdges: [])
             Spacer(minLength: 8)
             steps()
                 .buttonStyle(InkTopButton())
                 .padding(.horizontal, 12)
-                .background(InkColor.paper)
+                .background(InkColor.paper, ignoresSafeAreaEdges: [])
         }
         .padding(.horizontal, 16)
     }
@@ -78,6 +78,17 @@ extension View {
     /// Keeps the lowest 122 points free for the menu (InkMenu.room), of which
     /// iOS keeps 34 by itself on phones without a home button.
     func inkRoomForMenu() -> some View { safeAreaPadding(.bottom, 88) }
+
+    /// A picture at the top edge gets pale behind the clock.
+    func inkPaleBehindClock() -> some View {
+        overlay(alignment: .top) {
+            LinearGradient(stops: [.init(color: InkColor.paper.opacity(0.94), location: 0), .init(color: InkColor.paper.opacity(0.86), location: 0.72),
+                                   .init(color: InkColor.paper.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: InkScreen.topEdge + 10)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
 
     /// Text that scrolls does not run through the clock.
     func inkPaperBehindClock() -> some View {

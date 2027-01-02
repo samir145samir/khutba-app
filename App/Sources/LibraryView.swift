@@ -65,6 +65,11 @@ struct LibraryView: View {
     }
 }
 
+private struct PastRug: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// One khutbah: its rug, the AI summary, then the full manuscript. Share as PDF or text.
 struct ManuscriptView: View {
     let id: String
@@ -119,10 +124,14 @@ struct ManuscriptView: View {
                 ending(m).padding(.horizontal, Self.margin)
             }
             .padding(.bottom, 60)
-            .onGeometryChange(for: Bool.self) { page in
-                page.frame(in: .scrollView).minY < -page.size.width * 0.56
-            } action: { isPastRug = $0 }
+            .background {
+                GeometryReader { room in
+                    Color.clear.preference(key: PastRug.self, value: room.frame(in: .named("khutbah")).minY < -room.size.width * 0.56)
+                }
+            }
         }
+        .coordinateSpace(name: "khutbah")
+        .onPreferenceChange(PastRug.self) { past in MainActor.assumeIsolated { isPastRug = past } }
         #if DEBUG
         .picturedFromTheEnd()
         #endif

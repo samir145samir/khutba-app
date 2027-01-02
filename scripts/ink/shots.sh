@@ -6,6 +6,8 @@
 APP=$1; OUT=$2; SIM=$3; LOOK=$4; shift 4
 SIZE=large; if [ "$1" = large ]; then SIZE=accessibility-extra-extra-extra-large; shift; fi
 ONLY=$1
+# Small simulators and the first picture of a rug need longer in a debug build: WAIT=10 scripts/ink/shots.sh …
+WAIT=${WAIT:-6}
 BID=app.khutbalive.ios
 mkdir -p "$OUT"
 xcrun simctl boot "$SIM" 2>/dev/null; xcrun simctl bootstatus "$SIM" -b >/dev/null
@@ -18,7 +20,7 @@ shoot () { # name, launch args...
   [ -n "$ONLY" ] && [[ "$name" != *$ONLY* ]] && return
   xcrun simctl terminate "$SIM" "$BID" 2>/dev/null
   xcrun simctl launch "$SIM" "$BID" "$@" >/dev/null || echo "NOT STARTED $name"
-  sleep 4
+  sleep $WAIT
   xcrun simctl io "$SIM" screenshot "$OUT/$name.png" >/dev/null 2>&1
   xcrun simctl spawn "$SIM" launchctl list 2>/dev/null | grep -q "$BID" || echo "CRASHED $name"
 }
@@ -53,12 +55,14 @@ shoot 39-melden "${R[@]}" -showState running -showReport YES
 for S in saved savedWriting savedOffline savedShort savedWaiting; do shoot "40-$S" "${R[@]}" -showState $S; done
 xcrun simctl uninstall "$SIM" "$BID"; xcrun simctl install "$SIM" "$APP"
 xcrun simctl privacy "$SIM" grant location "$BID"
+WAIT=$((WAIT + 10))   # the rugs are drawn first
 shoot 50-archiv-leer "${R[@]}" -initialTab library
 shoot 51-archiv-1 "${R[@]}" -initialTab library -showState archive -archiveCount 1
 shoot 52-archiv-4 "${R[@]}" -initialTab library -showState archive -archiveCount 4
 shoot 53-archiv-20 "${R[@]}" -initialTab library -showState archive -archiveCount 20
 shoot 54-khutba "${R[@]}" -initialTab library -openFirstManuscript YES
 shoot 55-khutba-ende "${R[@]}" -initialTab library -openFirstManuscript YES -showEndOfPage YES
+WAIT=$((WAIT - 10))
 shoot 60-einstellungen "${R[@]}" -showSettings YES
 shoot 61-einstellungen-ende "${R[@]}" -showSettings YES -showEndOfPage YES
 shoot 62-quellen "${R[@]}" -showSettings YES -showSources YES

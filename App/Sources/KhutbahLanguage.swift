@@ -180,14 +180,17 @@ struct LanguageQuestion: View {
                 buttons
             }
             ScrollView {
-                title
-                choices.padding(.vertical, 20)
+                VStack(spacing: 0) {
+                    title
+                    choices.padding(.vertical, 20)
+                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 buttons.padding(.top, 12).background(InkColor.paper.ignoresSafeArea(edges: .bottom))
             }
         }
         .background(InkColor.paper.ignoresSafeArea())
+        .geometryGroup()   // words and paper come in together
         .inkSheet(isPresented: $showOthers) { otherLanguages }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)

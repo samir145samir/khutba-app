@@ -377,7 +377,8 @@ struct BackToLiveText: View {
                     .animation(.easeOut(duration: 0.15), value: place.pressed)
                     .padding(.vertical, 6)
                     .frame(minHeight: 54)
-                    .background(InkColor.paper)
+                    // Not into the safe area: the button would count as reaching down over "End".
+                    .background(InkColor.paper, ignoresSafeAreaEdges: [])
                     .overlay(alignment: .top) { InkLine() }
                     .overlay(ButtonArea(place: place, covered: covered, goBack: goBack).accessibilityHidden(true))
                     .accessibilityElement(children: .combine)
