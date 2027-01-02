@@ -59,7 +59,10 @@ final class LiveSession: ObservableObject {
     private(set) var blocks: [Int] = []
     @Published private(set) var pendingArabic: String = ""
     @Published private(set) var problem: Problem? {
-        didSet { if problem != oldValue { LockCard.shared.update(problem) } }
+        didSet {
+            if problem != oldValue { LockCard.shared.update(problem) }
+            if problem == .offline { writeAlone() }
+        }
     }
     @Published private(set) var micDenied = false
     @Published private(set) var finished: Finished?
@@ -105,8 +108,19 @@ final class LiveSession: ObservableObject {
     private var audio: AudioCapture?
     private var pipe: ChunkPipe?
     /// Writes the text on the phone.
-    private var writer: PhoneWriter?
+    private var writer: PhoneWriter? {
+        didSet { LockCard.shared.writes = writer != nil }
+    }
+    #if DEBUG
+    /// For the pictures: as if this phone wrote.
+    private var picturedWriting = false
+    #endif
     private var uploader: Task<Void, Never>?
+    /// What this phone has written and is not translated yet; the last one
+    /// belongs to the recording that runs.
+    private var journals: [Journal] = []
+    /// Since the line is up, the server has said that another phone records.
+    private var isBackup = false
     /// Recordings whose last chunks are not at the server yet.
     private var uploadsRunning = 0
     /// A call or Siri has the microphone; recording goes on afterwards.
@@ -171,6 +185,11 @@ final class LiveSession: ObservableObject {
         let d = UserDefaults.standard, since = d.double(forKey: Self.recordingKey)
         interrupted = since > 0 && Date().timeIntervalSince1970 - since < 2 * 60 * 60
         d.removeObject(forKey: Self.recordingKey)
+        for old in Journal.leftovers() {
+            _ = ManuscriptStore.shared.keepWaiting(old.box, live: [])
+            old.delete()
+        }
+        LateTranslation.shared.wake()
         checkDay()
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -198,6 +217,7 @@ final class LiveSession: ObservableObject {
     func foreground() async {
         if micDenied && AudioCapture.isAllowed { micDenied = false }
         checkDay()
+        LateTranslation.shared.wake()
         // The phone may be in a mosque now.
         if nearby != .khutbah && Date().timeIntervalSince(searchedAt) > 60 { nearby = .searching }
         guard !isDemo else { return }
@@ -372,6 +392,7 @@ final class LiveSession: ObservableObject {
             Task { @MainActor in
                 guard let self, let c, c === self.client else { return }
                 self.testRun?.note("line", ["up": up])
+                self.isBackup = false
                 if up {
                     if self.problem == .offline { self.problem = nil }
                 } else if self.status != .idle {
@@ -498,7 +519,57 @@ final class LiveSession: ObservableObject {
     }
 
     /// The phone listens, but nothing has reached the server yet.
-    var hasUnsentSound: Bool { wantsToHost && !reachedServer && Date().timeIntervalSince(startedAt) > 15 }
+    var hasUnsentSound: Bool { wantsToHost && !writesItself && !reachedServer && Date().timeIntervalSince(startedAt) > 15 }
+
+    /// This phone writes the khutbah itself and keeps every sentence.
+    var writesItself: Bool {
+        #if DEBUG
+        if picturedWriting { return true }
+        #endif
+        return writer != nil
+    }
+    /// No internet, but everything is written down for later.
+    var writesForLater: Bool { wantsToHost && writesItself && problem == .offline }
+
+    /// Without the server nobody says who records: this phone writes for itself.
+    /// If another one did, that is known as soon as the line is back.
+    private func writeAlone() {
+        guard wantsToHost, !micPaused, writer != nil, pipe != nil, writer?.active == false else { return }
+        journals.last?.isCovered = false
+        _ = capture(uploading: true)
+    }
+
+    /// Where the text of the running recording belongs in the archive.
+    private func noteKhutbah(known: Bool = true) {
+        guard wantsToHost, let journal = journals.last, journal.endedAt == nil else { return }
+        journal.change {
+            $0.archive = known && khutbahID != nil ? archiveID : nil
+            $0.session = sessionID
+            $0.khutbah = khutbahID
+            $0.place = placeName
+            $0.city = placeCity
+        }
+    }
+
+    /// The recording is over: what has no translation yet waits in the archive.
+    private func settle(_ journal: Journal, _ client: SessionClient?) {
+        Task {
+            // The last sentences may still be on their way.
+            var left = 40
+            while left > 0, journal.box.awaitsAnswer, client?.isUp == true { left -= 1; try? await Task.sleep(nanoseconds: 500_000_000) }
+            journals.removeAll { $0 === journal }
+            let live = journal.box.archive != nil && journal.box.archive == archiveID ? earlier + assembler.segments : []
+            let id = ManuscriptStore.shared.keepWaiting(journal.box, live: live)
+            journal.delete()
+            guard let id else { return }
+            if awaitsManuscript, !wantsToHost {
+                awaitsManuscript = false
+                finished = Finished(manuscript: id, reason: finished?.reason, readers: mostListeners)
+                finishedAt = Date()
+            }
+            LateTranslation.shared.wake()
+        }
+    }
 
     /// The start screen says where the khutbah is now and why it ended.
     private func finish(reason: AutoStop.Reason?) {
@@ -540,6 +611,7 @@ final class LiveSession: ObservableObject {
     func stopRecording(reason: AutoStop.Reason? = nil) {
         guard wantsToHost else { return }
         UserDefaults.standard.removeObject(forKey: Self.recordingKey)
+        noteKhutbah(known: journals.last?.box.archive != nil)
         wantsToHost = false
         following = false
         archiveUntil = Date().addingTimeInterval(45)
@@ -627,6 +699,8 @@ final class LiveSession: ObservableObject {
                 // Silence only counts while text could arrive.
                 if self.status == .connecting || self.client == nil || !self.placed || self.micPaused
                     || self.problem != nil || self.onPhone == .hot || self.onPhone == .failing || (self.soundTooPoor && !self.isHost) { self.lastWords = Date() }
+                // No position and no internet look alike in a basement.
+                if !self.reachedServer, Date().timeIntervalSince(self.startedAt) > 30 { self.writeAlone() }
                 // Poor sound brings no text; pieces of speech still go out.
                 if self.soundTooPoor { self.lastWords = max(self.lastWords, self.lastUpload) }
                 self.endIfOver(moved: nil)
@@ -683,6 +757,9 @@ final class LiveSession: ObservableObject {
             isHost = host
             let asked = client?.wantsToHost == true
             if wantsToHost && asked { reachedServer = true }
+            isBackup = wantsToHost && asked && !host
+            if isBackup, isRunning { journals.last?.isCovered = true }
+            if host && wantsToHost { journals.last?.isCovered = false }
             if host && wantsToHost { _ = capture(uploading: true, gap: gap) }
             else if host { client?.setCanHost(false) }
             else if wantsToHost { _ = capture(uploading: false, found: asked) }   // backup phone
@@ -695,6 +772,8 @@ final class LiveSession: ObservableObject {
             earlier = old ? segs : []
             assembler.replaceAll(with: old ? [] : segs, pending: old ? "" : pending)
             publish()
+            noteKhutbah(known: !old)
+            for j in journals { j.change { $0.translated(except: pending) } }
             saveManuscript()
             status = items.isEmpty && pending.isEmpty ? .waiting : .live
         case .segments(let segs):
@@ -711,6 +790,7 @@ final class LiveSession: ObservableObject {
         case .pending(let text):
             steps?.note("arabic", ["text": text])
             assembler.setPending(text)
+            for j in journals { j.change { $0.translated(except: text) } }
             early.answered()
             showWaiting()
             if !text.isEmpty { status = .live; lastWords = Date(); lastActive = Date(); heardWords = true }
@@ -718,6 +798,8 @@ final class LiveSession: ObservableObject {
             listeners = n
             mostListeners = max(mostListeners, n)
             isRunning = live
+            // The other phone wrote the same khutbah; its text is here now.
+            if live, isBackup, wantsToHost { journals.last?.isCovered = true }
             if micDenied && live { readAlong() }
         case .sound(let ok, let unclear):
             steps?.note("sound", ["ok": ok, "unclear": unclear])
@@ -730,6 +812,7 @@ final class LiveSession: ObservableObject {
             stoppedByOwner = stopped
             stopRecording()
         case .removed:
+            journals.forEach { $0.change { $0.clear() } }
             letGo()
             problem = .removed
         case .timeUp:
@@ -742,6 +825,7 @@ final class LiveSession: ObservableObject {
             earlier = []
             assembler.reset()
             publish()
+            noteKhutbah()
             status = .waiting
         case .elsewhere:
             guard wantsToHost, ServerConfig.current().fixedSessionID == nil, LocationGate.shared.allowed else { return }
@@ -831,6 +915,7 @@ final class LiveSession: ObservableObject {
     /// Every khutbah followed is kept in the archive (updated as it grows).
     private func saveManuscript() {
         guard !isDemo, following || Date() < archiveUntil, let sessionID, let id = archiveID else { return }
+        if !assembler.segments.isEmpty { noteKhutbah() }
         // Before the server has said which khutbah this is, it would get an entry of its own.
         guard khutbahID != nil || ServerConfig.current().fixedSessionID != nil, !assembler.segments.isEmpty else { return }
         ManuscriptStore.shared.record(id: id, session: sessionID, khutbah: khutbahID, place: placeName, city: placeCity, segments: earlier + assembler.segments)
@@ -927,6 +1012,7 @@ final class LiveSession: ObservableObject {
         if run != nil, let code = shareLinks?.code { testCode = code }
         markTestStart(uploading)
         let phone = startWriter(stream, uploading: uploading)
+        let journal = phone?.journal
         // Decided once for this recording, whatever is chosen meanwhile.
         let maySendSound = SpeechModel.sendsSound
 
@@ -947,7 +1033,12 @@ final class LiveSession: ObservableObject {
                 let shown = phone != nil && phone === self?.writer && !chunk.handOver
                 if shown { self?.early.sends() }
                 defer { if shown, phone === self?.writer { self?.early.answered(); self?.showWaiting() } }
-                guard let client = known else { continue }
+                // Written without the server: it waits until one is found.
+                while known == nil, chunk.said != nil, journal?.endedAt == nil {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    known = self?.client
+                }
+                guard let client = known else { continue }   // after Stop the journal has it
                 if chunk.handOver {
                     // Everything heard before the call is at the server: now a
                     // backup phone may record (unless the call is over already).
@@ -970,7 +1061,7 @@ final class LiveSession: ObservableObject {
                     said = .init(text: "", poor: true)
                 }
                 var wav = said == nil ? WAVEncoder.encode(chunk.samples) : Data()
-                let id = UUID().uuidString.lowercased()
+                let id = chunk.id
                 let first = Date()
                 var attempt = 0, refused = 0
                 sending: while true {
@@ -995,16 +1086,18 @@ final class LiveSession: ObservableObject {
                     switch result {
                     case .ok:
                         self?.uploadWorked()
+                        if let journal { self?.delivered(id, journal, client) }
                         break sending
                     case .notHost:
                         // Refused although no other phone took over: the server
                         // has not seen this phone come back yet. Keep the words.
-                        if let self, self.wantsToHost, self.isHost || self.status == .connecting, refused < 30 {
+                        if let self, self.wantsToHost, journal?.endedAt == nil, self.isHost || self.status == .connecting, refused < 30 {
                             refused += 1
                             try? await Task.sleep(nanoseconds: 1_000_000_000)
                             continue sending
                         }
-                        self?.pipe?.setUploading(false, gap: nil)
+                        if journal == nil { self?.pipe?.setUploading(false, gap: nil) }
+                        else if journal?.endedAt == nil { self?.stepBack() }
                         break sending
                     case .failed(.status(404)) where said != nil && phone?.maySendSound == true:
                         // An old server that takes no texts: the sound, as before.
@@ -1016,15 +1109,42 @@ final class LiveSession: ObservableObject {
                         // An old server and no sound allowed: the notice says that the
                         // phone keeps trying, so it does (as when the server fails).
                         let failure: UploadPolicy.Failure = said != nil && answer == .status(404) ? .status(503) : answer
-                        self?.uploadFailed(failure)
+                        if journal?.endedAt == nil { self?.uploadFailed(failure) }
+                        if said != nil, let journal {
+                            // The text is safe in its file. While it is recorded it waits for
+                            // the internet as long as it takes; after Stop only for a moment.
+                            if let ended = journal.endedAt, !client.isUp || Date().timeIntervalSince(ended) > 8 { break sending }
+                            if failure == .network || failure == .status(429) {
+                                try? await Task.sleep(nanoseconds: UInt64(min(attempt, 3)) * 1_000_000_000)
+                                continue sending
+                            }
+                            if case .status(let code) = failure, (400..<500).contains(code) { journal.change { $0.drop(id) } }
+                        }
                         guard let wait = UploadPolicy.retryDelay(after: failure, attempt: attempt,
                                                                  age: Date().timeIntervalSince(first)) else { break sending }
                         try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                     }
                 }
             }
+            if let journal { self?.settle(journal, known) }
         }
         return true
+    }
+
+    /// The server has this piece. Its translation usually came just before the answer.
+    private func delivered(_ id: String, _ journal: Journal, _ client: SessionClient) {
+        journal.change { $0.sent(id) }
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard client === self.client, client.isUp, status != .connecting else { return }
+            journal.change { $0.translated(except: assembler.pending) }
+        }
+    }
+
+    /// Another phone records: this one stops writing.
+    private func stepBack() {
+        pipe?.setUploading(false, gap: nil)
+        writer?.active = false
     }
 
     // MARK: The phone writes the text itself (SpeechPackage)
@@ -1039,7 +1159,13 @@ final class LiveSession: ObservableObject {
             return nil
         }
         let w = PhoneWriter(speech, maySendSound: SpeechModel.sendsTestSound)
+        let journal = Journal(source: speech.language, language: Languages.currentTarget)
+        w.journal = journal
+        journals.append(journal)
+        w.isPatient = { [weak self] in self.map { $0.problem == .offline || $0.client?.isUp != true } ?? true }
         writer = w
+        // After a long silence it is another khutbah than the one on the screen.
+        noteKhutbah(known: Date().timeIntervalSince(lastActive) <= Self.newKhutbah)
         w.secondEar = SecondEar(for: speech, run: testRun)
         onPhone = .writing
         w.onTrouble = { [weak self, weak w] trouble in
@@ -1148,6 +1274,7 @@ final class LiveSession: ObservableObject {
 
     private func endCapture() {
         guard let audio else { return }
+        if writer != nil { journals.last?.endedAt = Date() }
         audio.stop()
         Notices.shared.withdraw(.stopped)
         self.audio = nil
@@ -1224,6 +1351,19 @@ final class LiveSession: ObservableObject {
         switch state {
         case "waiting": following = true; wantsToHost = true; status = .waiting
         case "offline": text(); following = true; wantsToHost = true; status = .connecting; problem = .offline
+        case "offlineWriting":
+            text(); following = true; wantsToHost = true; status = .connecting
+            picturedWriting = true; LockCard.shared.writes = true
+            problem = .offline
+        case "savedWaiting":
+            text()
+            var box = Outbox(started: Date().addingTimeInterval(-43 * 60), source: "ar", language: Languages.currentTarget)
+            box.place = "Masjid Al-Iman"; box.city = "Berlin"
+            for (i, r) in DemoScript.responses.enumerated() {
+                box.add(WrittenPiece(id: "\(i)", text: r.0, seconds: 20, at: Date().addingTimeInterval(Double(i - 5) * 60)))
+            }
+            following = false; status = .noSession
+            if let id = ManuscriptStore.shared.keepWaiting(box, live: []) { finished = Finished(manuscript: id, reason: nil) }
         case "sound": text(); following = true; wantsToHost = true; soundTooPoor = true
         case "unclear": text(); following = true; wantsToHost = true; soundUnclear = true
         case "call": text(); following = true; wantsToHost = true; problem = .call
@@ -1326,7 +1466,9 @@ final class MotionWatch: @unchecked Sendable {
 
 /// One chunk of speech and when its last word was spoken.
 struct TimedChunk: Sendable {
-    let samples: [Float]
+    /// Stays the same when it is sent again.
+    let id = UUID().uuidString.lowercased()
+    private(set) var samples: [Float]
     let at: Date
     /// No sound: the microphone is gone, everything before this was sent.
     var handOver = false
@@ -1339,7 +1481,13 @@ struct TimedChunk: Sendable {
     var unsure = false
 
     struct Said: Equatable, Sendable { let text: String; let poor: Bool; var unclear = false; var stop = false; var verses: [String] = []; var noVerses: String? }
-    var seconds: Double { Double(samples.count) / 16_000 }
+    private var length: Double?
+    var seconds: Double { length ?? Double(samples.count) / 16_000 }
+
+    init(samples: [Float], at: Date, handOver: Bool = false) { self.samples = samples; self.at = at; self.handOver = handOver }
+
+    /// Only the text is needed from here on.
+    mutating func forgetSound() { length = seconds; samples = [] }
 }
 
 /// Thread-safe holder for the latest microphone level.

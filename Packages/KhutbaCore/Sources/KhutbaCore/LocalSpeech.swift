@@ -147,6 +147,8 @@ public struct LocalSpeechPolicy: Sendable {
     /// Without the server, pieces older than this are given up: a text that is
     /// minutes late helps nobody.
     public static let dropAfter: TimeInterval = 60
+    /// Without internet it is translated afterwards anyway.
+    public static let dropAfterOffline: TimeInterval = 10 * 60
     /// After Stop the phone may write this long; then the rest goes as sound.
     public static let afterStop: TimeInterval = 4
 

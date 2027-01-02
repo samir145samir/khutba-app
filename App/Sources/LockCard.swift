@@ -17,13 +17,15 @@ final class LockCard {
     private var shown: KhutbaActivity.ContentState?
     private var renewed = Date.distantPast
     private var last: Task<Void, Never>?
+    /// The phone writes the khutbah itself, also without internet.
+    var writes = false
 
     /// A card from before belongs to an app that iOS has closed.
     private init() {
         for old in Activity<KhutbaActivity>.activities { Task { await old.end(nil, dismissalPolicy: .immediate) } }
     }
 
-    static func state(for problem: LiveSession.Problem?) -> KhutbaActivity.ContentState {
+    private func state(for problem: LiveSession.Problem?) -> KhutbaActivity.ContentState {
         let khutbah = String(localized: "Khutbah")
         switch problem {
         case .call, .micFailed:
@@ -31,6 +33,8 @@ final class LockCard {
                          detail: String(localized: "Open the app and it goes on."), running: false)
         case .limit, .removed:
             return .init(title: String(localized: "Your translation has stopped"), detail: khutbah, running: false)
+        case .offline where writes:
+            return .init(title: String(localized: "No internet"), detail: String(localized: "Your phone keeps writing."), running: true)
         case .offline, .server, .noServer:
             return .init(title: String(localized: "Paused"), detail: khutbah, running: false)
         case .noPosition, .imprecise, nil:
@@ -46,7 +50,7 @@ final class LockCard {
         let about = KhutbaActivity(started: started, unsureTitle: String(localized: "Khutbah"),
                                    unsureDetail: String(localized: "Open the app to see whether it is still running."),
                                    rightToLeft: Locale.Language(identifier: language).characterDirection == .rightToLeft)
-        let state = Self.state(for: problem)
+        let state = state(for: problem)
         card = try? Activity.request(attributes: about, content: Self.content(state))
         shown = card == nil ? nil : state
         renewed = Date()
@@ -54,7 +58,7 @@ final class LockCard {
 
     /// The phone still listens, or something has changed.
     func update(_ problem: LiveSession.Problem?) {
-        let state = Self.state(for: problem)
+        let state = state(for: problem)
         guard let card, state != shown || Date().timeIntervalSince(renewed) > Self.renewal else { return }
         shown = state
         renewed = Date()

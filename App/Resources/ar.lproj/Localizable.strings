@@ -300,3 +300,11 @@
 "There will probably be many mistakes now. Please move the phone closer to a loudspeaker." = "ستكثر الأخطاء الآن على الأرجح. يرجى تقريب الهاتف من مكبر الصوت.";
 "There will probably be many mistakes now." = "ستكثر الأخطاء الآن على الأرجح.";
 "Not enough space. Please free up %@." = "المساحة غير كافية. يُرجى إخلاء %@.";
+"No internet" = "لا يوجد اتصال بالإنترنت";
+"Your phone keeps writing. The translation comes later." = "يواصل هاتفك كتابة الخطبة. ستأتي الترجمة لاحقًا.";
+"Your phone keeps writing." = "يواصل هاتفك كتابة الخطبة.";
+"Being translated" = "تجري الترجمة";
+"Waiting for the translation" = "في انتظار الترجمة";
+"Everything is saved on your phone. The translation comes by itself as soon as you have internet and open this app." = "كل شيء محفوظ على هاتفك. ستأتي الترجمة تلقائيًا عندما يتوفر الإنترنت وتفتح التطبيق.";
+"Not translated yet" = "لم يُترجم بعد";
+"The text stays saved. The translation comes when you have internet again." = "يبقى النص محفوظًا. ستأتي الترجمة عندما يعود الإنترنت.";

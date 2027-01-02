@@ -64,7 +64,11 @@ struct LiveView: View {
         .toolbar(showTranscript ? .hidden : .visible, for: .tabBar)
         // A card that is on its way out no longer catches a tap.
         .overlay { cards.allowsHitTesting(cardOpen) }
-        .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = true } }
+        .onChange(of: session.starts) { withAnimation(.spring(duration: 0.45)) { askToEnd = false; showQuiet = !session.writesForLater } }
+        // Without internet the notice below it matters more, and "already running" would be wrong.
+        .onChange(of: session.writesForLater) { _, offline in
+            if offline { withAnimation(.spring(duration: 0.45)) { showQuiet = false } }
+        }
         .fullScreenCover(item: Binding(get: { session.finished.flatMap { $0.manuscript == nil ? nil : $0 } },
                                        set: { if $0 == nil { session.dismissFinished() } })) { f in
             SavedView(finished: f, done: { leaveSaved() }, read: { id in
@@ -191,6 +195,7 @@ struct LiveView: View {
     private func close() { withAnimation(.spring(duration: 0.35)) { askToEnd = false; showQuiet = false } }
 
     private var endMessage: LocalizedStringKey {
+        if session.writesForLater { return "The text stays saved. The translation comes when you have internet again." }
         if session.hasUnsentSound { return "What your phone has heard is not sent yet and would be lost." }
         if session.items.isEmpty { return "The translation stops on your phone." }
         return "The translation stops on your phone. The text stays saved."
@@ -437,6 +442,9 @@ struct LiveView: View {
             return Notice(symbol: "pause.fill", title: "Translation paused", text: mine
                 ? "The sound is too unclear to translate. Please move the phone closer to a loudspeaker."
                 : "The sound is too unclear to translate right now.")
+        }
+        if session.writesForLater {
+            return Notice(symbol: "wifi.slash", title: "No internet", text: "Your phone keeps writing. The translation comes later.")
         }
         if let p = session.problem { return Notice(symbol: p.symbol, text: p.text(recording: mine)) }
         if let phoneWarning { return phoneWarning }

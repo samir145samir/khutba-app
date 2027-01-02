@@ -312,6 +312,8 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     private var stopped = false
     /// The person tapped "Start recording"; resent after every reconnect.
     private(set) var wantsToHost = false
+    /// The line is open (as far as iOS knows).
+    private(set) var isUp = false
     private var retryDelay: TimeInterval = 1
 
     init(config: ServerConfig) {
@@ -357,6 +359,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
 
     func disconnect() {
         stopped = true
+        isUp = false
         heartbeat?.invalidate()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
@@ -406,6 +409,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     }
 
     private func connectionLost() {
+        isUp = false
         onConnectionChange?(false)
         task = nil
         guard !stopped else { return }
@@ -420,6 +424,7 @@ final class SessionClient: NSObject, URLSessionWebSocketDelegate, @unchecked Sen
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask,
                     didOpenWithProtocol protocol: String?) {
         retryDelay = 1
+        isUp = true
         onConnectionChange?(true)
         if wantsToHost { setCanHost(true) }
     }
