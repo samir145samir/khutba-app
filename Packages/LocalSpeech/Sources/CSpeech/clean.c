@@ -1,12 +1,16 @@
 #include "clean.h"
 #include "clean_weights.h"
 #include <math.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef __APPLE__
 #include <Accelerate/Accelerate.h>
+#include <dispatch/dispatch.h>
+#else
+#include <pthread.h>
 #endif
 
 // CleanMel S (Westlake University, github.com/Audio-WestlakeU/CleanMel) in plain C.
@@ -14,6 +18,9 @@
 // the time in both directions (Mamba). It gives a mask for 80 mel bands, which
 // is put back onto the spectrum of the sound itself. Nothing is made up: a mask
 // can only make parts of the sound quieter.
+//
+// The frames do not need each other across the frequencies, and the frequencies
+// not along the time: both are shared out to WORKERS threads.
 
 // Lets the compiler add up in any order (several numbers at once).
 #ifdef __clang__
@@ -22,31 +29,38 @@
 
 enum { N = 512, HOP = 128, FR = 257, MEL = 80, H = 96, D = 192, S = 16, R = 6, LAYERS = 8, GROUPS = 8, FILE_SIZE = 10101704 };
 enum { BLOCK = 65 };   // frequencies of the first layer at a time: all at once would take 270 MB
+enum { G = H / GROUPS, WORKERS = 3, FRAMES = 8 };   // frames that one worker takes at a time
+
+typedef float v4 __attribute__((vector_size(16)));
+typedef int32_t i4 __attribute__((vector_size(16)));
+static inline v4 get(const float *p) { v4 v; memcpy(&v, p, sizeof v); return v; }
+static inline void put(float *p, v4 v) { memcpy(p, &v, sizeof v); }
 
 enum { N1W, N1B, C1W, C1B, P1, NFW, NFB, SQW, SQB, FUW, FUB, UNW, UNB, N2W, N2B, C2W, C2B, P2, NMW, NMB, MAMBA };
 enum { INW, CVW, CVB, XPW, DTW, DTB, ALOG, DD, OUW, PER };
 
 struct ks_cleaner {
     char *file;
-    float a[LAYERS][2][D * S];      // -exp(A_log)
+    float a[LAYERS][2][D * S];      // -exp(A_log) / ln 2, for powers of two
     // Turned around, so that the result of each step lies in one row.
-    float in[LAYERS][2][D * 2 * H], xp[LAYERS][2][D * (R + 2 * S)], dt[LAYERS][2][R * D], ou[LAYERS][2][D * H];
-    float cv[LAYERS][2][GROUPS * 5 * (H / GROUPS) * (H / GROUPS)];   // [group, place, in, out]
+    float in[LAYERS][2][D * 2 * H], xp[LAYERS][2][D * (R + 2 * S)], dt[LAYERS][2][R * D], ou[LAYERS][2][D * H], cw[LAYERS][2][4 * D];
+    float cv[LAYERS][2][GROUPS * 5 * G * G];   // [group, place, in, out]
+    float em[10][H];                // encoder: [real, imaginary][place]
     float un[FR][MEL];              // mask of the mel bands -> mask of the frequencies
     float window[N], cs[N / 2], sn[N / 2];
 };
 
 static const float *w(const ks_cleaner *c, int at) { return (const float *)(const void *)(c->file + at); }
 
-/// y[m,n] = x[m,k] * b[k,n]
-static void mul(int m, int k, int n, const float *restrict x, const float *restrict b, float *restrict y) {
+/// y[m,n] = x[m,k] * b[k,n]; the rows of x are `row` apart.
+static void mul(int m, int k, int n, const float *restrict x, int row, const float *restrict b, float *restrict y) {
 #ifdef __APPLE__
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, m, n, k, 1, x, k, b, n, 0, y, n);
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, m, n, k, 1, x, row, b, n, 0, y, n);
 #else
     for (int i = 0; i < m; i++) {
         float *restrict o = y + (size_t)i * n;
         memset(o, 0, sizeof(float) * (size_t)n);
-        const float *v = x + (size_t)i * k;
+        const float *v = x + (size_t)i * row;
         int j = 0;
         for (; j + 4 <= k; j += 4) {
             const float *p = b + (size_t)j * n, *q = p + n, *r = q + n, *t = r + n;
@@ -54,6 +68,45 @@ static void mul(int m, int k, int n, const float *restrict x, const float *restr
         }
         for (; j < k; j++) for (int l = 0; l < n; l++) o[l] += v[j] * b[(size_t)j * n + l];
     }
+#endif
+}
+
+/// y[m,n] = x[m,k] * b[n,k] turned around
+static void mult(int m, int k, int n, const float *restrict x, const float *restrict b, float *restrict y) {
+#ifdef __APPLE__
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, m, n, k, 1, x, k, b, k, 0, y, n);
+#else
+    for (int i = 0; i < m; i++) for (int j = 0; j < n; j++) {
+        const float *p = x + (size_t)i * k, *q = b + (size_t)j * k;
+        v4 a = { 0 }; int l = 0;
+        for (; l + 4 <= k; l += 4) a += get(p + l) * get(q + l);
+        float s = a[0] + a[1] + a[2] + a[3];
+        for (; l < k; l++) s += p[l] * q[l];
+        y[(size_t)i * n + j] = s;
+    }
+#endif
+}
+
+/// Calls job(ctx, worker, i) for every i below n, each worker on its own thread.
+typedef struct { void (*job)(void *, int, int); void *ctx; int n; atomic_int next, worker; } share;
+static void work(void *arg, size_t unused) {
+    (void)unused;
+    share *s = arg;
+    const int me = atomic_fetch_add(&s->worker, 1);
+    for (int i; (i = atomic_fetch_add(&s->next, 1)) < s->n; ) s->job(s->ctx, me, i);
+}
+#ifndef __APPLE__
+static void *worker(void *arg) { work(arg, 0); return NULL; }
+#endif
+static void spread(int n, void (*job)(void *, int, int), void *ctx) {
+    share s = { .job = job, .ctx = ctx, .n = n };
+#ifdef __APPLE__
+    dispatch_apply_f(WORKERS, DISPATCH_APPLY_AUTO, &s, work);
+#else
+    pthread_t t[WORKERS]; int there[WORKERS];
+    for (int i = 1; i < WORKERS; i++) there[i] = !pthread_create(&t[i], NULL, worker, &s);
+    work(&s, 0);
+    for (int i = 1; i < WORKERS; i++) if (there[i]) pthread_join(t[i], NULL);
 #endif
 }
 
@@ -77,6 +130,15 @@ static inline float softplus(float x) {
     return e < .01f ? e * (1 - e * (.5f - e * .33333333f)) : x > 20 ? x : l;
 }
 static inline float silu(float x) { return x / (1 + fexp(-x)); }
+/// 2^x for x <= 0, good to about 1e-7.
+static inline v4 pow2(v4 x) {
+    const i4 low = x < -126.f;
+    x = (v4)(((i4)x & ~low) | ((i4)((v4){ 0 } - 126.f) & low));
+    const i4 q = __builtin_convertvector(x - .5f, i4);   // cut towards zero: rounds to the nearest
+    const v4 r = x - __builtin_convertvector(q, v4);
+    const v4 e = 1.00000008f + r * (.693147188f + r * (.240221075f + r * (.0555035711f + r * (.00967603192f + r * .00133908634f))));
+    return (v4)((i4)e + (q << 23));
+}
 
 static void norm(const float *x, const float *g, const float *b, float *y) {
     float mean = 0, var = 0;
@@ -87,76 +149,98 @@ static void norm(const float *x, const float *g, const float *b, float *y) {
     for (int i = 0; i < H; i++) y[i] = (x[i] - mean) * k * g[i] + b[i];
 }
 
-/// Convolution along the frequencies of one frame, x[F,H], added to x.
-static void fconv(const ks_cleaner *c, const int *at, const float *kw, int F, float *restrict x, float *restrict t, float *restrict y) {
+/// `rows` frequencies of one group of the convolution at once.
+static inline __attribute__((always_inline)) void group(int rows, const float *q, const float *k, const float *kb, float *y) {
+    v4 o[4][3];
+    for (int r = 0; r < rows; r++) for (int i = 0; i < 3; i++) o[r][i] = get(kb + 4 * i);
+    for (int l = 0; l < 5; l++) for (int j = 0; j < G; j++, k += G) {
+        const v4 a = get(k), b = get(k + 4), c = get(k + 8);
+        for (int r = 0; r < rows; r++) { const float v = q[(r + l) * H + j]; o[r][0] += v * a; o[r][1] += v * b; o[r][2] += v * c; }
+    }
+    for (int r = 0; r < rows; r++) for (int i = 0; i < 3; i++) put(y + r * H + 4 * i, o[r][i]);
+}
+
+/// Convolution along the frequencies of one frame, x[F,H], added to x from..<to.
+/// Reads two more on each side. t: room for (F + 4) * H, y: F * H.
+static void fconv(const ks_cleaner *c, const int *at, const float *kw, int F, int from, int to, float *restrict x, float *restrict t, float *restrict y) {
+    _Static_assert(G == 12, "group() is written for three times four");
     const float *kb = w(c, at[3]), *p = w(c, at[4]);
-    enum { G = H / GROUPS };
-    memset(t, 0, sizeof(float) * H * 2);
-    memset(t + (F + 2) * H, 0, sizeof(float) * H * 2);
-    for (int f = 0; f < F; f++) norm(x + f * H, w(c, at[0]), w(c, at[1]), t + (f + 2) * H);
-    for (int f = 0; f < F; f++) for (int g = 0; g < GROUPS; g++) {
-        float o[G];
-        for (int i = 0; i < G; i++) o[i] = kb[g * G + i];
-        for (int l = 0; l < 5; l++) {
-            const float *q = t + (f + l) * H + g * G, *k = kw + (g * 5 + l) * G * G;
-            for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) o[i] += q[j] * k[j * G + i];
-        }
-        for (int i = 0; i < G; i++) y[f * H + g * G + i] = o[i];
+    for (int f = from - 2; f < to + 2; f++) {
+        if (f < 0 || f >= F) memset(t + (f + 2) * H, 0, sizeof(float) * H);
+        else norm(x + f * H, w(c, at[0]), w(c, at[1]), t + (f + 2) * H);
     }
-    for (int f = 0; f < F; f++) for (int h = 0; h < H; h++) { const float v = y[f * H + h]; x[f * H + h] += v > 0 ? v : p[h] * v; }
+    for (int g = 0; g < GROUPS; g++) {
+        int f = from;
+        for (; f + 4 <= to; f += 4) group(4, t + f * H + g * G, kw + g * 5 * G * G, kb + g * G, y + f * H + g * G);
+        for (; f < to; f++) group(1, t + f * H + g * G, kw + g * 5 * G * G, kb + g * G, y + f * H + g * G);
+    }
+    for (int f = from; f < to; f++) for (int h = 0; h < H; h++) { const float v = y[f * H + h]; x[f * H + h] += v > 0 ? v : p[h] * v; }
 }
 
-/// Everything that stays within one frame, x[F,H]. t, y: room for (F + 4) * H.
-static void across(const ks_cleaner *c, int layer, int F, float *x, float *t, float *y) {
+/// What one worker needs: along the time nx, uz, u, d, p, o, sum; across the frequencies x, t, y, n, s, z.
+typedef struct { float *nx, *uz, *u, *d, *p, *o, *sum, *x, *t, *y, *n, *s, *z; } room;
+
+static int make(room *r, int T) {
+    const size_t t = (size_t)T * sizeof(float), x = FRAMES * FR * sizeof(float);
+    return (r->nx = malloc(t * H)) && (r->uz = malloc(t * 2 * D)) && (r->u = malloc(t * D)) && (r->d = malloc(t * D)) && (r->p = malloc(t * (R + 2 * S)))
+        && (r->o = malloc(t * H)) && (r->sum = malloc(t * H)) && (r->x = malloc(x * H)) && (r->n = malloc(x * H)) && (r->s = malloc(x * H)) && (r->z = malloc(x * H))
+        && (r->t = malloc(sizeof(float) * (FR + 4) * H)) && (r->y = malloc(sizeof(float) * FR * H));
+}
+static void drop(room *r) {
+    free(r->nx); free(r->uz); free(r->u); free(r->d); free(r->p); free(r->o); free(r->sum);
+    free(r->x); free(r->t); free(r->y); free(r->n); free(r->s); free(r->z);
+}
+
+/// Squeeze the channels of x[frames,F,H] to Q, then one matrix over all
+/// frequencies for each of them: z[frames,F,Q].
+static void squeeze(const ks_cleaner *c, int layer, int frames, int F, const room *r, float *z) {
+    const int *at = AT[layer], Q = layer ? H : 8, B = frames * F;
+    const float *sb = w(c, at[SQB]), *fw = w(c, at[FUW]), *fb = w(c, at[FUB]);
+    for (int f = 0; f < B; f++) norm(r->x + f * H, w(c, at[NFW]), w(c, at[NFB]), r->n + f * H);
+    mult(B, H, Q, r->n, w(c, at[SQW]), r->s);
+    for (int q = 0; q < Q; q++) for (int f = 0; f < B; f++) r->n[q * B + f] = r->s[f * Q + q] + sb[q];
+    for (int i = 0; i < Q * B; i++) r->n[i] = silu(r->n[i]);
+    for (int q = 0; q < Q; q++) mult(frames, F, F, r->n + q * B, fw + (size_t)q * F * F, r->s + q * B);
+    for (int t = 0; t < frames; t++) for (int f = 0; f < F; f++) for (int q = 0; q < Q; q++) z[(t * F + f) * Q + q] = r->s[q * B + t * F + f] + fb[q * F + f];
+}
+
+/// Back to all channels and added to x[count,H].
+static void unsqueeze(const ks_cleaner *c, int layer, int count, const float *z, float *x, const room *r) {
     const int *at = AT[layer], Q = layer ? H : 8;
-    fconv(c, at + N1W, c->cv[layer][0], F, x, t, y);
-    // squeeze, one matrix over all frequencies for each channel, unsqueeze
-    const float *sw = w(c, at[SQW]), *sb = w(c, at[SQB]), *fw = w(c, at[FUW]), *fb = w(c, at[FUB]), *uw = w(c, at[UNW]), *ub = w(c, at[UNB]);
-    for (int f = 0; f < F; f++) {
-        float u[H]; norm(x + f * H, w(c, at[NFW]), w(c, at[NFB]), u);
-        for (int q = 0; q < Q; q++) { float s = sb[q]; for (int h = 0; h < H; h++) s += sw[q * H + h] * u[h]; t[q * F + f] = s; }
-    }
-    for (int i = 0; i < Q * F; i++) t[i] = silu(t[i]);
-    for (int q = 0; q < Q; q++) for (int k = 0; k < F; k++) {
-        float s = 0; const float *a = fw + (q * F + k) * F, *b = t + q * F;
-        for (int g = 0; g < F; g++) s += a[g] * b[g];
-        y[k * Q + q] = s + fb[q * F + k];
-    }
-    for (int f = 0; f < F; f++) {
-        float u[H];
-        for (int h = 0; h < H; h++) { float s = ub[h]; for (int q = 0; q < Q; q++) s += uw[h * Q + q] * y[f * Q + q]; u[h] = s; }
-        for (int h = 0; h < H; h++) x[f * H + h] += silu(u[h]);
-    }
-    fconv(c, at + N2W, c->cv[layer][1], F, x, t, y);
+    const float *ub = w(c, at[UNB]);
+    mult(count, Q, H, z, w(c, at[UNW]), r->s);
+    for (int f = 0; f < count; f++) for (int h = 0; h < H; h++) x[f * H + h] += silu(r->s[f * H + h] + ub[h]);
 }
 
-typedef struct { float *nx, *uz, *u, *p, *o, *sum; } room;
-
-/// One direction in time for one frequency, x[T,H]; adds to r->sum.
+/// One direction in time for one frequency, x[T,H], to r->o.
 static void mamba(const ks_cleaner *c, int layer, int dir, int T, const room *r) {
     const int *at = AT[layer] + MAMBA + dir * PER;
-    const float *cw = w(c, at[CVW]), *cb = w(c, at[CVB]), *db = w(c, at[DTB]), *dd = w(c, at[DD]), *A = c->a[layer][dir];
-    mul(T, H, 2 * D, r->nx, c->in[layer][dir], r->uz);
+    const float *cw = c->cw[layer][dir], *cb = w(c, at[CVB]), *db = w(c, at[DTB]), *dd = w(c, at[DD]), *A = c->a[layer][dir];
+    mul(T, H, 2 * D, r->nx, H, c->in[layer][dir], r->uz);
     for (int t = 0; t < T; t++) {
-        float *u = r->u + (size_t)t * D;
+        float *restrict u = r->u + (size_t)t * D;
         for (int i = 0; i < D; i++) u[i] = cb[i];
-        for (int l = 0; l < 4; l++) if (t - 3 + l >= 0) { const float *v = r->uz + (size_t)(t - 3 + l) * 2 * D; for (int i = 0; i < D; i++) u[i] += cw[i * 4 + l] * v[i]; }
+        for (int l = t < 3 ? 3 - t : 0; l < 4; l++) { const float *v = r->uz + (size_t)(t - 3 + l) * 2 * D, *k = cw + l * D; for (int i = 0; i < D; i++) u[i] += k[i] * v[i]; }
         for (int i = 0; i < D; i++) u[i] = silu(u[i]);
     }
-    mul(T, D, R + 2 * S, r->u, c->xp[layer][dir], r->p);
-    float h[D * S]; memset(h, 0, sizeof h);
+    mul(T, D, R + 2 * S, r->u, D, c->xp[layer][dir], r->p);
+    mul(T, R, D, r->p, R + 2 * S, c->dt[layer][dir], r->d);
+    v4 h[D * S / 4]; memset(h, 0, sizeof h);
     for (int t = 0; t < T; t++) {
-        const float *u = r->u + (size_t)t * D, *p = r->p + (size_t)t * (R + 2 * S), *B = p + R, *C = B + S, *z = r->uz + (size_t)t * 2 * D + D;
-        float d[D], *o = r->u + (size_t)t * D;
-        mul(1, R, D, p, c->dt[layer][dir], d);
+        const float *p = r->p + (size_t)t * (R + 2 * S) + R, *z = r->uz + (size_t)t * 2 * D + D;
+        float *restrict d = r->d + (size_t)t * D, *restrict o = r->u + (size_t)t * D;
+        v4 B[S / 4], C[S / 4];
+        for (int n = 0; n < S / 4; n++) { B[n] = get(p + 4 * n); C[n] = get(p + S + 4 * n); }
         for (int i = 0; i < D; i++) d[i] = softplus(d[i] + db[i]);
         for (int i = 0; i < D; i++) {
-            const float di = d[i], ui = u[i], du = di * ui, *a = A + i * S; float *hh = h + i * S, s = 0;
-            for (int n = 0; n < S; n++) { hh[n] = fexp(di * a[n]) * hh[n] + du * B[n]; s += hh[n] * C[n]; }
-            o[i] = (s + dd[i] * ui) * silu(z[i]);
+            const float di = d[i], du = di * o[i];
+            v4 *hh = h + i * (S / 4), s = { 0 };
+            for (int n = 0; n < S / 4; n++) { hh[n] = pow2(di * get(A + i * S + 4 * n)) * hh[n] + du * B[n]; s += hh[n] * C[n]; }
+            d[i] = (s[0] + s[1]) + (s[2] + s[3]);
         }
+        for (int i = 0; i < D; i++) o[i] = (d[i] + dd[i] * o[i]) * silu(z[i]);
     }
-    mul(T, D, H, r->u, c->ou[layer][dir], r->o);
+    mul(T, D, H, r->u, D, c->ou[layer][dir], r->o);
 }
 
 /// Both directions in time for one frequency, x[T,H], changed in place.
@@ -197,18 +281,19 @@ ks_cleaner *ks_clean_load(const char *path) {
     if (!c || !c->file) { free(c); return NULL; }
     for (int l = 0; l < LAYERS; l++) for (int d = 0; d < 2; d++) {
         const int *at = AT[l] + MAMBA + d * PER;
-        for (int i = 0; i < D * S; i++) c->a[l][d][i] = -expf(w(c, at[ALOG])[i]);
+        for (int i = 0; i < D * S; i++) c->a[l][d][i] = (float)(-exp(w(c, at[ALOG])[i]) * 1.4426950408889634);
         for (int i = 0; i < 2 * D; i++) for (int j = 0; j < H; j++) c->in[l][d][j * 2 * D + i] = w(c, at[INW])[i * H + j];
         for (int i = 0; i < R + 2 * S; i++) for (int j = 0; j < D; j++) c->xp[l][d][j * (R + 2 * S) + i] = w(c, at[XPW])[i * D + j];
     }
     for (int l = 0; l < LAYERS; l++) for (int d = 0; d < 2; d++) {
-        enum { G = H / GROUPS };
         const int *at = AT[l] + MAMBA + d * PER;
         for (int i = 0; i < D; i++) for (int j = 0; j < R; j++) c->dt[l][d][j * D + i] = w(c, at[DTW])[i * R + j];
         for (int i = 0; i < H; i++) for (int j = 0; j < D; j++) c->ou[l][d][j * H + i] = w(c, at[OUW])[i * D + j];
+        for (int i = 0; i < D; i++) for (int j = 0; j < 4; j++) c->cw[l][d][j * D + i] = w(c, at[CVW])[i * 4 + j];
         const float *k = w(c, AT[l][d ? C2W : C1W]);   // [out, in, place]
         for (int h = 0; h < H; h++) for (int j = 0; j < G; j++) for (int p = 0; p < 5; p++) c->cv[l][d][((h / G * 5 + p) * G + j) * G + h % G] = k[(h * G + j) * 5 + p];
     }
+    for (int h = 0; h < H; h++) for (int l = 0; l < 10; l++) c->em[l][h] = w(c, HEAD[1])[h * 10 + l];
     const float *fb = w(c, HEAD[0]);   // [80,257]
     int first = -1;
     for (int m = 0; m < MEL; m++) { float top = 0; for (int k = 0; k < FR; k++) top = fb[m * FR + k] > top ? fb[m * FR + k] : top; for (int k = 0; k < FR; k++) c->un[k][m] = fb[m * FR + k] / top; }
@@ -225,6 +310,77 @@ ks_cleaner *ks_clean_load(const char *path) {
 
 void ks_clean_free(ks_cleaner *c) { if (c) { free(c->file); free(c); } }
 
+typedef struct {
+    const ks_cleaner *c;
+    int T, layer, from, count;
+    float *sp, *mel, *part, *low;   // [T,257,2], [80,T,H], [BLOCK,T,H], [T,257,8]
+    room r[WORKERS];
+} task;
+
+static int frames(const task *k, int i) { const int left = k->T - i * FRAMES; return left < FRAMES ? left : FRAMES; }
+
+/// The sound as the first layer takes it: frequencies from..<to of frame t.
+static void encode(const task *k, int t, int from, int to, float *x) {
+    const float *eb = w(k->c, HEAD[2]);
+    for (int f = from; f < to; f++) {
+        float *restrict o = x + f * H;
+        memcpy(o, eb, sizeof(float) * H);
+        for (int l = t < 4 ? 4 - t : 0; l < 5; l++) {
+            const float *v = k->sp + ((size_t)(t - 4 + l) * FR + f) * 2, *a = k->c->em[l], *b = k->c->em[5 + l];
+            for (int h = 0; h < H; h++) o[h] += a[h] * v[0] + b[h] * v[1];
+        }
+    }
+}
+
+/// First layer, once for all blocks: what each frame knows about all its frequencies.
+static void lowJob(void *p, int me, int i) {
+    const task *k = p; const room *r = &k->r[me];
+    const int n = frames(k, i), t0 = i * FRAMES;
+    for (int t = 0; t < n; t++) {
+        float *x = r->x + t * FR * H;
+        encode(k, t0 + t, 0, FR, x);
+        fconv(k->c, AT[0] + N1W, k->c->cv[0][0], FR, 0, FR, x, r->t, r->y);
+    }
+    squeeze(k->c, 0, n, FR, r, k->low + (size_t)t0 * FR * 8);
+}
+
+/// First layer across the frequencies of one block; each convolution needs two more on each side.
+static void blockJob(void *p, int me, int i) {
+    const task *k = p; const room *r = &k->r[me];
+    const int from = k->from, to = from + k->count, a = from > 2 ? from - 2 : 0, b = to + 2 < FR ? to + 2 : FR;
+    for (int t = i * FRAMES, end = t + frames(k, i); t < end; t++) {
+        encode(k, t, a > 2 ? a - 2 : 0, b + 2 < FR ? b + 2 : FR, r->x);
+        fconv(k->c, AT[0] + N1W, k->c->cv[0][0], FR, a, b, r->x, r->t, r->y);
+        unsqueeze(k->c, 0, b - a, k->low + ((size_t)t * FR + a) * 8, r->x + a * H, r);
+        fconv(k->c, AT[0] + N2W, k->c->cv[0][1], FR, from, to, r->x, r->t, r->y);
+        for (int f = from; f < to; f++) memcpy(k->part + ((size_t)(f - from) * k->T + t) * H, r->x + f * H, sizeof(float) * H);
+    }
+}
+
+static void blockAlong(void *p, int me, int f) { const task *k = p; along(k->c, 0, k->T, k->part + (size_t)f * k->T * H, &k->r[me]); }
+
+/// The frequencies of the block added up into mel band m.
+static void melJob(void *p, int me, int m) {
+    (void)me;
+    const task *k = p; const size_t TH = (size_t)k->T * H;
+    const float *fb = w(k->c, HEAD[0]) + m * FR + k->from; float *restrict o = k->mel + m * TH;
+    for (int f = 0; f < k->count; f++) if (fb[f] != 0) { const float v = fb[f], *x = k->part + f * TH; for (size_t i = 0; i < TH; i++) o[i] += v * x[i]; }
+}
+
+/// All other layers, across the mel bands.
+static void acrossJob(void *p, int me, int i) {
+    const task *k = p; const room *r = &k->r[me];
+    const int n = frames(k, i), l = k->layer; const size_t t0 = (size_t)i * FRAMES;
+    for (int m = 0; m < MEL; m++) for (int t = 0; t < n; t++) memcpy(r->x + (t * MEL + m) * H, k->mel + ((size_t)m * k->T + t0 + (size_t)t) * H, sizeof(float) * H);
+    for (int t = 0; t < n; t++) fconv(k->c, AT[l] + N1W, k->c->cv[l][0], MEL, 0, MEL, r->x + t * MEL * H, r->t, r->y);
+    squeeze(k->c, l, n, MEL, r, r->z);
+    unsqueeze(k->c, l, n * MEL, r->z, r->x, r);
+    for (int t = 0; t < n; t++) fconv(k->c, AT[l] + N2W, k->c->cv[l][1], MEL, 0, MEL, r->x + t * MEL * H, r->t, r->y);
+    for (int m = 0; m < MEL; m++) for (int t = 0; t < n; t++) memcpy(k->mel + ((size_t)m * k->T + t0 + (size_t)t) * H, r->x + (t * MEL + m) * H, sizeof(float) * H);
+}
+
+static void alongJob(void *p, int me, int m) { const task *k = p; along(k->c, k->layer, k->T, k->mel + (size_t)m * k->T * H, &k->r[me]); }
+
 int ks_clean(ks_cleaner *c, float *pcm, int n, float keep) {
     if (!c || !pcm || n < N || n > 16000 * 30) return -1;
     float top = 0;
@@ -237,12 +393,11 @@ int ks_clean(ks_cleaner *c, float *pcm, int n, float keep) {
     float *sp = malloc(sizeof(float) * (size_t)T * FR * 2);            // [T,257,2]
     float *mel = calloc(MEL * TH, sizeof(float));                       // [80,T,H]
     float *part = malloc(sizeof(float) * BLOCK * TH);
-    float *fx = malloc(sizeof(float) * (FR + 4) * H * 3);
+    float *low = malloc(sizeof(float) * (size_t)T * FR * 8);
     float *out = calloc((size_t)n + 2 * N, sizeof(float)), *env = calloc((size_t)n + 2 * N, sizeof(float));
-    room r = { malloc(sizeof(float) * TH), malloc(sizeof(float) * (size_t)T * 2 * D), malloc(sizeof(float) * (size_t)T * D),
-               malloc(sizeof(float) * (size_t)T * (R + 2 * S)), malloc(sizeof(float) * TH), malloc(sizeof(float) * TH) };
-    if (!sp || !mel || !part || !fx || !out || !env || !r.nx || !r.uz || !r.u || !r.p || !r.o || !r.sum) goto end;
-    float *t1 = fx + (FR + 4) * H, *t2 = t1 + (FR + 4) * H;
+    task k = { .c = c, .T = T, .sp = sp, .mel = mel, .part = part, .low = low };
+    if (!sp || !mel || !part || !low || !out || !env) goto end;
+    for (int i = 0; i < WORKERS; i++) if (!make(&k.r[i], T)) goto end;
 
     for (int t = 0; t < T; t++) {
         float re[N], im[N] = { 0 };
@@ -257,33 +412,17 @@ int ks_clean(ks_cleaner *c, float *pcm, int n, float keep) {
     }
 
     // First layer, on all 257 frequencies; summed up into 80 mel bands.
-    const float *ew = w(c, HEAD[1]), *eb = w(c, HEAD[2]), *fb = w(c, HEAD[0]);
-    for (int from = 0; from < FR; from += BLOCK) {
-        const int count = FR - from < BLOCK ? FR - from : BLOCK;
-        for (int t = 0; t < T; t++) {
-            for (int f = 0; f < FR; f++) {
-                float *x = fx + f * H;
-                memcpy(x, eb, sizeof(float) * H);
-                for (int l = 0; l < 5; l++) if (t - 4 + l >= 0) {
-                    const float *v = sp + ((size_t)(t - 4 + l) * FR + f) * 2;
-                    for (int h = 0; h < H; h++) x[h] += ew[h * 10 + l] * v[0] + ew[h * 10 + 5 + l] * v[1];
-                }
-            }
-            across(c, 0, FR, fx, t1, t2);
-            for (int f = 0; f < count; f++) memcpy(part + f * TH + (size_t)t * H, fx + (from + f) * H, sizeof(float) * H);
-        }
-        for (int f = 0; f < count; f++) {
-            along(c, 0, T, part + f * TH, &r);
-            for (int m = 0; m < MEL; m++) { const float v = fb[m * FR + from + f]; if (v != 0) for (size_t i = 0; i < TH; i++) mel[m * TH + i] += v * part[f * TH + i]; }
-        }
+    const int parts = (T + FRAMES - 1) / FRAMES;
+    spread(parts, lowJob, &k);
+    for (k.from = 0; k.from < FR; k.from += BLOCK) {
+        k.count = FR - k.from < BLOCK ? FR - k.from : BLOCK;
+        spread(parts, blockJob, &k);
+        spread(k.count, blockAlong, &k);
+        spread(MEL, melJob, &k);
     }
-    for (int l = 1; l < LAYERS; l++) {
-        for (int t = 0; t < T; t++) {
-            for (int m = 0; m < MEL; m++) memcpy(fx + m * H, mel + m * TH + (size_t)t * H, sizeof(float) * H);
-            across(c, l, MEL, fx, t1, t2);
-            for (int m = 0; m < MEL; m++) memcpy(mel + m * TH + (size_t)t * H, fx + m * H, sizeof(float) * H);
-        }
-        for (int m = 0; m < MEL; m++) along(c, l, T, mel + m * TH, &r);
+    for (k.layer = 1; k.layer < LAYERS; k.layer++) {
+        spread(parts, acrossJob, &k);
+        spread(MEL, alongJob, &k);
     }
 
     const float *dw = w(c, HEAD[3]), db = w(c, HEAD[4])[0];
@@ -304,7 +443,7 @@ int ks_clean(ks_cleaner *c, float *pcm, int n, float keep) {
     for (int i = 0; i < n; i++) if (!isfinite(out[i + N / 2])) rc = -3;
     if (!rc) for (int i = 0; i < n; i++) pcm[i] = env[i + N / 2] > 1e-6f ? out[i + N / 2] / env[i + N / 2] / scale : pcm[i];
 end:
-    free(sp); free(mel); free(part); free(fx); free(out); free(env);
-    free(r.nx); free(r.uz); free(r.u); free(r.p); free(r.o); free(r.sum);
+    for (int i = 0; i < WORKERS; i++) drop(&k.r[i]);
+    free(sp); free(mel); free(part); free(low); free(out); free(env);
     return rc;
 }
