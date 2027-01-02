@@ -1,0 +1,60 @@
+Application, 0x11763e580, pid: 11428, label: 'Open Khutbah' <App element pid: 11428>
+  Window (Main), 0x11763c8c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4336044032.4>
+    Other, 0x11763ca00, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4410165760.5>
+      Other, 0x11763cb40, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4443588480.6>
+        Other, 0x11763d400, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4336043008.7>
+          Other, 0x11763d540, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4409251072.8>
+            Other, 0x11763d7c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4409761216.9>
+              Other, 0x11763de00, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4410168832.12>
+                Other, 0x11763d900, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4408855168.19>
+                  Other, 0x11763dcc0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4336047104.22>
+                    Other, 0x11763da40, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4409255552.25>
+                      Other, 0x11763db80, {{-70.3, 0.0}, {542.7, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4409255104.28>
+                        Other, 0x11763d680, {{-70.3, 165.7}, {542.7, 542.7}} <AX element pid: 11428, elementOrHash.elementID: 4409245696.34>
+                        StaticText, 0x11763cdc0, {{18.0, 81.0}, {131.3, 18.0}}, label: 'Samstag, 2. Januar' <AX element pid: 11428, elementOrHash.elementID: 4409251520.35>
+                        Button, 0x11763d2c0, {{340.0, 68.0}, {44.0, 44.0}}, identifier: 'gearshape', label: 'Einstellungen' <AX element pid: 11428, elementOrHash.elementID: 4409251968.36>
+                        ScrollView, 0x11763cf00, {{0.0, 112.0}, {402.0, 762.0}} <AX element pid: 11428, elementOrHash.elementID: 4335861760.37>
+                          Other, 0x11763d040, {{0.0, 112.0}, {402.0, 679.0}} <AX element pid: 11428, elementOrHash.elementID: 4410175488.43>
+                            StaticText, 0x11763cc80, {{50.3, 215.8}, {301.3, 67.7}}, label: 'Tippe, wenn die Khutba beginnt' <AX element pid: 11428, elementOrHash.elementID: 4409252416.51>
+                            Button, 0x11763c640, {{155.0, 368.3}, {92.0, 68.5}}, label: 'Übersetzen' <AX element pid: 11428, elementOrHash.elementID: 4409253760.52>
+                              Image, 0x11763c3c0, {{175.0, 368.3}, {52.3, 38.0}}, identifier: 'translate', label: 'Übersetzen' <AX element pid: 11428, elementOrHash.elementID: 4409252864.56>
+                              StaticText, 0x11763c500, {{155.0, 416.5}, {92.0, 20.3}}, label: 'Übersetzen' <AX element pid: 11428, elementOrHash.elementID: 4409253312.57>
+                            StaticText, 0x11763c000, {{37.8, 599.2}, {326.3, 38.0}}, label: 'Dein Standort ist noch nicht gefunden. Die App versucht es weiter.' <AX element pid: 11428, elementOrHash.elementID: 4409259584.61>
+                            Button, 0x11763c280, {{92.0, 656.3}, {218.0, 18.0}}, label: 'Code vom Fernseher eingeben' <AX element pid: 11428, elementOrHash.elementID: 4409260032.62>
+                          Other, 0x11763c140, {{0.0, 112.0}, {402.0, 762.0}} <AX element pid: 11428, elementOrHash.elementID: 4408866816.44>
+                            Other, 0x11765fac0, {{0.0, 726.2}, {402.0, 147.8}} <AX element pid: 11428, elementOrHash.elementID: 4408316288.53>
+                          Other, 0x11765fc00, {{0.0, 112.0}, {402.0, 762.0}} <AX element pid: 11428, elementOrHash.elementID: 4408865920.45>
+              Other, 0x11765fd40, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4409761664.13>
+                Other, 0x11765fe80, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4409768384.20>
+                  TabBar, 0x106a7b480, {{0.0, 791.0}, {402.0, 83.0}}, label: 'Tab-Leiste' <AX element pid: 11428, elementOrHash.elementID: 4443590400.23>
+                    Other, 0x106a7bac0, {{107.0, 791.0}, {188.0, 62.0}} <AX element pid: 11428, elementOrHash.elementID: 4409762112.26>
+                      Other, 0x106a7b340, {{107.0, 791.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4408856512.29>
+                      Other, 0x106a7b0c0, {{107.0, 791.0}, {188.0, 62.0}} <AX element pid: 11428, elementOrHash.elementID: 4409762560.30>
+                        Button, 0x106a7b200, {{111.0, 795.0}, {94.0, 54.0}}, identifier: 'dot.radiowaves.left.and.right', label: 'Live', Selected <AX element pid: 11428, elementOrHash.elementID: 4335604736.38>
+                          Image, 0x106a7bc00, {{141.0, 802.7}, {33.7, 24.7}}, identifier: 'dot.radiowaves.left.and.right', label: 'Radiowellen' <AX element pid: 11428, elementOrHash.elementID: 4410169344.46>
+                        Button, 0x106a7be80, {{197.0, 795.0}, {94.0, 54.0}}, identifier: 'books.vertical', label: 'Archiv' <AX element pid: 11428, elementOrHash.elementID: 4335607296.39>
+                          Image, 0x106a7af80, {{227.0, 800.0}, {33.3, 29.3}}, identifier: 'books.vertical.fill', label: 'Bücherregal' <AX element pid: 11428, elementOrHash.elementID: 4410170880.47>
+                      Other, 0x106a7ae40, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4443591040.31>
+                        Other, 0x106a7bd40, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409764352.40>
+                          Other, 0x106a7b980, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409763008.48>
+                          Other, 0x11755e940, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409764800.49>
+                            Other, 0x11755e080, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409766144.54>
+                              Other, 0x11755cdc0, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409766592.58>
+                                Other, 0x11755d040, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409767040.60>
+                              Other, 0x11755d180, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409765248.59>
+                            Other, 0x11755d2c0, {{111.0, 795.0}, {94.0, 54.0}} <AX element pid: 11428, elementOrHash.elementID: 4409765696.55>
+                Other, 0x11755d400, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4410167296.21>
+                  Other, 0x11755d540, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4335620480.24>
+                    Other, 0x11755d680, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4408856960.27>
+                      Other, 0x11755d7c0, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4408857408.32>
+                        Other, 0x11755d900, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4410173440.41>
+                          Other, 0x11755da40, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4408857856.50>
+                      Other, 0x11755dcc0, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4410172928.33>
+                        Other, 0x11755db80, {{0.0, 791.0}, {402.0, 83.0}} <AX element pid: 11428, elementOrHash.elementID: 4408859200.42>
+            Other, 0x11755de00, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 11428, elementOrHash.elementID: 4409247936.10>
+            Alert, 0x11755c8c0, {{12.0, 288.0}, {378.0, 544.0}} <AX element pid: 11428, elementOrHash.elementID: 4409250624.11>
+              Other, 0x11755cf00, {{12.0, 288.0}, {378.0, 226.0}} <AX element pid: 11428, elementOrHash.elementID: 4409248384.14>
+              StaticText, 0x11755e800, {{32.0, 534.0}, {249.3, 67.7}}, label: 'Auch bei wichtigen Updates?' <AX element pid: 11428, elementOrHash.elementID: 4409248832.15>
+              StaticText, 0x11755c000, {{32.0, 609.7}, {338.0, 64.3}}, label: 'Dann schreiben wir dir, wenn du vor Freitag etwas laden musst. Dafür speichern wir eine Push-Adresse deines iPhones.' <AX element pid: 11428, elementOrHash.elementID: 4409249280.16>
+              Button, 0x11755e1c0, {{32.0, 694.0}, {338.0, 54.0}}, label: 'Ja, schreibt mir' <AX element pid: 11428, elementOrHash.elementID: 4409249728.17>
+              Button, 0x11755e6c0, {{32.0, 758.0}, {338.0, 54.0}}, label: 'Nein danke' <AX element pid: 11428, elementOrHash.elementID: 4409250176.18>
