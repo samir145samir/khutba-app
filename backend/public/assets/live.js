@@ -114,12 +114,12 @@
   // MARK: Drawing
 
   var list = $("list"), jump = $("jump"), notice = $("notice");
-  var follow = true, lastY = 0, touched = 0;
+  var follow = true, lastY = 0, touched = 0, finger = false;   // finger: on the screen right now
 
   /** The direction comes from the script (Kurdish is written in both). */
   function para(cls, text, x, l) { var p = el("div", cls, text); p.dir = RTL[l] || (arabic(text) && !/[A-Za-z]/.test(text)) ? "rtl" : "ltr"; if (l) p.lang = l; return p; }
   /** The words the imam is saying. The beads beside them go on although it is drawn anew. */
-  function saying(text) { var p = original(text, "pend"); p.style.setProperty("--at", -(Date.now() % 4400) + "ms"); return p; }
+  function saying(text) { var p = original(text, "pend"); p.style.setProperty("--at", -(Date.now() % 4400) + "ms"); for (var i = 0; i < 3; i++) p.appendChild(el("i")); return p; }
   function original(text, cls) { return para(cls || "or", text, null, arabic(text) ? "ar" : ""); }
 
   function draw(item) {
@@ -229,13 +229,14 @@
     if (TV) items = items.slice(-Math.max(size() ? 24 : 8, items.filter(function (it) { return it.fresh; }).length));
     else if (items.length) items.forEach(function (it, i) { it.fresh = i === items.length - 1; });
     if (items.length && !items.some(function (it) { return it.fresh; })) items[items.length - 1].fresh = true;
-    if (!TV) list.style.minHeight = list.offsetHeight + "px";   // the page keeps its place meanwhile
-    list.textContent = "";
-    items.forEach(function (it) { var e = draw(it); if (it.fresh) e.className += " cur"; list.appendChild(e); });
-    if (pending && live && !TV) { list.appendChild(saying(pending)); }
-    if (!TV) list.style.minHeight = "";
+    if (TV) list.textContent = "";
+    // What looks the same stays: a whole khutbah drawn anew would stop a swipe.
+    var old = [].slice.call(list.children), all = items.map(function (it) { var e = draw(it); if (it.fresh) e.className += " cur"; return e; });
+    all.forEach(function (e, i) { if (!old[i]) list.appendChild(e); else if (!old[i].isEqualNode(e)) list.replaceChild(e, old[i]); });
+    old.slice(all.length).forEach(function (e) { list.removeChild(e); });
+    if (pending && live && !TV) list.appendChild(saying(pending));
     status();
-    if (!TV && follow && segs.length) toEnd(false);
+    if (!TV && follow && !finger && segs.length) toEnd(false);
   }
 
   /** TV: the newest sentences as large as they fit, older ones only if there
@@ -302,6 +303,8 @@
     // Only a person stops the page from following. iPhones also report a
     // scroll when the text is drawn anew.
     ["touchstart", "touchmove", "wheel", "keydown", "mousedown"].forEach(function (n) { window.addEventListener(n, function () { touched = Date.now(); }, { passive: true }); });
+    window.addEventListener("touchstart", function () { finger = true; }, { passive: true });
+    ["touchend", "touchcancel"].forEach(function (n) { window.addEventListener(n, function (e) { finger = e.touches.length > 0; }, { passive: true }); });
     window.addEventListener("scroll", function () {
       var y = window.pageYOffset;
       if (atEnd()) follow = true; else if (y < lastY - 4 && Date.now() - touched < 1500) follow = false;
@@ -410,9 +413,8 @@
         pending = m.arabic || "";
         if (!TV) {
           var p = list.querySelector(".pend");
-          if (p) list.removeChild(p);
-          if (pending) list.appendChild(saying(pending));
-          if (follow) toEnd(false);
+          if (p && pending) list.replaceChild(saying(pending), p); else if (p) list.removeChild(p); else if (pending) list.appendChild(saying(pending));
+          if (follow && !finger) toEnd(false);
         }
       } else if (m.type === "stats") {
         if (live && !m.live) since = Date.now();

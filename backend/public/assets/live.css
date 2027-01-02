@@ -67,8 +67,12 @@ body:not(.tv) .it.q .tr{font-size:19px;font-weight:450;letter-spacing:0}
 body.blank:not(.tv) #ai{display:none}
 /* What the imam is saying right now: three beads move along. */
 .pend{position:relative;padding:12px 20px 12px calc(var(--side) + 64px);color:var(--soft);font-family:"Geeza Pro",Naskh,serif;font-size:18px;line-height:1.6;min-height:52px}
-.pend:before{content:"";position:absolute;left:var(--side);top:20px;width:50px;height:14px;background:var(--pearl) 0 0/14px 14px no-repeat,var(--pearl) 12px 0/14px 14px no-repeat,var(--pearl) 24px 0/14px 14px no-repeat,linear-gradient(var(--draw),var(--draw)) 0 7px/50px 1px no-repeat;animation:beads 4.4s ease-in-out infinite;animation-delay:var(--at,0s)}
-@keyframes beads{0%,100%{background-position:0 0,12px 0,24px 0,0 7px}14%{background-position:0 0,12px 0,36px 0,0 7px}28%{background-position:0 0,24px 0,36px 0,0 7px}42%,54%{background-position:12px 0,24px 0,36px 0,0 7px}68%{background-position:0 0,24px 0,36px 0,0 7px}82%{background-position:0 0,12px 0,36px 0,0 7px}}
+.pend:before{content:"";position:absolute;left:var(--side);top:27px;width:50px;height:1px;background:var(--draw)}
+.pend i{position:absolute;left:var(--side);top:20px;width:14px;height:14px;background:var(--pearl) 0 0/100% no-repeat;animation:bead1 4.4s ease-in-out infinite;animation-delay:var(--at,0s)}
+.pend i:nth-of-type(2){animation-name:bead2}.pend i:nth-of-type(3){animation-name:bead3}
+@keyframes bead1{0%,28%,68%,100%{transform:none}42%,54%{transform:translateX(12px)}}
+@keyframes bead2{0%,14%,82%,100%{transform:translateX(12px)}28%,68%{transform:translateX(24px)}}
+@keyframes bead3{0%,100%{transform:translateX(24px)}14%,82%{transform:translateX(36px)}}
 
 /* Nothing to read yet, or nothing here at all. */
 body.blank:not(.tv){min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
