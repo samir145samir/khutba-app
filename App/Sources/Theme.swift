@@ -1,49 +1,48 @@
 import SwiftUI
 import UIKit
 
-/// Sage by day, graphite by night, one green accent.
-/// The accent marks only what matters: live, buttons, Quran verses.
+/// Ink on paper, by day and by night, with one red thread (InkColor). Red means
+/// "now" or "chosen"; the button that really ends or deletes is red too.
 enum Theme {
-    static let background = dynamic(light: 0xE8EEEA, dark: 0x000000)
+    static let background = dynamic(light: 0xF5F4F2, dark: 0x0D0B0B)
     /// Slightly lifted surface: Quran box, settings rows, search field.
-    static let card = dynamic(light: 0xF4F7F5, dark: 0x1C1C1E)
-    static let text = dynamic(light: 0x13201A, dark: 0xF2F2F7)
-    static let secondary = dynamic(light: 0x4F6157, dark: 0xA6A6AD)
+    static let card = dynamic(light: 0xEBE8E3, dark: 0x1B1717)
+    static let text = dynamic(light: 0x171514, dark: 0xF2EEEA)
+    static let secondary = dynamic(light: 0x4F4A47, dark: 0xB8B2AD)
     /// The khutbah that is not new any more. Most people read a few sentences
     /// behind, so it is nearly as strong as the new text (10:1).
-    static let read = dynamic(light: 0x2C3B33, dark: 0xD6D6DC)
+    static let read = dynamic(light: 0x2E2A28, dark: 0xD9D4CF)
     /// The line beside a block that is not new any more.
-    static let quietLine = dynamic(light: 0xA9C3B4, dark: 0x2F5A40)
+    static let quietLine = dynamic(light: 0x8A837E, dark: 0x7D756E)
     /// The quietest text. Still 4.5:1 on every surface (older eyes, dim screens).
-    static let tertiary = dynamic(light: 0x5C6F65, dark: 0x98989F)
+    static let tertiary = dynamic(light: 0x625C58, dark: 0xA39C96)
     /// Text and symbols on the accent colour.
-    static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x000000)
+    static let onAccent = dynamic(light: 0xF5F4F2, dark: 0x171514)
     /// The circle on a notice, and the symbol in it.
-    static let warning = dynamic(light: 0xF6E3B8, dark: 0x3D2F0B)
-    static let warningSymbol = dynamic(light: 0x7A5200, dark: 0xF2C14E)
+    static let warning = dynamic(light: 0xEBE8E3, dark: 0x1B1717)
+    static let warningSymbol = dynamic(light: 0x171514, dark: 0xF2EEEA)
     /// The row that is chosen.
-    static let chosen = dynamic(light: 0xDDEDE4, dark: 0x1E3327)
-    static let hairline = dynamic(light: 0xD3DDD7, dark: 0x38383A)
-    static let accent = dynamic(light: 0x0A7A4B, dark: 0x30D158)
-    /// Soft accent tint behind Quran verses and the selected tab.
-    static let accentSoft = dynamic(light: 0xF4F7F5, dark: 0x1E3327)
-    static let live = accent
+    static let chosen = dynamic(light: 0xEBE8E3, dark: 0x1B1717)
+    static let hairline = dynamic(light: 0xD9D5D0, dark: 0x322D2B)
+    static let accent = dynamic(light: 0x171514, dark: 0xF2EEEA)
+    /// Behind Quran verses.
+    static let accentSoft = dynamic(light: 0xEBE8E3, dark: 0x1B1717)
+    /// What is said right now, and what is chosen.
+    static let live = dynamic(light: 0xA81C34, dark: 0xE0566A)
     /// Marks what was said of a longer hadith, like a soft yellow pen.
-    static let mark = dynamic(light: 0xF9E7A8, dark: 0x5F5B30)
-    static let markedText = dynamic(light: 0x13201A, dark: 0xFFF6D8)
-    static let markSwatch = dynamic(light: 0xF0D36B, dark: 0x7F7539)
-    static let markText = dynamic(light: 0x6B5300, dark: 0xF3E3A6)
-    /// Deep green light behind the glass button (the app's signature).
-    static let glow = dynamic(light: 0x7CC4A0, dark: 0x0F6B43)
-    /// The main button, with white text.
-    static let button = dynamic(light: 0x0A7A4B, dark: 0x0F6B43)
+    static let mark = dynamic(light: 0xF7E39A, dark: 0x5F5B30)
+    static let markedText = dynamic(light: 0x171514, dark: 0xFFF6D8)
+    static let markSwatch = dynamic(light: 0xF0D36B, dark: 0x8F8340)
+    static let markText = dynamic(light: 0x4F4A47, dark: 0xD9D4CF)
+    /// The main button, with `onAccent` text.
+    static let button = dynamic(light: 0x171514, dark: 0xF2EEEA)
     /// Ends the khutbah, with white text.
-    static let end = dynamic(light: 0xC4241B, dark: 0xD9281E)
+    static let end = dynamic(light: 0xA81C34, dark: 0xA81C34)
     /// Cards that lie over the page, and the quiet button on them.
-    static let sheet = dynamic(light: 0xF4F7F5, dark: 0x1C1C1E)
-    /// A small button in a row, with green text (4.5:1).
-    static let smallButton = dynamic(light: 0xE8EEEA, dark: 0x38383A)
-    static let quietButton = dynamic(light: 0xDCE5E0, dark: 0x38383A)
+    static let sheet = dynamic(light: 0xF5F4F2, dark: 0x191515)
+    /// A small button in a row, with ink (4.5:1).
+    static let smallButton = dynamic(light: 0xEBE8E3, dark: 0x2E2826)
+    static let quietButton = dynamic(light: 0xEBE8E3, dark: 0x2E2826)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? uiColor(dark) : uiColor(light) })

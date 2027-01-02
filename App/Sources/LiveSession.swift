@@ -153,6 +153,8 @@ final class LiveSession: ObservableObject {
     /// Answers of a search that was given up in between are ignored.
     private var search = 0
     private let levelBox = LevelBox()
+    /// How loud it is right now, 0 to 1: moves the branch and the red thread.
+    var soundLevel: Float { levelBox.value }
     @Published private(set) var sessionID: String?
     /// Which khutbah at this place (a later one gets its own archive entry).
     private var khutbahID: String?
