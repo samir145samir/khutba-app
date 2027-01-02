@@ -199,6 +199,8 @@ final class PhoneWriter {
     var onEarly: ((String) -> Void)?
     /// For the test run: seconds of sound and of work.
     var onEarlyTook: ((Double, Double) -> Void)?
+    /// For the test run: seconds of sound and of taking out the echo.
+    var onCleaned: ((Double, Double) -> Void)?
     /// For the test run: why it did not listen early.
     var onNoEarly: ((String) -> Void)?
     var onWritten: ((String) -> Void)?
@@ -246,6 +248,9 @@ final class PhoneWriter {
     /// Runs until the recording has ended and its last piece is passed on.
     func run(_ sound: AsyncStream<TimedChunk>) {
         LocalSpeech.shared.begin()
+        #if !STORE
+        SoundCleaning.shared.begin()
+        #endif
         // Rings when a piece comes in and every two seconds (heat, waiting time).
         let (bell, ring) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         Task {
@@ -269,6 +274,9 @@ final class PhoneWriter {
             self.out.finish()
             self.secondEar?.finish()
             LocalSpeech.shared.end()
+            #if !STORE
+            SoundCleaning.shared.free()
+            #endif
         }
     }
 
@@ -284,6 +292,9 @@ final class PhoneWriter {
         noEarly = true
         secondEar?.stop("memoryWarning")
         LocalSpeech.shared.unload()
+        #if !STORE
+        SoundCleaning.shared.stop("memory")
+        #endif
         if maySendSound { giveUp() }
     }
 
@@ -385,10 +396,21 @@ final class PhoneWriter {
     /// Empty: given up. More than one: verses were recited in it.
     private func write(_ chunk: TimedChunk) async -> [TimedChunk] {
         let begun = now
-        var heard = await LocalSpeech.shared.transcribe(chunk.samples, speech)
+        var sound = chunk.samples, tooSure: Float = 0
+        #if !STORE   // first only on our own phones
+        // The cleaned sound is only for the recogniser. Nobody waits for it.
+        if waiting.count < 2, endedAt == nil {
+            if let cleaned = await SoundCleaning.shared.cleaned(sound) {
+                sound = cleaned
+                if speech == .turkish { tooSure = SoundCleaning.tooSure }
+            }
+            onCleaned?(chunk.seconds, now - begun)
+        }
+        #endif
+        var heard = await LocalSpeech.shared.transcribe(sound, speech)
         if heard == nil && !maySendSound {
             LocalSpeech.shared.unload()   // one fresh start
-            heard = await LocalSpeech.shared.transcribe(chunk.samples, speech)
+            heard = await LocalSpeech.shared.transcribe(sound, speech)
         }
         guard let heard else {
             LocalSpeech.shared.unload()
@@ -398,7 +420,7 @@ final class PhoneWriter {
         policy.engineWorked()
         tell()
         let trust = SpeechTrust.judge(text: heard.text, sure: heard.sure, tokens: heard.tokens, seconds: chunk.seconds, limits: speech.limits)
-        watch.heard(sure: heard.sure, words: heard.text.split(separator: " ").count, poor: trust == .poor)
+        watch.heard(sure: heard.sure - tooSure, words: heard.text.split(separator: " ").count, poor: trust == .poor)
         var done = chunk
         done.writeMs = Int((now - begun) * 1000)
         done.sure = heard.sure

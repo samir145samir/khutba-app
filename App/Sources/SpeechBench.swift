@@ -10,6 +10,7 @@ import UIKit
 ///   -speechBenchBeside ar   with this one next to it, which hears every piece again
 ///   -speechBenchVerses 6    instead: the sound six times without a break, and the
 ///                           verses in it are looked for as in a khutbah (SecondEar)
+///   -speechBenchClean YES   every piece is cleaned first (SoundCleaning)
 ///
 /// The result is printed and lies in Documents/bench-tr.txt.
 @MainActor
@@ -82,10 +83,24 @@ enum SpeechBench {
             note("END \(times) rounds, most memory \(most) MB, heat \(heat)")
             return
         }
-        var sound = 0.0, work = 0.0, workBeside = 0.0, top = 0
+        let cleans = UserDefaults.standard.bool(forKey: "speechBenchClean")
+        if cleans {
+            let there = await SoundCleaning.shared.load()
+            guard there else { note("END cleaning does not load"); return }
+            SoundCleaning.shared.begin()
+        }
+        var sound = 0.0, work = 0.0, workBeside = 0.0, cleaning = 0.0, top = 0
         for start in stride(from: 0, to: samples.count, by: size) {
-            let piece = Array(samples[start..<min(start + size, samples.count)])
+            var piece = Array(samples[start..<min(start + size, samples.count)])
             guard piece.count > 16_000 else { break }
+            if cleans {
+                let begun = Date()
+                let cleaned = await SoundCleaning.shared.cleaned(piece)
+                let took = Date().timeIntervalSince(begun)
+                if let cleaned { piece = cleaned } else { note("   NOT cleaned") }
+                cleaning += took; top = max(top, footprint())
+                note(String(format: "   cleaned in %.2f s (%@), memory %d MB, heat %@", took, SoundCleaning.shared.why ?? "ok", footprint(), heat))
+            }
             guard let heard = await LocalSpeech.shared.transcribe(piece, package) else { note("ERROR at \(start / 16_000) s"); continue }
             let seconds = Double(piece.count) / 16_000
             sound += seconds; work += heard.took; top = max(top, footprint())
@@ -95,6 +110,7 @@ enum SpeechBench {
             workBeside += again.took; top = max(top, footprint())
             note(String(format: "   again in %.2f s, memory %d MB, heat %@: ", again.took, footprint(), heat) + again.text)
         }
+        if cleans { note(String(format: "cleaning took %.1f s", cleaning)) }
         if second != nil { note(String(format: "second one worked %.1f s", workBeside)) }
         note(String(format: "END %.0f s of sound in %.1f s, most memory %d MB, heat %@", sound, work, top, heat))
     }

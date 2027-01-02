@@ -93,6 +93,7 @@ struct SettingsView: View {
             // The page has to be gone before the screen below it goes.
             Task { @MainActor in try? await Task.sleep(for: .milliseconds(700)); act() }
         } }
+        if SoundCleaning.offered { SoundCleaningSection(title: !LocalMode.offered) }
         #endif
         reading
         notifications
