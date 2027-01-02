@@ -26,21 +26,27 @@ final class LocalModeTests: XCTestCase {
         picture("local-switch")
         app.terminate()
         app = launch(["-showSettings", "YES"])
-        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Einstellungen"].waitForExistence(timeout: 20))
         for _ in 0..<2 { app.swipeUp() }
         XCTAssertFalse(app.switches["localMode"].exists)
     }
 
     func testHadithBoxAndWayBack() {
         let app = launch(["-localMode", "on"])
-        app.tabBars.buttons["Archiv"].tap()
+        let archive = app.buttons["Archiv"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 20))
+        archive.tap()
         let row = app.cells.firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.tap()
         XCTAssertTrue(app.staticTexts["Das wurde in deiner Khutba gesagt"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Sahih Muslim 2699"].exists)
         picture("local-hadith")
-        app.tabBars.buttons["Live"].tap()
+        XCTAssertFalse(app.buttons["Live"].exists, "the menu lies on the open khutbah")
+        app.buttons["Zurück"].tap()
+        let live = app.buttons["Live"]
+        XCTAssertTrue(live.waitForExistence(timeout: 10))
+        live.tap()
         app.buttons["Textgröße und Ansicht"].tap()
         let back = app.buttons["localModeOff"]
         XCTAssertTrue(back.waitForExistence(timeout: 10))

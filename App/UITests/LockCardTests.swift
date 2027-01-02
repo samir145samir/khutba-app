@@ -87,10 +87,16 @@ final class LockCardTests: XCTestCase {
         picture("lock-buttons-2-paused")
         press("Weiter")
         XCTAssertTrue(card("Übersetzung läuft").waitForExistence(timeout: 10), "it did not go on")
+        let end = springboard.buttons["Khutba beenden"].firstMatch.frame
         press("Khutba beenden")
         XCTAssertTrue(card("Khutba beenden?").waitForExistence(timeout: 10), "ended without a question")
         sleep(2)   // it still moves
         picture("lock-buttons-3-question")
+        // A second tap on the same place ends nothing.
+        let yes = springboard.buttons["Ja, beenden"].firstMatch, no = springboard.buttons["Nein, weiter"].firstMatch
+        XCTAssertLessThan(yes.frame.maxX, no.frame.minX, "the answers stand the wrong way round")
+        XCTAssertFalse(yes.frame.intersects(end), "a double tap would end the khutbah")
+        XCTAssertTrue(no.frame.contains(CGPoint(x: end.midX, y: end.midY)), "\"No\" is not where the button was")
         press("Nein, weiter")
         XCTAssertTrue(card("Übersetzung läuft").waitForExistence(timeout: 10))
         press("Khutba beenden")
@@ -99,6 +105,24 @@ final class LockCardTests: XCTestCase {
         wait(for: [gone], timeout: 10)
         sleep(2)
         XCTAssertFalse(card("Übersetzung läuft").exists, "the card is still there")
+    }
+
+    /// The translation stands still: then "End khutbah" is the only button.
+    func testDoubleTapEndsNothingWhenItStandsStill() {
+        continueAfterFailure = false
+        pullDown(from: launch("call"))
+        allowIfAsked()
+        XCTAssertTrue(card("Deine Übersetzung steht").waitForExistence(timeout: 10), "no card")
+        let end = springboard.buttons["Khutba beenden"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        let place = end.frame
+        end.tap()
+        let yes = springboard.buttons["Ja, beenden"].firstMatch, no = springboard.buttons["Nein, weiter"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 10), "ended without a question")
+        sleep(2)   // it still moves
+        picture("lock-stopped-question")
+        XCTAssertFalse(yes.frame.intersects(place), "a double tap would end the khutbah")
+        XCTAssertTrue(no.frame.contains(CGPoint(x: place.midX, y: place.midY)))
     }
 
     func testArabicCard() {

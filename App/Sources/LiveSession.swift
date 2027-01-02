@@ -1517,7 +1517,9 @@ final class LiveSession: ObservableObject {
             // The last Fridays, as in a real archive.
             let friday = Calendar(identifier: .gregorian).nextDate(after: Date(), matching: DateComponents(hour: 13, weekday: 6),
                                                                    matchingPolicy: .nextTime, direction: .backward) ?? Date()
-            for (i, title) in titles.enumerated() {
+            let count = UserDefaults.standard.integer(forKey: "archiveCount")
+            for i in 0..<(count > 0 ? count : titles.count) {
+                let title = titles[i % titles.count]
                 let day = friday.addingTimeInterval(-Double(i) * 7 * 86_400)
                 ManuscriptStore.shared.save(Manuscript(id: "picture-\(i)", session: "picture", date: day, updated: day, place: "Masjid Al-Iman", city: "Berlin",
                                                        segments: assembler.segments, summary: KhutbaSummary(title: title, summary: "", keyPoints: []),

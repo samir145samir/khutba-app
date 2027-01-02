@@ -43,9 +43,9 @@ final class TVLinkTests: XCTestCase {
         app.launchArguments = base + ["-showSettings", "YES"]
         app.launch()
         let row = app.buttons["Fernseher in der Moschee"].firstMatch
-        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 20), "no settings")
+        XCTAssertTrue(app.staticTexts["Einstellungen"].waitForExistence(timeout: 20), "no settings")
         sleep(1)
-        // The list only knows the rows that are on the screen.
+        // The menu lies over the lowest rows.
         for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
         XCTAssertTrue(row.exists, "no TV in the settings")
         row.tap()

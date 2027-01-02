@@ -8,7 +8,7 @@ struct KhutbaActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var title: String
         var detail: String
-        /// Green dot and running time; otherwise the translation stands still.
+        /// Red bead and running time; otherwise the translation stands still.
         var running: Bool
         /// The prayer begins: counts down to the end.
         var until: Date?
@@ -25,7 +25,8 @@ struct KhutbaActivity: ActivityAttributes {
 
 /// A button on the card.
 struct CardButton: Codable, Hashable {
-    enum Look: String, Codable { case quiet, go, end }
+    /// `ask`: an edge only, it does not end anything yet. `end`: red, the answer that ends.
+    enum Look: String, Codable { case quiet, go, ask, end }
     var label: String
     var symbol: String?
     var act: CardAct

@@ -25,18 +25,22 @@ final class EndTests: XCTestCase {
         picture("2-saved-below")
         press(app.buttons["Fertig"].firstMatch)
         // The statistics question waits until the khutbah is put away.
-        let no = app.alerts.buttons["Nein"]
+        let no = app.buttons["Nein"]
         XCTAssertTrue(no.waitForExistence(timeout: 5), "the statistics question did not come")
         XCTAssertFalse(app.staticTexts["Gespeichert"].exists)
+        sleep(1)
+        XCTAssertTrue(app.buttons["Ja, mitzählen"].isHittable, "only one answer")
         picture("3-question")
         no.tap()
+        XCTAssertTrue(no.waitForNonExistence(timeout: 5), "the question stays")
 
         app.terminate()
         app.launch()
         XCTAssertTrue(app.staticTexts["Gespeichert"].waitForExistence(timeout: 15))
         app.swipeUp()
         press(app.buttons["Ganzer Text"].firstMatch)
-        XCTAssertTrue(app.navigationBars["Khutba"].waitForExistence(timeout: 10), "the full text did not open")
+        XCTAssertTrue(app.buttons["Teilen"].waitForExistence(timeout: 10) && app.buttons["Zurück"].exists, "the full text did not open")
+        XCTAssertFalse(app.buttons["Archiv"].exists, "the menu lies on the full text")
         sleep(1)
         picture("4-full-text")
     }
@@ -81,7 +85,7 @@ final class EndTests: XCTestCase {
             XCTAssertTrue(tv.waitForExistence(timeout: 5), "\(name): no TV in the menu")
             sleep(1)
             picture("7-\(name)-menu")
-            for _ in 0..<3 where !tv.isHittable { app.sliders.firstMatch.swipeUp() }
+            for _ in 0..<3 where !tv.isHittable { app.swipeUp() }
             press(tv)
             XCTAssertTrue(app.staticTexts["Öffne diese Adresse am Fernseher"].waitForExistence(timeout: 5), "\(name): the address did not open")
             sleep(1)
@@ -107,7 +111,7 @@ final class EndTests: XCTestCase {
             press(menu)
             let tv = app.buttons["Fernseher in der Moschee"]
             XCTAssertTrue(tv.waitForExistence(timeout: 5), "\(name): no TV in the menu")
-            for _ in 0..<3 where !tv.isHittable { app.sliders.firstMatch.swipeUp() }
+            for _ in 0..<3 where !tv.isHittable { app.swipeUp() }
             press(tv)
             let next = app.buttons["Code eingeben"], field = app.textFields["pair-code"], keys = app.keyboards.firstMatch
             XCTAssertTrue(next.waitForExistence(timeout: 5), "\(name): no first step")

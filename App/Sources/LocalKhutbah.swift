@@ -817,75 +817,87 @@ struct LocalKhutbahView: View {
                         Button("Größer", systemImage: "textformat.size.larger") { size = min(size + 3, 38) }
                         Button("Kleiner", systemImage: "textformat.size.smaller") { size = max(size - 3, 14) }
                         Button("Normales Design", systemImage: "sparkles") { plain = false }
-                    } label: { Image(systemName: "textformat.size") }
+                    } label: { Text(verbatim: "AA").ink(.second).foregroundStyle(InkColor.ink).frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel(Text(verbatim: "Textgröße und Ansicht"))
                 }
             }
+            .background(InkColor.paper.ignoresSafeArea())
+            .toolbarBackground(InkColor.paper, for: .navigationBar)
         }
+        .ink(.body)
+        .tint(InkColor.ink)
         .preferredColorScheme(.dark)
     }
 
     private var start: some View {
         List {
             Section {
-                if case .failed(let why) = k.state { Text(why).foregroundStyle(.red) }
+                if case .failed(let why) = k.state { Text(why).foregroundStyle(InkColor.ink) }
                 Button { Task { await k.start() } } label: {
                     HStack {
                         if k.state == .loading { ProgressView().padding(.trailing, 6) }
-                        Text(k.state == .loading ? "Modelle werden geladen" : "Khutbah starten").font(.title2.bold())
+                        Text(k.state == .loading ? "Modelle werden geladen" : "Khutbah starten")
                     }
-                    .frame(maxWidth: .infinity, minHeight: 60)
                 }
+                .buttonStyle(InkButton(.main))
                 .disabled(k.state == .loading)
             } footer: {
                 Text("Arabisch nach Deutsch, ganz auf diesem iPhone und ohne Internet. Lass die App offen und den Bildschirm an, sonst wartet die Übersetzung. Text und Ton bleiben auf diesem iPhone, bis du sie teilst oder löschst.")
+                    .ink(.small).foregroundStyle(InkColor.quiet)
             }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
             if !k.saved.isEmpty {
                 Section("Gespeichert") {
                     ForEach(k.saved, id: \.self) { url in
                         HStack {
                             Text(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "khutbah-", with: ""))
                             Spacer()
-                            ShareLink(items: LocalKhutbah.files(url)) { Image(systemName: "square.and.arrow.up") }
+                            ShareLink(items: LocalKhutbah.files(url)) { Text("Share").fontWeight(.semibold).frame(minHeight: 44) }
                                 .buttonStyle(.borderless)
                                 .disabled(k.packing)
                         }
                     }
                     .onDelete { rows in for url in rows.map({ k.saved[$0] }) { k.delete(url) } }
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(InkColor.line)
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 
     private var reading: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
-                    if k.record.lines.isEmpty { Text("Hört zu. Der erste Text kommt nach etwa einer halben Minute.").foregroundStyle(.secondary) }
+                    if k.record.lines.isEmpty { Text("Hört zu. Der erste Text kommt nach etwa einer halben Minute.").foregroundStyle(InkColor.quiet) }
                     ForEach(k.record.lines) { line in
                         VStack(alignment: .leading, spacing: 6) {
                             if arabic {
-                                Text(line.arabic.joined(separator: " ")).font(.system(size: size * 0.9)).foregroundStyle(.secondary)
+                                Text(line.arabic.joined(separator: " ")).font(.system(size: size * 0.9)).foregroundStyle(InkColor.quiet)
                                     .frame(maxWidth: .infinity, alignment: .trailing).environment(\.layoutDirection, .rightToLeft)
                             }
-                            Text(line.failed && line.german.isEmpty ? "(nicht übersetzt)" : line.german).font(.system(size: size))
+                            Text(line.failed && line.german.isEmpty ? "(nicht übersetzt)" : line.german).font(.system(size: size)).foregroundStyle(InkColor.ink)
                         }
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
-                .padding()
+                .padding(28)
             }
             .onChange(of: k.record.lines.count) { withAnimation { scroll.scrollTo("end", anchor: .bottom) } }
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                Text(status).font(.footnote).foregroundStyle(.secondary)
+                Text(status).ink(.small).foregroundStyle(InkColor.quiet)
                 if k.state == .running {
-                    Button(k.paused ? "Weiter" : "Pause") { if k.paused { k.goOn() } else { k.hold() } }.buttonStyle(.bordered)
+                    Button(k.paused ? "Weiter" : "Pause") { if k.paused { k.goOn() } else { k.hold() } }.buttonStyle(InkButton(.quiet))
                 }
-                Button(k.state == .ending ? "Letzte Sätze werden übersetzt" : "Beenden", role: .destructive) { askStop = true }
-                    .buttonStyle(.bordered).disabled(k.state == .ending)
+                Button(k.state == .ending ? "Letzte Sätze werden übersetzt" : "Beenden") { askStop = true }
+                    .buttonStyle(InkButton(.outline)).disabled(k.state == .ending)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 8).background(.bar)
+            .frame(maxWidth: .infinity).padding(.horizontal, 28).padding(.vertical, 8).background(InkColor.paper.ignoresSafeArea(edges: .bottom))
         }
         .confirmationDialog("Khutbah beenden?", isPresented: $askStop, titleVisibility: .visible) {
             Button("Beenden und speichern", role: .destructive) { Task { await k.stop() } }

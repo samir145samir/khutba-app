@@ -158,33 +158,40 @@ struct LocalModeSection: View {
     private var ready: Bool { model.state == .ready && hears && !session.wantsToHost }
 
     var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { mode.active }, set: { on in if on { close { mode.turn(true) } } })) {
-                Text(verbatim: "Auf dem iPhone übersetzen").foregroundStyle(ready ? Theme.text : Theme.tertiary)
-            }
-            .disabled(!ready)
-            .accessibilityIdentifier("localMode")
+        VStack(alignment: .leading, spacing: 0) {
+            InkGroupTitle(LocalizedStringKey("Nur in deiner Version"))
+            InkSwitchLine(verbatim: "Auf dem iPhone übersetzen",
+                          isOn: Binding(get: { mode.active }, set: { on in if on { close { mode.turn(true) } } }))
+                .disabled(!ready)
+                .accessibilityIdentifier("localMode")
             HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: "Übersetzungsmodell").foregroundStyle(Theme.text)
-                    Text(verbatim: line).font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "Übersetzungsmodell").ink(.body).foregroundStyle(InkColor.ink)
+                    Text(verbatim: line).ink(.small).monospacedDigit().foregroundStyle(InkColor.quiet)
                     if case .loading(let bytes) = model.state {
-                        ProgressView(value: min(Double(bytes) / Double(SpeechPackage.translation.files[0].bytes), 1)).padding(.top, 4).accessibilityHidden(true)
+                        ProgressView(value: min(Double(bytes) / Double(SpeechPackage.translation.files[0].bytes), 1))
+                            .tint(InkColor.red)
+                            .padding(.top, 6)
+                            .accessibilityHidden(true)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 button
             }
-            .confirmationDialog(Text(verbatim: "Übersetzungsmodell löschen?"), isPresented: $askToDelete, titleVisibility: .visible) {
-                Button(role: .destructive) { model.delete() } label: { Text(verbatim: "Löschen") }
-            } message: { Text(verbatim: "Das macht \(LocalModel.gigabytes) GB frei. Deine Khutbahs bleiben.") }
-        } header: {
-            Text(verbatim: "Nur in deiner Version")
-        } footer: {
-            Text(verbatim: footer).foregroundStyle(Theme.secondary)
+            .padding(.vertical, 8)
+            .overlay(alignment: .bottom) { InkLine() }
+            .sheet(isPresented: $askToDelete) {
+                InkQuestionSheet {
+                    InkQuestion(title: "Übersetzungsmodell löschen?",
+                                text: "Das macht \(LocalModel.gigabytes) GB frei. Deine Khutbahs bleiben.",
+                                yes: "Löschen",
+                                confirm: { askToDelete = false; model.delete() },
+                                cancel: { askToDelete = false })
+                }
+            }
+            InkHint(verbatim: footer)
         }
-        .listRowBackground(Theme.card)
-        .listRowSeparatorTint(Theme.hairline)
     }
 
     private var line: String {
@@ -214,14 +221,7 @@ struct LocalModeSection: View {
     }
 
     private func small(_ title: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Text(verbatim: title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
-                .padding(.horizontal, 14).frame(minHeight: 36)
-                .background(Theme.smallButton, in: Capsule())
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        Button(action: act) { Text(verbatim: title) }.buttonStyle(InkWords())
     }
 }
 #endif

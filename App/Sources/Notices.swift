@@ -155,12 +155,12 @@ struct NoticesCard: View {
     let next: () -> Void
 
     var body: some View {
-        RugCard(title: "We only write when it matters",
-                text: "When your translation stops, and on Fridays before the prayer.") {
-            PrayerRug(bell: true)
-        } answers: {
-            Button(action: next) { Text("Continue").lineLimit(1).minimumScaleFactor(0.6) }
-                .buttonStyle(MainButton())
+        GuideScreen(title: "We only write when it matters", button: "Continue", action: next) {
+            InkPicture(.twigs)
+        } details: {
+            Text("When your translation stops, and on Fridays before the prayer.")
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 }

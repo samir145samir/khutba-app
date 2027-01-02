@@ -93,51 +93,95 @@ struct KhutbaLiveApp: App {
     }
 }
 
-enum AppTab: Hashable { case live, library }
+enum AppTab: Hashable { case live, library, settings }
 
-/// Two screens: Live and Archive. On iOS 26 the tab bar is Liquid Glass.
+extension LiveSession {
+    /// The khutbah is on the screen: someone chose to read or record.
+    var isOpen: Bool { following || wantsToHost || isDemo }
+}
+
+/// "May we count your phone?" Once, after the first khutbah. It lies over the menu.
+@MainActor
+final class StatsQuestion: ObservableObject {
+    static let shared = StatsQuestion()
+    @Published var isAsked = false
+}
+
+/// Three pages: Live, Archive, Settings, with the menu at the bottom. A page
+/// keeps its place while another one is open.
 struct RootTabs: View {
     @ObservedObject private var router = Router.shared
     @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var stats = StatsQuestion.shared
     @EnvironmentObject private var session: LiveSession
 
+    private let menu: [InkMenu<AppTab>.Item] = [.init(.live, "Live"), .init(.library, "Archive"), .init(.settings, "Settings")]
+
     var body: some View {
-        TabView(selection: $router.tab) {
-            LiveView()
-                .tabItem { Label("Live", systemImage: "dot.radiowaves.left.and.right") }
-                .tag(AppTab.live)
-            LibraryView()
-                .tabItem { Label("Archive", systemImage: "books.vertical") }
-                .tag(AppTab.library)
-        }
-        .tint(Theme.accent)
-        .accessibilityHidden(router.question != nil || locked)
-        .overlay {
-            Group {
-                if let question = router.question, question != .language {
-                    ZStack(alignment: .bottom) {
-                        Color.black.opacity(0.6).ignoresSafeArea().accessibilityHidden(true)
-                        Group {
-                            switch question {
-                            case .language: EmptyView()   // fills the screen, see below
-                            case .download: DownloadCard(load: { answer(true) }, notNow: { answer(false) })
-                            case .notices: NoticesCard(next: askForNotices)
-                            }
-                        }
-                        .transition(.move(edge: .bottom))
+        pages
+            .tint(Theme.accent)
+            .overlay {
+                Group {
+                    if showsMenu {
+                        InkMenu(items: menu, chosen: $router.tab, onPaper: router.tab != .live).transition(.opacity)
                     }
-                    .transition(.opacity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(.keyboard, edges: .bottom)   // the keyboard covers the menu
             }
-            // While the card slides away, the tabs below it can be tapped already.
-            .allowsHitTesting(router.question != nil)
-        }
-        .overlay {
-            if router.question == .language { LanguageQuestion(answer: chose).transition(.move(edge: .bottom)) }
-        }
-        .overlay { if locked { UpdateScreen().transition(.opacity) } }
-        .animation(.easeOut(duration: 0.25), value: locked)
+            .animation(.easeOut(duration: 0.25), value: showsMenu)
+            .inkSheet(isPresented: $stats.isAsked, closes: false) { StatsCard() }
+            .accessibilityHidden(router.question != nil || locked)
+            .overlay {
+                Group {
+                    if let question = router.question, question != .language {
+                        ZStack(alignment: .bottom) {
+                            InkColor.shade.ignoresSafeArea().accessibilityHidden(true)
+                            Group {
+                                switch question {
+                                case .language: EmptyView()   // fills the screen, see below
+                                case .download: DownloadCard(load: { answer(true) }, notNow: { answer(false) })
+                                case .notices: NoticesCard(next: askForNotices)
+                                }
+                            }
+                            .transition(.move(edge: .bottom))
+                        }
+                        .transition(.opacity)
+                    }
+                }
+                // While the card slides away, the pages below it can be tapped already.
+                .allowsHitTesting(router.question != nil)
+            }
+            .overlay {
+                if router.question == .language { LanguageQuestion(answer: chose).transition(.move(edge: .bottom)) }
+            }
+            .overlay { if locked { UpdateScreen().transition(.opacity) } }
+            .animation(.easeOut(duration: 0.25), value: locked)
+            .onChange(of: router.tab) { before, _ in
+                guard before == .settings else { return }
+                // A khutbah that runs here goes on undisturbed, and no sample may follow it.
+                if session.isOpen { UserDefaults.standard.removeObject(forKey: "demoMode") } else { Task { await session.restart() } }
+            }
+            #if DEBUG
+            .onAppear {
+                // For the screenshots of the build.
+                if UserDefaults.standard.bool(forKey: "showSettings") { router.tab = .settings }
+                if UserDefaults.standard.bool(forKey: "showStatsQuestion") { stats.isAsked = true }
+            }
+            #endif
     }
+
+    /// The bar of iOS stays hidden; the menu of the app lies over the pages.
+    private var pages: some View {
+        TabView(selection: $router.tab) {
+            LiveView().toolbar(.hidden, for: .tabBar).tag(AppTab.live)
+            LibraryView().toolbar(.hidden, for: .tabBar).tag(AppTab.library)
+            SettingsView().toolbar(.hidden, for: .tabBar).tag(AppTab.settings)
+        }
+    }
+
+    /// Not while the khutbah is on the screen, nor on a page further in.
+    private var showsMenu: Bool { router.tab == .live ? !session.isOpen : !router.hidesMenu }
 
     /// Never while a khutbah runs here, is read or can be taken up again, and
     /// not before a search has shown that there is none.
@@ -181,7 +225,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            InkColor.paper.ignoresSafeArea()
             LocationPrimerView {
                 if gate.undecided { asked = true; gate.ask() } else { done() }
             }
@@ -192,8 +236,41 @@ struct OnboardingView: View {
     }
 }
 
-/// Continues the launch screen: the same logo on black, then it fades
-/// away into the app, like the big apps do.
+/// Both answers are equally large: nobody is led to one.
+private struct StatsCard: View {
+    @AppStorage("statsAsked") private var statsAsked = false
+    @AppStorage("statsEnabled") private var statsEnabled = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Text("May we count your phone?").ink(.title).accessibilityAddTraits(.isHeader)
+        Text("We would like to know how many phones read along, in which languages, cities and mosques. No name, and nothing of what you read. The app works the same without it. You can change this in Settings.")
+            .ink(InkRole(size: 17, weight: 400))
+            .padding(.top, 14)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 10) { answers }
+            } else {
+                HStack(spacing: 10) { answers }
+            }
+        }
+        .padding(.top, 24)
+    }
+
+    @ViewBuilder private var answers: some View {
+        Button("Yes, count it") { answer(true) }.buttonStyle(InkButton(.quiet))
+        Button("No") { answer(false) }.buttonStyle(InkButton(.quiet))
+    }
+
+    private func answer(_ yes: Bool) {
+        statsEnabled = yes
+        statsAsked = true
+        StatsQuestion.shared.isAsked = false
+    }
+}
+
+/// Continues the launch screen: the same word on paper, then the paper fades
+/// away into the app.
 struct SplashOverlay: View {
     @State private var gone = false
     @State private var removed = false
@@ -201,13 +278,13 @@ struct SplashOverlay: View {
     var body: some View {
         if !removed {
             ZStack {
-                Color.black.ignoresSafeArea()
+                Color("LaunchBackground").ignoresSafeArea()
                 Image("LaunchLogo")
-                    .scaleEffect(gone ? 1.08 : 1)
             }
             .ignoresSafeArea()
             .opacity(gone ? 0 : 1)
             .allowsHitTesting(!gone)
+            .accessibilityHidden(true)
             .task {
                 try? await Task.sleep(for: .milliseconds(450))
                 withAnimation(.easeOut(duration: 0.45)) { gone = true }

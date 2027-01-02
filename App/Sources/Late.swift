@@ -144,24 +144,26 @@ final class LateTranslation: ObservableObject {
 }
 
 /// Why a khutbah in the archive has no translation yet.
+@MainActor
+enum Late {
+    /// Nil: nothing of it is waiting. Views that show this observe LateTranslation and ManuscriptStore.
+    static func waitingText(id: String) -> String? {
+        guard ManuscriptStore.shared.manuscript(id)?.isWaiting == true else { return nil }
+        return reason(id: id)
+    }
+
+    fileprivate static func reason(id: String) -> String {
+        let late = LateTranslation.shared
+        if late.working == id { return String(localized: "Being translated") }
+        return late.isOnline ? String(localized: "Waiting for the translation") : String(localized: "Waiting for internet")
+    }
+}
+
 struct WaitingLabel: View {
     let id: String
     @ObservedObject private var late = LateTranslation.shared
 
-    var body: some View {
-        HStack(spacing: 8) {
-            if late.working == id {
-                ProgressView().controlSize(.small)
-                Text("Being translated")
-            } else if late.isOnline {
-                Image(systemName: "clock").accessibilityHidden(true)
-                Text("Waiting for the translation")
-            } else {
-                Image(systemName: "wifi.slash").accessibilityHidden(true)
-                Text("Waiting for internet")
-            }
-        }
-    }
+    var body: some View { Text(verbatim: Late.reason(id: id)) }
 }
 
 /// Above the text, where the summary will be.
@@ -169,10 +171,11 @@ struct WaitingNote: View {
     let id: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            WaitingLabel(id: id).font(.body.weight(.semibold)).foregroundStyle(Theme.text)
+        VStack(alignment: .leading, spacing: 5) {
+            WaitingLabel(id: id).ink(.strong).foregroundStyle(InkColor.ink)
             Text("Everything is saved on your phone. The translation comes by itself as soon as you have internet and open this app.")
-                .foregroundStyle(Theme.secondary)
+                .ink(.body)
+                .foregroundStyle(InkColor.quiet)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

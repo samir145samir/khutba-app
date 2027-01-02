@@ -320,3 +320,6 @@
 "The khutbah ends by itself" = "Hutbe kendiliğinden bitiyor";
 "The prayer began, so your phone stopped listening." = "Namaz başladı, bu yüzden telefonun dinlemeyi bıraktı.";
 "Keep translating" = "Çevirmeye devam et";
+
+/* New design */
+"Font of the app" = "Uygulamanın yazı tipi";

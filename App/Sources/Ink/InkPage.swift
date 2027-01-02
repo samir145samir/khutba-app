@@ -5,7 +5,8 @@ import UIKit
 
 /// The picture fills what is left above the words. On a small phone the picture
 /// gets smaller first; words and buttons never do. When even that is not enough
-/// (very large text) the page scrolls and the buttons stay at the bottom.
+/// (very large text) the page scrolls and the buttons stay at the bottom; at the
+/// largest sizes the words need the room of the picture, to be seen at once.
 struct InkPage<Picture: View, Details: View, Buttons: View>: View {
     let title: LocalizedStringKey
     /// For a question that must be read first: the buttons come after the last sentence.
@@ -13,6 +14,7 @@ struct InkPage<Picture: View, Details: View, Buttons: View>: View {
     @ViewBuilder var picture: () -> Picture
     @ViewBuilder var details: () -> Details
     @ViewBuilder var buttons: () -> Buttons
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -33,11 +35,14 @@ struct InkPage<Picture: View, Details: View, Buttons: View>: View {
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
-                        picture().frame(maxWidth: .infinity).frame(height: 190)
+                        if typeSize < .accessibility3 {
+                            picture().frame(maxWidth: .infinity).frame(height: 190)
+                        }
                         words
                     }
                 }
-                .ignoresSafeArea(edges: .top)
+                .scrollIndicatorsFlash(onAppear: true)   // there is more below
+                .ignoresSafeArea(edges: typeSize < .accessibility3 ? .top : [])
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     foot.background(InkColor.paper.ignoresSafeArea(edges: .bottom))
                 }

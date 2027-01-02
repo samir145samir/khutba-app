@@ -76,6 +76,7 @@ targets:
     sources:
       - App/LockScreen
       - App/Sources/KhutbaActivity.swift
+      - App/Sources/Ink/InkLockBead.swift
     info:
       path: App/LockScreen-Info.plist
       properties:

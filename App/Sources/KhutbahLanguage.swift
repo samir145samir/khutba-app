@@ -2,12 +2,13 @@ import SwiftUI
 
 /// The languages this phone can write itself, with one download for both.
 extension SpeechPackage {
-    var name: LocalizedStringKey { self == .turkish ? "Turkish" : "Arabic" }
+    var name: String { self == .turkish ? String(localized: "Turkish") : String(localized: "Arabic") }
 }
 
 // MARK: - Settings
 
 /// The language is only a choice. The download stands below it, once for both.
+/// Rows for a page with the margins of the app, not for a Form.
 struct KhutbahLanguageSection: View {
     /// Opens the screen with the download.
     let load: () -> Void
@@ -19,52 +20,21 @@ struct KhutbahLanguageSection: View {
     private var isOther: Bool { SpeechPackage.of(chosen) == nil }
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 0) {
+            InkGroupTitle("Khutbah language")
             ForEach(SpeechPackage.all) { p in
-                let on = p.language == chosen
-                Button {
+                InkChoiceRow(p.name, chosen: p.language == chosen) {
                     sourceLang = p.language
                     if speech.canLoad, SpeechModel.of(p.language)?.state != .ready { load() }
-                } label: {
-                    HStack(spacing: 0) {
-                        ZStack(alignment: .leading) { if on { Tick() } }.frame(width: Tick.width, alignment: .leading)
-                        Text(p.name).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .listRowInsets(EdgeInsets(top: 4, leading: LanguageRow.margin, bottom: 4, trailing: 10))
-                .listRowBackground(on ? Theme.chosen : Theme.card)
             }
             LanguageRow(title: String(localized: "Other languages"), languages: Self.others,
-                        selection: Binding(get: { chosen }, set: { sourceLang = $0 }), leading: LanguageRow.margin + Tick.width)
-                .overlay(alignment: .leading) { if isOther { Tick().padding(.leading, LanguageRow.margin) } }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(isOther ? Theme.chosen : Theme.card)
-        } header: {
-            Text("Khutbah language")
-        } footer: {
-            if isOther {
-                Text("In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare.")
-                    .foregroundStyle(Theme.secondary)
-            }
+                        selection: Binding(get: { chosen }, set: { sourceLang = $0 }))
+                .overlay(alignment: .leading) { if isOther { InkShortThread().padding(.leading, -14) } }
+            DownloadRow(speech: speech)
+            InkHint(isOther ? "In this language your phone cannot write the text itself. The sound goes through our server to OpenAI in the USA and to Cloudflare."
+                    : "The sound stays on your phone.")
         }
-        .listRowSeparatorTint(Theme.hairline)
-
-        Section { DownloadRow(speech: speech).listRowBackground(Theme.card) } footer: {
-            if !isOther { Text("The sound stays on your phone.").foregroundStyle(Theme.secondary) }
-        }
-    }
-}
-
-private struct Tick: View {
-    static let width: CGFloat = 28
-    var body: some View {
-        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // its column does not grow with the text
-            .accessibilityHidden(true)
     }
 }
 
@@ -76,33 +46,49 @@ private struct DownloadRow: View {
 
     var body: some View {
         // Very large text: the button comes below the words.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
             words
             controls
         }
-        .listRowInsets(EdgeInsets(top: 8, leading: LanguageRow.margin, bottom: 8, trailing: 10))
-        .alert("Delete the language models?", isPresented: $askToDelete) {
-            Button("Cancel", role: .cancel) {}
-            Button("Delete", role: .destructive) { speech.deleteFiles() }
-        } message: {
-            Text("After that this phone cannot translate khutbahs until you load them again. This frees \(speech.megabytes) MB. Reading along still works.")
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
+        .overlay(alignment: .bottom) { InkLine() }
+        .sheet(isPresented: $askToDelete) {
+            InkQuestionSheet {
+                InkQuestion(title: "Delete the language models?",
+                            text: "After that this phone cannot translate khutbahs until you load them again. This frees \(speech.megabytes) MB. Reading along still works.",
+                            yes: "Delete",
+                            confirm: { askToDelete = false; speech.deleteFiles() },
+                            cancel: { askToDelete = false })
+            }
         }
     }
 
     private var words: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("Language models").foregroundStyle(Theme.text)
-            line.font(.footnote).monospacedDigit().foregroundStyle(Theme.secondary)
-            if case .loading(let mb) = speech.state {
-                ProgressView(value: Double(min(mb, speech.megabytes)), total: Double(speech.megabytes))
-                    .padding(.top, 4)
-                    .accessibilityHidden(true)
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Language models").ink(.body).foregroundStyle(InkColor.ink)
+            line.monospacedDigit().ink(.small).foregroundStyle(InkColor.quiet)
+            if case .loading(let mb) = speech.state { bar(Double(mb) / Double(max(1, speech.megabytes))) }
         }
+        .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    /// A red thread that gets longer.
+    private func bar(_ part: Double) -> some View {
+        Rectangle().fill(InkColor.line)
+            .overlay(alignment: .leading) {
+                GeometryReader { room in
+                    Rectangle().fill(InkColor.red)
+                        .frame(width: room.size.width * CGFloat(min(1, max(0, part))))
+                }
+            }
+            .frame(height: 3)
+            .padding(.top, 5)
+            .accessibilityHidden(true)
     }
 
     private var line: Text {
@@ -124,30 +110,52 @@ private struct DownloadRow: View {
         case .checking, .ready: EmptyView()
         }
         // One language can be there already while the other one loads.
-        if speech.hasFiles { trash }
+        if speech.hasFiles { delete }
     }
 
     private func small(_ title: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
-                .padding(.horizontal, 15).frame(minHeight: 34)
-                .background(Theme.smallButton, in: Capsule())
-                .frame(minHeight: 44)   // to touch
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // "Load" alone does not say what.
-        .accessibilityLabel(Text("Language models") + Text(verbatim: ", ") + Text(title))
+        Button(title, action: act)
+            .buttonStyle(InkWords())
+            .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+            // "Load" alone does not say what.
+            .accessibilityLabel(Text("Language models") + Text(verbatim: ", ") + Text(title))
     }
 
-    private var trash: some View {
-        Button { askToDelete = true } label: {
-            Image(systemName: "trash").foregroundStyle(speech.recording ? Theme.tertiary : Theme.secondary)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+    private var delete: some View {
+        Button("Delete") { askToDelete = true }
+            .buttonStyle(InkWords())
+            .disabled(speech.recording)   // it is being used
+            .accessibilityLabel("Delete the language models")
+    }
+}
+
+/// A question from below, as high as its words, for a row inside a page that
+/// scrolls (`inkSheet` belongs on the whole page).
+struct InkQuestionSheet<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat = 340
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content() }
+                .ink(.body)
+                .foregroundStyle(InkColor.ink)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 28)
+                .padding(.top, 30)
+                .inkAboveEdge()
+                .background {
+                    GeometryReader { room in
+                        Color.clear.onChange(of: room.size.height, initial: true) { _, new in height = new }
+                    }
+                }
         }
-        .buttonStyle(.plain)
-        .disabled(speech.recording)   // it is being used
-        .accessibilityLabel("Delete the language models")
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationCornerRadius(0)
+        .presentationBackground(InkColor.sheet)
     }
 }
 
@@ -158,48 +166,86 @@ struct LanguageQuestion: View {
     /// nil: not now.
     let answer: (String?) -> Void
     @State private var chosen: SpeechPackage?
+    @State private var showOthers = false
+
+    private static let others = Languages.sources.filter { SpeechPackage.of($0.code) == nil }
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            GuideScreen(title: "In which language is your khutbah?", button: "Load (\(SpeechDownload.shared.megabytes) MB)",
-                        action: { if let chosen { answer(chosen.language) } }, second: "Not now", secondAction: { answer(nil) },
-                        enabled: chosen != nil) {
-                PrayerRug(fades: true)
-            } details: {
-                VStack(spacing: 10) {
-                    ForEach(SpeechPackage.all) { option($0) }
-                    Menu {
-                        ForEach(Languages.sources.filter { SpeechPackage.of($0.code) == nil }) { l in
-                            Button { answer(l.code) } label: { Text(verbatim: l.name) }
-                        }
-                    } label: {
-                        Text("Another language").font(.body.weight(.medium)).foregroundStyle(Theme.text)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .menuOrder(.fixed)
-                }
-                .padding(.top, 4)
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) {
+                title
+                Spacer(minLength: 20)
+                choices
+                Spacer(minLength: 20)
+                buttons
+            }
+            ScrollView {
+                title
+                choices.padding(.vertical, 20)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                buttons.padding(.top, 12).background(InkColor.paper.ignoresSafeArea(edges: .bottom))
             }
         }
+        .background(InkColor.paper.ignoresSafeArea())
+        .inkSheet(isPresented: $showOthers) { otherLanguages }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 
-    private func option(_ p: SpeechPackage) -> some View {
-        let on = chosen == p
-        return Button { chosen = p } label: {
-            HStack {
-                Text(p.name).fontWeight(.medium).foregroundStyle(Theme.text)
-                Spacer(minLength: 8)
+    private var title: some View {
+        Text("In which language is your khutbah?")
+            .ink(.title)
+            .foregroundStyle(InkColor.ink)
+            .accessibilityAddTraits(.isHeader)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 28)
+            .padding(.top, 56)
+    }
+
+    /// Nothing is chosen for the person. The red thread runs to what they choose.
+    private var choices: some View {
+        VStack(spacing: 0) {
+            ForEach(SpeechPackage.all) { p in
+                InkChoice(title: p.name, chosen: chosen == p) { chosen = p }
             }
-            .font(.body)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-            .frame(minHeight: 50)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? Theme.accent : Theme.hairline, lineWidth: on ? 2 : 1) }
-            .contentShape(Rectangle())
+            InkChoice(title: String(localized: "Another language"), chosen: false) { showOthers = true }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 30)
+    }
+
+    @MainActor private var buttons: some View {
+        VStack(spacing: 8) {
+            Button { if let chosen { answer(chosen.language) } } label: { Text("Load (\(SpeechDownload.shared.megabytes) MB)") }
+                .buttonStyle(InkButton(.main))
+                .disabled(chosen == nil)
+            Button { answer(nil) } label: { Text("Not now") }
+                .buttonStyle(InkButton(.second))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 28)
+        .inkAboveEdge()
+    }
+
+    /// Every language in its own script; they need no download.
+    private var otherLanguages: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(Self.others) { l in
+                    Button { answer(l.code) } label: {
+                        Text(verbatim: l.name)
+                            .ink(InkRole(size: 19, weight: 400, line: 1.3))
+                            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                            .overlay(alignment: .bottom) { InkLine() }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(height: 430)
+        .scrollIndicatorsFlash(onAppear: true)   // there is more below
     }
 }

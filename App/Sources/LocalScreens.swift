@@ -4,33 +4,45 @@ import SwiftUI
 
 // Only in builds for our own phones (LocalMode): the khutbah on the phone (LocalKhutbah) in the
 // look of the app. Built from the same parts as LiveView, but without LiveSession,
-// so nothing here knows a server. No moving pictures: the graphics chip translates.
+// so nothing here knows a server. No moving pictures while it listens: the graphics
+// chip translates.
 
 struct LocalRoot: View {
+    private enum Page: Hashable { case live, archive }
+
     /// The simple screen that was measured first. Stays as a way back.
     @AppStorage("localPlain") private var plain = false
     @ObservedObject private var k = LocalKhutbah.shared
-    @State private var tab = 0
+    @State private var page = Page.live
+    @State private var saved: [URL] = []
+
+    /// A khutbah, running or saved, has the whole screen.
+    private var showsMenu: Bool {
+        page == .live ? k.state != .running && k.state != .ending : saved.isEmpty
+    }
 
     var body: some View {
         Group {
             if plain { LocalKhutbahView() } else {
-                TabView(selection: $tab) {
-                    LocalLiveView()
-                        .tabItem { Label("Live", systemImage: "dot.radiowaves.left.and.right") }
-                        .tag(0)
-                    LocalArchive()
-                        .tabItem { Label("Archive", systemImage: "books.vertical") }
-                        .tag(1)
+                TabView(selection: $page) {
+                    LocalLiveView().toolbar(.hidden, for: .tabBar).tag(Page.live)
+                    LocalArchive(path: $saved).toolbar(.hidden, for: .tabBar).tag(Page.archive)
                 }
-                .tint(Theme.accent)
+                .overlay(alignment: .bottom) {
+                    if showsMenu {
+                        InkMenu(items: [.init(.live, "Live"), .init(.archive, "Archive")], chosen: $page, onPaper: page == .archive)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.25), value: showsMenu)
+                .tint(InkColor.ink)
             }
         }
         .environment(\.readingLanguage, "de")
         .environment(\.locale, Locale(identifier: "de"))   // also on an iPhone set to English
         .onChange(of: k.state) { before, now in
             // Saved: there it can be shared.
-            if before == .ending && now == .idle { tab = 1 }
+            if before == .ending && now == .idle { page = .archive }
         }
         .task { if LocalBench.asked { await LocalBench.run() } }
     }
@@ -83,20 +95,20 @@ struct LocalLiveView: View {
     @State private var askToEnd = false
     @State private var place = ReadingPlace()
     @State private var heights = RowHeights()
+    /// The words on the start screen: the tree stands above them.
+    @State private var wordsHeight: CGFloat = 180
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var reading: Bool { k.state == .running || k.state == .ending }
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
-            GlowLight(raised: reading)
+            InkColor.paper.ignoresSafeArea()
             if reading { readingScreen.transition(.opacity) } else { readyScreen.transition(.opacity) }
         }
         .animation(.spring(duration: 0.6), value: reading)
-        .toolbar(reading ? .hidden : .visible, for: .tabBar)
         .overlay { endCard.allowsHitTesting(askToEnd) }
-        .onChange(of: reading) { askToEnd = false; place.follow() }
+        .onChange(of: reading) { askToEnd = false; showMenu = false; place.follow() }
         #if DEBUG
         .onAppear { if UserDefaults.standard.bool(forKey: "localStream") { k.stream() } }
         #endif
@@ -104,127 +116,159 @@ struct LocalLiveView: View {
 
     // MARK: Before the khutbah
 
+    /// Very large text needs the room of the tree.
+    private var large: Bool { typeSize.isAccessibilitySize }
+
     private var readyScreen: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondary)
-                Spacer()
+                    .ink(InkRole(size: 17, weight: 460, line: 1.1))
+                    .foregroundStyle(InkColor.ink)
+                    .padding(.vertical, 8)
+                Spacer(minLength: 8)
                 menuButton
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 6)
-
+            .padding(.leading, 30)
+            .padding(.trailing, 18)
             GeometryReader { geo in
                 ScrollView {
-                    readyContent.frame(maxWidth: .infinity, minHeight: geo.size.height)
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        readyContent
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
-                .scrollClipDisabled(!typeSize.isAccessibilitySize)
+            }
+            .padding(.bottom, InkScreen.aboveMenu)
+            .accessibilityHidden(showMenu)
+            .overlay(alignment: .top) { menu }
+        }
+        .background {
+            if !large {
+                // Still as soon as the models load: they need the graphics chip.
+                OliveTreeView(textHeight: wordsHeight + InkScreen.aboveMenu + InkScreen.bottomEdge,
+                              moving: k.state != .loading && !showMenu)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
             }
         }
     }
 
     private var readyContent: some View {
         let loading = k.state == .loading
-        return VStack(spacing: 0) {
-            Spacer(minLength: 12)
-            Group {
-                if loading { Text(verbatim: "Einen Moment, dein iPhone hört schon zu") } else { Text("Tap when the khutbah begins") }
-            }
-            .font(.title.weight(.semibold))
-            .multilineTextAlignment(.center)
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 28)
-
-            Button { Task { await k.start() } } label: {
-                VStack(spacing: 8) {
-                    if loading { ProgressView().controlSize(.large) } else {
-                        Image(systemName: "translate")
-                            .font(.system(size: 34, weight: .regular))
-                            .symbolRenderingMode(.hierarchical)
-                        Text("Translate").font(.headline).lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 12)
-                    }
+        return VStack(alignment: .leading, spacing: 0) {
+            if loading {
+                Text(verbatim: "Einen Moment, dein iPhone hört schon zu")
+                    .ink(.heading)
+                    .foregroundStyle(InkColor.ink)
+                    .accessibilityAddTraits(.isHeader)
+                InkRunningLine().frame(maxWidth: 220).padding(.top, 18)
+            } else {
+                Button { Task { await k.start() } } label: {
+                    Text("Translate")
+                        .ink(.display)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .foregroundStyle(InkColor.ink)
+                        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .foregroundStyle(Theme.text)
-                .frame(width: 164, height: 164)
-                .glassCircle(clear: true, interactive: true)
+                .buttonStyle(.plain)
+                Text("Tap when the khutbah begins")
+                    .ink(.body)
+                    .foregroundStyle(InkColor.ink)
+                    .padding(.top, 6)
             }
-            .buttonStyle(PressScale())
-            .disabled(loading)
-            .padding(.top, 36)
-
-            Spacer(minLength: 12)
             Group {
-                if case .failed(let why) = k.state { Text(verbatim: why).foregroundStyle(Theme.text) }
+                if case .failed(let why) = k.state { Text(verbatim: why).foregroundStyle(InkColor.ink) }
                 else if loading { Text(verbatim: "Die Übersetzung wird geladen, das dauert bis zu 20 Sekunden. Was jetzt gesagt wird, geht nicht verloren.") }
                 else { Text(verbatim: "Arabisch nach Deutsch, ganz auf diesem iPhone. Lass die App offen und den Bildschirm an." + (sound ? " Der Ton wird auf dem iPhone gespeichert." : "")) }
             }
-            .font(.subheadline)
-            .foregroundStyle(Theme.secondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 32)
-            Spacer(minLength: 12)
+            .ink(.small)
+            .foregroundStyle(InkColor.quiet)
+            .padding(.top, 14)
         }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        // At the right stands the trunk.
+        .frame(maxWidth: large ? .infinity : 302, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 30)
+        .padding(.trailing, 28)
+        .padding(.bottom, 26)
     }
 
     private var menuButton: some View {
-        Button { showMenu = true } label: {
-            Image(systemName: "textformat.size")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.text)
-                .frame(width: 36, height: 36)
-                .glassCircle()
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+        Button { withAnimation(.easeOut(duration: 0.2)) { showMenu.toggle() } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(verbatim: "A").font(Font(InkFont.uiFont(.strong, size: 17) as CTFont))
+                Text(verbatim: "A").font(Font(InkFont.uiFont(.strong, size: 25) as CTFont))
+            }
+            .foregroundStyle(InkColor.ink)
+            .frame(width: 48, height: 48)
+            .overlay(alignment: .bottom) {
+                if showMenu { Rectangle().fill(InkColor.red).frame(width: 34, height: 2.5).padding(.bottom, 3) }
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: "Textgröße und Ansicht"))
-        .popover(isPresented: $showMenu) {
-            VStack(spacing: 0) {
-                TextSizeSlider(scale: $textScale)
-                Rectangle().fill(Theme.hairline).frame(height: 0.5)
-                Toggle(isOn: $showArabic) { Text(verbatim: "Arabisch zeigen") }
-                    .tint(Theme.accent)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 56)
-                if !reading {
-                    Rectangle().fill(Theme.hairline).frame(height: 0.5)
-                    Toggle(isOn: $sound) { Text(verbatim: "Ton speichern") }
-                        .tint(Theme.accent)
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: 56)
+        .accessibilityAddTraits(showMenu ? .isSelected : [])
+    }
+
+    /// Comes out below the header, as in LiveView; a tap beside it closes it.
+    @ViewBuilder private var menu: some View {
+        if showMenu {
+            ZStack(alignment: .top) {
+                InkColor.shade
+                    .ignoresSafeArea(edges: .bottom)
+                    .contentShape(Rectangle())
+                    .onTapGesture { closeMenu() }
+                    .accessibilityHidden(true)
+                ViewThatFits(in: .vertical) {
+                    menuRows
+                    ScrollView { menuRows }
                 }
-                Rectangle().fill(Theme.hairline).frame(height: 0.5)
-                Toggle(isOn: $words) { Text(verbatim: "Wort für Wort") }
-                    .tint(Theme.accent)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 56)
-                if !reading && k.state != .loading {
-                Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                .background(InkColor.paper)
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(.escape) { closeMenu() }
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func closeMenu() { withAnimation(.easeOut(duration: 0.2)) { showMenu = false } }
+
+    private var menuRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            InkTextSizeSlider(scale: $textScale, look: .line)
+            InkLine()
+            InkSwitchLine(verbatim: "Arabisch zeigen", isOn: $showArabic)
+            if !reading { InkSwitchLine(verbatim: "Ton speichern", isOn: $sound) }
+            InkSwitchLine(verbatim: "Wort für Wort", isOn: $words)
+            if !reading && k.state != .loading {
                 Button {
-                    showMenu = false
+                    closeMenu()
                     // The menu has to be gone before the screen below it goes.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { LocalMode.shared.turn(false) }
                 } label: {
-                    HStack {
-                        Text(verbatim: "Zur normalen Übersetzung")
-                        Spacer()
-                        Image(systemName: "wifi")
-                    }
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 56)
-                    .contentShape(Rectangle())
+                    Text(verbatim: "Zur normalen Übersetzung")
+                        .ink(.body)
+                        .foregroundStyle(InkColor.ink)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("localModeOff")
-                }
             }
-            .foregroundStyle(Theme.text)
-            .frame(width: 290)
-            .presentationCompactAdaptation(.popover)
-            .presentationBackground(Theme.sheet)
         }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 6)
     }
 
     // MARK: During the khutbah
@@ -232,10 +276,10 @@ struct LocalLiveView: View {
     private var readingScreen: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Circle().fill(k.micPaused || k.paused || k.state == .ending ? Theme.tertiary : Theme.accent).frame(width: 9, height: 9)
-                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Khutbah").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text("Khutbah")
+                        .ink(InkRole(size: 18, weight: 640, tracking: -0.01, line: 1.2))
+                        .foregroundStyle(InkColor.ink)
                     Group {
                         if k.state == .ending { Text(verbatim: "Die letzten Sätze werden übersetzt") }
                         else if k.paused { Text("Paused") }
@@ -243,22 +287,29 @@ struct LocalLiveView: View {
                         else if k.keepsSound { Text(verbatim: "Hört zu, Ton wird gespeichert") }
                         else { Text("Listening…") }
                     }
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondary)
+                    .ink(InkRole(size: 16, weight: 400, line: 1.3, style: .callout))
+                    .foregroundStyle(InkColor.quiet)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
                 menuButton
             }
-            .padding(.leading, 18)
-            .padding(.trailing, 12)
-            .padding(.vertical, 6)
-            Rectangle().fill(Theme.hairline).frame(height: 0.5)
-            if let notice { NoticeCard(notice: notice).transition(.opacity) }
-            transcript
+            .padding(.leading, 28)
+            .padding(.trailing, 18)
+            .frame(minHeight: 56)
+            // Red while it listens, as the dot was.
+            (k.micPaused || k.paused || k.state == .ending ? InkColor.line : InkColor.red)
+                .frame(height: 1.5)
+                .accessibilityHidden(true)
+            VStack(spacing: 0) {
+                if let notice { NoticeCard(notice: notice).transition(.opacity) }
+                transcript
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
+            .accessibilityHidden(showMenu)
+            .overlay(alignment: .top) { menu }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { endButton }
         .animation(.easeOut(duration: 0.25), value: notice)
     }
 
@@ -282,13 +333,15 @@ struct LocalLiveView: View {
     @ViewBuilder private var endCard: some View {
         if askToEnd {
             ZStack(alignment: .bottom) {
-                Color.black.opacity(0.6).ignoresSafeArea()
+                InkColor.shade.ignoresSafeArea()
                     .onTapGesture { stay() }
                     .accessibilityHidden(true)
                 EndCard(message: "The translation stops on your phone. The text stays saved.",
                         end: { askToEnd = false; Task { await k.stop() } }, stay: stay)
                     .transition(.move(edge: .bottom))
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
             .transition(.opacity)
         }
     }
@@ -352,7 +405,7 @@ struct LocalLiveView: View {
                         Color.clear.frame(height: 0).id(Self.begin(k.record.lines.count)).accessibilityHidden(true)
                         LocalWritingCards(line: k.record.lines.count, showArabic: showArabic, scale: textScale)
                     }
-                    if !pending.isEmpty { pendingRow }
+                    if !pending.isEmpty { PendingRow(arabic: pending, scale: textScale) }   // without a voice its beads stand still
                     Color.clear.frame(height: 24).id("bottom")
                 }
                 .listRowInsets(EdgeInsets())
@@ -380,33 +433,17 @@ struct LocalLiveView: View {
     /// Not WaitingText: that one says the phone can be locked. Here it cannot.
     private var waitingText: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your phone is listening.").font(.title.weight(.bold)).tracking(-0.3).foregroundStyle(Theme.text)
-            Text(verbatim: "Der erste deutsche Text kommt nach etwa 45 Sekunden.").font(.title3).foregroundStyle(Theme.text)
+            Text("Your phone is listening.").ink(.title).foregroundStyle(InkColor.ink)
+            Text(verbatim: "Der erste deutsche Text kommt nach etwa 45 Sekunden.").ink(.lead).foregroundStyle(InkColor.ink)
             Text(verbatim: "Lege das iPhone mit dem Bildschirm nach oben hin, Richtung Lautsprecher. Sperre es nicht, sonst wartet die Übersetzung.")
-                .foregroundStyle(Theme.secondary)
+                .ink(.body)
+                .foregroundStyle(InkColor.quiet)
         }
+        .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 28)
         .padding(.top, 56)
-    }
-
-    /// PendingRow without the moving dots.
-    private var pendingRow: some View {
-        HStack(alignment: .top, spacing: 10) {
-            HStack(spacing: 4) {
-                ForEach(0..<3) { i in Circle().fill(Theme.accent).frame(width: 6, height: 6).opacity(0.4 + 0.3 * Double(i)) }
-            }
-            .padding(.top, 6)
-            Text(verbatim: pending)
-                .font(.system(size: 16 * textScale))
-                .foregroundStyle(Theme.tertiary)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .environment(\.layoutDirection, .rightToLeft)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
     }
 }
 
@@ -439,29 +476,56 @@ private struct LocalWritingCards: View {
 // MARK: - Archive
 
 struct LocalArchive: View {
+    /// The khutbah that is open.
+    @Binding var path: [URL]
     @ObservedObject private var k = LocalKhutbah.shared
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.background.ignoresSafeArea()
+        NavigationStack(path: $path) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Archive").ink(.title).foregroundStyle(InkColor.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 4)
+                    .padding(.bottom, 22)
                 if k.saved.isEmpty {
-                    Text(verbatim: "Hier stehen deine gespeicherten Khutbahs.").foregroundStyle(Theme.secondary)
+                    Text(verbatim: "Hier stehen deine gespeicherten Khutbahs.")
+                        .ink(.body)
+                        .foregroundStyle(InkColor.quiet)
+                        .padding(.horizontal, 28)
+                    Spacer(minLength: 0)
                 } else {
                     List {
                         ForEach(k.saved, id: \.self) { url in
-                            NavigationLink { LocalSavedView(url: url) } label: {
-                                Text(verbatim: Self.title(url)).foregroundStyle(Theme.text).frame(minHeight: 44)
-                            }
-                            .listRowBackground(Theme.card)
+                            Button { path = [url] } label: { row(url) }
+                                .buttonStyle(.plain)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 28, bottom: 0, trailing: 28))
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
                         }
                         .onDelete { rows in for url in rows.map({ k.saved[$0] }) { k.delete(url) } }
                     }
+                    .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle(Text("Archive"))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .inkRoomForMenu()
+            .background(InkColor.paper.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: URL.self) { LocalSavedView(url: $0) }
         }
+    }
+
+    private func row(_ url: URL) -> some View {
+        Text(verbatim: Self.title(url))
+            .ink(.body)
+            .foregroundStyle(InkColor.ink)
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .overlay(alignment: .bottom) { InkLine() }
+            .contentShape(Rectangle())
     }
 
     /// From "khutbah-2027-01-01-123000".
@@ -481,7 +545,9 @@ struct LocalSavedView: View {
     @State private var record: LocalRecord?
     @State private var unreadable = false
     @State private var askSound = false
+    @State private var showMore = false
     @ObservedObject private var k = LocalKhutbah.shared   // the sound becomes small or goes
+    @Environment(\.dismiss) private var dismiss
 
     private var sound: URL? { k.packing ? nil : LocalKhutbah.sound(url) }
 
@@ -489,16 +555,28 @@ struct LocalSavedView: View {
         let sound = self.sound
         return List {
             Group {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: LocalArchive.title(url, short: true))
+                        .ink(.title)
+                        .foregroundStyle(InkColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if let record { Text(verbatim: Self.summary(record)).ink(.small).foregroundStyle(InkColor.quiet) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 28)
+                .padding(.top, 18)
+                .padding(.bottom, 12)
                 if let record {
-                    Text(verbatim: Self.summary(record)).font(.footnote).foregroundStyle(Theme.secondary)
-                        .padding(.horizontal, 18).padding(.vertical, 10)
                     ForEach(record.lines) { line in section(line, sound) }
                     ForEach(LocalCards.rest(record)) { card($0, []) }
-                    Text(verbatim: "Ende").font(.footnote).foregroundStyle(Theme.tertiary)
+                    Text(verbatim: "Ende").ink(.small).foregroundStyle(InkColor.quiet)
                         .frame(maxWidth: .infinity).padding(.vertical, 20)
                 } else if unreadable {
                     Text(verbatim: "Diese Khutba lässt sich nicht lesen. Du kannst die Dateien trotzdem teilen.")
-                        .foregroundStyle(Theme.text).padding(24)
+                        .ink(.body)
+                        .foregroundStyle(InkColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 28)
                 }
             }
             .listRowInsets(EdgeInsets())
@@ -507,30 +585,35 @@ struct LocalSavedView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Theme.background.ignoresSafeArea())
+        .safeAreaInset(edge: .top, spacing: 0) {
+            InkTopBar(back: { dismiss() }) {
+                HStack(spacing: 16) {
+                    if sound != nil { Button { showMore = true } label: { Text(verbatim: "Mehr") } }
+                    if k.packing { ProgressView().frame(width: 44, height: 44) } else {
+                        ShareLink(items: LocalKhutbah.files(url)) { Text("Share") }
+                    }
+                }
+            }
+            .background(InkColor.paper.ignoresSafeArea(edges: .top))
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if sound != nil { LocalPlayerBar() }
-            else if k.packing { Text(verbatim: "Der Ton wird vorbereitet").font(.footnote).foregroundStyle(Theme.secondary).padding(12).frame(maxWidth: .infinity).background(Theme.card) }
-        }
-        .navigationTitle(Text(verbatim: LocalArchive.title(url, short: true)))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if k.packing { ProgressView() } else {
-                    ShareLink(items: LocalKhutbah.files(url)) { Image(systemName: "square.and.arrow.up") }
-                }
-            }
-            if sound != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button(role: .destructive) { askSound = true } label: { Label { Text(verbatim: "Nur den Ton löschen") } icon: { Image(systemName: "trash") } }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                        .accessibilityLabel(Text(verbatim: "Mehr"))
-                }
+            else if k.packing {
+                Text(verbatim: "Der Ton wird vorbereitet")
+                    .ink(.small)
+                    .foregroundStyle(InkColor.quiet)
+                    .padding(12)
+                    .frame(maxWidth: .infinity)
+                    .background(InkColor.raised.ignoresSafeArea(edges: .bottom))
             }
         }
-        .confirmationDialog(Text(verbatim: "Nur den Ton löschen? Der Text bleibt."), isPresented: $askSound, titleVisibility: .visible) {
-            Button(role: .destructive) { LocalPlayer.shared.close(); k.deleteSound(url) } label: { Text(verbatim: "Ton löschen") }
+        .background(InkColor.paper.ignoresSafeArea())
+        .inkWithoutBar()
+        .overlay { more }
+        .inkSheet(isPresented: $askSound) {
+            InkQuestion(title: "Nur den Ton löschen?", text: "Der Text bleibt.", yes: "Ton löschen",
+                        confirm: { askSound = false; LocalPlayer.shared.close(); k.deleteSound(url) },
+                        cancel: { askSound = false })
         }
         .task(id: sound) { LocalPlayer.shared.open(sound) }
         .onDisappear { LocalPlayer.shared.pause() }
@@ -540,20 +623,30 @@ struct LocalSavedView: View {
         }
     }
 
-    /// One text with its time. A tap on the time plays the sound from there.
-    @ViewBuilder private func section(_ line: LocalRecord.Line, _ sound: URL?) -> some View {
-        Button { LocalPlayer.shared.play(from: line.from) } label: {
-            HStack(spacing: 6) {
-                if sound != nil { Image(systemName: "play.fill").font(.caption2) }
-                Text(verbatim: LocalPlayerBar.time(line.from)).font(.caption.monospacedDigit().weight(.semibold))
+    /// Opens below the words at the top.
+    @ViewBuilder private var more: some View {
+        if showMore {
+            ZStack(alignment: .topTrailing) {
+                InkColor.shade
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { showMore = false }
+                    .accessibilityHidden(true)
+                Button { showMore = false; askSound = true } label: { Text(verbatim: "Nur den Ton löschen") }
+                    .buttonStyle(InkDropStep(line: false))
+                    .frame(width: 270)
+                    .background(InkColor.ink, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .padding(.top, 48)
+                    .padding(.trailing, 16)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { showMore = false }
             }
-            .foregroundStyle(sound == nil ? Theme.tertiary : Theme.accent)
-            .padding(.horizontal, 18)
-            .frame(minHeight: 44, alignment: .bottomLeading)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .disabled(sound == nil)
+    }
+
+    /// One text with its time.
+    @ViewBuilder private func section(_ line: LocalRecord.Line, _ sound: URL?) -> some View {
+        LocalTimeButton(from: line.from, until: record?.lines.first { $0.from > line.from }?.from ?? .infinity, hasSound: sound != nil)
         let partly = LocalCards.partly(line)
         ForEach(LocalCards.items(line)) { card($0, partly) }
     }
@@ -566,6 +659,35 @@ struct LocalSavedView: View {
     private static func summary(_ r: LocalRecord) -> String {
         let end = r.pieces.last?.to ?? 0
         return "\(r.lines.count) Abschnitte, " + LocalPlayerBar.time(end) + " Minuten"
+    }
+}
+
+/// A tap on the time plays the sound from there. Red while it is heard. Draws
+/// itself anew as the sound goes on, not the whole list.
+private struct LocalTimeButton: View {
+    let from: Double
+    let until: Double
+    let hasSound: Bool
+    @ObservedObject private var player = LocalPlayer.shared
+
+    private var color: Color {
+        guard hasSound else { return InkColor.quiet }
+        return player.playing && player.at >= from && player.at < until ? InkColor.red : InkColor.ink
+    }
+
+    var body: some View {
+        Button { LocalPlayer.shared.play(from: from) } label: {
+            HStack(spacing: 8) {
+                if hasSound { InkPlaySign().scaleEffect(0.8) }
+                Text(verbatim: LocalPlayerBar.time(from)).ink(.smallStrong).monospacedDigit()
+            }
+            .foregroundStyle(color)
+            .padding(.horizontal, 28)
+            .frame(minHeight: 44, alignment: .bottomLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!hasSound)
     }
 }
 #endif

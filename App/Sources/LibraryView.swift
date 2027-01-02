@@ -1,10 +1,12 @@
 import SwiftUI
 import KhutbaCore
 
-/// All khutbahs followed on this phone: a plain list, newest first.
+/// All khutbahs followed on this phone: a stack of prayer rugs, the newest on top.
 struct LibraryView: View {
     @ObservedObject private var store = ManuscriptStore.shared
     @ObservedObject private var router = Router.shared
+    /// Says what a khutbah waits for.
+    @ObservedObject private var late = LateTranslation.shared
     @State private var path: [String] = []
     @State private var query = ""
     @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
@@ -19,95 +21,55 @@ struct LibraryView: View {
         }
     }
 
+    private var entries: [RugEntry] {
+        shown.map { m in
+            RugEntry(id: m.id, title: m.title, day: m.date.formatted(.dateTime.day().month(.twoDigits)),
+                     place: m.whereabouts, waiting: m.isWaiting ? Late.waitingText(id: m.id) : nil)
+        }
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack {
-                Theme.background.ignoresSafeArea()
-                if store.all.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "books.vertical").font(.system(size: 36)).foregroundStyle(Theme.accent)
-                        Text("No khutbahs yet").font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text("Every khutbah you follow is saved here automatically, with an AI summary, ready to read again or share.")
-                            .font(.callout).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
-                    }
-                    .padding(32)
-                } else {
-                    List {
-                        ForEach(shown) { m in
-                            NavigationLink(value: m.id) { row(m) }
-                                .listRowBackground(Theme.background)
-                                .listRowSeparatorTint(Theme.hairline)
-                        }
-                        .onDelete { idx in idx.map { shown[$0] }.forEach(store.delete) }
-                    }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
-                    .searchable(text: $query, prompt: Text("Search"))
-                    .overlay {
-                        if shown.isEmpty { Text("Nothing found").foregroundStyle(Theme.secondary) }
+            RugStackView(entries: entries, isEmpty: store.all.isEmpty, query: $query, deleted: store.lastDeleted?.id,
+                         onOpen: { path = [$0] },
+                         onDelete: { id in if let m = store.manuscript(id) { store.delete(m) } },
+                         onUndo: store.undoDelete,
+                         onForget: store.forgetDeleted)
+                .inkRoomForMenu()
+                .background(InkColor.paper.ignoresSafeArea())
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: String.self) { ManuscriptView(id: $0) }
+                .onChange(of: router.manuscript, initial: true) {
+                    if let id = router.manuscript { path = [id]; router.manuscript = nil }
+                }
+                .onAppear {
+                    nameNewest()
+                    if UserDefaults.standard.bool(forKey: "openFirstManuscript"), let first = store.all.first {
+                        path = [first.id]
                     }
                 }
-            }
-            .navigationTitle("Archive")
-            .navigationDestination(for: String.self) { ManuscriptView(id: $0) }
-            .tint(Theme.accent)
-            .overlay(alignment: .bottom) { undoBar }
-            .onChange(of: router.manuscript, initial: true) {
-                if let id = router.manuscript { path = [id]; router.manuscript = nil }
-            }
-            .onAppear {
-                // Only after the consent does text go out by itself.
-                if agreedLevel >= SendConsent.textOnly { store.nameNewest() }
-                if UserDefaults.standard.bool(forKey: "openFirstManuscript"), let first = store.all.first {
-                    path = [first.id]
-                }
-            }
         }
+        .onChange(of: router.tab) { nameNewest() }
+        .onChange(of: path, initial: true) { hideMenu() }
+        .onChange(of: router.tab) { hideMenu() }
     }
 
-    /// A swipe deletes at once; this brings it back.
-    @ViewBuilder private var undoBar: some View {
-        if let m = store.lastDeleted {
-            HStack {
-                Text("Khutbah deleted").foregroundStyle(Theme.text)
-                Spacer()
-                Button { withAnimation { store.undoDelete() } } label: {
-                    Text("Undo").fontWeight(.semibold).foregroundStyle(Theme.accent).frame(minWidth: 44, minHeight: 44)
-                }
-            }
-            .font(.subheadline)
-            .padding(.horizontal, 18)
-            .glassCapsule()
-            .padding(.horizontal, 16)
-            .padding(.bottom, 12)
-            .task(id: m.id) {
-                try? await Task.sleep(for: .seconds(7))
-                if !Task.isCancelled { withAnimation { store.forgetDeleted() } }
-            }
-        }
+    private func nameNewest() {
+        // Only after the consent does text go out by itself.
+        if router.tab == .library, agreedLevel >= SendConsent.textOnly { store.nameNewest() }
     }
 
-    private func row(_ m: Manuscript) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(2)
-                Spacer(minLength: 8)
-                Text(m.date.formatted(.dateTime.day().month(.twoDigits)))
-                    .font(.footnote).foregroundStyle(Theme.secondary)
-            }
-            if let p = m.whereabouts {
-                Text(verbatim: p).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
-            }
-            if m.isWaiting { WaitingLabel(id: m.id).font(.subheadline).foregroundStyle(Theme.text) }
-        }
-        .padding(.vertical, 6)
+    /// An open khutbah has the whole screen.
+    private func hideMenu() {
+        if router.tab == .library { router.hidesMenu = !path.isEmpty }
     }
 }
 
-/// One khutbah: AI summary on top, full manuscript below, share as PDF or text.
+/// One khutbah: its rug, the AI summary, then the full manuscript. Share as PDF or text.
 struct ManuscriptView: View {
     let id: String
     @ObservedObject private var store = ManuscriptStore.shared
+    @Environment(\.dismiss) private var dismiss
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     /// Agreed that text goes to the AI (asked before the first recording).
@@ -118,173 +80,237 @@ struct ManuscriptView: View {
     @State private var summaryError: String?
     @State private var pdfURL: URL?
     @State private var showReport = false
+    @State private var showShare = false
+    /// The text runs below "Back" and "Share": they get paper behind them.
+    @State private var isPastRug = false
+
+    private static let margin: CGFloat = 28
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            if let m = store.manuscript(id) {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        header(m)
-                        if m.isWaiting {
-                            WaitingNote(id: m.id)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(16)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        } else {
-                            summaryCard(m)
-                        }
-                        if m.segments.count >= 5 { feedback(m) }
-                        Text("Full text")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Theme.text)
-                            .padding(.top, 6)
-                        ForEach(m.items) { item in
-                            ItemCard(item: item, showArabic: showArabic, scale: textScale)
-                                .environment(\.readingLanguage, m.lang ?? "en")
-                                .padding(.horizontal, -16)
-                        }
-                        if let waiting = m.waiting, m.isWaiting { untranslated(waiting) }
-                        Text("Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc.")
-                            .font(.caption2).foregroundStyle(Theme.secondary).padding(.top, 8)
-                        if m.session != nil {
-                            Button { showReport = true } label: {
-                                Text("Report khutbah").underline().font(.subheadline).foregroundStyle(Theme.text)
-                                    .frame(minHeight: 44).contentShape(Rectangle())
-                            }
-                        }
-                    }
-                    .padding(16)
-                }
-                #if DEBUG
-                .picturedFromTheEnd()
-                #endif
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            if let pdfURL {
-                                ShareLink(item: pdfURL) { Label("Share as PDF", systemImage: "doc.richtext") }
-                                    .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedPDF) })
-                            }
-                            ShareLink(item: ManuscriptExport.text(m)) { Label("Share as text", systemImage: "text.alignleft") }
-                                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText) })
-                            Button {
-                                UIPasteboard.general.string = ManuscriptExport.text(m)
-                            } label: { Label("Copy text", systemImage: "doc.on.doc") }
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                    }
-                }
-                .sheet(isPresented: $showReport) {
-                    ReportView(session: m.session ?? "", lang: m.lang ?? "en", sentences: m.segments.suffix(6).map(\.english))
-                }
-                .task(id: m.summary) {
-                    pdfURL = ManuscriptExport.pdf(m)
-                    if m.summary != nil { Analytics.track(.summaryViewed) }
-                }
-                .task {
-                    // Summaries are made once the khutbah is over (or on request).
-                    let ended = Date().timeIntervalSince(m.updated) > 180
-                    let forced = UserDefaults.standard.bool(forKey: "openFirstManuscript")
-                    if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), !m.isWaiting, agreed || forced, !busy { await summarize() }
-                }
-            } else {
-                Text("This khutbah was deleted.").foregroundStyle(Theme.secondary)
-            }
+        Group {
+            if let m = store.manuscript(id) { page(m) } else { gone }
         }
-        .navigationTitle("Khutbah")
-        .navigationBarTitleDisplayMode(.inline)
+        .background(InkColor.paper.ignoresSafeArea())
+        .inkWithoutBar()
     }
 
-    /// The words of the imam, until their translation is there.
-    @ViewBuilder private func untranslated(_ pieces: [WrittenPiece]) -> some View {
-        Text("Not translated yet")
-            .font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-            .padding(.top, 6)
-        ForEach(pieces.filter { !$0.text.isEmpty }) { p in
-            let right = isArabicScript(p.text)
-            Text(verbatim: p.text)
-                .font(.system(size: 18 * textScale * unit))
-                .foregroundStyle(Theme.text)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
+    private var gone: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            InkTopBar(back: { dismiss() })
+            Text("This khutbah was deleted.").ink(.lead).foregroundStyle(InkColor.quiet)
+                .padding(.horizontal, Self.margin)
+                .padding(.top, 26)
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func page(_ m: Manuscript) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                OpenRugView(id: m.id, all: store.all.map(\.id))
+                beginning(m)
+                    .padding(.horizontal, Self.margin)
+                    .padding(.top, 6)
+                ForEach(m.items) { item in
+                    ItemCard(item: item, showArabic: showArabic, scale: textScale)
+                        .environment(\.readingLanguage, m.lang ?? "en")
+                }
+                ending(m).padding(.horizontal, Self.margin)
+            }
+            .padding(.bottom, 60)
+            .onGeometryChange(for: Bool.self) { page in
+                page.frame(in: .scrollView).minY < -page.size.width * 0.56
+            } action: { isPastRug = $0 }
+        }
+        #if DEBUG
+        .picturedFromTheEnd()
+        #endif
+        .ignoresSafeArea(edges: .top)
+        .overlay(alignment: .top) {
+            InkTopBar(back: { dismiss() }) { Button("Share") { showShare = true } }
+                .background { if isPastRug { InkColor.paper.ignoresSafeArea(edges: .top) } }
+        }
+        .inkDropMenu("Share", isPresented: $showShare) { waysToShare(m) }
+        .sheet(isPresented: $showReport) {
+            ReportView(session: m.session ?? "", lang: m.lang ?? "en", sentences: m.segments.suffix(6).map(\.english))
+        }
+        .task(id: m.summary) {
+            pdfURL = ManuscriptExport.pdf(m)
+            if m.summary != nil { Analytics.track(.summaryViewed) }
+        }
+        .task {
+            // Summaries are made once the khutbah is over (or on request).
+            let ended = Date().timeIntervalSince(m.updated) > 180
+            let forced = UserDefaults.standard.bool(forKey: "openFirstManuscript")
+            if (m.summary == nil || m.summaryIsOutdated) && (ended || forced), !m.isWaiting, agreed || forced, !busy { await summarize() }
+        }
+    }
+
+    @ViewBuilder private func waysToShare(_ m: Manuscript) -> some View {
+        if let pdfURL {
+            ShareLink(item: pdfURL) { Text("Share as PDF") }
+                .buttonStyle(InkDropStep())
+                .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedPDF); showShare = false })
+        }
+        ShareLink(item: ManuscriptExport.text(m)) { Text("Share as text") }
+            .buttonStyle(InkDropStep())
+            .simultaneousGesture(TapGesture().onEnded { Analytics.track(.sharedText); showShare = false })
+        Button("Copy text") {
+            UIPasteboard.general.string = ManuscriptExport.text(m)
+            showShare = false
+        }
+        .buttonStyle(InkDropStep(line: false))
+    }
+
+    // MARK: Above the text
+
+    private func beginning(_ m: Manuscript) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header(m)
+            if m.isWaiting {
+                WaitingNote(id: m.id)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 30)
+            } else {
+                summary(m).padding(.top, 34)
+            }
+            if m.segments.count >= 5 { feedback(m).padding(.top, 28) }
+            heading("Full text").padding(.top, 34).padding(.bottom, 10)
+        }
+        .foregroundStyle(InkColor.ink)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func heading(_ title: LocalizedStringKey) -> some View {
+        Text(title).ink(.heading).foregroundStyle(InkColor.ink).accessibilityAddTraits(.isHeader)
+    }
+
+    private func header(_ m: Manuscript) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: m.title)
+                .ink(InkRole.title.sized(36), system: isArabicScript(m.title))
+                .foregroundStyle(InkColor.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 10)
+            Text(m.date.formatted(date: .long, time: .shortened))
+            if let place = m.whereabouts { Text(verbatim: place) }
+        }
+        .ink(InkRole(size: 17, weight: 400, line: 1.3))
+        .foregroundStyle(InkColor.quiet)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var busy: Bool { summarizing || store.summarizing.contains(id) }
 
-    private func header(_ m: Manuscript) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(m.title)
-                .font(.title.weight(.bold))
-                .foregroundStyle(Theme.text)
-            Text([m.date.formatted(date: .long, time: .shortened), m.whereabouts].compactMap { $0 }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(Theme.secondary)
-        }
-    }
-
-    @ViewBuilder private func summaryCard(_ m: Manuscript) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("AI summary").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
-                Spacer()
-                if busy { ProgressView().controlSize(.small) }
+    private func summary(_ m: Manuscript) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("AI summary").ink(.smallStrong).accessibilityAddTraits(.isHeader)
+            if busy {
+                Text("The summary is being written").ink(.body).foregroundStyle(InkColor.quiet)
+                    .padding(.top, 10)
+                InkRunningLine().padding(.top, 14)
             }
             if let s = m.summary {
-                Text(s.summary).font(.system(size: 17 * textScale * unit)).foregroundStyle(Theme.text)
-                    .environment(\.layoutDirection, Languages.target(m.lang ?? "en").isRTL ? .rightToLeft : .leftToRight)
-                ForEach(s.keyPoints, id: \.self) { p in
-                    HStack(alignment: .top, spacing: 8) {
-                        Circle().fill(Theme.accent).frame(width: 6, height: 6).padding(.top, 7)
-                        Text(p).font(.system(size: 16 * textScale * unit)).foregroundStyle(Theme.text)
-                    }
-                }
+                written(s, m)
                 if m.summaryIsOutdated && !busy {
-                    Button("Update summary") { Task { await summarize() } }.font(.footnote)
+                    Button("Update summary") { Task { await summarize() } }.buttonStyle(InkWords())
+                        .padding(.top, 4)
                 }
             } else if !busy {
                 Text("A short summary with the main lessons of this khutbah.")
-                    .font(.callout).foregroundStyle(Theme.secondary)
+                    .ink(.body).foregroundStyle(InkColor.quiet)
+                    .padding(.top, 8)
                 if !agreed {
                     Text("For this the text goes to OpenAI in the USA.")
-                        .font(.footnote).foregroundStyle(Theme.secondary)
+                        .ink(.small).foregroundStyle(InkColor.quiet)
+                        .padding(.top, 10)
                 }
                 Button {
                     Task { await summarize() }
                 } label: {
                     Text("Create summary")
                 }
-                .buttonStyle(MainButton())
+                .buttonStyle(InkButton())
+                .padding(.top, 20)
             }
             if let summaryError {
-                Text(summaryError).font(.caption).foregroundStyle(Theme.text)
+                Text(summaryError).ink(.body).padding(.top, 14)
             }
         }
-        .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func written(_ s: KhutbaSummary, _ m: Manuscript) -> some View {
+        let right = Languages.target(m.lang ?? "en").isRTL
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: s.summary)
+                .ink(InkRole(size: CGFloat(20 * textScale), weight: 400), system: right)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
+            if !s.keyPoints.isEmpty { InkLine() }
+            ForEach(s.keyPoints, id: \.self) { p in
+                Text(verbatim: p)
+                    .ink(InkRole(size: CGFloat(18 * textScale), weight: 400, line: 1.35), system: right)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .bottom) { InkLine() }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
     }
 
     /// One tap: was the translation good? Helps measure quality without reading anyone's text.
     @ViewBuilder private func feedback(_ m: Manuscript) -> some View {
-        HStack(spacing: 14) {
-            if let r = m.rating {
-                Label(r > 0 ? "Thanks for your feedback" : "Thanks, we will keep improving",
-                      systemImage: r > 0 ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-                    .font(.footnote).foregroundStyle(Theme.secondary)
-            } else {
-                Text("How was the translation?").font(.footnote).foregroundStyle(Theme.secondary)
-                Spacer()
-                Button { store.rate(m.id, good: true) } label: { Image(systemName: "hand.thumbsup").frame(width: 44, height: 44) }
-                    .accessibilityLabel(Text("Good"))
-                Button { store.rate(m.id, good: false) } label: { Image(systemName: "hand.thumbsdown").frame(width: 44, height: 44) }
-                    .accessibilityLabel(Text("Not good"))
+        let quiet = InkRole(size: 17, weight: 400, line: 1.35)
+        if let r = m.rating {
+            Text(r > 0 ? "Thanks for your feedback" : "Thanks, we will keep improving")
+                .ink(quiet).foregroundStyle(InkColor.quiet)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("How was the translation?").ink(quiet).foregroundStyle(InkColor.quiet)
+                HStack(spacing: 34) {
+                    Button("Good") { store.rate(m.id, good: true) }
+                    Button("Not good") { store.rate(m.id, good: false) }
+                }
+                .buttonStyle(InkWords())
             }
         }
-        .font(.title3)
-        .tint(Theme.accent)
-        .padding(.horizontal, 4)
+    }
+
+    // MARK: Below the text
+
+    private func ending(_ m: Manuscript) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let waiting = m.waiting, m.isWaiting { untranslated(waiting) }
+            InkHint("Khutbah translations are made by AI and can contain mistakes. Quran verses: verified translations from QuranEnc.")
+                .padding(.top, 32)
+            if m.session != nil {
+                Button { showReport = true } label: {
+                    InkRow("Report khutbah").overlay(alignment: .top) { InkLine() }
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 22)
+            }
+        }
+    }
+
+    /// The words of the imam, until their translation is there.
+    @ViewBuilder private func untranslated(_ pieces: [WrittenPiece]) -> some View {
+        heading("Not translated yet").padding(.top, 34)
+        ForEach(pieces.filter { !$0.text.isEmpty }) { p in
+            let right = isArabicScript(p.text)
+            Text(verbatim: p.text)
+                .font(.system(size: 20 * textScale * unit))
+                .lineSpacing(8 * textScale * unit)
+                .foregroundStyle(InkColor.ink)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
+                .padding(.top, 16)
+        }
     }
 
     private func summarize() async {

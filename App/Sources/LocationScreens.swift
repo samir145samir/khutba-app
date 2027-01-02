@@ -9,14 +9,12 @@ struct LocationPrimerView: View {
 
     var body: some View {
         GuideScreen(title: "We need your location.", button: "Continue", action: onContinue) {
-            MosqueMap()
+            InkMosqueRows()
         } details: {
             Text("So everyone in your mosque can share one translation. That keeps the app free.")
-                .font(.title3).foregroundStyle(Theme.text)
             (Text("Only while you use the app.") + Text(verbatim: " ")
                 + Text("[Privacy](https://openkhutbah.com/privacy)").underline())
-                .foregroundStyle(Theme.secondary)
-                .tint(Theme.text)
+                .foregroundStyle(InkColor.quiet)
         }
     }
 }
@@ -24,44 +22,19 @@ struct LocationPrimerView: View {
 // MARK: - Location turned off
 
 /// Without the location the code on the mosque's TV leads to the khutbah;
-/// settings and the archive stay open.
+/// settings and the archive stay open in the menu.
 struct LocationOffView: View {
     let openSettings: () -> Void
     let enterCode: () -> Void
-    let settings: () -> Void
+    /// Not used: Settings stands in the menu below.
+    var settings: () -> Void = {}
 
     var body: some View {
         GuideScreen(title: "Location is off.", button: "Turn on location", action: openSettings,
                     second: "Enter the code from the TV", secondAction: enterCode) {
-            MosqueMap(connected: false)
+            InkPicture(.quietRows)
         } details: {
             Text("Without it the app cannot find your mosque.")
-                .font(.title3).foregroundStyle(Theme.text)
-        }
-        .overlay(alignment: .topTrailing) {
-            Button(action: settings) {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .frame(width: 36, height: 36)
-                    .glassCircle()
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel(Text("Settings"))
-            .padding(.trailing, 14)
-            .padding(.top, 6)
-        }
-    }
-}
-
-extension View {
-    /// Liquid Glass capsule on iOS 26, a thin material before.
-    @ViewBuilder func glassCapsule(interactive: Bool = true) -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(interactive ? Glass.regular.interactive() : .regular, in: Capsule())
-        } else {
-            self.background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 0.5))
         }
     }
 }

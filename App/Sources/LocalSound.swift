@@ -214,29 +214,34 @@ struct LocalPlayerBar: View {
     @ObservedObject private var player = LocalPlayer.shared
 
     var body: some View {
-        HStack(spacing: 14) {
+        VStack(spacing: 0) {
             if player.failed {
-                Text(verbatim: "Der Ton lässt sich nicht abspielen.").font(.subheadline).foregroundStyle(Theme.text)
+                Text(verbatim: "Der Ton lässt sich nicht abspielen.").ink(.body).foregroundStyle(InkColor.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
             } else {
-                Button { if player.playing { player.pause() } else { player.play() } } label: {
-                    Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                        .font(.title2)
-                        .foregroundStyle(.white)
-                        .frame(width: 48, height: 48)
-                        .background(Theme.button, in: Circle())
+                HStack(spacing: 12) {
+                    Button { if player.playing { player.pause() } else { player.play() } } label: {
+                        Group { if player.playing { InkPauseSign() } else { InkPlaySign() } }
+                            .scaleEffect(1.5)
+                            .foregroundStyle(InkColor.ink)
+                            .frame(width: 56, height: 56)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: player.playing ? "Pause" : "Ton abspielen"))
+                    InkBeadSlider(title: "Stelle im Ton", value: Binding(get: { min(player.at, player.length) }, set: { player.seek($0) }),
+                                  range: 0...max(player.length, 1), says: { Self.time($0) })
                 }
-                .accessibilityLabel(Text(verbatim: player.playing ? "Pause" : "Ton abspielen"))
-                Slider(value: Binding(get: { min(player.at, player.length) }, set: { player.seek($0) }), in: 0...max(player.length, 1))
-                    .tint(Theme.accent)
                 Text(verbatim: Self.time(player.at) + " / " + Self.time(player.length))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(Theme.secondary)
+                    .ink(.small)
+                    .monospacedDigit()
+                    .foregroundStyle(InkColor.quiet)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Theme.card)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 8)
+        .background(InkColor.raised.ignoresSafeArea(edges: .bottom))
     }
 
     static func time(_ seconds: Double) -> String { String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) }

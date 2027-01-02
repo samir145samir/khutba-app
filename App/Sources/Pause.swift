@@ -30,13 +30,14 @@ struct KhutbaButtons: View {
         HStack(spacing: 10) {
             if let paused {
                 Button(action: toggle) {
-                    HStack(spacing: 8) {
-                        Image(systemName: paused ? "play.fill" : "pause.fill").accessibilityHidden(true)
+                    HStack(spacing: 10) {
+                        if paused { InkPlaySign() } else { InkPauseSign() }
                         // Very large text needs the whole width for the other button.
                         if !large { Text(paused ? "Go on" : "Pause").lineLimit(1) }
                     }
+                    .frame(minWidth: large ? 32 : 104)
                 }
-                .buttonStyle(MainButton(color: paused ? Theme.button : Theme.quietButton, text: paused ? .white : Theme.text))
+                .buttonStyle(FootButton(look: paused ? .filled : .quiet))
                 .fixedSize(horizontal: true, vertical: false)
                 .accessibilityLabel(Text(paused ? "Go on" : "Pause"))
             }
@@ -44,24 +45,46 @@ struct KhutbaButtons: View {
                 Text("End khutbah")
                     .lineLimit(large ? nil : 1)
                     .minimumScaleFactor(large ? 1 : 0.7)
-                    .padding(.horizontal, paused == nil ? 16 : 0)
+                    .frame(minWidth: paused == nil ? 180 : nil, maxWidth: paused == nil ? nil : .infinity)
             }
-            .buttonStyle(MainButton(color: Theme.end))
+            .buttonStyle(FootButton(look: .outline))
             // Alone it is as wide as its words. Very large text wraps: on one line
             // it would be wider than a small phone and push the screen out at the sides.
             .fixedSize(horizontal: paused == nil && !large, vertical: large)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 28)
         .padding(.top, 10)
-        .padding(.bottom, 12)
-        .background {
-            LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
-                                   .init(color: Theme.background, location: 0.35)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-        }
+        .inkAboveEdge()
+        .background { InkColor.paper.ignoresSafeArea(edges: .bottom) }
         .animation(.easeOut(duration: 0.2), value: paused)
+    }
+}
+
+/// All of one height, so nothing moves when "Pause" becomes "Go on".
+private struct FootButton: ButtonStyle {
+    enum Look { case quiet, filled, outline }
+    let look: Look
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        configuration.label
+            .ink(.button)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(look == .filled ? InkColor.onInk : InkColor.ink)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: 56)
+            .background {
+                switch look {
+                case .quiet: shape.fill(InkColor.quietButton)
+                case .filled: shape.fill(InkColor.ink)
+                case .outline: shape.strokeBorder(InkColor.ink, lineWidth: 1.6)
+                }
+            }
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 

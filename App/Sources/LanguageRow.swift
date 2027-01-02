@@ -1,93 +1,101 @@
 import SwiftUI
-import UIKit
 
-/// A row with a language; a tap anywhere on it opens the menu to change it.
+/// A row with a language; a tap anywhere on it leads to the page with all of them.
 ///
-/// Not a Picker: SwiftUI builds the open menu of a Picker anew whenever the
-/// screen around it is drawn (every megabyte of the download, every sentence
-/// of the khutbah), and the list jumps back to its beginning. The menu of a
-/// UIButton stays as it is until another language is chosen.
+/// The page is pushed where a NavigationStack says how (showLanguages), and
+/// covers the screen everywhere else. What is drawn anew behind it (every
+/// megabyte of the download, every sentence of the khutbah) does not move it.
 struct LanguageRow: View {
     let title: String
     let languages: [AppLanguage]
     @Binding var selection: String
-    var color = Theme.accent
-    var minHeight: CGFloat = 50
-    /// Left and right of the text; part of the row, so it can be tapped too.
-    static let margin: CGFloat = 20
+    var color = InkColor.ink
+    var minHeight: CGFloat = 56
+    /// Left and right of the text: none, the page has its own margins.
+    static let margin: CGFloat = 0
     var leading: CGFloat = LanguageRow.margin
+    /// The thin line below it.
+    var line = true
+    @State private var open = false
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.showLanguages) private var showLanguages
+
+    private var choice: LanguageChoice { LanguageChoice(title: title, languages: languages, selection: $selection) }
+    private var name: String { languages.first { $0.code == selection }?.name ?? "" }
 
     var body: some View {
-        Group {
-            // Side by side there is no room for both at the largest text.
-            if textSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 2) { label; value }.frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                LabeledContent { value } label: { label }
-            }
+        Button {
+            if let showLanguages { showLanguages(choice) } else { open = true }
+        } label: {
+            content
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+                .padding(.leading, leading)
+                .overlay(alignment: .bottom) { if line { InkLine() } }
+                .contentShape(Rectangle())
         }
-        .padding(.vertical, 8)
-        .padding(.leading, leading)
-        .padding(.trailing, Self.margin)
-        .frame(minHeight: minHeight)
-        .accessibilityHidden(true)   // the button speaks for the row
-        .overlay { LanguageMenu(title: title, name: name, languages: languages, selection: $selection) }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(Text(verbatim: name))
+        .fullScreenCover(isPresented: $open) { LanguagePage(choice: choice) }
     }
 
-    private var label: some View { Text(verbatim: title).foregroundStyle(Theme.text) }
+    @ViewBuilder private var content: some View {
+        // Side by side there is no room for both at the largest text.
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) { label; value }
+        } else {
+            HStack(spacing: 16) { label; Spacer(minLength: 0); value }
+        }
+    }
+
+    private var label: some View {
+        Text(verbatim: title).ink(.body).multilineTextAlignment(.leading).foregroundStyle(InkColor.ink)
+    }
 
     private var value: some View {
-        HStack(spacing: 5) {
-            Text(verbatim: name).lineLimit(1).minimumScaleFactor(0.6)   // no word is split
-            Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium))
-        }
-        .foregroundStyle(color)
+        Text(verbatim: name).ink(.strong).foregroundStyle(color)
+            .lineLimit(1).minimumScaleFactor(0.6)   // no word is split
     }
-
-    private var name: String { languages.first { $0.code == selection }?.name ?? "" }
 }
 
-/// An invisible button over the row.
-private struct LanguageMenu: UIViewRepresentable {
+/// What the page with the languages needs.
+struct LanguageChoice {
     let title: String
-    let name: String
     let languages: [AppLanguage]
-    @Binding var selection: String
+    let selection: Binding<String>
+}
 
-    func makeUIView(context: Context) -> MenuButton {
-        let button = MenuButton(type: .custom)
-        button.showsMenuAsPrimaryAction = true
-        button.preferredMenuElementOrder = .fixed   // also when the menu opens upwards
-        return button
-    }
+/// Every language in its own script. A tap chooses it and leads back.
+struct LanguagePage: View {
+    let choice: LanguageChoice
+    @Environment(\.dismiss) private var dismiss
 
-    func updateUIView(_ button: MenuButton, context: Context) {
-        button.choose = { selection = $0 }
-        // A new menu would move an open one back to its beginning.
-        guard button.shown != selection else { return }
-        button.shown = selection
-        button.accessibilityLabel = title
-        button.accessibilityValue = name
-        button.menu = UIMenu(options: .singleSelection, children: languages.map { language in
-            UIAction(title: language.name, state: language.code == selection ? .on : .off) { [weak button] _ in
-                button?.choose(language.code)
+    var body: some View {
+        ScrollViewReader { page in
+            InkSubpage(title: Text(verbatim: choice.title)) {
+                InkLine()
+                ForEach(choice.languages) { language in
+                    InkChoiceRow(language.name, chosen: language.code == choice.selection.wrappedValue) {
+                        choice.selection.wrappedValue = language.code
+                        dismiss()
+                    }
+                    .id(language.code)
+                }
             }
-        })
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MenuButton, context: Context) -> CGSize? {
-        proposal.replacingUnspecifiedDimensions()
+            .onAppear { page.scrollTo(choice.selection.wrappedValue, anchor: .center) }
+        }
     }
 }
 
-private final class MenuButton: UIButton {
-    var shown: String?
-    var choose: (String) -> Void = { _ in }
+private struct ShowLanguagesKey: EnvironmentKey {
+    static let defaultValue: ((LanguageChoice) -> Void)? = nil
+}
 
-    /// At the language, not in the middle of the row.
-    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
-        let y = super.menuAttachmentPoint(for: configuration).y
-        return CGPoint(x: effectiveUserInterfaceLayoutDirection == .rightToLeft ? bounds.minX + LanguageRow.margin : bounds.maxX - LanguageRow.margin, y: y)
+extension EnvironmentValues {
+    /// How a LanguageRow opens its page inside a NavigationStack.
+    var showLanguages: ((LanguageChoice) -> Void)? {
+        get { self[ShowLanguagesKey.self] }
+        set { self[ShowLanguagesKey.self] = newValue }
     }
 }

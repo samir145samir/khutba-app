@@ -7,12 +7,12 @@ struct ReportView: View {
     enum Reason: String, CaseIterable, Identifiable {
         case wrong, abuse, consent, other
         var id: String { rawValue }
-        var text: LocalizedStringKey {
+        var text: String {
             switch self {
-            case .wrong: return "The translation is wrong"
-            case .abuse: return "Not a khutbah, or offensive"
-            case .consent: return "The mosque does not agree"
-            case .other: return "Something else"
+            case .wrong: return String(localized: "The translation is wrong")
+            case .abuse: return String(localized: "Not a khutbah, or offensive")
+            case .consent: return String(localized: "The mosque does not agree")
+            case .other: return String(localized: "Something else")
             }
         }
     }
@@ -32,90 +32,83 @@ struct ReportView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
                 if state == .sent { thanks } else { form }
             }
+            .ink(.body)
+            .foregroundStyle(InkColor.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            .padding(.horizontal, 28)
+            .padding(.top, 36)
+            .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
-        .background(Theme.background)
-        .tint(Theme.accent)
+        .background(InkColor.paper.ignoresSafeArea())
+        .tint(InkColor.red)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder private var form: some View {
         title("What is wrong?")
-        VStack(spacing: 0) {
-            ForEach(Reason.allCases) { r in
-                Button { reason = r } label: {
-                    HStack(spacing: 12) {
-                        Text(r.text).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                        Image(systemName: reason == r ? "checkmark.circle.fill" : "circle")
-                            .font(.title3).foregroundStyle(reason == r ? Theme.accent : Theme.tertiary)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 54)
-                    .contentShape(Rectangle())
-                }
-                .accessibilityAddTraits(reason == r ? .isSelected : [])
-                if r != .other { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 16) }
-            }
+        InkLine().padding(.top, 28)
+        ForEach(Reason.allCases) { r in
+            InkChoiceRow(r.text, chosen: reason == r) { reason = r }
         }
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        TextField("Message (optional)", text: $note, axis: .vertical)
-            .lineLimit(3...6)
-            .foregroundStyle(Theme.text)
-            .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        TextField("Message (optional)", text: $note, prompt: Text("Message (optional)").foregroundColor(InkColor.quiet), axis: .vertical)
+            .lineLimit(2...6)
+            .padding(.bottom, 8)
+            .overlay(alignment: .bottom) { Rectangle().fill(InkColor.ink).frame(height: 1.5) }
+            .padding(.top, 36)
             .onChange(of: note) { if note.count > 500 { note = String(note.prefix(500)) } }
         Text("The last sentences are sent with it. Please write no names. We delete the report after 30 days.")
-            .font(.footnote).foregroundStyle(Theme.secondary)
+            .ink(.small).foregroundStyle(InkColor.quiet)
+            .padding(.top, 16)
         if state == .failed {
-            Text("Could not reach the server. Check your internet connection.").foregroundStyle(Theme.text)
+            Text("Could not reach the server. Check your internet connection.")
+                .ink(InkRole(size: 17, weight: 400, line: 1.35))
+                .padding(.top, 14)
         }
     }
 
     @ViewBuilder private var thanks: some View {
         title("Thank you.")
-        Text("We will look at it and can take the khutbah down.").font(.title3).foregroundStyle(Theme.text)
+        Text("We will look at it and can take the khutbah down.").ink(.lead).padding(.top, 16)
         if hide != nil {
-            Text("You can also hide it on your phone. Then the app no longer opens it by itself.").foregroundStyle(Theme.secondary)
+            Text("You can also hide it on your phone. Then the app no longer opens it by itself.")
+                .foregroundStyle(InkColor.quiet)
+                .padding(.top, 16)
         }
     }
 
     private func title(_ t: LocalizedStringKey) -> some View {
-        Text(t).font(.title2.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+        Text(t).ink(.title).accessibilityAddTraits(.isHeader)
     }
 
     private var buttons: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 8) {
             if state == .sent {
-                Button { dismiss() } label: { Text("Done") }.buttonStyle(MainButton())
+                Button { dismiss() } label: { Text("Done") }.buttonStyle(InkButton(.main))
                 if let hide { quiet("Hide this khutbah") { dismiss(); hide() } }
             } else {
                 Button(action: send) {
-                    if state == .sending { ProgressView().tint(.white) } else { Text("Send report") }
+                    if state == .sending { ProgressView().tint(InkColor.onInk) } else { Text("Send report") }
                 }
-                .buttonStyle(MainButton())
+                .buttonStyle(InkButton(.main))
                 .disabled(reason == nil || state == .sending)
-                .opacity(reason == nil ? 0.4 : 1)
                 quiet("Cancel") { dismiss() }
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 28)
         .padding(.top, 10)
-        .padding(.bottom, 12)
-        .background(Theme.background.ignoresSafeArea(edges: .bottom))
+        .inkAboveEdge()
+        .background(InkColor.paper.ignoresSafeArea(edges: .bottom))
     }
 
     private func quiet(_ text: LocalizedStringKey, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Text(text).foregroundStyle(Theme.text).frame(maxWidth: .infinity, minHeight: 48) }
+        Button(action: act) { Text(text) }.buttonStyle(InkButton(.second))
     }
 
     private func send() {

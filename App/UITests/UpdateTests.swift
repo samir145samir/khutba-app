@@ -85,7 +85,7 @@ final class UpdateTests: XCTestCase {
             XCTAssertTrue(notice.waitForExistence(timeout: 30), "\(size): the notice did not come")
             XCTAssertLessThanOrEqual(notice.frame.maxY, words.frame.minY, "\(size): the banner lies on the notice")
             XCTAssertLessThanOrEqual(button.frame.maxY, words.frame.minY, "\(size): the banner lies on the big button")
-            XCTAssertLessThan(button.frame.maxY, app.tabBars.firstMatch.frame.minY, "\(size): the big button is not on the screen")
+            XCTAssertLessThan(button.frame.maxY, app.buttons["Archiv"].frame.minY, "\(size): the big button is not on the screen")
             picture("update-banner-\(size)-top")
             for _ in 1...6 where !app.buttons["Aktualisieren"].isHittable { app.swipeUp() }
             XCTAssertTrue(app.buttons["Aktualisieren"].isHittable, "\(size): the banner cannot be reached")

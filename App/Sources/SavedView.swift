@@ -11,72 +11,82 @@ struct SavedView: View {
     let read: (String) -> Void
     @ObservedObject private var store = ManuscriptStore.shared
     @AppStorage("agreedLevel") private var agreedLevel = SendConsent.none
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var agreed: Bool { agreedLevel >= SendConsent.textOnly }
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            GlowLight(raised: true)
-            ScrollView {
-                if let id = finished.manuscript, let m = store.manuscript(id) {
-                    VStack(alignment: .leading, spacing: 24) {
-                        head(m)
-                        let v = Self.verses(of: m)
-                        if !v.isEmpty { verse(v, lang: m.lang ?? "en") }
+        ScrollView {
+            if let id = finished.manuscript, let m = store.manuscript(id) {
+                VStack(alignment: .leading, spacing: 0) {
+                    head(m)
+                    let v = Self.verses(of: m)
+                    if !v.isEmpty { verse(v, lang: m.lang ?? "en").padding(.top, 24) }
+                    Group {
                         if m.isWaiting { WaitingNote(id: m.id) }
                         else { summary(m).animation(.easeOut(duration: 0.4), value: m.summary) }
-                        rows(m)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 20)
-                    .padding(.bottom, 24)
+                    .padding(.top, 34)
+                    rows(m).padding(.top, 28)
                 }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    Rectangle().fill(Theme.hairline).frame(height: 0.5)
-                    Button(action: done) { Text("Done") }
-                        .buttonStyle(MainButton())
-                        .padding(.horizontal, 24)
-                        .padding(.top, 12)
-                    if finished.reason == .prayer {
-                        Button(action: goOn) { Text("Keep translating") }
-                            .buttonStyle(MainButton(color: Theme.quietButton, text: Theme.text))
-                            .padding(.horizontal, 24)
-                            .padding(.top, 10)
-                    }
-                    Color.clear.frame(height: 12)
-                }
-                .background(Theme.background.ignoresSafeArea(edges: .bottom))
+                .ink(.body)
+                .foregroundStyle(InkColor.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 28)
+                .padding(.top, 8)
+                .padding(.bottom, 30)
             }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .inkPaperBehindClock()
+        .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
+        .background(InkColor.paper.ignoresSafeArea())
         .task {
             // Only after the consent before the first recording does text go out by itself.
             if agreed, let id = finished.manuscript { store.startSummary(id) }
         }
     }
 
+    private var buttons: some View {
+        VStack(spacing: 10) {
+            Button(action: done) { Text("Done") }
+                .buttonStyle(InkButton(.main))
+            if finished.reason == .prayer {
+                Button(action: goOn) { Text("Keep translating") }
+                    .buttonStyle(InkButton(.quiet))
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 12)
+        .inkAboveEdge()
+        .overlay(alignment: .top) { InkLine() }
+        .background(InkColor.paper.ignoresSafeArea(edges: .bottom))
+    }
+
     // MARK: Saved, where and when
 
     private func head(_ m: Manuscript) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark").font(.title.weight(.bold)).foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
-                Text("Saved").font(.largeTitle.weight(.bold)).tracking(-0.4).foregroundStyle(Theme.text)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
+            // The rug is folded, the khutbah lies in the archive.
+            Image("InkRugFolded")
+                .resizable()
+                .aspectRatio(346 / 224, contentMode: .fit)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? 200 : 346)
+                .environment(\.layoutDirection, .leftToRight)
+                .accessibilityHidden(true)
+            Text("Saved").ink(.title)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 16)
+            VStack(alignment: .leading, spacing: 0) {
                 if let p = m.whereabouts { Text(verbatim: p) }
                 Text(m.date, format: .dateTime.weekday(.wide).day().month(.wide))
             }
-            .font(.subheadline).foregroundStyle(Theme.secondary)
+            .foregroundStyle(InkColor.quiet)
+            .padding(.top, 8)
             if let why = reasonText(finished.reason) {
-                Text(why).font(.body).foregroundStyle(Theme.text).padding(.top, 6)
+                Text(why).padding(.top, 14)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: A verse of this khutbah
@@ -97,24 +107,27 @@ struct SavedView: View {
         let t = v.map { QuranIndex.shared.translation(of: $0, in: lang) }
         let right = t[0].isRequestedLanguage && Languages.target(lang).isRTL
         let place = v.count == 1 ? v[0].reference : "\(v[0].reference)–\(v[v.count - 1].ayah)"
-        return VStack(alignment: .leading, spacing: 10) {
+        let source = t[0].isRequestedLanguage ? t[0].translator : "\(t[0].translator) · English"
+        return VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: v.map(\.arabic).joined(separator: " ۝ "))
                 .font(.custom("AmiriQuran-Regular", size: 27, relativeTo: .title))
-                .lineSpacing(6)
+                .lineSpacing(8)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
             if lang != "ar" {
                 Text(verbatim: t.map(\.text).joined(separator: " "))
-                    .font(.body)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
             }
-            Text("\(place), recited in this khutbah")
-                .font(.subheadline).foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(place), recited in this khutbah")
+                if lang != "ar" { Text(verbatim: source) }
+            }
+            .ink(.small)
+            .foregroundStyle(InkColor.quiet)
         }
-        .foregroundStyle(Theme.text)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -124,47 +137,43 @@ struct SavedView: View {
         let right = Languages.target(m.lang ?? "en").isRTL
         if let s = m.summary {
             VStack(alignment: .leading, spacing: 10) {
-                Text(verbatim: s.title).font(.title2.weight(.bold)).tracking(-0.3)
-                Text(verbatim: s.summary).font(.body)
-                VStack(alignment: .leading, spacing: 10) {
+                Text(verbatim: s.title).ink(.heading).accessibilityAddTraits(.isHeader)
+                Text(verbatim: s.summary)
+                VStack(alignment: .leading, spacing: 14) {
                     ForEach(s.keyPoints, id: \.self) { p in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Circle().fill(Theme.secondary).frame(width: 5, height: 5).offset(y: -4)
-                            Text(verbatim: p).font(.body)
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            InkListBead()
+                            Text(verbatim: p)
                         }
                     }
                 }
-                .padding(.top, 4)
+                .padding(.top, 7)
                 Text("Summarised by an AI. It can make mistakes.")
-                    .font(.footnote).foregroundStyle(Theme.secondary).padding(.top, 4)
+                    .ink(.small).foregroundStyle(InkColor.quiet).padding(.top, 8)
             }
-            .foregroundStyle(Theme.text)
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.layoutDirection, right ? .rightToLeft : .leftToRight)
             .transition(.opacity)
         } else if store.summarizing.contains(m.id) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.regular)
-                    Text("The summary is being written").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
-                }
-                Text("You will also find it in the archive.").foregroundStyle(Theme.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("The summary is being written").ink(.strong)
+                Text("You will also find it in the archive.").foregroundStyle(InkColor.quiet)
             }
         } else if m.segments.count < ManuscriptStore.enoughForSummary {
-            Text("The khutbah was too short for a summary.").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
+            Text("The khutbah was too short for a summary.").ink(.strong)
         } else {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 if store.failed.contains(m.id) {
-                    Text("The summary is still missing.").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text("Check your internet connection. The full text is saved.").foregroundStyle(Theme.secondary)
+                    Text("The summary is still missing.").ink(.strong)
+                    Text("Check your internet connection. The full text is saved.").foregroundStyle(InkColor.quiet)
                 } else {
-                    Text("A short summary with the main lessons of this khutbah.").foregroundStyle(Theme.text)
-                    if !agreed { Text("For this the text goes to OpenAI in the USA.").foregroundStyle(Theme.secondary) }
+                    Text("A short summary with the main lessons of this khutbah.")
+                    if !agreed { Text("For this the text goes to OpenAI in the USA.").foregroundStyle(InkColor.quiet) }
                 }
                 Button { store.startSummary(m.id, wait: false) } label: {
-                    Text(store.failed.contains(m.id) ? "Try again" : "Create summary").underline()
-                        .fontWeight(.semibold).foregroundStyle(Theme.text).frame(minHeight: 44)
+                    Text(store.failed.contains(m.id) ? "Try again" : "Create summary")
                 }
+                .buttonStyle(InkLink())
             }
         }
     }
@@ -174,35 +183,22 @@ struct SavedView: View {
     private func rows(_ m: Manuscript) -> some View {
         let minutes = max(1, Int((m.updated.timeIntervalSince(m.date) / 60).rounded()))
         return VStack(spacing: 0) {
+            InkLine()
             Button { read(m.id) } label: {
-                HStack {
-                    Text("Full text").foregroundStyle(Theme.text)
-                    Spacer()
-                    Image(systemName: "chevron.forward").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.tertiary)
-                }
-                .frame(minHeight: 50)
-                .contentShape(Rectangle())
+                InkRow(title: "Full text") { InkChevron() }
             }
-            line
+            .buttonStyle(.plain)
             row("Duration", Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
             if finished.readers > 1 {
-                line
                 row("Readers", String(localized: "\(finished.readers) phones"))
             }
         }
-        .overlay(alignment: .top) { line }
-        .overlay(alignment: .bottom) { line }
     }
 
-    private var line: some View { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
-
     private func row(_ name: LocalizedStringKey, _ value: String) -> some View {
-        HStack {
-            Text(name).foregroundStyle(Theme.text)
-            Spacer()
-            Text(verbatim: value).foregroundStyle(Theme.secondary).monospacedDigit()
+        InkRow(title: name) {
+            Text(verbatim: value).monospacedDigit().foregroundStyle(InkColor.quiet)
         }
-        .frame(minHeight: 50)
         .accessibilityElement(children: .combine)
     }
 }

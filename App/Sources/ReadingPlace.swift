@@ -367,19 +367,22 @@ struct BackToLiveText: View {
     var body: some View {
         ZStack {
             if place.offersWayBack {
-                Text("Back to the live text")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.text)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 44)
-                    .glassCapsule(interactive: false)
-                    .scaleEffect(place.pressed ? 0.96 : 1)
+                HStack(spacing: 4) {
+                    Image("InkThreadDown").padding(.leading, 2).accessibilityHidden(true)
+                    Text("Back to the live text").ink(InkRole(size: 18, weight: 640, line: 1.2))
+                    Spacer(minLength: 0)
+                }
+                    .foregroundStyle(InkColor.ink)
+                    .opacity(place.pressed ? 0.6 : 1)
                     .animation(.easeOut(duration: 0.15), value: place.pressed)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 54)
+                    .background(InkColor.paper)
+                    .overlay(alignment: .top) { InkLine() }
                     .overlay(ButtonArea(place: place, covered: covered, goBack: goBack).accessibilityHidden(true))
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { goBack() }
-                    .padding(.bottom, 14)
                     .transition(.opacity)
             }
         }

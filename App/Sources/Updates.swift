@@ -71,65 +71,44 @@ final class Updates: ObservableObject {
     }
 }
 
-/// Lies on the start screen, above the tab bar.
+/// On the start screen, above the menu.
 struct UpdateBanner: View {
     @ObservedObject private var updates = Updates.shared
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("New version available")
+                .ink(InkRole(size: 17, weight: 600))
+                .foregroundStyle(InkColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
             if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top) { words; close }
-                    load
-                }
-                .padding(.trailing, 14)
+                VStack(alignment: .leading, spacing: 8) { load; close }
             } else {
-                HStack(spacing: 6) { words; load; close }
+                HStack(spacing: 26) { load; close }
             }
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 6)
-        .padding(.vertical, 12)
-        .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
+        .multilineTextAlignment(.leading)
         .accessibilityElement(children: .contain)
-    }
-
-    private var words: some View {
-        Text("New version available")
-            .font(.headline)
-            .foregroundStyle(Theme.text)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var load: some View {
         Button { if let link = updates.link { openURL(link) } } label: {
             Text("Update", comment: "Button: load the new version of the app")
-                .font(.callout.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .background(Theme.button, in: Capsule())
         }
-        .buttonStyle(PressScale())
+        .buttonStyle(InkLink())
     }
 
     private var close: some View {
         Button { withAnimation(.easeOut(duration: 0.25)) { updates.close() } } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.secondary)
-                .frame(width: 44, height: 44)
+            Text("Close")
+                .ink(InkRole(size: 17, weight: 500, line: 1.3))
+                .foregroundStyle(InkColor.quiet)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text("Close"))
+        .buttonStyle(.plain)
     }
 }
 
@@ -139,16 +118,16 @@ struct UpdateScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            GuideScreen(title: "Time for an update", button: "Update",
-                        action: { if let link = updates.link { openURL(link) } }) {
-                PrayerRug(fades: true, update: true)
-            } details: {
-                Text("Then you can go straight on.").font(.title3).foregroundStyle(Theme.text)
-                Text("Your archive stays.").foregroundStyle(Theme.secondary)
-            }
+        InkPage(title: "Time for an update") {
+            InkPicture(.newRug)
+        } details: {
+            Text("Then you can go straight on.")
+            Text("Your archive stays.").foregroundStyle(InkColor.quiet)
+        } buttons: {
+            Button("Update") { if let link = updates.link { openURL(link) } }
+                .buttonStyle(InkButton(.main))
         }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
 }

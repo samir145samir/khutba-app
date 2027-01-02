@@ -32,7 +32,7 @@ final class FirstStartTests: XCTestCase {
             if second == 2 { picture("2-our-screen") }
             sleep(1)
         }
-        // The glass button reports itself as covered, so tap its place on the screen.
+        // The button may report itself as covered, so tap its place on the screen.
         next.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let question = springboard.alerts.firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 10), "Apple's question did not come")
@@ -98,7 +98,9 @@ final class FirstStartTests: XCTestCase {
         press(go)
         XCTAssertTrue(go.waitForNonExistence(timeout: 5), "Do Not Disturb cannot be tapped away")
         picture("8-listening")
-        XCTAssertFalse(app.tabBars.firstMatch.isHittable, "the tab bar is in the way while reading")
+        for name in ["Live", "Archiv", "Einstellungen"] {
+            XCTAssertFalse(app.buttons[name].exists, "the menu (\(name)) is in the way while reading")
+        }
 
         // Leaving asks first, and tapping twice by mistake ends nothing.
         let end = app.buttons["Khutba beenden"].firstMatch
@@ -117,9 +119,10 @@ final class FirstStartTests: XCTestCase {
         sleep(1)
         press(yes)
         XCTAssertTrue(translate.waitForExistence(timeout: 10), "the way back to the start screen is missing")
+        XCTAssertTrue(app.buttons["Archiv"].waitForExistence(timeout: 5), "the menu did not come back")
         picture("10-back")
     }
 
-    /// Glass buttons report themselves as covered, so tap their place.
+    /// Buttons may report themselves as covered, so tap their place.
     private func press(_ e: XCUIElement) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
 }

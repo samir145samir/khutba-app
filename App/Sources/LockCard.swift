@@ -65,13 +65,14 @@ final class LockCard {
             s.left = CardButton(label: String(localized: "No, go on"), act: .stay, look: .quiet)
             s.right = CardButton(label: String(localized: "End now"), act: .end, look: .end)
         } else if asking {
+            // "No" comes where "End khutbah" was: a second tap on the same place ends nothing.
             s.title = String(localized: "End the khutbah?")
-            s.left = CardButton(label: String(localized: "No, go on"), act: .stay, look: .quiet)
-            s.right = CardButton(label: String(localized: "Yes, end it"), act: .end, look: .end)
+            s.left = CardButton(label: String(localized: "Yes, end it"), act: .end, look: .end)
+            s.right = CardButton(label: String(localized: "No, go on"), act: .stay, look: .quiet)
         } else {
             if paused { s.left = CardButton(label: String(localized: "Go on"), symbol: "play.fill", act: .goOn, look: .go) }
             else if mayPause() { s.left = CardButton(label: String(localized: "Pause"), symbol: "pause.fill", act: .pause, look: .quiet) }
-            s.right = CardButton(label: String(localized: "End khutbah"), act: .ask, look: .end)
+            s.right = CardButton(label: String(localized: "End khutbah"), act: .ask, look: .ask)
         }
         return s
     }

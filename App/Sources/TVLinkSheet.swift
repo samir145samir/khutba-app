@@ -25,22 +25,21 @@ struct TVLinkSheet: View {
                 connected("Connected to the TV", session.wantsToHost
                           ? "The text now appears on the TV."
                           : "Tap “Translate” when the khutbah begins. The text then appears on the TV.") {
-                    Button("Done") { dismiss() }.buttonStyle(MainButton())
+                    Button("Done") { dismiss() }.buttonStyle(InkButton(.main))
                 }
             case .connected:
                 connected("This phone is connected", "The TV shows only text from connected phones.") {
-                    Button("Connect another TV") { page = .address }
-                        .font(.headline)
-                        .foregroundStyle(Theme.accent)
-                        .frame(maxWidth: .infinity, minHeight: 54)
+                    Button("Connect another TV") { page = .address }.buttonStyle(InkButton(.quiet))
                 }
+                .safeAreaInset(edge: .top, spacing: 0) { InkTopBar(back: { dismiss() }) }
             }
         }
         // Even larger, the address and the field for the code would only be
         // found by scrolling.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .tint(Theme.accent)
-        .background(Theme.background)
+        .tint(InkColor.ink)
+        .background(InkColor.paper.ignoresSafeArea())
+        .inkWithoutBar()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
@@ -48,69 +47,61 @@ struct TVLinkSheet: View {
     // MARK: 1. The address
 
     private var address: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                TVStepTitle(step: "Step 1 of 2", title: "Open this address on the TV",
-                            text: "In the TV's browser, or on a laptop with a projector.")
-                Group {
-                    if let url {
-                        Text(verbatim: "\(url.host() ?? "")\(url.port.map { ":\($0)" } ?? "")\(url.path())")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Theme.text)
-                            .textSelection(.enabled)
-                            .environment(\.layoutDirection, .leftToRight)
-                    } else if let problem {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(problem).foregroundStyle(Theme.text)
-                            Button("Try again") { Task { await load() } }
-                                .fontWeight(.semibold)
-                                .frame(minHeight: 44)
-                        }
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("tv-address")
-                .padding(.top, 14)
+        InkSubpage(back: { if PairedTV.isPaired { page = .connected } else { dismiss() } }) {
+            TVStepTitle(step: "Step 1 of 2", title: "Open this address on the TV",
+                        text: "In the TV's browser, or on a laptop with a projector.")
+            VStack(alignment: .leading, spacing: 0) {
                 if let url {
-                    HStack {
-                        ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                        Spacer()
-                        Button {
-                            UIPasteboard.general.url = url
-                            copied += 1
-                            AccessibilityNotification.Announcement(String(localized: "Copied")).post()
-                        } label: {
-                            Label(copied > 0 ? "Copied" : "Copy", systemImage: copied > 0 ? "checkmark" : "doc.on.doc")
-                        }
-                        .task(id: copied) {
-                            guard copied > 0 else { return }
-                            try? await Task.sleep(for: .seconds(2))
-                            if !Task.isCancelled { copied = 0 }
-                        }
-                    }
-                    .font(.headline)
-                    .frame(minHeight: 44)
+                    // The place to break the line: after the name of the server.
+                    Text(verbatim: server(url) + "\n" + url.path())
+                        .ink(InkRole(size: 31, weight: 560, line: 1.2, style: .title1))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .accessibilityLabel(Text(verbatim: server(url) + url.path()))
+                } else if let problem {
+                    Text(problem).fixedSize(horizontal: false, vertical: true)
+                    Button("Try again") { Task { await load() } }.buttonStyle(InkWords())
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 74)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 48)
-            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("tv-address")
+            .padding(.top, 34)
+            .padding(.bottom, 14)
+            InkColor.ink.frame(height: 1.5).accessibilityHidden(true)
+            if let url {
+                HStack {
+                    ShareLink(item: url) { Text("Share") }
+                    Spacer()
+                    Button(copied > 0 ? "Copied" : "Copy") {
+                        UIPasteboard.general.url = url
+                        copied += 1
+                        AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+                    }
+                    .task(id: copied) {
+                        guard copied > 0 else { return }
+                        try? await Task.sleep(for: .seconds(2))
+                        if !Task.isCancelled { copied = 0 }
+                    }
+                }
+                .buttonStyle(InkWords())
+                .padding(.top, 6)
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             Button("Enter code") { page = .code }
-                .buttonStyle(MainButton())
-                .padding(.horizontal, 24)
+                .buttonStyle(InkButton(.main))
+                .padding(.horizontal, 28)
                 .padding(.vertical, 12)
-                .background(Theme.background)
+                .background(InkColor.paper.ignoresSafeArea(edges: .bottom))
         }
         .task { if url == nil { await load() } }
     }
+
+    private func server(_ url: URL) -> String { (url.host() ?? "") + (url.port.map { ":\($0)" } ?? "") }
 
     private func load() async {
         problem = nil
@@ -122,33 +113,8 @@ struct TVLinkSheet: View {
 
     // MARK: 3. Connected
 
-    private func connected<B: View>(_ title: LocalizedStringKey, _ text: LocalizedStringKey, @ViewBuilder button: () -> B) -> some View {
-        GeometryReader { geo in
-            ScrollView {
-                VStack(spacing: 12) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 88))
-                        .foregroundStyle(Theme.accent)
-                        .padding(.bottom, 16)
-                        .accessibilityHidden(true)
-                    Text(title)
-                        .font(.title.weight(.semibold))
-                        .foregroundStyle(Theme.text)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(text).foregroundStyle(Theme.secondary)
-                }
-                .multilineTextAlignment(.center)
-                .padding(24)
-                .frame(maxWidth: .infinity, minHeight: geo.size.height)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .safeAreaInset(edge: .bottom) {
-            button()
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .background(Theme.background)
-        }
+    private func connected<B: View>(_ title: LocalizedStringKey, _ text: LocalizedStringKey, @ViewBuilder button: @escaping () -> B) -> some View {
+        InkPage(title: title) { InkPicture(.knotted) } details: { Text(text) } buttons: { button() }
     }
 }
 
@@ -156,17 +122,12 @@ private struct TVStepTitle: View {
     let step: LocalizedStringKey, title: LocalizedStringKey, text: LocalizedStringKey
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(step)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.secondary)
-            Text(title)
-                .font(.title.weight(.semibold))
-                .foregroundStyle(Theme.text)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(step).ink(.small).foregroundStyle(InkColor.quiet)
+            Text(title).ink(.title)
                 .accessibilityAddTraits(.isHeader)
-            Text(text)
-                .foregroundStyle(Theme.secondary)
-                .padding(.top, 4)
+                .padding(.top, 8)
+            Text(text).foregroundStyle(InkColor.quiet).padding(.top, 12)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -188,30 +149,20 @@ private struct TVCodePage: View {
 
     var body: some View {
         ScrollViewReader { page in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Button("Back", action: back)
-                        .font(.headline)
-                        .foregroundStyle(Theme.accent)
-                        .frame(minHeight: 44)
-                    TVStepTitle(step: "Step 2 of 2", title: "Enter the code that the TV shows",
-                                text: "Six digits. Then your phone connects by itself.")
-                    VStack(alignment: .leading, spacing: 12) {
-                        CodeDigits(code: $code)
-                            .frame(maxWidth: .infinity, minHeight: 84)
-                            .opacity(busy ? 0.4 : 1)
-                            .overlay { if busy { ProgressView() } }
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        Text(message ?? "No code on the TV? Load the page there again.")
-                            .foregroundStyle(message == nil ? Theme.secondary : Theme.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .id("code")
-                    .padding(.top, 14)
+            InkSubpage(back: back) {
+                TVStepTitle(step: "Step 2 of 2", title: "Enter the code that the TV shows",
+                            text: "Six digits. Then your phone connects by itself.")
+                VStack(alignment: .leading, spacing: 18) {
+                    cells
+                        .opacity(busy ? 0.4 : 1)
+                        .overlay { CodeDigits(code: $code) }
+                        .overlay { if busy { ProgressView() } }
+                    Text(message ?? "No code on the TV? Load the page there again.")
+                        .foregroundStyle(message == nil ? InkColor.quiet : InkColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 14)
-                .padding(.bottom, 16)
+                .id("code")
+                .padding(.top, 34)
             }
             .scrollBounceBehavior(.basedOnSize)
             // With very large text the field would lie behind the keyboard.
@@ -223,6 +174,24 @@ private struct TVCodePage: View {
                 if code.count == 6 { connect() }
             }
         }
+    }
+
+    /// Six places with a line under each; the red one is next. The field above
+    /// them is what VoiceOver and the keyboard see.
+    private var cells: some View {
+        let digits = Array(code)
+        return HStack(spacing: 10) {
+            ForEach(0..<6, id: \.self) { i in
+                Text(verbatim: i < digits.count ? String(digits[i]) : " ")
+                    .ink(InkRole(size: 40, weight: 560, line: 1.1, style: .largeTitle))
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .overlay(alignment: .bottom) {
+                        (i == digits.count ? InkColor.red : InkColor.ink).frame(height: i == digits.count ? 3 : 1.5)
+                    }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
     }
 
     private func connect() {
@@ -246,7 +215,8 @@ private struct TVCodePage: View {
     }
 }
 
-/// Six digits, large. A field of UIKit: it opens the keyboard by itself, which
+/// Takes the six digits; the page draws them (TVCodePage.cells), so its own text
+/// and cursor are invisible. A field of UIKit: it opens the keyboard by itself, which
 /// @FocusState does not do in this sheet, and nothing rewrites what is typed.
 private struct CodeDigits: UIViewRepresentable {
     @Binding var code: String
@@ -292,13 +262,11 @@ private struct CodeDigits: UIViewRepresentable {
         let f = Field()
         f.delegate = context.coordinator
         f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-        f.font = UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 44, weight: .semibold), maximumPointSize: 60)
-        f.textColor = UIColor(Theme.text)
-        f.tintColor = UIColor(Theme.accent)
+        f.textColor = .clear
+        f.tintColor = .clear
         f.textAlignment = .center
         f.keyboardType = .numberPad
         f.textContentType = .oneTimeCode
-        f.adjustsFontSizeToFitWidth = true
         f.semanticContentAttribute = .forceLeftToRight
         f.accessibilityIdentifier = "pair-code"
         f.accessibilityLabel = String(localized: "Code from the TV")

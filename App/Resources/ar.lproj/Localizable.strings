@@ -320,3 +320,6 @@
 "The khutbah ends by itself" = "تنتهي الخطبة تلقائيًا";
 "The prayer began, so your phone stopped listening." = "بدأت الصلاة، لذلك توقف هاتفك عن الاستماع.";
 "Keep translating" = "متابعة الترجمة";
+
+/* New design */
+"Font of the app" = "خط التطبيق";
