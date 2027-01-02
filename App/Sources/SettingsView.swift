@@ -8,6 +8,7 @@ struct SettingsView: View {
 
     @ObservedObject private var router = Router.shared
     @ObservedObject private var notices = Notices.shared
+    @ObservedObject private var push = Push.shared
     @AppStorage("showArabic") private var showArabic = true
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("backendURL") private var backendURL = ""
@@ -124,9 +125,10 @@ struct SettingsView: View {
         InkGroupTitle("Notifications").id("notifications")
         InkSwitchLine("When the translation stops", isOn: notice(.stopped))
         InkSwitchLine("Fridays at \(Notices.fridayTime)", isOn: notice(.friday))
+        InkSwitchLine("Important updates", isOn: Binding(get: { push.isOn }, set: { push.turn($0) }))
         InkHint(notices.status == .denied
                 ? "Notifications are off for Open Khutbah in the iPhone settings."
-                : "Both are on as soon as you allow notifications. They come from your phone, not from our server.")
+                : "The first two come from your phone. Important updates are sent by us. If you switch them off, we delete the push address.")
     }
 
     private func notice(_ kind: Notices.Kind) -> Binding<Bool> {

@@ -52,6 +52,10 @@ targets:
         NSLocationTemporaryUsageDescriptionDictionary:
           FindMosque: Your exact location tells apart mosques that are close to each other.
         ITSAppUsesNonExemptEncryption: false
+        # Only for the link in the owner's dashboard (Push.swift).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.openkhutbah.app
+            CFBundleURLSchemes: [openkhutbah]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         KLBackendURL: $(KL_BACKEND_URL)
@@ -61,6 +65,9 @@ targets:
       properties:
         # "Your translation has stopped" comes through Do Not Disturb (Notices.swift).
         com.apple.developer.usernotifications.time-sensitive: true
+        # "Important updates" come from the owner (Push.swift). Xcode turns this
+        # into "production" when it signs for TestFlight and the App Store.
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.khutbalive.ios

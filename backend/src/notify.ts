@@ -85,7 +85,7 @@ async function send(env: Env, storage: Storage, n: Note): Promise<boolean> {
 
 const ICON: Record<string, string> = {
   rotating_light: "🚨", warning: "⚠️", tada: "🎉", money_with_wings: "💸", hourglass: "⏳",
-  arrows_counterclockwise: "🔄", test_tube: "🧪", bar_chart: "📊", white_check_mark: "✅", triangular_flag_on_post: "🚩",
+  arrows_counterclockwise: "🔄", test_tube: "🧪", bar_chart: "📊", white_check_mark: "✅", triangular_flag_on_post: "🚩", bell: "🔔",
 };
 
 /** Telegram bot (secret TELEGRAM_BOT_TOKEN). The chat is the first one that

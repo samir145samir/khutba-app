@@ -20,6 +20,7 @@
  *   POST /v1/pass                { session, passes } this phone translates here (pass.ts)
  *   POST /v1/report              { session, reason, note, lang } report a khutbah
  *   POST /v1/admin/...           the owner: open a day, stop, remove a khutbah
+ *   POST /v1/push/on|off         { token, lang, build, model } this phone wants "important updates" (push.ts)
  *   GET  /v1/care                numbers and reports, only to read (CARE_KEY)
  *   POST /telegram               the owner's bot: /heute, /woche ... (telegram.ts)
  *   POST /v1/event               anonymous app event (opened, saved, feedback)
@@ -33,6 +34,7 @@ import { json, summarize, newMeter, type Env, type Segment } from "./providers";
 export { Session } from "./session";
 export { Directory } from "./directory";
 export { Stats } from "./stats";
+export { Push } from "./push";
 import { livePage, messagePage, siteLang, LANGS } from "./web";
 import { publicPage, mosquePage, adminPage, testPage } from "./pages";
 import { reason } from "./faults";
@@ -135,6 +137,8 @@ async function selfCheck(env: Env): Promise<void> {
   });
 }
 
+const pushTo = (env: Env) => env.PUSH?.get(env.PUSH.idFromName("global"));
+
 /** Is there credit left at OpenAI, and how much (credit.ts)? */
 async function creditCheck(env: Env, stats: any, directory: any): Promise<void> {
   const [refused, spent] = await Promise.all([askOpenAI(env.TRANSLATE_BASE_URL, env.TRANSLATE_API_KEY, env.TRANSLATE_MODEL, env.TRANSLATE_EFFORT), creditSpent(env, stats, directory)]);
@@ -159,12 +163,13 @@ async function creditAnswer(text: string, env: Env, stats: any, directory: any):
 }
 
 /** Everything the owner may see (dashboard, Telegram, care). */
-async function ownerData(stats: any, directory: any): Promise<any> {
+async function ownerData(stats: any, directory: any, env?: Env): Promise<any> {
   const get = (r: Response) => r.json() as Promise<any>;
   const [s, g, d, c] = await Promise.all([
     stats.fetch("https://stats/admin").then(get), directory.fetch("https://directory/guard").then(get), directory.fetch("https://directory/stats?days=91").then(get), stats.fetch("https://stats/credit").then(get),
   ]);
-  return { stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g, openai: c.refused ?? "ok", openaiAnswered: c.answered };
+  return { stats: s, costs: d.days, liveNow: d.liveNow, readersNow: d.readersNow, usdToday: d.usdToday, dailyBudgetUsd: d.dailyBudgetUsd, openDays: d.openDays, guard: g, openai: c.refused ?? "ok", openaiAnswered: c.answered,
+    ...(env?.PUSH ? { push: await pushTo(env)!.fetch(`https://push/state?newest=${g.releases[0]?.build ?? 0}`).then(get).catch(() => undefined) } : {}) };
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
@@ -250,7 +255,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (url.pathname === "/v1/admin") {
         if (!env.ADMIN_KEY) return json({ error: "dashboard off" }, 503);
         if (!sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
-        return json(await ownerData(stats, directory));
+        return json(await ownerData(stats, directory, env));
       }
       // The same for whoever looks after the app: can read, never change.
       if (url.pathname === "/v1/care" && stats && directory) {
@@ -267,6 +272,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (order && request.method === "POST" && directory) {
       if (!env.ADMIN_KEY || !sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
       return directory.fetch(`https://directory/${order[1]}`, { method: "POST", body: await request.text() });
+    }
+
+    // A notification to the phones: write, test, send.
+    const push = url.pathname.match(/^\/v1\/admin\/(push-draft|push-link|push-test|push-send)$/);
+    if (push && request.method === "POST" && directory && env.PUSH) {
+      if (!env.ADMIN_KEY || !sameSecret(request.headers.get("x-admin-key") ?? "", env.ADMIN_KEY)) return json({ error: "unauthorized" }, 401);
+      const { releases } = (await (await directory.fetch("https://directory/guard")).json()) as { releases: { build: number }[] };
+      return pushTo(env)!.fetch(`https://push/${push[1]}?newest=${releases[0]?.build ?? 0}`, { method: "POST", body: await request.text() });
     }
 
     // Web pages: read along in a browser (/s/<id>), mosque TV screen
@@ -342,6 +355,14 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     if (env.DIRECTORY && (url.pathname === "/v1/locate" || url.pathname === "/v1/stats")) {
       return directory.fetch(withPlace(request, (env as any).TEST_ZONE));
+    }
+
+    // This phone wants the owner's notifications, or no longer.
+    const wish = url.pathname.match(/^\/v1\/push\/(on|off)$/);
+    if (wish && request.method === "POST" && env.PUSH) {
+      if (env.EVENT_LIMITER) { const { success } = await env.EVENT_LIMITER.limit({ key: "push:" + (request.headers.get("cf-connecting-ip") ?? "x") }); if (!success) return json({ error: "rate limited" }, 429); }
+      if (Number(request.headers.get("content-length") ?? 0) > 1500) return json({ error: "too long" }, 413);
+      return pushTo(env)!.fetch(`https://push/${wish[1]}`, { method: "POST", body: await request.text() });
     }
 
     // Somebody reports a khutbah: the owner looks at it in the dashboard.

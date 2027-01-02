@@ -84,5 +84,22 @@ final class NoticeTests: XCTestCase {
         XCTAssertEqual(result, .completed, "the switch for Fridays did not go off")
         XCTAssertEqual(stopped.value as? String, "1", "one switch must not move the other")
         friday.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+
+        // "Important updates" come from the server: nobody gets them without a yes.
+        app = launch(["-askUpdates", "YES", "-pushAsked", "NO", "-pushWanted", "NO"])
+        let yes = app.buttons["Ja, schreibt mir"].firstMatch
+        XCTAssertTrue(app.staticTexts["Auch bei wichtigen Updates?"].waitForExistence(timeout: 20), "the question did not come")
+        XCTAssertTrue(app.buttons["Nein danke"].exists)
+        sleep(1)
+        picture("ask-updates")
+        press(yes)
+        XCTAssertTrue(app.buttons["Übersetzen"].waitForExistence(timeout: 10))
+        sleep(2)
+        app = launch(["-showSettings", "YES", "-showNoticeSettings", "YES"])
+        let updates = app.switches["Wichtige Updates"].firstMatch
+        XCTAssertTrue(updates.waitForExistence(timeout: 10))
+        sleep(2)
+        XCTAssertEqual(updates.value as? String, "1", "the yes was lost")
+        picture("settings-updates-on")
     }
 }

@@ -23,6 +23,7 @@ type Piece = { sec: number; spoken: number } & ({ wav: ArrayBuffer } | PhonePiec
 interface Attachment {
   device: string;
   lang: string;      // language this phone reads in
+  second?: string;   // a mosque's screen can show another one below it
   src: string;       // language of the khutbah, as set on this phone (for when it records)
   canHost: boolean;
   /** This khutbah belongs to paired phones, and this is none of them. */
@@ -36,6 +37,15 @@ interface Attachment {
   tv?: boolean;      // the screen of a mosque, not a person
   away?: boolean;    // a browser page nobody looks at (other tab, phone locked)
 }
+
+/** What one connection reads. */
+type Reads = Pick<Attachment, "lang" | "second">;
+const languages = (r: Reads) => (r.second ? [r.lang, r.second] : [r.lang]);
+/** Only a mosque's screen shows two: every further language is paid work. */
+const secondLang = (att: Attachment, l: unknown) => {
+  const second = att.tv && typeof l === "string" && l ? readingLang(l) : undefined;
+  return second === att.lang ? undefined : second;
+};
 
 interface State {
   pending: string;
@@ -271,6 +281,7 @@ export class Session extends DurableObject<Env> {
       seen: Date.now(),
       tv: url.searchParams.get("ch") === "tv",
     };
+    att.second = secondLang(att, url.searchParams.get("second"));
     if (att.canHost) Object.assign(att, await this.rights(device));
     // A phone that reconnects replaces its old connection.
     for (const ws of this.ctx.getWebSockets()) {
@@ -282,7 +293,7 @@ export class Session extends DurableObject<Env> {
     server.serializeAttachment(att);
     if (device === (await this.hostDevice())) await this.ctx.storage.delete("hostLeft");
 
-    await this.sendBacklog(server, att.lang);
+    await this.sendBacklog(server, att);
     const sound = await this.state();
     if (sound.badSound || sound.unclear) this.safeSend(server, soundNotice(!!sound.badSound, sound.unclear));
     await this.reclaim(att);
@@ -310,7 +321,11 @@ export class Session extends DurableObject<Env> {
     const att = this.att(ws);
     if (!att) return;
     if (msg.type === "canHost") {
+      this.wishes.set(ws, msg);
       const rights = msg.value === true ? await this.rights(att.device) : {};
+      // "Stop" came while the rights were looked up: it must not be overtaken,
+      // or this phone counts as recording and the last sentence waits.
+      if (this.wishes.get(ws) !== msg) return;
       Object.assign(att, this.att(ws));   // may have changed meanwhile
       if (msg.value === true) {
         const times = (this.volunteers.get(ws) ?? []).filter((t) => Date.now() - t < 60_000);
@@ -337,8 +352,9 @@ export class Session extends DurableObject<Env> {
       if (times.length >= 20) return;   // nobody chooses that fast
       this.switches.set(ws, [...times, Date.now()]);
       att.lang = readingLang(msg.value);
+      att.second = secondLang(att, msg.second);
       ws.serializeAttachment(att);
-      await this.sendBacklog(ws, att.lang);
+      await this.sendBacklog(ws, att);
       return;
     }
     if (msg.type === "src" && typeof msg.value === "string") {
@@ -882,7 +898,7 @@ export class Session extends DurableObject<Env> {
     const saved = this.save(st);
     const waiting = this.show(st, segments.length, langs);
     await saved;
-    for (const [w, lang] of waiting) this.ctx.waitUntil(this.sendBacklog(w, lang));
+    for (const [w, reads] of waiting) this.ctx.waitUntil(this.sendBacklog(w, reads));
     added.push(...segments);
   }
 
@@ -906,14 +922,14 @@ export class Session extends DurableObject<Env> {
 
   /** Sends the last `count` sentences to everyone. Returns who joined or
    *  changed language while they were being translated. */
-  private show(st: State, count: number, langs: string[]): [WebSocket, string][] {
-    const waiting: [WebSocket, string][] = [];
+  private show(st: State, count: number, langs: string[]): [WebSocket, Reads][] {
+    const waiting: [WebSocket, Reads][] = [];
     if (!count) return waiting;
     const from = st.history.length - count;
     for (const w of this.openSockets()) {
-      const lang = this.att(w)?.lang ?? "en";
-      this.safeSend(w, { type: "segments", segments: this.segmentsIn(st, lang).slice(from) });
-      if (lang !== "en" && !langs.includes(lang)) waiting.push([w, lang]);
+      const reads: Reads = this.att(w) ?? { lang: "en" };
+      this.safeSend(w, { type: "segments", segments: this.segmentsIn(st, reads.lang, reads.second).slice(from) });
+      if (languages(reads).some((l) => l !== "en" && !langs.includes(l))) waiting.push([w, reads]);
     }
     return waiting;
   }
@@ -989,7 +1005,7 @@ export class Session extends DurableObject<Env> {
     const waiting = this.show(st, res.segments.length, langs);
     this.broadcast({ type: "pending", arabic: st.pending });
     await saved;
-    for (const [w, lang] of waiting) this.ctx.waitUntil(this.sendBacklog(w, lang));
+    for (const [w, reads] of waiting) this.ctx.waitUntil(this.sendBacklog(w, reads));
     added.push(...res.segments);
     return !!rest;
   }
@@ -998,41 +1014,49 @@ export class Session extends DurableObject<Env> {
   private readerLanguages(): string[] {
     const set = new Set<string>();
     for (const w of this.openSockets()) {
-      const l = this.att(w)?.lang;
-      if (l && l !== "en") set.add(l);
+      const att = this.att(w);
+      if (att) for (const l of languages(att)) if (l !== "en") set.add(l);
     }
     return [...set];
   }
 
-  /** History in one language (English text replaced by the translation). */
-  private segmentsIn(st: State, lang: string): Segment[] {
-    if (lang === "en") return st.history;
-    const tr = st.tr?.[lang] ?? [];
-    return st.history.map((s, i) => ({ ...s, english: tr[i] || s.english }));
+  /** History in one language (English text replaced by the translation), for
+   *  some screens with a second one next to it. */
+  private segmentsIn(st: State, lang: string, second?: string): (Segment & { second?: string })[] {
+    if (lang === "en" && !second) return st.history;
+    const say = (l: string, s: Segment, i: number) => (l !== "en" && st.tr?.[l]?.[i]) || s.english;
+    return st.history.map((s, i) => ({ ...s, english: say(lang, s, i), ...(second ? { second: say(second, s, i) } : {}) }));
   }
 
   /** Sends everything so far in the phone's language, translating what is
    *  missing first (someone joins late or switches language). New sentences
    *  can arrive meanwhile, so positions count from the start of the khutbah
    *  and only the translations are written, never the text itself. */
-  private async sendBacklog(ws: WebSocket, lang: string) {
-    // Forty people who open French at once share one translation.
+  private async sendBacklog(ws: WebSocket, { lang, second }: Reads) {
+    await Promise.all(languages({ lang, second }).map((l) => this.filled(l)));
+    const st = await this.state();
+    // The phone changed its language again meanwhile: that request answers.
+    const now = this.att(ws);
+    if (now && (now.lang !== lang || now.second !== second)) return;
+    // "idleMs": how long ago the last words were spoken.
+    const covered = await this.ctx.storage.get<number>("coveredAt");
+    this.safeSend(ws, { type: "backlog", khutbah: st.khutbah, idleMs: covered ? Math.max(0, Date.now() - covered) : 0, segments: this.segmentsIn(st, lang, second), pending: st.pending });
+  }
+
+  /** Forty people who open French at once share one translation. */
+  private filled(lang: string): Promise<unknown> {
     let job = this.filling.get(lang);
     if (!job) {
       job = this.fill(lang).finally(() => this.filling.delete(lang));
       this.filling.set(lang, job);
     }
-    await job.catch(() => undefined);
-    const st = await this.state();
-    // The phone changed its language again meanwhile: that request answers.
-    if ((this.att(ws)?.lang ?? lang) !== lang) return;
-    // "idleMs": how long ago the last words were spoken.
-    const covered = await this.ctx.storage.get<number>("coveredAt");
-    this.safeSend(ws, { type: "backlog", khutbah: st.khutbah, idleMs: covered ? Math.max(0, Date.now() - covered) : 0, segments: this.segmentsIn(st, lang), pending: st.pending });
+    return job.catch(() => undefined);
   }
 
   private filling = new Map<string, Promise<void>>();
   private switches = new WeakMap<WebSocket, number[]>();
+  /** The newest "canHost" message of each phone. */
+  private wishes = new WeakMap<WebSocket, object>();
   private volunteers = new WeakMap<WebSocket, number[]>();
 
   /** Translates what is missing in one language. */

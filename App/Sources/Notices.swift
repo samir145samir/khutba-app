@@ -1,11 +1,11 @@
 import SwiftUI
 import UserNotifications
 
-/// The notifications of the app. The phone makes both itself: no push
-/// server, and nobody learns who gets them. Both are on as soon as the person
+/// The two notifications the phone makes itself: no push server, and nobody
+/// learns who gets them (the owner's own ones: Push.swift). Both are on as soon as the person
 /// allows notifications; each can be switched off in Settings.
 @MainActor
-final class Notices: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+final class Notices: ObservableObject {
     static let shared = Notices()
 
     enum Kind: String, CaseIterable {
@@ -32,16 +32,7 @@ final class Notices: NSObject, ObservableObject, UNUserNotificationCenterDelegat
             .formatted(date: .omitted, time: .shortened)
     }
 
-    private override init() {
-        super.init()
-        center.delegate = self
-    }
-
-    /// With the app on the screen only the forgotten pause is worth a banner.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-                                            withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
-        done(notification.request.identifier == Kind.paused.rawValue ? [.banner, .list] : [])
-    }
+    private init() {}
 
     var allowed: Bool { status == .authorized || status == .provisional || status == .ephemeral }
 
