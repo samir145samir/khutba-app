@@ -4,6 +4,7 @@ import Foundation
 import KhutbaCore
 import Network
 import UIKit
+import UserNotifications
 
 /// "Your phone writes the text": the files for one language and the check
 /// whether this phone is fast enough. Without it a phone can only read khutbahs
@@ -699,11 +700,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        _ = Notices.shared   // it answers for all notifications, from the start
+        UNUserNotificationCenter.current().delegate = self
         return true
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         Push.shared.got(token.map { String(format: "%02x", $0) }.joined())
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// While the app is open nothing slides over the khutbah, only the forgotten
+    /// pause is worth a banner. A message of the owner waits in the list, the
+    /// phone's other ones have done their work.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if notification.request.trigger is UNPushNotificationTrigger { return .list }
+        return notification.request.identifier == Notices.Kind.paused.rawValue ? [.banner, .list] : []
     }
 }
