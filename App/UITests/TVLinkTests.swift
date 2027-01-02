@@ -85,7 +85,12 @@ final class TVLinkTests: XCTestCase {
         app.sliders["tv-size"].adjust(toNormalizedSliderPosition: 1)
         sleep(1)
         picture("2d-look-large")
-        XCTAssertEqual(try tv("smaller"), "7", "the TV did not take the size from the app")
+        // The finger of the test does not always get to the very end: what counts
+        // is that the TV has the size that the slider shows, one step smaller.
+        let steps = ["2.8", "3.3", "3.8", "4.5", "5.2", "6", "7", "8"]
+        let step = Int((app.sliders["tv-size"].normalizedSliderPosition * 7).rounded())
+        XCTAssertGreaterThan(step, 4, "the slider did not move")
+        XCTAssertEqual(try tv("smaller"), steps[max(step - 1, 0)], "the TV did not take the size from the app")
         app.terminate()
 
         // The khutbah, from a file instead of the microphone.
