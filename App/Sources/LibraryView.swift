@@ -3,6 +3,7 @@ import KhutbaCore
 
 /// All khutbahs followed on this phone: a plain list, newest first.
 struct LibraryView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var store = ManuscriptStore.shared
     @ObservedObject private var router = Router.shared
     @State private var path: [String] = []
@@ -90,13 +91,13 @@ struct LibraryView: View {
     private func row(_ m: Manuscript) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(2)
+                Text(m.title).font(.headline).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Spacer(minLength: 8)
                 Text(m.date.formatted(.dateTime.day().month(.twoDigits)))
                     .font(.footnote).foregroundStyle(Theme.secondary)
             }
             if let p = m.whereabouts {
-                Text(verbatim: p).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(verbatim: p).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
             if m.isWaiting { WaitingLabel(id: m.id).font(.subheadline).foregroundStyle(Theme.text) }
         }
