@@ -22,8 +22,9 @@
 .kn[data-state=beta] .bt+.ctl,.kn:not([data-state=beta]) .bt{display:none}
 .bd2 .kn{margin:30px 0 22px}
 @media (min-width:560px){.sx .kn{display:inline-flex;width:auto}}
-/* The app: on phones a strip to swipe, the next picture looks in from the side. */
-.shots{display:flex;gap:22px;margin:10px calc(var(--pad)*-1) 0;padding:2px var(--pad) 8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 var(--pad);scrollbar-width:none;-webkit-overflow-scrolling:touch}.shots::-webkit-scrollbar{display:none}
+/* The app: on phones a strip to swipe, the next picture looks in from the side.
+   overflow-y must be hidden: "auto" would take the swipes up and down that start on the pictures. */
+.shots{display:flex;gap:22px;margin:10px calc(var(--pad)*-1) 0;padding:2px var(--pad) 8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding:0 var(--pad);scrollbar-width:none}.shots::-webkit-scrollbar{display:none}
 .shots figure{flex:none;width:min(70vw,290px);scroll-snap-align:start}
 .shots img{display:block;width:100%;height:auto;aspect-ratio:804/1748;border-radius:13.5%/6.2%;border:2px solid var(--ink);background:var(--plane);color:transparent}
 .shots figcaption{padding:20px 6px 0 2px}.shots b{display:block;color:var(--ink);font-size:22px;line-height:1.2;font-weight:580;letter-spacing:-.02em;margin-bottom:6px}
@@ -31,26 +32,25 @@
 /* Why we need your location: the drawing (site/map.mjs). */
 .mapb{grid-column:1/-1;margin:14px calc(var(--pad)*-1)}.mapb>div{position:relative;margin:0 auto}.mapb .mapn{max-width:470px}.mapb .mapw{display:none}
 .mapb svg{position:absolute;inset:0;width:100%;height:100%;fill:none;overflow:visible}
-/* .near: the rugs load when the reader comes closer. */
+/* .near: the rugs load when the reader starts to scroll. */
 .rg{position:absolute;background:0 0/100% 100% no-repeat}.near .rg{background-image:url(/assets/ink/rug.webp)}.near .rg.rr{background-image:url(/assets/ink/rug-red.webp)}
+@media (prefers-color-scheme:dark){.near .rg{background-image:url(/assets/ink/rug-night.webp)}.near .rg.rr{background-image:url(/assets/ink/rug-red-night.webp)}}
 .rg.ro{opacity:.34}
 .mapb .wl{fill:var(--draw)}.mapb .dr{stroke:var(--paper);stroke-width:.8;stroke-linecap:round}.mapb .pale{opacity:.5}
 .ph .bd{fill:var(--paper);stroke:var(--ink);stroke-width:2.2}.ph .sp{stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}.ph .tx{stroke:var(--soft);stroke-width:1.9;stroke-linecap:round}.ph .nw{stroke:var(--thread);stroke-width:2.6;stroke-linecap:round}
-.ph.ho .bd{fill:var(--ink)}.ph.ho .sp{stroke:var(--paper)}.wv{stroke:var(--paper);stroke-width:2.2;stroke-linecap:round;transform-box:fill-box;transform-origin:center}
+.ph.ho .bd{fill:var(--ink)}.ph.ho .sp{stroke:var(--paper)}
 .pale .nw{stroke:var(--soft)}.ot{stroke:var(--ink);stroke-width:1.2}
-.th{stroke:var(--thread);stroke-width:3.4;stroke-linecap:round;stroke-dasharray:100 200}.tw{stroke:var(--paper);stroke-width:1;stroke-dasharray:1.4 4;opacity:.8}
-.bead{stroke:var(--thread);stroke-width:9;stroke-linecap:round;stroke-dasharray:0 200;visibility:hidden}.fl{opacity:0}
+.th{stroke:var(--thread);stroke-width:3.4;stroke-linecap:round}.tw{stroke:var(--paper);stroke-width:1;stroke-dasharray:1.4 4;opacity:.8}
+.bead,.wv{position:absolute;border-radius:9px;background:var(--paper)}.bead{background:var(--thread);opacity:0}.fl{opacity:0}
 .sx .nm{position:absolute;transform:translate(-50%,-50%);font-size:16px;line-height:1.2;font-weight:480;white-space:nowrap}.sx .nm.me{font-weight:680;color:var(--red)}
-.sx .nm.ho{transform:translateY(-50%);font-weight:600}.sx .nm.ti{transform:translateY(-50%);font-size:20px;font-weight:580;letter-spacing:-.02em}.sx .nm.so{color:var(--soft)}@media (max-width:1049px){.sx .nm.so{white-space:normal;width:5.6em}}
-.mapb .th{transition:stroke-dashoffset 1.3s ease-in-out}.mapb .tw{transition:opacity .5s 1.2s}
-.held .th{stroke-dashoffset:100}.held .tw{opacity:0}
-.runs:not(.held) .bead{visibility:visible;animation:bead 5s linear infinite}.runs:not(.held) .fl{animation:rugred 5s linear infinite}.runs .wv{animation:wv .9s ease-in-out infinite alternate}
-@keyframes bead{0%,26%{stroke-dasharray:0 0 .1 200;stroke-opacity:0}28%{stroke-opacity:1}50%{stroke-dasharray:0 99.9 .1 200;stroke-opacity:1}51%,100%{stroke-dasharray:0 99.9 .1 200;stroke-opacity:0}}
+.sx .nm.ho{transform:translateY(-50%);font-weight:600}.sx .nm.ti{transform:translateY(-50%);font-size:20px;font-weight:580;letter-spacing:-.02em}.sx .nm.so{color:var(--soft)}@media (max-width:470px){.sx .mapn .ti{left:var(--pad)!important}}@media (max-width:1049px){.sx .nm.so{white-space:normal;width:5.6em}}
+/* Only transform and opacity move, and only on screen: this costs nothing while scrolling. The ways of the beads are made by map.mjs. */
+.runs .bead{animation:5s linear infinite}.runs .fl{animation:rugred 5s linear infinite}.runs .wv{animation:wv .9s ease-in-out infinite alternate}
 @keyframes rugred{0%,49%{opacity:0}55%,72%{opacity:1}96%,100%{opacity:0}}
 @keyframes wv{from{transform:scaleY(.45)}}
 .duo{grid-column:1/-1;display:grid;gap:26px clamp(40px,7vw,110px)}.duo p{border-top:1px solid var(--line);padding-top:20px}.duo b{display:block;color:var(--ink);font-size:20px;font-weight:580;letter-spacing:-.015em;margin-bottom:6px}
 .sx .end2{grid-column:1/-1}
-@media (min-width:760px) and (max-width:1049px){#standort{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}#standort>h2,#standort>.bd2{grid-column:1/-1}#standort>.mapb{grid-column:1;margin:20px 0}#standort>.duo{grid-column:2;align-self:end}}
+@media (min-width:760px) and (max-width:1049px){#standort{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}#standort>h2,#standort>.bd2{grid-column:1/-1}#standort>.mapb{grid-column:1;margin:20px 0}.mapb .mapn{margin-left:-4%}#standort>.duo{grid-column:2;align-self:end}}
 @media (min-width:1050px){.duo{grid-template-columns:1fr 1fr}.mapb{margin:20px 0}.mapb .mapn{display:none}.mapb .mapw{display:block}}
 /* 27 languages: only type. The language of this page is the chosen one. */
 .sx .lgs{max-width:none;display:flex;flex-wrap:wrap;gap:.16em .62em;font-size:clamp(27px,4.3vw,58px);line-height:1.25;font-weight:500;letter-spacing:-.03em;margin-top:10px}
@@ -85,7 +85,7 @@ html[lang=de] .lgs [lang=de],html[lang=en] .lgs [lang=en],html[lang=tr] .lgs [la
 @media (min-width:900px){.sc.whom{grid-template-columns:minmax(0,6fr) minmax(0,5fr);align-items:center}.fold{width:100%}}
 .fbar{display:flex;flex-wrap:wrap;align-items:center;gap:26px 40px;padding-top:34px!important;padding-bottom:calc(34px + env(safe-area-inset-bottom))!important}
 .fbar::before{content:"";flex:0 0 100%;border-top:1px solid var(--line)}
-.fbar .lg{display:block;width:104px;height:auto}.fbar nav{display:flex;flex-wrap:wrap;gap:0 24px;font-size:17px}.fbar nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}.fbar nav a:hover{text-decoration:underline}
+.fbar .lg{display:block;width:104px;height:auto}.fbar nav{display:flex;flex-wrap:wrap;gap:0 24px;font-size:17px}.fbar nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}@media (hover:hover){.fbar nav a:hover{text-decoration:underline}}
 .sx .cr{max-width:none;color:var(--soft);font-size:16px;flex:0 0 100%}
-@media (min-width:900px){.fbar .kn{margin-left:auto;order:3}.fbar nav{order:2}.fbar .cr{order:4}}
+@media (min-width:900px){.fbar .kn{margin-left:auto;order:3}.fbar nav{order:2;flex:1 1 0}.fbar .cr{order:4}}
 @media (prefers-reduced-motion:reduce){.sx *,.sx *::before{animation:none!important;transition:none!important}}

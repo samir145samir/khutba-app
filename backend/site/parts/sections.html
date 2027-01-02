@@ -94,10 +94,11 @@
 </footer>
 <audio id="au" preload="none"></audio>
 <script>
-{const m=document.getElementById('map'),go=()=>m.classList.add('near');
- if('IntersectionObserver' in window){const io=new IntersectionObserver(x=>{if(x.some(e=>e.isIntersecting)){go();io.disconnect()}},{rootMargin:'900px 0px'});io.observe(m)}else go()}
-// The map and the thread beside the steps move only while they are on screen.
-if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion:reduce)').matches)for(const [id,at] of [['map',.3],['steps',.25]]){
- const e=document.getElementById(id);e.classList.add('held');
- new IntersectionObserver(([x])=>{e.classList.toggle('runs',x.isIntersecting);if(x.intersectionRatio>=at)e.classList.remove('held')},{threshold:[0,at]}).observe(e)}
+// With the first scroll all pictures load at once, so none of them appears or is decoded late during a fast swipe.
+addEventListener('scroll',()=>{document.getElementById('map').classList.add('near');document.querySelectorAll('.sx img').forEach(i=>i.loading='eager')},{once:true,passive:true});
+// The map moves only while it is on screen; the thread beside the steps comes once.
+if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+ const on=(id,at,f)=>{const e=document.getElementById(id);new IntersectionObserver(x=>f(e.classList,x[x.length-1]),{threshold:at}).observe(e)};
+ document.getElementById('steps').classList.add('held');
+ on('steps',.25,(c,x)=>{if(x.isIntersecting)c.remove('held')});on('map',0,(c,x)=>c.toggle('runs',x.isIntersecting))}
 </script>
